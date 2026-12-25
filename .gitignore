@@ -1,0 +1,7 @@
+# Game data and private files never go in.
+*.character
+*.skin
+*.rpf
+*.ttpf
+*.log
+GTO-logs-*

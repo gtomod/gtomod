@@ -1,0 +1,33 @@
+name: Idea
+description: A new zombie, mode, twist or anything that would make the mod better
+title: "[Idea] "
+labels: ["idea"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of idea is it?
+      options:
+        - New zombie
+        - New mode
+        - New twist
+        - Change to something we have
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What's the idea?
+      description: For a zombie, tell us the silly way it avoids fresh air and what its power is.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What would it make better?
+  - type: textarea
+    id: pictures
+    attributes:
+      label: Sketches or pictures
+      description: Your own drawings are great. Please don't post screenshots of the game or characters from other games.

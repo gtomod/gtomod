@@ -1,0 +1,126 @@
+name: Bug report
+description: Something broke, looks wrong or crashed the game
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping. Anyone who can see this page can see what you post, including the logs.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Tell us what you saw and what you expected instead.
+      placeholder: I got into the van in Clean-Up Crew and the fan on the roof was missing.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What were you doing just before?
+      description: If you can make it happen again, tell us how.
+  - type: dropdown
+    id: how-often
+    attributes:
+      label: How often does it happen?
+      options:
+        - Every time
+        - Sometimes
+        - Once so far
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Mod version
+      description: The number shows on screen when the mod loads. "Alpha 1.0" is fine too.
+      placeholder: "73"
+    validations:
+      required: true
+  - type: dropdown
+    id: runner
+    attributes:
+      label: What do you run the game with?
+      options:
+        - VODKA
+        - LarpCity
+        - LMB
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: graphics-card
+    attributes:
+      label: Graphics card
+      placeholder: GeForce RTX 5070
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      options:
+        - Outbreak
+        - Rounds
+        - Play as the zombie
+        - Scavenger hunt
+        - Last Breath
+        - Escort
+        - Clean-Up Crew
+        - Safehouse
+        - Last Bus Out
+        - Swarm
+        - Free Roam
+        - Testing tab or a test run
+        - Not in a mode (menus, loading, installing)
+    validations:
+      required: true
+  - type: dropdown
+    id: preset
+    attributes:
+      label: Difficulty preset
+      options:
+        - Too Ez
+        - Mid
+        - Getting Warm
+        - Hardcore
+        - Have Fun Dyin
+        - Custom or my own
+        - Not sure
+    validations:
+      required: true
+  - type: dropdown
+    id: look
+    attributes:
+      label: Look
+      options:
+        - Cartoony
+        - Base
+        - Gruesome
+        - Gruesome + Mini-bosses
+        - Mixed
+        - Not sure
+  - type: upload
+    id: logs
+    attributes:
+      label: Logs zip
+      description: >-
+        Double-click "Collect the logs" in the folder you installed from, then add the GTO-logs zip from your
+        desktop. Your Windows user name and computer name are taken out, but it does list your other mods and
+        some of their files. Look inside first if you want to check.
+    validations:
+      required: false
+      accept: ".zip"
+  - type: textarea
+    id: pictures
+    attributes:
+      label: Anything else
+      description: Please don't add screenshots or clips of the game here. Describe what you saw instead.
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Before you send it
+      options:
+        - label: I haven't added any game files, links to them, or screenshots or clips of the game.
+          required: true

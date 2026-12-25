@@ -1,0 +1,45 @@
+# Release notes
+
+Newest first.
+
+## Alpha 1.0
+
+Zombies have reached Leonida, and they are allergic to our air. This is our first public release, so expect bugs. **Make a manual save before you play.**
+
+### What's in it
+
+- **Outbreak:** eight people turn and it spreads. In the open, the air kills zombies after about two minutes
+- **Rounds:** waves that grow, a win after round 10, and Bob the Dealer, who sells 20 things, from burritos to a sniper rifle. Some zombies leave power-up cans behind
+- **Swarm:** they rush you and never stop, with more, faster and tougher ones every minute
+- **Free Roam:** zombies take land with every bite, and you win it back place by place
+- **Play as the zombie:** bite people before the air gets you, and own 75% of a district to win
+- **Six more modes**, all experimental: Scavenger hunt, Last Breath, Escort, Clean-Up Crew, Safehouse and Last Bus Out
+- **Seven evolved zombies** with powers, and six zombie colors that each behave differently
+- **Zombies that really grab you**, with the game's own wrestling moves: they hold you and bite your neck until you push them off. Some tackle you, unless you step aside
+- **Krabby Karen**, who tells the zombies that they are too close. They disagree
+- **Health bars** over evolved zombies and Patient Zero
+- **Five difficulty presets**, fifteen twists, a daily challenge, 24 unlocks and photo mode
+- **Our own 3D characters** for all evolved zombies, Bob, Dr. Gale Force and Patient Zero, each in a cartoony and a down-to-earth look
+- **The Gruesome look**, with rotting skin, torn clothes and screaming runners, and real skin colors for the zombie colors
+- **Limbs that come off.** Arms and legs of zombies you shoot, if you switch it on. It needs the Gruesome look and Gory blood
+- **Blood** from none to gory, and a settings screen to change or switch off almost everything
+- **One installer** for everything. It makes the characters and skins on your own PC from your own game, updates the mod, goes back to an older version and collects the logs for a bug report
+
+### Known issues
+
+- The first install takes about ten minutes, because the characters and skins are made on your PC.
+- The characters stop working after a game update until you run **Install or update** again.
+- A virus scanner may question `gto-profile.asi` and `gto-limbs.asi`, two small program files. The first keeps zombies out of the Criminal Profile, the second lets limbs come off. You can delete them, and the rest of the mod still works.
+- Before you update VODKA or LarpCity, copy the `scripts` folder next to `vodka.exe` or `larp.exe` to a safe place. An update can empty it, and your settings and best scores are in it.
+- Outbreak and Rounds have been played the most. The other modes have mostly had one or two short test runs.
+- Difficulty numbers are early guesses. Tell us what is too easy or too hard.
+- A small purple face can show up when you hurt a zombie. The score of your criminal profile is put back right away.
+- The Clean-Up Crew van starts in the road.
+- In Escort, Dr. Gale Force can't get into a car that is wedged against something. Get out and he carries on.
+- Breath and mist can be drawn over people standing in front of them.
+- You can see power-up cans through walls.
+- A zombie that grabs you while you crouch hardly bends down.
+- In Last Bus Out, most people stand in the aisle, because mods can only use one passenger seat.
+- Colored and rotten zombies copy the face of one man or one woman, so they look alike.
+- Backspace goes back in our menu, but another mod may react to it too. Q and END work as well.
+- Small yellow hearts can show up on some props. Our mod doesn't draw them; another mod may.

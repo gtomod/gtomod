@@ -1,0 +1,1376 @@
+# Grand Theft Oxygen patch notes
+
+Alpha 1.0, builds 1 to 77.
+
+Grand Theft Oxygen went from one test script to eleven game modes in 77 builds. This page covers all of them, newest first.
+
+**Build 77 is the newest, and it's still an alpha. It ran for 28 minutes on VODKA with god mode off, in Outbreak and Rounds and without an error. Build 76, which is nearly the same, ran for 33 minutes with a short look at all eleven modes, and build 73 for an hour in all of them. Not every mode has been played to the end, and this build hasn't been tried on LarpCity yet. Expect rough edges, and make a manual save before you play.**
+
+## Highlights of builds 1 to 77
+
+- **Zombies that can't stand oxygen.** Fresh air kills them, in about two minutes outdoors. Indoors the air is stale, so they last longer and turn more people.
+- **Eleven game modes.** From a single Outbreak to Rounds, a scavenger hunt, a bus full of survivors and a night in a boarded-up building. You can be the zombie, too. They are all listed below.
+- **Real grabs.** Zombies take hold of you with the game's own wrestling moves and bite your neck, until you push them off or shoot them. Some tackle you, after a short warning.
+- **They spread it.** People who get bitten lie still, twitch, cough and may get back up as zombies. Everyone else runs. Police officers can turn, too.
+- **Zombies with powers.** Those that last long enough evolve into one of seven characters. Barbecue Barry breathes fire, and Taxi Terry charges like a cab.
+- **Giant Patient Zero.** Hit him once and he grows to four times normal size, with a stomp. His brain is the weak spot.
+- **Four looks.** Cartoony with silly props, Base, or Gruesome with rotting skin and screaming runners. The fourth is Gruesome with a mini-boss now and then.
+- **Six zombie colors.** Tell them apart by props or skin color. Each color has a bad habit of its own.
+- **Your aim counts.** Headshots kill and body shots only slow them down. Fists and bats work too, and a small bar shows how much more the tough ones can take.
+- **Bob the Dealer.** In Rounds he sells 20 things for the points you earn, from a bottle of water to a sniper rifle, body armor and adrenaline.
+- **Power-up cans.** In Rounds, a zombie you kill can leave one of five cans behind. Walk over it for a blast of clean air, one-hit kills, double points, ammo or health.
+- **Dr. Gale Force.** The scientist with the cure, and with opinions. Help him mix it, then pick one of three endings.
+- **Krabby Karen.** Now and then she tells the zombies that they are too close. They disagree.
+- **Free Roam and Swarm.** In Free Roam zombies take over Leonida, and you win it back place by place. In Swarm they rush you and never stop.
+- **As hard as you like.** Five difficulty presets, from Too Ez to Have Fun Dyin. Save your own and share them as a code.
+- **Twists and a daily challenge.** 15 twists, from moon gravity to a thunderstorm. The daily challenge picks a mode and two twists, the same for everyone.
+- **Unlocks and best scores.** 24 things to earn, most of them to wear, such as a pet alligator or a flamingo float. Every mode keeps your best score.
+- **Photo mode.** Time nearly stops and you fly the camera. One of the four frames is an ad for Vice Breeze.
+- **Blood, or none.** None, Cartoony, Normal, Realistic or Gory. You choose on the Play page. With Gory and the Gruesome look, arms and legs can come off, if you switch that on.
+- **A menu that stays simple.** Four pages, a mouse pointer, and time nearly stops while you are in it. Almost everything in the mod can be changed there.
+- **Easy to install.** One installer for the mod and its characters. It keeps your settings and scores when you update, and can switch back to an older version.
+
+## What's in build 77
+
+A bad batch of Vice Breeze canned air turned people into zombies. The germ behind it can't stand oxygen, so every breath is killing them. Outdoors most drop in about two minutes. Indoors, where the air is stale, they last twice as long and turn twice as many people.
+
+- 11 game modes
+- 7 evolved zombies
+- 6 zombie colors
+- 15 twists
+- 24 unlocks
+- 5 difficulty presets
+
+### Modes
+
+- **Outbreak:** Eight people within 80 m turn and it spreads. Lose too many people, 40 with a usual crowd, and the city is lost. Once the last zombie drops, you've saved it.
+- **Rounds:** Waves that get bigger and tougher. Clear round 10 to win, then play on if you like. Kills pay points, and Bob the Dealer turns points into weapons, water, burritos and beach fans. Some kills leave a power-up can.
+- **Play as the zombie:** Your own air is the timer. Bites and cans of Vice Breeze buy you more. Last long enough and you evolve, with a power. Own 75% of a district to win.
+- **Scavenger hunt:** Five clues lead to Patient Zero, 2 km away. The first hit makes him a giant, and the hive comes running. Kill him and they all drop.
+- **Last Breath:** Now the bad air hurts you. Run between eight pockets of fresh air, each one further than the last.
+- **Escort:** Find Dr. Gale Force, fetch three ingredients, hold the lab while he mixes the cure, then pick one of three endings.
+- **Clean-Up Crew:** Drive a van with a giant fan on the front and blow out six outbreaks before too many of them spread. The horn fires a gust.
+- **Safehouse:** Board up a building by day and hold it for three nights. Seal it too tightly and the air goes stale, which makes zombies stronger.
+- **Last Bus Out:** Pick up survivors at four stops. One of them may be infected, and a cough is your only clue.
+- **Swarm:** They rush you and never stop, with more and faster ones every minute. Medals at 3, 5 and 10 minutes.
+- **Free Roam:** The air doesn't kill these zombies, and every bite claims land on the map. Clear it place by place. If they hold 3% of Leonida, you lose.
+
+### Evolved zombies
+
+- **Overtime Otis, Water Cooler Burst:** A blast from his water jug knocks people down.
+- **Vacuum Viv, Dust Cloud:** Zombies inside the cloud stop using up their air.
+- **Gator Gus, Belly Bounce:** Flops down and sends everyone around him flying.
+- **Taxi Terry, Road Rage:** Honks, then charges in a straight line.
+- **Barbecue Barry, Fire Burp:** Breathes fire. Rain puts it out.
+- **Whistle Wendy, Everybody In:** Every zombie that hears her whistle runs at her target.
+- **Snorkel Sid, Belly Slide:** Slides a long way on his own puddle and bowls people over.
+
+### Looks
+
+- **Cartoony:** The goofy ones on this page, with silly props on ordinary zombies.
+- **Base:** The same characters, more realistic. Called Realistic before build 24.
+- **Gruesome:** Ordinary people with rotting skin and torn clothes. They shamble, then evolve into screaming runners. No powers, no props.
+- **Gruesome + Mini-bosses:** Gruesome, but about one in three of those that evolve becomes a Base character with its power.
+
+### Zombie colors
+
+- **Green runner:** Fast, and turns more of its victims. Weak, and the air gets it soon.
+- **Purple brute:** Slow, tough and bites hard. Lasts longer in the air.
+- **Blue breath holder:** The air hardly touches it, so somebody has to kill it.
+- **Red hothead:** Gets faster every time you hit it.
+- **Gray sleeper:** Looks like anybody until it is right next to someone.
+- **Gold jackpot:** Rare, and it runs from you. Worth 500 points.
+
+### Difficulty presets
+
+| Preset | First zombies | People you can lose | Victims that turn | Zombies last |
+|---|---|---|---|---|
+| Too Ez | 4 | 60 | 20% | 120 s |
+| Mid | 8 | 40 | 30% | 120 s |
+| Getting Warm | 10 | 40 | 40% | 150 s |
+| Hardcore | 12 | 40 | 50% | 180 s |
+| Have Fun Dyin | 15 | 40 | 60% | 240 s |
+
+### Twists
+
+- **Goofy:** Big heads, Moon gravity, Everyone is (one character), One-hit kills, Slapstick, Too much coffee, Party poppers
+- **Realistic:** Night shift, Thunderstorm, Runners, Hard to kill, Aim for the head, Highly contagious, No warning, Short supplies
+
+## Every build, newest first
+
+A fix is marked confirmed only once somebody has seen it work in the real game: 73 of 164 so far. The rest passed our simulated game only.
+
+### Build 77: No head, no bite
+_Newest. Ran 28 minutes in Outbreak and Rounds on VODKA with god mode off, without an error. If it gives you trouble, go back to 76._
+
+People on the street should fight back in every grab now, and a zombie without a head can't bite.
+
+**Changed**
+
+- If somebody still doesn't follow a grab, they are pulled to the ground instead of standing there.
+
+**Fixed**
+
+- Now and then somebody on the street stood still while a zombie bit them. _(Fix in, not confirmed)_
+- A zombie without a head still grabbed you and seemed to bite. Now it lets go and can only hit you. _(Confirmed in game)_
+
+### Build 76: Aimed shots
+_The way back from 77. Ran 33 minutes in all eleven modes on VODKA with god mode off, without an error. They were short looks._
+
+No more standing frozen after a grab, and you can shoot their arms and legs off, if you like that sort of thing.
+
+**New**
+
+- Limbs that come off: an arm, a hand, a leg or a foot, whichever you aim at. One without an arm keeps coming, one without a leg goes down and doesn't last long. It's off until you switch it on under Zombies, Losing limbs, and it needs the Gruesome look and Blood on Gory. Never from children, bosses or our own characters.
+- You can also let zombies lose their head and keep coming. Set how many shots it takes, how many limbs one can lose and what a lost leg does.
+- You start every mode with full health. You can switch that off under Options.
+
+**Changed**
+
+- A second small program file, gto-limbs.asi, asks the game to take a limb off. It does nothing while the setting is off, opens no files and doesn't use the internet.
+
+**Fixed**
+
+- You could stay frozen after a grab, for good. _(Confirmed in game)_
+- Getting out of the bus could put you back at the wheel. _(Confirmed in game)_
+- Health carried over, so after Last Breath the next mode began with hardly any. _(Confirmed in game)_
+- The card said the wrong thing when you ended Safehouse yourself, or when the Scavenger hunt found no street. _(Confirmed in game)_
+- The menu said "1 outbreaks". _(Fix in, not confirmed)_
+
+### Build 75: Never frozen
+_Never handed out. Shots at a leg mostly counted as shots in the body. Use 77._
+
+Everything here carried on into 76.
+
+### Build 74: Losing limbs
+_Never handed out. You could stay frozen after a grab, and shotguns took no limbs off. Use 77._
+
+Everything here carried on into 76.
+
+### Build 73: Do it on Z
+_Ran for an hour in all eleven modes on VODKA with god mode off, without an error._
+
+A new key for boards and pocket items, and small fixes.
+
+**Changed**
+
+- The key that puts up boards, opens the passenger list and uses what you keep in Rounds is Z now, not B. Any other key you picked stays, and so does B if your power is on Z already.
+
+**Fixed**
+
+- B also opened the wheel of the VI Emotes mod, for people who have that. _(Confirmed in game)_
+- Now and then somebody on the street didn't move when the new grab began. _(Fix in, not confirmed)_
+- When you ended Rounds yourself, the card said that the zombies got you. _(Confirmed in game)_
+- Clean-Up Crew said "Blow out 1 outbreaks". _(Confirmed in game)_
+
+### Build 72: Small fixes
+_Never handed out. Its new key, X, also switches shoulders on VODKA. Use 77._
+
+Everything here carried on into 73, with another key.
+
+### Build 71: Free again
+_Ran 26 minutes in eight modes on VODKA without a crash, with god mode on. The new grab worked on Lucia, Jason, people and as the zombie._
+
+Zombies really grab you now.
+
+**New**
+
+- Zombies grab you with the game's own wrestling moves. They take hold of you and bite your neck, and you push them off. Mash the key to do it sooner. They do the same to people, police, Krabby Karen and those you protect, and so do you as the zombie.
+- A Grabs page in the settings, with everything about how zombies get hold of you. The old grab is still there, as Wrestle.
+
+**Changed**
+
+- Blood from a bite is wiped off afterwards if you set blood to None or Cartoony.
+
+### Build 70: More room
+_Never handed out. As the zombie you stood frozen after a bite. Use 77._
+
+Everything here carried on into 71.
+
+### Build 69: Safe bite
+_Never handed out. Mashing the key brought the old grab back. Use 77._
+
+Everything here carried on into 71.
+
+### Build 68: Real grab
+_Never handed out. Its bite could kill you outright while the settings were open. Use 77._
+
+Everything here carried on into 71.
+
+### Build 67: Snooty Karen
+_Ran 24 minutes on VODKA without a crash. Outbreak and Krabby Karen worked, and most other modes haven't been played in it._
+
+Krabby Karen is here to complain, and Free Roam is harder.
+
+**New**
+
+- Krabby Karen: now and then she walks up to the zombies and tells them that they are too close. Then they all go for her. She never turns. She has her own look in both styles and her own voice. You can switch her off, set how often she comes, or call her.
+
+**Changed**
+
+- Free Roam is harder. You lose when zombies hold 3% of Leonida instead of 5%, and their land spreads twice as fast.
+
+**Fixed**
+
+- Outbreak said you could lose 40 people when the real number was lower. _(Fix in, not confirmed)_
+- The dead skin on Lucia or Jason could go away in the middle of a game. Now it goes on again. _(Fix in, not confirmed)_
+- Free Roam: zombies claimed a place again seconds after you cleared it. Now it stays clean for a minute. _(Fix in, not confirmed)_
+- A wanted star you got as the zombie stayed, and could get you arrested in the next game. _(Confirmed in game)_
+- The police radio showed over the loading screen. _(Fix in, not confirmed)_
+- Swarm kept saying More of them now when there couldn't be any more. _(Fix in, not confirmed)_
+
+### Build 66: Krabby Karen
+_Never handed out. Use 77._
+
+Everything here carried on into 67.
+
+### Build 65: Real danger
+_Never handed out. Use 77._
+
+Everything here carried on into 67.
+
+### Build 64: Fair wins
+_Ran 50 minutes on VODKA without a crash, with god mode on. Swarm, Free Roam and the new wins worked._
+
+Two new modes, and every mode tells you how to win.
+
+**New**
+
+- New mode: Swarm. They rush you and never stop, with more, faster and tougher ones every minute. Medals at 3, 5 and 10 minutes, and your best time is saved.
+- New mode: Free Roam. The air doesn't kill these zombies, and every bite claims land on the map. Their land also spreads by itself. Go there, kill 8 of them, and the place is yours again. If they hold 5% of Leonida, you lose. Win and lose can be switched off if you just want to roam.
+- You can win Rounds by clearing round 10, and Play as the zombie by owning 75% of a district. Then you take the win or play on.
+- Every mode tells you how to win when it starts. You can switch it off.
+- Six new things to unlock, such as the Swarm Trophy, the Victory Cake and the Big Fish.
+- Settings for all of it: size, speed and growth of the Swarm, how land spreads and is cleared in Free Roam, and when you win Rounds and Play as the zombie.
+
+**Changed**
+
+- If you load a save during a game, the game is called off, without a win, a card or a best score.
+
+**Fixed**
+
+- Loading a save during a game showed an end card, and could have counted as a win. _(Confirmed in game)_
+
+### Build 63: Goals
+_Never handed out. You could win Free Roam with the press of a button. Use 77._
+
+Everything here carried on into 64.
+
+### Build 62: Bank bill
+_Ran 17 minutes on VODKA without a crash. Settings were kept, and the dead skin went on and off._
+
+Lucia and Jason look like zombies when you play as one, and Rounds starts easier.
+
+**New**
+
+- Real dead skin, in Play as the zombie: Lucia and Jason get a rotten face, arms, legs and eyes. Clothes and hair stay, and you get your own look back when you stop. If the game refuses at first, the mod tries again, also after a restart. For the dead skin you need the big download once, also if you already have our characters. Without it you get the gray-green haze as before.
+- Real dead skin is also the name of the setting that switches it off.
+- They turn you round: a zombie that grabs you from behind ends up face to face with you. You can switch it off.
+- Pay your hospital bill: when you die in one of our games, you get back what the hospital takes, up to 20,000 dollars, in your bank account. You can switch it off.
+
+**Changed**
+
+- Every zombie now wrestles its victim chest to chest. The other ways are still there, under How they grab and Hold them closer.
+- Rounds starts with 4 zombies instead of 6. Zombies in round 1 changes that.
+- Collect the logs also brings the notes about worn clothes and player skins.
+
+**Fixed**
+
+- When you crouched, a zombie that grabbed you reached over your head. Now its hands reach you, but it hardly bends down. _(Fix in, not confirmed)_
+- Last Breath told you to run to a yellow mark that the route's pin covered on the small map. _(Fix in, not confirmed)_
+- Last Bus Out showed the way to the next stop while you still had to get to the bus. _(Confirmed in game)_
+- Dying in one of our games cost you the game's hospital bill, 15,000 dollars. _(Confirmed in game)_
+- In Last Bus Out, an old bus stayed behind for good when somebody sat in it. _(Fix in, not confirmed)_
+
+### Build 61: Fairer start
+_Never handed out. Its refund of the hospital bill might have blocked ATMs. Use 77._
+
+Everything here carried on into 62.
+
+### Build 60: Own look back
+_Never handed out. The dead skin never went on. Use 77._
+
+Everything here carried on into 62.
+
+### Build 59: Dead skin
+_Never handed out. The dead skin never went on. Use 77._
+
+Everything here carried on into 62.
+
+### Build 58: On the map
+_Ran 34 minutes on VODKA without a crash. Dying in a game costs you a hospital bill of 15,000 dollars, so save first._
+
+Zombies, Bob and Dr. Gale Force are on the map now.
+
+**New**
+
+- Marks on the map for zombies, Bob, Dr. Gale Force and people with a clue. They move along with them. Zombies show on the small map only.
+
+**Changed**
+
+- You stand still while Bob's shop is open, unless a zombie is close.
+- The share of the land you own is easier to read.
+- The setting for how many circles of your land you see is now called How many on the map.
+
+**Fixed**
+
+- Zombies, Bob, Dr. Gale Force and people with a clue never had a mark on the map. _(Confirmed in game)_
+- You could hit Bob while his shop was open. Now the punch key can swing at him once, but it can't hurt him. _(Fix in, not confirmed)_
+
+### Build 57: Fair rounds
+_Never handed out. Ran 14 minutes on VODKA without a crash. Use 77._
+
+Rounds is as hard as it was meant to be again, and the map is easier to read.
+
+**New**
+
+- How far you can reach: how close you have to be to bite somebody when you are the zombie.
+- Circles on the map: pink, light blue or pale. It replaces Their color for the land you own.
+- Zombies are: red dots on the map, or pins.
+- A message tells you when zombies can't hurt you because god mode is on. You can switch it off.
+
+**Changed**
+
+- In Rounds, others no longer claw at you while one zombie holds you, and bites no longer get worse with every round. Both are settings, and on in Have Fun Dyin.
+- All circles on the map are pink.
+
+**Fixed**
+
+- Rounds was harder than we meant in build 56, on every difficulty. _(Fix in, not confirmed)_
+- As the zombie, you had to press E several times to bite somebody who walked away. _(Confirmed in game)_
+- You could hit Bob while his shop was open. This didn't help, so build 58 does it another way. _(Fix in, not confirmed)_
+
+### Build 56: Starts again
+_Keeps your settings, and ran for half an hour on VODKA without a crash. Rounds is harder than we meant._
+
+Your settings, scores and land stay saved, and in Rounds a zombie that grabs you no longer lets go at once.
+
+**New**
+
+- Others claw at you, in Rounds and everywhere else: while one zombie holds you, those next to it hurt you a little too. You can switch it off.
+- Rest between holds and Bites get worse: how long nothing can grab you after one let go, and how much harder they bite with every round.
+- Colors on the map: our own red, yellow, white, pink and purple, or the game's.
+- Rest after he stomps on you: how long giant Patient Zero waits after a stomp that hit you.
+
+**Changed**
+
+- Photo mode is on Delete now. F7 is also the runners' key for first-person view.
+- Rounds gets more dangerous if you stand still in a crowd.
+- The Escort message now says to walk up to the crop duster and get in.
+
+**Fixed**
+
+- New settings, best scores and the land you own could be gone after a restart, because VISE saves only 256 entries for a mod. They now share one. _(Confirmed in game)_
+- In Rounds, a zombie that grabbed you outdoors let go at once, because the fresh air that weakens it counted as a hit. _(Confirmed in game)_
+- Marks on the map were all teal. Yellow ones are yellow now, but the circles of the land you own stayed light blue until build 57. _(Confirmed in game)_
+- Bob sold you water although your focus was full. _(Confirmed in game)_
+- The arrow keys in Bob's shop also pulled out your phone, and the keys that fly the camera in photo mode also made you walk. _(Confirmed in game)_
+- Giant Patient Zero could stomp again and again, so you couldn't get out of a corner. He now rests 9 seconds after a stomp that hits you. _(Confirmed in game)_
+- Build 55 didn't start when you had saved settings. _(Confirmed in game)_
+
+### Build 55: Holds on
+_Withdrawn. It doesn't start when you have saved settings. Use 77._
+
+Everything here carried on into 56.
+
+### Build 54: Own the land
+_Ran 43 minutes in all nine modes on VODKA without a crash. New settings may not be saved in it. Use 77._
+
+As the zombie, you take over Leonida bite by bite. And the bugs from the first long test of 53 are fixed.
+
+**New**
+
+- Own the land, in Play as the zombie: every bite, yours or your horde's, claims the land around it. You see circles on the map and how much of the district and of Leonida is yours. Your air lasts longer on your own land, and the land is kept between games.
+- You can set how much land a bite claims, the color and number of the circles, how much longer your air lasts, and whether fresh air takes land back over time. Give all land back starts over. One switch turns it all off.
+- What you board it up with, in Safehouse: wooden planks across the door or window, or crates as before.
+- On sight, the strongest choice for How scared people are, under Victims: whoever sees a zombie runs at once. Fewer people get bitten, and an Outbreak lasts longer.
+- Turn the fan round, for the Clean-Up Crew van.
+
+**Changed**
+
+- When you play as the zombie, people run as soon as they see you or one of your horde, up to 40 m away. Those with their backs turned don't notice. You run 10% faster to make up for it.
+- Passengers in Last Bus Out stand in the aisle again. Passengers sit is now a try-out and starts off.
+- A new game takes the bus or van you are sitting in. Old ones are removed once you have left them.
+
+**Fixed**
+
+- Safehouse put a big closed crate in the doorway instead of boards. _(Confirmed in game)_
+- In Safehouse, Gruesome zombies had normal skin and whole clothes when you were indoors. _(Confirmed in game)_
+- The fan on the front of the Clean-Up Crew van was the wrong way round. _(Confirmed in game)_
+- In Last Bus Out, the bus stood across the road, or fell below it for a moment. _(Fix in, not confirmed)_
+- In Last Bus Out, seated passengers hung in the air outside the bus and stayed behind. _(Confirmed in game)_
+- If you started Last Bus Out while sitting in the bus of the game before, it wanted another bus, and old ones piled up. _(Confirmed in game)_
+- In the new grabs, zombie and victim stood more than a meter apart and never touched. _(Confirmed in game)_
+
+### Build 53: Wrestle
+_Ran 27 minutes in five modes on VODKA without a crash. The new grabs, the fan and the bus have bugs. Use 77._
+
+Zombies wrestle their victims before they bite, and people are afraid of you when you are the zombie.
+
+**New**
+
+- How they grab, on the Zombies page: face to face, from behind, a mix of both, or with both arms straight out as before. Show the grabs, in Testing, puts four pairs next to each other so you can compare them.
+- Wrestle before the bite: victims struggle for a second first, and you can still save them. You can set 0 to 5 seconds.
+- Hold them closer lets the two bodies touch. It is a trial and starts off. Look at pair 4 in Testing first.
+- When you play as the zombie, people who see you run away and take others along. Some crouch down in fear, and a few come at you with their fists. The settings are How scared people are, Too scared to run and Fight back.
+- How scared people are, under Victims, does the same for ordinary zombies. Normal is as before.
+
+**Changed**
+
+- When you play as the zombie, you get a gray-green haze instead of a hat or costume. Zombie skin sets how strong it is, and Silly things on you brings the hats and costumes back.
+- Zombies can't drive, so you can't use cars or bikes while you are one. Zombies can drive changes that.
+- The fan of the Clean-Up Crew van now sits on the front. Where the fan sits puts it back on the roof, and two more settings move it.
+
+**Fixed**
+
+- When you played as the zombie, a car you drove could spin in circles. _(Fix in, not confirmed)_
+- The fan of the Clean-Up Crew van hung in the air above the roof. _(Confirmed in game)_
+
+### Build 52: Real safehouse
+_No play test yet. Use 77._
+
+Safehouse gives you a house you can really walk into, and Last Breath shows only the marks you need.
+
+**New**
+
+- Getting a house, for Safehouse: you start next to the closest of 82 stores that you can enter, if there is one within 2.5 km. After a second inside, it is your house. You can also have the way shown, or pick your own spot.
+- Camp: you can still hold a spot outside. Press the key twice. You get no stale air there and no bonus. Winning with a real house gives 1,000 more points.
+- Show the way, for Last Breath: the next pocket of fresh air becomes your destination on the map. Your own mark comes back afterwards.
+- Air tanks on the map, for Last Breath: a small white mark for the tank. You can switch it off.
+
+**Changed**
+
+- The night in Safehouse only passes while you are inside your house.
+- In Last Breath there is one air tank at a time, on the way to the next pocket.
+- The log now notes every change of your wanted stars, which helps us with police bugs.
+
+**Fixed**
+
+- Safehouse could be won in the street, without a house, and most buildings can't be entered. _(Confirmed in game)_
+- In Last Breath, old air tanks stayed on the map with the same yellow mark as the fresh air. _(Fix in, not confirmed)_
+- The fan was gone from the roof of the Clean-Up Crew van on the card at the end. _(Fix in, not confirmed)_
+- Bodies didn't vanish and no paramedics came, although build 48 was meant to do that. The mod now keeps track of its bodies itself. _(Confirmed in game)_
+
+### Build 51: Take a seat
+_No play test yet. Use 77._
+
+People sit down on the bus, the stop tells you when it is clear, and what you buy from Bob waits until you need it.
+
+**New**
+
+- Passengers sit, in Last Bus Out: people the game has no seat for sit along the sides. If they float or sink, move them with Sitting height, Sitting inward and Sitting forward. Those who can't sit stand in the aisle as before.
+- The card in Last Bus Out counts the zombies left at a stop, and an arrow points to the nearest one when you can't see any. When they are gone you see and hear that the stop is clear. The setting is Count the zombies left.
+- Adrenaline, the beach fan and Big Breath now stay in your pocket, up to three of each. Press B, or D-pad left on a controller, to use one. The screen shows what you have and how long the adrenaline still works. The setting is Keep adrenaline for later.
+- About, under Options: who made the mod, our Discord and TikTok, and the version.
+- Profile protection, with the police settings, tells you whether the program file works in your game.
+
+**Changed**
+
+- At a bus stop, all zombies within 60 m of the bus count, not only those within 16 m. People get on when none are left, or after a minute in which you don't take any out.
+- The installer keeps a copy of your settings and scores outside the game folder. If they are gone, it puts the newest copy back. It also tells you when a part of VISE is missing.
+- Installing the same version again no longer changes which version Switch version goes back to.
+
+**Fixed**
+
+- The purple profile face still showed up for victims who had been bitten but hadn't got up yet. They now count as zombies from the bite on. _(Fix in, not confirmed)_
+- After you hit a person once, every later bite or wound of theirs counted as your crime. _(Fix in, not confirmed)_
+- Adrenaline from Bob seemed to do nothing. It started at once and ran out while the shop was still open. _(Confirmed in game)_
+- After an update of VODKA, our settings and best scores could be gone. _(Fix in, not confirmed)_
+
+### Build 50: Safe route
+_Played on VODKA and LarpCity without a crash. The purple face can still show up. Use 77._
+
+Everything from build 49, without its crash in Last Bus Out.
+
+**New**
+
+- Show the way, in Last Bus Out, now makes the next stop your destination on the map. Your own mark comes back after the ride.
+- The card in Last Bus Out also says how far away the stop is and which way, such as 240 m left.
+
+**Changed**
+
+- The ambulance that comes for the bodies no longer switches on its siren. This version of the game may not have that function.
+
+**Fixed**
+
+- In build 49 the game crashed in Last Bus Out as soon as you got into the bus. _(Confirmed in game)_
+
+### Build 49: People saved
+_Withdrawn. It crashes in Last Bus Out as soon as you get into the bus. Never handed out. Use 77._
+
+Zombie fights shouldn't touch your criminal profile at all, more rescues count, and Last Bus Out tells you what to do.
+
+**New**
+
+- The mod's first program file: grand_theft_oxygen/plugins/gto-profile.asi. When the game wants to change the criminal profile over one of our zombies, it skips that change. Harming people still counts. It opens no files and doesn't use the internet.
+- To switch it off: Profile stays as it is, with the police settings. To remove it, close the game and delete the file. The mod then puts the score back afterwards, as in build 48. In a game version it doesn't know, it does nothing.
+- A virus scanner may complain about that file, as can happen with small new program files. If yours does and you don't want to allow it, delete the file.
+- Last few look further, for Outbreak: once three or fewer zombies are left, they notice people, and you, up to 200 m away. 0 switches it off.
+- Last Bus Out shows the way to the next stop on your map. This is what crashed the game; build 50 does it another way. The setting is Show the way.
+- Last Bus Out tells you in large words, and with the dispatcher's voice, when to pull over, fight, cover people and drive on. You can switch off each: Cues on screen and Spoken cues.
+
+**Changed**
+
+- People saved now also counts somebody a zombie was close behind when you killed it. Points are still only for people it had hold of. The setting is Chased ones count as saved.
+- At a bus stop, people wait until the zombies near the bus are down, or for a minute at most. You can stand next to the bus while they get on. The setting is Clear the stop first.
+- The message at the end of an Outbreak says people lost instead of killed.
+
+**Fixed**
+
+- Hurting or stomping a zombie set off the criminal profile. _(Fix in, not confirmed)_
+- People saved stayed at 0 although you killed zombies that were after somebody. _(Fix in, not confirmed)_
+- The last zombie of an Outbreak wandered around far from everybody. _(Fix in, not confirmed)_
+- In Last Bus Out, passengers stood in the aisle next to empty seats. The mod now takes the bus with the most seats people can really use. That didn't help: all three buses have only one passenger seat that mods can use. _(Fix in, not confirmed)_
+- In Last Bus Out, you never saw anybody get on. Now people run to the bus first. _(Confirmed in game)_
+
+### Build 48: Clean streets
+_Never played by itself. Its vanishing bodies and paramedics didn't work. Use 77._
+
+Bodies no longer pile up, and zombies keep the health they had when they fall.
+
+**New**
+
+- Old bodies vanish: when more than 10 lie around, the oldest go while you look elsewhere. Only our zombies and the people they killed.
+- Paramedics: when a game is over, two paramedics and an ambulance come for the bodies around you. They leave after two minutes at the latest.
+- Settings for both are on the Zombies page, under Bodies. You can switch off each, and choose how many bodies can stay.
+
+**Changed**
+
+- The health bar hangs a bit lower over a zombie that stands.
+- The setting Hide its face is gone, because it hid the wrong picture. The purple face can still pop up, but the score of your profile is put back.
+
+**Fixed**
+
+- Bodies piled up in the street, and nobody took them away. This didn't work: the game doesn't tell the mod about bodies. Build 52 does it another way. _(Confirmed in game)_
+- A zombie that got knocked out lost nearly all its health, and got part of it back when it stood up. Now it keeps what it had, unless you knocked it out. Zombies no longer heal by themselves. _(Fix in, not confirmed)_
+- Zombies on the ground grabbed you and let go at once, again and again. _(Fix in, not confirmed)_
+
+### Build 47: Quiet profile
+_Played on VODKA. No stars in one long Outbreak, and fallen zombies got up. The purple face still shows. Use 77._
+
+Zombie fights stay between you and the zombies: no police. Nobody stays stuck on the ground, and the police radio has new voices.
+
+**New**
+
+- Fallen ones get up within, on the Zombies page: a zombie that stays down for 6 seconds is put back on its feet. After three tries it drops dead, so an Outbreak can always end. 0 switches it off.
+- Hide its face, with the police settings, was meant to keep the little purple face off the screen. It didn't work, and build 48 takes it out again.
+
+**Changed**
+
+- The police radio has new voices: a woman at dispatch and a man on the street. The words are the same.
+- Zombies leave your profile is now called Profile stays as it is. The trial setting Hide the profile sign is gone.
+
+**Fixed**
+
+- The police could still come after you for fighting zombies, and an officer shot at the player. Now you can't get stars while you only fight zombies, the police look past you, and an officer who is after you is stopped. _(Fix in, not confirmed)_
+- The purple profile face still showed up after a stomp, although the score was put back. This didn't help: the face still shows. _(Fix in, not confirmed)_
+- A zombie could stay on the ground alive, so the Outbreak didn't end until you shot it. _(Confirmed in game)_
+- The health bar hung high in the air over a zombie on the ground. _(Confirmed in game)_
+
+### Build 46: Steady menu
+_Runs on VODKA, and the view behind the menu is steady. The police can still come after you. Use 77._
+
+A steady view behind the menu, a mouse wheel that scrolls it, and zombies that leave the police and your criminal profile out of it.
+
+**New**
+
+- The mouse wheel scrolls our settings, and long lists have a bar you can drag. Lines the wheel scrolls, under Options, Keys, sets how far. 0 switches it off.
+- When a zombie grabs you, the screen says PERSONAL SPACE! or, for a gruesome one, FIGHT IT OFF! Below it is what to press.
+- Shove it off, controller, under Options, Keys: pick the button that breaks you free.
+- Zombies leave your profile, with the police settings: fighting zombies doesn't change the criminal profile of Jason or Lucia. Harming people still does. Hide the profile sign is a trial and starts off.
+
+**Changed**
+
+- On a controller you now mash Circle (B on Xbox) to break free. It was Cross (A).
+
+**Fixed**
+
+- The background shook while our settings were open, unless you moved the mouse right away. _(Confirmed in game)_
+- Hurting a zombie, or stomping its body, changed the criminal profile of Jason or Lucia. The score is now put back at once. The small purple face still shows up. _(Confirmed in game)_
+- Killing a zombie could bring wanted stars, in every mode. This helped, but stars still came once, so build 47 goes further. _(Fix in, not confirmed)_
+
+### Build 45: Menu mouse on VODKA
+_Runs on VODKA, and the mouse works in the menu, but the background can shake. Use 77._
+
+Another try at the mouse in our settings, now for VODKA too, and a cleaner start message.
+
+**New**
+
+- View in this menu, under Options, Keys, for how the view is kept still: Automatic, Still camera, Put back or Free. If the mouse still turns the view, try Put back.
+- Flip up and down here, in the same place, for when the pointer goes up as you pull the mouse down.
+
+**Changed**
+
+- The credit to The GTO Team has a line of its own in the start message, and more room in the menu and on the end card.
+
+**Fixed**
+
+- On VODKA the mouse still turned the camera while our settings were open, and no pointer showed. VODKA turns the camera directly, so the fix in build 43 did nothing there. Now you look through a fixed camera, and the pointer follows the mouse. _(Confirmed in game)_
+- In the start message, the credit stuck to the version number. _(Fix in, not confirmed)_
+
+### Build 44: Power-up cans
+_Starts on VODKA, but the mouse doesn't work in the menu. The rest has no play test yet. Use 77._
+
+Zombies in Rounds can leave power-up cans behind, and tough zombies have a health bar.
+
+**New**
+
+- Power-up cans in Rounds. About 4% of your kills leave one for 20 seconds. Walk over it to use it. Pure Oxygen drops every zombie near you, for no points. Glass Lungs makes any hit of yours kill for 30 seconds. Double Bubble doubles the points for kills for 60 seconds. Refill tops up the guns you have used and those from Bob. Second Wind gives back all your health and focus.
+- Settings for the cans: how often they appear is with Rounds, and the rest is under Extras, Power-up cans. You can switch off each kind, and change how long they stay and last.
+- Health bars over evolved zombies and Patient Zero, while you can see them. Where only headshots kill, the bar shows how many more it takes. Off, Once hurt or Always, under Options, Sound and screen.
+
+**Changed**
+
+- Big Breath from Bob drops zombies two at a time instead of all at once, like the end of an Outbreak since build 42.
+
+### Build 43: Mouse in the menu
+_Starts on VODKA, but the mouse doesn't work in the menu. Use 77._
+
+You can use the mouse in our settings.
+
+**New**
+
+- The mouse works in our settings: point, click, drag a slider, and right-click to go back. It moves a pointer of our own. If it bothers you, switch off Mouse in this menu under Options, Keys. Mouse speed here is next to it.
+
+**Changed**
+
+- The start message, the menu, the end card and the installer say that The GTO Team made the mod.
+- Our terms of use are in both downloads, and so is the licence of VISE, whose map points we use in Escort.
+
+**Fixed**
+
+- The camera turned while our settings were open. This didn't help on VODKA, so build 45 does it another way. _(Fix in, not confirmed)_
+
+### Build 42: Gentle ending
+_No play test yet. Use 77._
+
+An Outbreak ends more gently, which should stop the crash, and zombies have another way to hold you.
+
+**New**
+
+- How they hold you, on the Zombies page: Automatic, Put back or No controls. Automatic starts with Put back and switches to No controls if you can still walk away. No controls stops you from shooting too.
+
+**Changed**
+
+- When an Outbreak ends, zombies drop two at a time instead of all at once, and their clothes stay loaded.
+- The log now shows each step of the ending.
+
+**Fixed**
+
+- The game crashed about 10 seconds after an Outbreak ended with 22 zombies alive. All of them dropped at once, and that is the suspected cause, but it is not proven. _(Fix in, not confirmed)_
+- In build 40 you could still walk away from a zombie that held you. _(Fix in, not confirmed)_
+- The mod kept asking the game about people it had already removed, which can crash the game. _(Fix in, not confirmed)_
+
+### Build 41: Mini-bosses
+_Withdrawn. It can crash when an Outbreak ends, like 40. Use 77._
+
+A new look: Gruesome, with a mini-boss now and then.
+
+**New**
+
+- Gruesome + Mini-bosses, under Look on the Play page. Everyone who turns is rotten. When one evolves, there is a 33% chance that it becomes a Base character with its power. The rest become runners. This needs the character pack.
+- Two settings for it on the Zombies page: Mini-bosses, for how many there are, and One of each mini-boss. With that on, the same one only comes back after it has died.
+
+### Build 40: Hold and tackle
+_Withdrawn. It can crash when an Outbreak ends. Use 77._
+
+Zombies that grab you hold on, some of them tackle you, and Bob has a lot more to sell.
+
+**New**
+
+- They hold you: a zombie that grabs you keeps you in place and bites twice, for half the damage each. Mash Space, or A on a controller, or shoot it. After 3 seconds it lets go. You can change all of that, or switch it off, under Zombies.
+- Tackles: a zombie 3 to 6.5 m away crouches for a moment, then leaps at where you stood. Step aside or shoot it. If it hits, you are pinned for 2 seconds. By default 20 seconds pass between two tackles.
+- Rounds: Start on round. You get points for the rounds you skip, but no best score.
+- Bob's shop has three pages: Guns, Health and Gear. New are three handguns, two SMGs, an assault rifle, a sniper rifle, medication, adrenaline and body armor.
+
+**Changed**
+
+- Bob's prices go up 10% a round from round 6 on. Water and food still go up every round.
+- Blood spray on Big now uses the effect that ran for 14 minutes in the real game.
+
+**Fixed**
+
+- A zombie that grabbed you didn't hold you. It only reached out and hurt. _(Fix in, not confirmed)_
+- The game stood still for half a second when ten zombies evolved at once. Now they go one after the other. _(Fix in, not confirmed)_
+
+### Build 39: Safer blood
+_Withdrawn. Its blood effect has never run in the real game and might crash it. Use 77._
+
+The blood effects we had guessed are gone. We suspected one of them of crashing build 38.
+
+**New**
+
+- Blood spray setting: Big, Small or None.
+
+**Changed**
+
+- Realistic and Gory spray one effect, at most five times a second. It was meant to be the one a tester had used, but it is a different one.
+- The guessed blood effects and their two test buttons are gone.
+
+**Fixed**
+
+- The game crashed 14 seconds into an outbreak with Blood particle set to 14. That effect was a guess, played with every hit. We suspected it, but are no longer sure. _(Fix in, not confirmed)_
+- The game's own blood went away again after two headshots. _(Fix in, not confirmed)_
+
+### Build 38: More infected
+_Withdrawn. It crashed once, and we are not sure why. Use 77._
+
+More people turn, and zombies last longer.
+
+**New**
+
+- Headshots to kill, under Zombies: ordinary zombies take 1, or 2 on Hardcore and Have Fun Dyin. Evolved ones take 1 on Too Ez, 2 on Mid and Getting Warm, 3 on Hardcore and 4 on Have Fun Dyin. A headshot that doesn't kill knocks them down. Rounds, Last Breath, Escort and Patient Zero keep their own rules.
+
+**Changed**
+
+- More victims turn: 20, 30, 40, 50 or 60%, from Too Ez to Have Fun Dyin. The ones they turn pass it on three quarters as often, up from half.
+- Zombies last longer in the open: 120, 120, 150, 180 or 240 seconds. On harder presets they also last longer in Safehouse, Escort and Clean-Up Crew.
+- You can lose 40 people, or 60 on Too Ez. Up to 20 zombies at once, up from 16.
+
+**Fixed**
+
+- Far too few victims turned, because the chance was cut twice. _(Confirmed in game)_
+- A headshot did not always kill, most of all on Hardcore. _(Confirmed in game)_
+
+### Build 37: Real blood
+_Withdrawn. It has the blood effect that 38 used when it crashed. Use 77._
+
+Blood that belongs to the game, not a picture on top of it.
+
+**New**
+
+- In Realistic and Gory, zombies that bleed leave a trail.
+- On the Testing page: two numbered buttons that try out the game's blood effects, and a Blood particle choice. Tell us which number looks best.
+- Q also goes back in the menu, for when Backspace opens another mod's window.
+
+**Changed**
+
+- Normal, Realistic and Gory only use the game's own blood. The splashes and drops we draw are left to Cartoony.
+- Bullets now really go into zombies, with their harm taken off, so that the game can show blood. If they do real harm after all, full protection comes back by itself. You can switch this off: Bullets really hit, under Options, Sound and screen.
+
+**Fixed**
+
+- Blood in Realistic and Gory was a splotch that looked like a picture laid over the game. _(Fix in, not confirmed)_
+- Backspace, which goes back in our menu, could open another mod's window at the same time. Q does the same now. _(Fix in, not confirmed)_
+
+### Build 36: Clean menu
+_Starts, and the new menu works. The older way back, if 50 crashes too. It still ends an Outbreak the old way._
+
+A simpler menu, and everything that build 35 was meant to bring.
+
+**New**
+
+- The settings screen has four pages instead of 25 tabs: Play, Zombies, Extras and Options. Play shows Start, Mode, Difficulty, Look and Blood, and then only the settings of the mode you picked.
+- Testing tools, a switch under Options that is off by default. It adds the Testing page with the test buttons and the guided test.
+- From 35: the Blood setting, None, Cartoony, Normal (default), Realistic or Gory, and Outbreak size, from 30 to 150 m.
+
+**Changed**
+
+- Time nearly stops while the menu is open. You can switch that off under Options, Sound and screen.
+- Coughs and wheezes can be Off, Now and then (default) or Often. They are quieter, and you only hear them within 12 m.
+- "Reset everything" is a line under Options that needs a second press.
+
+**Fixed**
+
+- Build 35 did not start, because it did too much while loading and VISE stopped it. _(Confirmed in game)_
+- Our page in the VISE Menu never showed up, because it was too long. It is shorter now. _(Fix in, not confirmed)_
+- What you pressed in the menu also moved you or used your weapons. _(Fix in, not confirmed)_
+- One stray bullet in a bystander kept your wanted level until the end of the game. It now takes a death or three hits, and is forgotten after a while. _(Confirmed in game)_
+- People reported you to the police while you only fought zombies. _(Confirmed in game)_
+
+### Build 35: Blood and size
+_Withdrawn. It doesn't start. Use 77._
+
+Choose how much blood you want, in a bigger outbreak.
+
+**New**
+
+- Blood setting on the Play tab: None, Cartoony, Normal (default), Realistic or Gory. In Gory, ordinary people's heads can burst; you can switch that off on the Display tab. Two buttons on the Testing tab show what it looks like.
+- Outbreak size on the Outbreak tab, from 30 to 150 m. It is 80 m by default, up from 50. The ring at the start and the circle on the map follow it. In a large one, a few more people turn during the first 90 seconds.
+
+**Changed**
+
+- Outbreak starts with 8 zombies instead of 3, and you can set up to 15.
+- 15% of victims turn, down from 25%, and a zombie stays busy with its victim for 10 seconds, up from 6. The presets follow.
+- Share codes from older builds no longer work, because the presets have changed.
+
+**Fixed**
+
+- Some headshots were scored as body kills, because the game noticed the death a moment after the shot. _(Fix in, not confirmed)_
+- A shot just past the head of a zombie on the ground still counted as a headshot. _(Confirmed in game)_
+
+### Build 34: Fair kills
+_Played by a tester. Replaced by 36._
+
+Your shots get the points they earned. Both fixes come from a tester's logs.
+
+**Fixed**
+
+- A zombie that died a moment after your shot gave no points. If your bullet hit it in the last four seconds and nobody else is named for it, the kill is yours. _(Fix in, not confirmed)_
+- A zombie that fell before the mod had seen its kind of character stand counted any shot within 80 cm as a headshot. The mod now finds the head on a body on the ground too. _(Fix in, not confirmed)_
+
+### Build 33: Real hitbox
+_Hitboxes confirmed by a tester. Replaced by 34._
+
+Shots land where the zombie really is.
+
+**Fixed**
+
+- Shots counted as if every zombie stood upright, even when it ran bent forward or lay on the ground. The head, body, arms and legs now count where they really are. _(Confirmed in game)_
+
+### Build 32: Mod only
+_Replaced by 33 before anyone played it._
+
+The small download now says that it is only the mod. Zombies behave as in 31.
+
+**New**
+
+- "Characters for it" on the Play tab shows whether the look you picked has the characters it needs. A Gruesome outbreak also tells you once if they are missing.
+
+**Changed**
+
+- The small download is called MOD-ONLY. Its read-me and its installer say what is not in it.
+
+**Fixed**
+
+- Installing the small download and picking Gruesome showed nothing, without saying why. _(Fix in, not confirmed)_
+
+### Build 31: Uniforms
+_Replaced by 32 before anyone played it._
+
+Officers stay in uniform.
+
+**Changed**
+
+- Test jumps pick a street over a highway next to the place.
+
+**Fixed**
+
+- Police officers who evolved in Gruesome swapped their uniform shirt for a torn top. _(Fix in, not confirmed)_
+
+### Build 30: Clothes stay on
+_Played in the real game._
+
+Build 29 without its embarrassing problem.
+
+**Fixed**
+
+- Gruesome zombies could lose their clothes, and one lost her head, while their skin changed. Nothing is taken off any more. All six runners in the check kept everything, and so did everyone who changed in a full Outbreak. _(Confirmed in game)_
+- After an update, a difficulty such as Hardcore kept its old numbers and showed as Custom. _(Fix in, not confirmed)_
+
+### Build 29: Air matters
+_Withdrawn. Its Gruesome look could strip zombies. Use 30._
+
+The air is the main killer again. Everything here carried on into 30.
+
+**Changed**
+
+- Zombies last 80 seconds in the open instead of 120, give or take 30%. They evolve after 70 seconds instead of 90. Every preset follows.
+- In Clean-Up Crew the van comes into view after a test jump, and the next jump puts you at the wheel.
+
+**Fixed**
+
+- On Mid the air killed nobody before the game was over. In a busy street it now killed all eight zombies that died, and the city was saved in 5:47. _(Confirmed in game)_
+- A birdbath and a road cone floated above heads. Hats now follow the head itself. _(Confirmed in game)_
+- A wrecked crop duster kept on spraying. _(Confirmed in game)_
+- Quiet streets turned far more victims than they should. _(Fix in, not confirmed)_
+- Clean-Up Crew put outbreaks on empty highway ramps where no zombie ever came. _(Fix in, not confirmed)_
+- Skipping a failed step in a test run gave you no way to try it again. _(Fix in, not confirmed)_
+
+### Build 28: No god mode
+_Played in the real game._
+
+Tuned for people who can die.
+
+**New**
+
+- "Fit the crowd": you can lose 15 to 60 people, depending on how many are around.
+- Torn, filthy clothes for Gruesome zombies. This needs clothes update 5.
+
+**Changed**
+
+- Zombies stay with a victim for at least 6 seconds, and people who see a bite run.
+- Dying ends an Outbreak with "They got you".
+
+**Fixed**
+
+- Dying in Outbreak could still end with "City saved" and 2,450 points. _(Confirmed in game)_
+- Zombies could still pull you out of the Clean-Up Crew van. _(Confirmed in game)_
+- The van's horn never fired its gust. _(Confirmed in game)_
+- The bus was parked across the street or on a highway ramp. _(Confirmed in game)_
+- The Escort test never reached the crop duster. _(Confirmed in game)_
+- Gruesome zombies lost shirts and trousers when their skin changed. _(Confirmed in game)_
+- Dr. Gale Force could be waiting on a highway and never come to you. _(Fix in, not confirmed)_
+- Scuba tanks hung off the back, and toilet rolls sat too high. _(Fix in, not confirmed)_
+
+### Build 27: All modes
+_Played in the real game._
+
+What we found by playing the other modes for the first time.
+
+**New**
+
+- The crop duster starts in the air, since none of the known spots is a runway. There is a switch for it.
+
+**Changed**
+
+- Clean-Up Crew gets bigger fans, three in a row if they are small.
+- Messages and police radio grow with the screen, so they are readable on wide ones.
+- Zombies come faster while Dr. Gale Force mixes the cure.
+
+**Fixed**
+
+- Giant Patient Zero could fall over nearly dead and never die. _(Confirmed in game)_
+- Last Bus Out said the bus was full after one passenger. People without a seat now stand in the aisle. _(Confirmed in game)_
+- Zombies dragged you out of the bus at every stop. _(Confirmed in game)_
+- Test jumps put you inside the bus instead of next to it. _(Confirmed in game)_
+- The crop duster was parked on a roundabout and could not take off. _(Confirmed in game)_
+- Police arrested you after fighting nothing but zombies. _(Confirmed in game)_
+- Only three of eight clues turned up in the Scavenger hunt. _(Confirmed in game)_
+- The Last Bus Out card counted people who never got on as lost. _(Fix in, not confirmed)_
+- A big purple ball covered your head when a zombie bit you. _(Fix in, not confirmed)_
+- Patient Zero's name could not be read against the sky. _(Fix in, not confirmed)_
+- Dr. Gale Force wore a pineapple. _(Fix in, not confirmed)_
+- Props floated beside heads and well off backs. _(Fix in, not confirmed)_
+- Games ended with "No street around here" right next to a street. _(Fix in, not confirmed)_
+- The Safehouse test could drop you into a café with no floor. _(Confirmed in game)_
+
+### Build 26: Screaming runners
+_Played in the real game._
+
+Gruesome runners look like people from the game, on a very bad day.
+
+**New**
+
+- Runners keep their own body, with blood on mouth and hands. They stop, scream and sprint bent forward.
+- "Sculpted runners" switch, to get the earlier models back.
+
+**Changed**
+
+- Guided test keys are now Y, P and O. The old ones were also the horn and a camera key.
+
+**Fixed**
+
+- Kills with fists or a bat counted as shots. _(Fix in, not confirmed)_
+- The police radio covered the question in the guided test. _(Fix in, not confirmed)_
+- Escort counted an ingredient that had no place on the map as missing. _(Fix in, not confirmed)_
+- An electric guitar stayed behind, floating next to Vacuum Viv. _(Fix in, not confirmed)_
+
+### Build 25: Breath and props
+_Played in the real game._
+
+You can see their faces again.
+
+**Changed**
+
+- Only ordinary people wear props.
+- The Testing tab shows all three looks.
+
+**Fixed**
+
+- Breath covered the face like a solid ball. It is now thin wisps that go forward. _(Confirmed in game)_
+- Evolved characters wore gnomes, road cones and lampshades meant for ordinary zombies. _(Confirmed in game)_
+- Changing tabs with Q and E could also change a setting. _(Confirmed in game)_
+
+### Build 24: Gruesome
+_Played in the real game._
+
+A third look, for people who like their zombies rotten.
+
+**New**
+
+- The Gruesome look: rotting skin, a slow shamble, no props, and fast runners when they evolve.
+- Two new characters, Runner Man and Runner Woman.
+
+**Changed**
+
+- Realistic is now called Base. Both is now called Mixed and includes Gruesome.
+- Gator Gus's costume has the big inflatable alligator on his back.
+
+**Fixed**
+
+- Whistle Wendy's life rings hung in the air and stayed after she was gone. That ring is out of the game. _(Fix in, not confirmed)_
+- Taxi Terry's cone covered his face down to the shoulders. _(Fix in, not confirmed)_
+- Breath and mist were drawn through the player. _(Fix in, not confirmed)_
+- "Show the colors" showed odd air timers instead of the color names. _(Fix in, not confirmed)_
+
+### Build 23: Real skin
+_Played in the real game._
+
+Colored zombies get colored skin, and evolved zombies try harder to show up as themselves.
+
+**New**
+
+- Real colored skin on the face, hands and legs. It needs the character pack with skin update 3. Anyone it can't cover gets a colored mist that also shows by day.
+- "Color their skin" switch on the Colors tab.
+
+**Changed**
+
+- Props the game never makes are swapped for ones it does.
+- The buoy, the trophy fish and three oversized props are retired.
+
+**Fixed**
+
+- Skin colors could not be seen in daylight. _(Confirmed in game)_
+- Evolved zombies sometimes kept their costume because their own model never arrived. The mod now asks up to four times and still uses a model that comes late. _(Fix in, not confirmed)_
+- Two zombies evolving into the same character at once could end up sharing one body. _(Fix in, not confirmed)_
+- The air tank in Last Breath was about 6 metres long. It is now a scuba tank. _(Fix in, not confirmed)_
+
+### Build 22: Hitbox
+_Replaced by 23 before anyone played it._
+
+A second go at making headshots land where the head is.
+
+**Changed**
+
+- The log now says why a kill was not counted as yours.
+
+**Fixed**
+
+- Headshots missed zombies lying on the ground, because the game gave no head position. The mod now finds the head itself. _(Fix in, not confirmed)_
+- Standing zombies are always hit at least where build 19 looked for the head. _(Fix in, not confirmed)_
+
+### Build 21: Melee
+_Played in the real game._
+
+Bats work on zombies again.
+
+**New**
+
+- "Try melee on them" on the Testing tab.
+
+**Fixed**
+
+- Swinging a bat or a fist did nothing to zombies, only to ordinary people. The setting that stopped them punching also stopped you. _(Confirmed in game)_
+
+### Build 20: Presets and colors
+_Partly seen in the real game._
+
+Pick how hard it gets, and tell zombies apart by color.
+
+**New**
+
+- Five difficulty presets for every mode: Too Ez, Mid, Getting Warm, Hardcore and Have Fun Dyin.
+- Save up to eight presets of your own and share them as a code.
+- Six zombie colors, each with its own behavior. Choose Props, Skin colors or Both.
+- Two unlocks for winning on the hardest presets: Hardcore Antlers and I Had Fun Dyin.
+- An arrow to the nearest zombie when none is in view, in Outbreak and Rounds.
+
+**Changed**
+
+- Best scores are kept separately for each preset.
+- Outbreak scoring: 100 a kill, 250 a rescue, 1,000 for a saved city, and up to 1,500 more for the people you didn't lose. Deaths no longer take points away, so a narrow win can't score zero.
+
+**Fixed**
+
+- Bat kills were missing from "Your kills". Swung bats are confirmed; a thrown bat has not been checked by itself. _(Confirmed in game)_
+
+### Build 19: Menu fix
+_Played in the real game._
+
+A big outbreak no longer takes the whole mod down with it.
+
+**Changed**
+
+- The log records settings, start and end reasons, and problems, with the time on each line.
+
+**Fixed**
+
+- Starting an Outbreak with many first zombies could stop the mod and remove its menu until you restarted the game. Fitting all those hats at once was too much work, so they now go on one zombie at a time. _(Confirmed in game)_
+
+### Build 18: Rising
+_Withdrawn. Its hats could still stop the mod._
+
+Victims get back up slowly, headshots kill, and a city can be lost. Everything here carried on into 19.
+
+**New**
+
+- Victims lie still for 5 to 15 seconds, twitch, cough and then rise. Until then anything finishes them off.
+- City lost: Outbreak ends when more than 30 people have died. You can change the number or keep playing.
+- "Your bullets" setting: headshots kill, all bullets kill, or bullets only slow zombies.
+- A Both look, which mixes Cartoony and Realistic.
+
+**Changed**
+
+- Your headshots now kill. Body shots still only slow them, and police bullets don't kill unless you switch that on.
+- 25% of victims turn, up from 8%. Each generation passes it on half as often, so outbreaks still burn out.
+
+**Fixed**
+
+- Zombies kept their guns after turning. Everyone who turns now drops all weapons. _(Confirmed in game)_
+- Police stars you earned by shooting at zombies were not taken back. _(Fix in, not confirmed)_
+- Tall props floated above the heads of turned officers. _(Fix in, not confirmed)_
+- The end card credited the air for zombies you had killed. _(Fix in, not confirmed)_
+- The game's pickup text covered the mascot on the end card. _(Fix in, not confirmed)_
+
+### Build 17: Logs and updates
+_No play test on record._
+
+Fixes from the first round of tester screenshots, and an installer.
+
+**New**
+
+- "Install or update" and "Switch version". Settings and scores stay, and older versions are kept.
+- "Collect the logs" for bug reports. It takes out your Windows user name and computer name.
+- The mod keeps its own log of the last five sessions.
+
+**Changed**
+
+- Whistle Wendy's costume is new: one life ring around her waist and a bucket on her head.
+
+**Fixed**
+
+- The end card's mascot covered the end of the text. _(Fix in, not confirmed)_
+- Name labels floated far from heads, and air timers sat on top of hats. _(Fix in, not confirmed)_
+- Overtime Otis's keyboard hovered behind his back. _(Fix in, not confirmed)_
+- The garden flamingo floated above the head it was supposed to sit on. _(Fix in, not confirmed)_
+- Zombie breath looked pale blue at night. It is purple again. _(Fix in, not confirmed)_
+- Giant Patient Zero breathed out of his brain. He now uses his mouth. _(Fix in, not confirmed)_
+- Giant Patient Zero's name ran off the top of the screen. _(Fix in, not confirmed)_
+- "Our models 2 of 2" was shown in red, although it is good news. _(Fix in, not confirmed)_
+- "Right now" on the Play tab ran over its own label. _(Fix in, not confirmed)_
+
+### Build 16: Test modes
+_Partly seen in the real game._
+
+Jump to any part of any mode, and meet a much bigger Patient Zero.
+
+**New**
+
+- Test runs of all nine modes, from any stage or straight to a win or loss.
+- A guided test with 77 yes-or-no questions and a report at the end.
+- Giant Patient Zero at 3, 4 or 5 times normal size, with a stomp. His brain is the weak spot.
+
+**Fixed**
+
+- The car you drove up in could be mistaken for the bus or the van. _(Fix in, not confirmed)_
+- Long lines in the test report were cut off (16b). _(Fix in, not confirmed)_
+
+### Build 15: Testing
+_Not played by itself._
+
+Try any character without waiting for one to evolve.
+
+**New**
+
+- Testing tab: pick any evolved zombie, set off its power and fight Patient Zero.
+- Patient Zero grows into a second form on the first hit.
+
+### Build 14: Safehouse and Last Bus Out
+_Not played by itself._
+
+The last two modes, which brings it to nine.
+
+**New**
+
+- New mode: Safehouse.
+- New mode: Last Bus Out.
+- Three unlocks: Fan Hat, Burglar Alarm and Last Bus Backpack.
+
+### Build 13: Clean-Up Crew
+_Not played by itself._
+
+A van, a giant fan and a schedule to keep.
+
+**New**
+
+- New mode: Clean-Up Crew.
+
+### Build 12: Wendy and Sid
+_Not played by itself._
+
+Beach season.
+
+**New**
+
+- Two evolved zombies: Whistle Wendy, a lifeguard, and Snorkel Sid.
+
+### Build 11: Photo mode
+_Not played by itself._
+
+Say cheese.
+
+**New**
+
+- Photo mode on F7: time nearly stops and you fly the camera. Four frames: Postcard, Vice Breeze ad, Wide screen and Body camera.
+
+### Build 10: Twists and the daily
+_Not played by itself._
+
+Bend the rules, or play the same ones as everybody else.
+
+**New**
+
+- 15 twists, in a goofy set and a realistic set.
+- Daily challenge: one mode and two twists, the same for everyone, with a score card to screenshot. A new one starts at midnight UTC.
+
+### Build 9: Unlocks
+_Not played by itself._
+
+Something to play for.
+
+**New**
+
+- 13 unlocks from goals and best scores, including two friends who come along and Patient Zero as a zombie to evolve into.
+- Costumes made of the game's own props, for evolved zombies whose model isn't installed.
+- Coughs and wheezes you can hear.
+
+### Build 8: Escort
+_Not played by itself._
+
+Six modes, and one scientist with opinions.
+
+**New**
+
+- New mode: Escort, with Dr. Gale Force. Three endings: the lab roof, a crop duster or the Vice Breeze factory.
+
+### Build 7: Last Breath
+_Not played by itself._
+
+The air turns on you.
+
+**New**
+
+- New mode: Last Breath.
+
+### Build 6: Scavenger hunt
+_Not played by itself._
+
+Find the one who started it.
+
+**New**
+
+- New mode: Scavenger hunt. The clues change each time: a trail, a buried one, a witness or a zombie that ate it.
+
+**Fixed**
+
+- Builds 4 and 5 used a wrong call to read health. _(Fix in, not confirmed)_
+
+### Build 5: Play as the zombie
+_Not played by itself._
+
+Your turn to bite.
+
+**New**
+
+- New mode: Play as the zombie.
+
+### Build 4: Rounds
+_Not played by itself._
+
+Bob is open for business.
+
+**New**
+
+- New mode: Rounds.
+- Bob the Dealer sells ten things, from a 150-point bottle of water to Big Breath, one gulp of oxygen that drops every zombie near you.
+- Fans and broken windows let fresh air in.
+- Scorecards during and after a game, and a goal for Outbreak.
+
+### Build 3: Bite, powers and looks
+_Not played by itself._
+
+Zombies stop punching like people.
+
+**New**
+
+- Zombies grab and bite.
+- Special powers for the first five evolved zombies.
+- Two looks, Cartoony and Realistic.
+- Police radio chatter about the outbreak.
+- More props, for backs as well as heads.
+
+**Changed**
+
+- Bullets only slow zombies down, because the police were shooting them all.
+- One bite kills an ordinary person, down from three. A bite now takes 25 of your health, up from 12.
+
+**Fixed**
+
+- The pineapple sat about 35 cm off the head. Props now go on before the swaying starts, and one that sits badly comes off. _(Fix in, not confirmed)_
+
+### Build 2: Modular
+_Played in the real game._
+
+The mod gets its own face, and a structure that is easy to add to.
+
+**New**
+
+- Our own settings screen, on END.
+- Props on heads, purple breath, and a freeze and cough when someone turns.
+- Stale air: indoors, zombies last twice as long and turn twice as many.
+- Police go after zombies, not after you for killing them. Officers can be bitten and can turn.
+- A ring where it starts, and the outbreak on your map.
+- Add-ons: new zombies and features without touching the main script.
+
+**Fixed**
+
+- Zombies ignored people who were sitting down. _(Fix in, not confirmed)_
+
+### Build 1: First test script
+_Played in the real game._
+
+One file, three infected and a lot of running.
+
+**New**
+
+- Outbreak: HOME starts and ends it.
+- The air kills zombies after two minutes. A kill limit of 10 is on as a backup.
+- Zombies that last 90 seconds evolve into one of five kinds.
+- 8% of victims turn, so an outbreak burns itself out.
+
+**Fixed**
+
+- The first copy would not load because of a script error. _(Confirmed in game)_
+
+## Character pack
+
+- **Installer 32b:** The all-in-one installer shows a progress bar for each part, and a click in its window no longer pauses it. It has not been tried on a real Windows PC yet.
+- **All-in-one installer:** One download that installs or updates the mod and the character pack together. It needs VISE and tells you if it is missing. The one for build 28 was tried from start to finish on VODKA; building everything took about 11 minutes.
+- **Clothes update 5:** Torn clothes for the Gruesome look, paler skin on walkers, and blood on runners' mouths and hands. Seen in the real game on VODKA and LarpCity.
+- **Gruesome update 4:** Adds Runner Man and Runner Woman, which makes 28 characters, and the rotten skin.
+- **Skin update 3:** The six skin colors for men and women, each subtle and bright. Bright green and purple skin was seen in the real game with an earlier update. The subtle ones were too faint, so they are stronger now. All six colors have since been seen on VODKA.
+- **New loader:** The first start with the pack froze and crashed while loading. The rebuilt loader works on LarpCity and VODKA.
+- **26 characters:** Adds giant Patient Zero in three sizes and both looks. The characters show up in the real game on LarpCity.
+- **20 characters:** Adds Whistle Wendy and Snorkel Sid.
+- **First 16 characters:** Otis, Viv, Gus, Terry, Barry, Bob, Patient Zero and Dr. Gale Force, each Cartoony and Realistic. One double-click builds them on your PC from your own copy of the game.
+
+## Known issues in build 77
+
+- With limbs that come off, a shot exactly between the legs can take nothing off.
+- Now and then a badly hurt zombie lies there and dies of a fall. That doesn't count as your kill. We don't know the cause yet.
+- In builds 71 and 73 you can stay frozen after a grab. Build 76 should put an end to that. If you still can't move, use Stop Animation in VISE's own menu, under Self, Animation Player.
+- After about an hour of playing, the game once warned that it was low on graphics memory. We don't know the cause yet. Start the game again if you see that.
+- The new grab hasn't been tried with a gun in your hand, or on stairs and slopes.
+- When a zombie grabs somebody on the street, that person sometimes stands still instead of fighting back. In an hour on build 73 it happened in 8 of 101 grabs. We don't know why yet.
+- An update of VODKA can empty the scripts folder. It happened once, with 0.9.2: our settings, best scores and a part of VISE were gone. Since build 51 the installer puts back the copy it kept at your last install. To keep the very newest scores, copy scripts\.data before you update VODKA or LarpCity.
+- Builds 38 and 40 each crashed once, within half a minute of an Outbreak ending with many zombies still alive. Build 42 changed the ending. On build 50 an Outbreak ended with 24 zombies alive, on the same PC as the crash of 40, and the game kept running. Tell us right away if it still happens to you. Builds before 42 can still crash. Save your game before you play.
+- In Last Bus Out most people stand in the aisle, because mods can only use one passenger seat. Sitting is a try-out and starts off: in build 53 the people who sat hung in the air outside the bus.
+- The districts in Play as the zombie are our own estimate, not the game's real borders.
+- Not checked in the real game yet: much of what is new in builds 40 to 77, the blood, police uniforms (build 31), and points for a zombie that dies a moment after your shot (build 34).
+- The mouse in our settings didn't work on VODKA in builds 43 and 44. It works on VODKA since build 45, and the background is steady since 46. We don't know yet how it does on LarpCity.
+- A small purple face can show up when you fight zombies, although the program file already keeps most of it out of your criminal profile. Build 51 closes a gap we found. Hitting a real person still shows the face, as it should.
+- The mod has two small program files: gto-profile.asi since build 50, and gto-limbs.asi since build 76. The first works on VODKA and LarpCity, the second has only been tried on VODKA. A virus scanner may complain about them, as can happen with small new program files. You can delete them, and the rest of the mod still works.
+- Up to build 46, fighting zombies could bring the police. In 47 we saw no stars in one long Outbreak. Tell us if you still get any.
+- Up to build 54, new settings, best scores and the land you own can be gone after a restart, because VISE saves only 256 entries for a mod. Build 56 packs them together. Settings that were lost before have to be set once more.
+- Difficulty numbers are still early guesses, and build 35 changed them. In build 29 on Mid, standing still and fighting with fists got us killed in 42 seconds.
+- A dark red star with small icons can stay on the screen for a while. We think it is what the game remembers after a police chase, not something new you did.
+- A car could spin in circles while you were the zombie. We only have a guess at the cause. In build 53 zombies can't drive, so it shouldn't come up unless you allow it.
+- The Clean-Up Crew van still starts in the road.
+- In an Escort test run, Dr. Gale Force can't get into a car that is wedged against something. Get out and he carries on.
+- Colored and rotten zombies copy the face of one man or one woman, so they look alike. Bare feet keep their normal color.
+- Breath and mist can still be drawn over other people standing in front of them.
+- You can see power-up cans through walls, because we draw them on the screen.
+- Circles on the map can only have the colors the game has for them, so they are pink since build 58, or light blue or pale if you like. Before build 58, zombies had no marks at all. Now they show on the small map, but not on the big one.
+- A zombie that grabs you while you crouch hardly bends down.
+- With Bob's shop open, the punch key can still swing at him once. It can't hurt him.
+- Rounds is harder in build 56 than we meant. Build 58 puts that right.
+- In Last Bus Out, something stuck out of the front left of the bus once, in build 54. We haven't seen it since.
+- In Escort, the crop duster can stand under the entrance roof of a building. You can still get in, and it starts in the air.
+- Backspace goes back in our menu, but another mod may react to it too. Use Q or END instead.
+- Gator Gus was seen bent over on all fours in the road. We don't know yet whether that is a bug.
+- Small yellow hearts can show up on some props. Our mod doesn't draw them; another mod may.
+
+---
+
+A free, unofficial fan project for offline story mode. Built on VISE by letilav0. The character pack uses parts of VicePeds. Made by The GTO Team.
