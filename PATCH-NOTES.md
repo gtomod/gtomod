@@ -1342,7 +1342,7 @@ One file, three infected and a lot of running.
 - In builds 71 and 73 you can stay frozen after a grab. Build 76 should put an end to that. If you still can't move, use Stop Animation in VISE's own menu, under Self, Animation Player.
 - After about an hour of playing, the game once warned that it was low on graphics memory. We don't know the cause yet. Start the game again if you see that.
 - The new grab hasn't been tried with a gun in your hand, or on stairs and slopes.
-- When a zombie grabs somebody on the street, that person sometimes stands still instead of fighting back. In an hour on build 73 it happened in 8 of 101 grabs. We don't know why yet.
+- When a zombie grabs somebody on the street, that person sometimes stood still instead of fighting back. In an hour on build 73 it happened in 8 of 101 grabs. Build 77 should put an end to that, and we haven't seen it there.
 - An update of VODKA can empty the scripts folder. It happened once, with 0.9.2: our settings, best scores and a part of VISE were gone. Since build 51 the installer puts back the copy it kept at your last install. To keep the very newest scores, copy scripts\.data before you update VODKA or LarpCity.
 - Builds 38 and 40 each crashed once, within half a minute of an Outbreak ending with many zombies still alive. Build 42 changed the ending. On build 50 an Outbreak ended with 24 zombies alive, on the same PC as the crash of 40, and the game kept running. Tell us right away if it still happens to you. Builds before 42 can still crash. Save your game before you play.
 - In Last Bus Out most people stand in the aisle, because mods can only use one passenger seat. Sitting is a try-out and starts off: in build 53 the people who sat hung in the air outside the bus.
