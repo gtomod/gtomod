@@ -22,11 +22,19 @@ runs in the real game. Expect bugs, and make a manual save before you play.
 
 We are working on this one. It isn't in the download yet, and it can still change before it comes out.
 
-- **Torn bellies.** Shoot a zombie in the belly and it can tear open, with the guts showing. Off until you switch it on
-- **New zombie sounds** made by khaosm0nst3r: growls, screams, bites and your own heartbeat when you are badly hurt, with their own settings
-- **How often the police radio talks:** Rarely, Now and then, Normal or Often, in every mode
-- **The Vice Breeze machine puts a gun straight into your hands**, so you don't have to pick it first
-- **Cans from the machine land beside it**, where you can see them
+- **Torn bellies.** Shoot a zombie in the belly often enough and it tears open, guts, rib and all. Off until you switch it on, with its own Guts tab in the settings
+- **New zombie sounds**, made by khaosm0nst3r. You can turn them down or off
+  - Growls from the men and screeches from the women when they get close
+  - Screams from the runners before they charge
+  - A new chomp when they bite
+  - Your own heartbeat when your health gets low. It speeds up as things get worse
+- **Police radio, your way.** Choose how often it talks in every mode: Rarely, Now and then, Normal or Often
+- **A better Vice Breeze machine.** Guns go straight into your hands, and cans land where you can see them
+
+**Also working on, from players' suggestions.** We don't know yet if the game lets a mod do these:
+
+- Starting the mod from the in-game phone: pick a mode and go
+- Stepping out of your safehouse into another Vice City, one full of zombies
 
 What is new in alpha 1.1, the one you can download now, is in the [release notes](RELEASE-NOTES.md).
 
