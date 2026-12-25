@@ -2,6 +2,16 @@
 
 Newest first.
 
+## Coming in alpha 1.2
+
+We are working on this one. It isn't in the download yet, and it can still change before it comes out.
+
+- **Torn bellies.** Shoot a zombie in the belly and it can tear open, with the guts showing. Off until you switch it on
+- **New zombie sounds** made by khaosm0nst3r: growls, screams, bites and your own heartbeat when you are badly hurt, with their own settings
+- **How often the police radio talks:** Rarely, Now and then, Normal or Often, in every mode
+- **The Vice Breeze machine puts a gun straight into your hands**, so you don't have to pick it first
+- **Cans from the machine land beside it**, where you can see them
+
 ## Alpha 1.1
 
 The city can fall for good now, and Vice Breeze has put a machine on the street. **Make a manual save before you update.** Your settings and scores stay.
