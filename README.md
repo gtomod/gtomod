@@ -145,6 +145,9 @@ sell it or present it as your own: share the link to this page instead. The full
 
 This page is the only official download.
 
+The mod's scripts are in [grand_theft_oxygen](grand_theft_oxygen) for anyone who wants to read them, under the same [terms](LICENSE). To play,
+use the download button at the top: the scripts alone aren't the whole mod.
+
 ## Credits
 
 Built on VISE by letilav0, which is included under its MIT licence. Made by The GTO Team. See [CREDITS.md](CREDITS.md).
