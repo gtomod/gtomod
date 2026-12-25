@@ -1,0 +1,457 @@
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Free Roam: the air is good for zombies here, so they stay until somebody stops them. Every bite of theirs claims the land
+-- around it, and it is on the map. It also spreads by itself where you are not, only on the map: people and zombies are only
+-- there around you, so when you come to zombie land, zombies are waiting in it. Kill enough of them and that piece is clean.
+-- All of it clean wins. When they hold too much of Leonida, they win. With `roam_stakes` off, nobody does.
+
+local Events = require("@/core/events")
+local Game = require("@/core/game")
+local Goal = require("@/core/goal")
+local Host = require("@/host")
+local Land = require("@/core/land")
+local Look = require("@/ui/look")
+local Notices = require("@/ui/notices")
+local Outbreak = require("@/core/outbreak")
+local Score = require("@/core/score")
+local Settings = require("@/core/settings")
+local Wave = require("@/core/wave")
+local Zombies = require("@/core/zombies")
+
+local TAB = "Free Roam"
+local KEY = "roam_land"
+local LOOK_EVERY = 0.5
+local SEEDS = 3 -- places that are theirs when a new one starts
+local SEED_AWAY = 350.0 -- metres
+local NOT_NEAR = 220.0 -- metres from you, within which land only changes by bites and kills
+local LEFT_BEHIND = 130.0 -- metres; zombies this far off stay behind as land
+local COMES_EVERY = 1.5
+local COUNTS_NEAR = 40.0 -- metres outside zombie land at which a kill still counts for it
+local AGAIN_AFTER = 45.0 -- seconds of a clean city before they are back, once you have won or nobody can
+local SAYS_EVERY = 20.0
+local WARN_AT = 0.75 -- of what they may hold
+
+local function number(key: string, label: string, help: string, unit: string, default: number, min: number, max: number, step: number, presets: { number })
+    Settings.number({ tab = TAB, key = key, label = label, help = help, unit = unit, default = default, min = min, max = max, step = step, presets = presets })
+end
+
+Settings.switch({ tab = TAB, key = "roam_stakes", label = "Win and lose", help = "Off: just roam. The land still changes hands, and nobody wins.", default = true })
+number("roam_lose", "They win with", "How much of Leonida they may hold.", "%", 3, 1, 50, 1, { 2, 3, 5, 10, 25 })
+Settings.switch({ tab = TAB, key = "roam_air", label = "Air doesn't hurt them", help = "Off: they burn out in the open air, as in the other modes.", default = true })
+number("roam_first", "Zombies at first", "Around you, when it starts.", "", 4, 0, 20, 1, { 0, 2, 4, 8 })
+number("roam_zombies", "Zombies in their land", "How many are around you in it.", "", 8, 1, 24, 1, { 4, 8, 12, 16 })
+number("roam_clear", "Kills to clear a place", "Then that piece of land is clean.", "", 8, 1, 50, 1, { 4, 8, 12, 20 })
+number("roam_radius", "A bite claims", "In every direction.", " m", 150, 100, 500, 50, { 100, 150, 200, 300 })
+number("roam_spread", "It spreads every", "By itself, away from you. 0 is never.", " s", 20, 0, 300, 5, { 0, 10, 20, 40, 90 })
+number("roam_clean", "Stays clean for", "Bites claim nothing there until then.", " s", 60, 0, 600, 10, { 0, 30, 60, 120, 300 })
+Settings.switch({ tab = TAB, key = "roam_keep", label = "Keep it between games", help = "Off starts every game with a new outbreak.", default = true })
+number("roam_marks", "How many on the map", "Circles of zombie land, the closest ones. 0 is none.", "", 40, 0, 100, 10, { 0, 20, 40, 100 })
+
+local cfg = Settings.values
+local marks = Host.new_map_marks()
+local rules: { [string]: any } = {}
+local Mode: any = { rules = rules, finder = true }
+
+local cleared = 0 -- pieces of land
+local kills_here = 0
+local cleaning: { x: number, y: number, count: number }? = nil -- the place that is being taken back
+local inside = false -- in zombie land
+local clean_places: { { x: number, y: number, until_at: number } } = {} -- where bites claim nothing for now
+local where: { x: number, y: number, away: number, mark: number? }? = nil -- the closest zombie land
+local next_look, next_spread, next_word = 0.0, 0.0, 0.0
+local clean_since: number? = nil
+local began = false -- the first land is there
+local warned = false
+local ending, ending_line = "", ""
+
+local way: Land.Way = {
+    key = KEY,
+    on = true,
+    keep = true,
+    radius = function()
+        return cfg.roam_radius
+    end,
+    fades = function()
+        return 0
+    end,
+    marks = function()
+        return cfg.roam_marks
+    end,
+    says = function(name, percent)
+        return if percent >= 100 then string.format("Zombies hold all of %s", name) else string.format("Zombies hold %d%% of %s", percent, name)
+    end,
+}
+
+local function set_rules()
+    rules.limit_on = false
+    rules.lose_radius = LEFT_BEHIND
+    rules.air_seconds = if cfg.roam_air then math.huge else nil
+end
+set_rules()
+
+local function unmark()
+    if where ~= nil and where.mark ~= nil then
+        marks:remove_blip(where.mark)
+    end
+    where = nil
+end
+
+function Mode.goal(): string?
+    return if cfg.roam_stakes then string.format("Clear all zombie land before they hold %d%% of Leonida", cfg.roam_lose) else nil
+end
+
+function Mode.start(player: string)
+    cleared, kills_here, inside, began, warned = 0, 0, false, false, false
+    clean_since, cleaning = nil, nil
+    table.clear(clean_places)
+    next_look, next_spread, next_word = 0.0, Game.now + cfg.roam_spread, 0.0
+    ending, ending_line = "You called it a day", "Zombie land stays where it is"
+    set_rules()
+    way.keep = cfg.roam_keep
+    unmark()
+    Wave.reset()
+    Land.start(Score.practice, way)
+    if Land.circles() == 0 then
+        Notices.say("The air is good for them today. Stop them before they spread")
+    else
+        Notices.say("The zombies still hold land from last time. It is on your map")
+    end
+end
+
+-- A new outbreak: a few of them around you, and a few places not far off.
+local function seed(player: string)
+    local x, y = Game.position(player)
+    if x == nil then
+        return
+    end
+    Zombies.infect_near(player, cfg.roam_first)
+    Land.claim(x, y)
+    local turn = math.random() * math.pi * 2
+    for i = 1, SEEDS - 1 do
+        for try = 0, 5 do
+            local a = turn + (i / SEEDS + try / 7) * math.pi * 2
+            local sx, sy = x + math.cos(a) * SEED_AWAY, y + math.sin(a) * SEED_AWAY
+            if Land.district(sx, sy) ~= nil then
+                Land.claim(sx, sy)
+                break
+            end
+        end
+    end
+    Host.log(string.format("roam: a new outbreak, %d places", Land.circles()))
+end
+
+local function take_the_win()
+    ending, ending_line = "Clean city!", "Not one piece of land is theirs"
+    Outbreak.finish("All of Leonida is clean. You did it")
+end
+
+local function lost()
+    ending, ending_line = "City lost", string.format("They hold %s of Leonida", Land.words(Land.share()))
+    local reason = string.format("The zombies hold %s of Leonida. They win", Land.words(Land.share()))
+    Outbreak.finish(reason)
+    Land.lose_all() -- so the next game is a new one
+end
+
+local function clean(player: string)
+    local x, y = Game.position(player)
+    if x == nil then
+        return
+    end
+    if not inside then -- the fight ended just outside
+        local cx, cy, away = Land.closest(x, y)
+        if cx == nil or away > COUNTS_NEAR then
+            return
+        end
+        x, y = cx, cy
+    end
+    kills_here = 0
+    cleaning = { x = x :: number, y = y, count = 0 }
+end
+
+-- A few circles a frame, because each has a lot of squares to count.
+local function go_on_cleaning()
+    local at = cleaning :: { x: number, y: number, count: number }
+    local some = Land.take_back(at.x, at.y)
+    at.count += some
+    if some > 0 then
+        return
+    end
+    cleaning = nil
+    local n = at.count
+    if n == 0 then
+        return
+    end
+    cleared += n
+    if cfg.roam_clean > 0 then
+        table.insert(clean_places, { x = at.x, y = at.y, until_at = Game.now + cfg.roam_clean })
+    end
+    next_look = 0.0
+    Events.fire("gain", string.format("+%d  land", n))
+    Host.log(string.format("roam: cleared %d, %d circles left, %.2f%% of Leonida", n, Land.circles(), Land.share()))
+    if Land.circles() > 0 then
+        Notices.say("This place is clean. The next one is on your map")
+    end
+end
+
+local function look(player: string)
+    local x, y, z = Game.position(player)
+    if x == nil then
+        return
+    end
+    local cx, cy, away = Land.closest(x, y)
+    local was = inside
+    inside = cx ~= nil and away < 0
+    if cx == nil then
+        unmark()
+        return
+    end
+    local mark = if where ~= nil then where.mark else nil
+    if mark ~= nil and (inside or where == nil or where.x ~= cx or where.y ~= cy) then
+        marks:remove_blip(mark)
+        mark = nil
+    end
+    if mark == nil and not inside then
+        mark = marks:add_coord_blip(cx, cy, z, { color = Host.MARK_YELLOW, scale = 1.1 })
+    end
+    where = { x = cx, y = cy, away = away, mark = mark }
+    if inside and not was then
+        kills_here = 0
+        if Game.now >= next_word then
+            next_word = Game.now + SAYS_EVERY
+            Notices.say(string.format("This is zombie land. Kill %d of them to clear it", cfg.roam_clear))
+        end
+    end
+end
+
+function Mode.thought(player: string)
+    if Game.dead(player) then
+        ending, ending_line = "They got you", "Zombie land stays where it is"
+        Outbreak.finish(string.format("They got you after %s", Score.time()))
+        return
+    elseif not Land.ready() or cleaning ~= nil then
+        return
+    elseif Goal.holding() then
+        clean_since = Game.now -- they are not back before you have picked
+        return
+    end
+    if not began then
+        began = true
+        if Land.circles() == 0 then
+            seed(player)
+        end
+    end
+    if Game.now >= next_look then
+        next_look = Game.now + LOOK_EVERY
+        look(player)
+    end
+    if cfg.roam_spread > 0 and Game.now >= next_spread then
+        local x, y = Game.position(player)
+        -- Where there is no room for more, it tries again a moment later.
+        next_spread = Game.now + (if x ~= nil and Land.grow(x, y, NOT_NEAR) then cfg.roam_spread else 1.0)
+    end
+    if inside then
+        Wave.tick(player, math.min(cfg.roam_zombies, cfg.max_zombies), COMES_EVERY)
+    end
+    if Land.circles() == 0 then
+        if clean_since == nil then
+            clean_since = Game.now
+            Notices.say("Every piece of land is clean again")
+            if cfg.roam_stakes and not Goal.won then
+                Goal.win("won_roam", "Leonida is clean again", take_the_win)
+                Wave.reset()
+                Zombies.clear() -- those still about drop, so that nobody bites you while you pick
+            end
+        elseif Game.now - (clean_since :: number) >= AGAIN_AFTER then
+            clean_since = nil
+            seed(player)
+            Notices.say("Somebody opened another can. They are back")
+        end
+        return
+    end
+    clean_since = nil
+    if cfg.roam_stakes then
+        local share = Land.share()
+        if share >= cfg.roam_lose then
+            lost()
+        elseif share >= cfg.roam_lose * WARN_AT then
+            if not warned then
+                warned = true
+                Notices.say(string.format("They hold %s of Leonida. At %d%% it is theirs", Land.words(share), cfg.roam_lose))
+            end
+        else
+            warned = false
+        end
+    end
+end
+
+function Mode.stop()
+    unmark()
+    Wave.reset()
+    Land.stop()
+end
+
+function Mode.status(): string
+    return string.format("Zombies hold %s of Leonida", Land.words(Land.share()))
+end
+
+function Mode.card(): any
+    local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
+    local x, y = nil, 0.0
+    if Game.exists(player) then
+        x, y = Game.position(player)
+    end
+    local name, percent = nil, 0
+    if x ~= nil then
+        name, percent = Land.district(x, y)
+    end
+    local held = Land.words(Land.share())
+    return {
+        title = "Free Roam",
+        stats = {
+            { "Zombie land", if cfg.roam_stakes and not Goal.won then string.format("%s of %d%%", held, cfg.roam_lose) else held },
+            if name ~= nil then { name, Land.words(percent), if percent == 0 then Look.GOOD_ON_CARD else nil } else { "Cleared", cleared },
+            if inside then { "Kills to clear it", math.max(0, cfg.roam_clear - kills_here) } elseif where ~= nil then { "Closest", string.format("%d m", math.max(0, where.away)) } else { "Closest", "None" },
+            { "Kills", Score.kills },
+        },
+    }
+end
+
+function Mode.result(): any
+    local best, beaten = Score.best("best_roam", cleared)
+    return {
+        title = ending,
+        line = if Goal.won and ending ~= "Clean city!" then "But you had won" else ending_line,
+        stats = {
+            { "Places cleared", cleared },
+            { "Zombie land left", Land.words(Land.share()) },
+            { "Kills", Score.kills },
+            { "Headshots", Score.headshots },
+            { "People lost", Zombies.stats.killed },
+            { "People saved", Score.saved },
+            { "It lasted", Score.time() },
+        },
+        best = string.format("%d cleared", best),
+        new_best = beaten,
+    }
+end
+
+-- Whether this was cleared a moment ago. Those still about there would claim it again at once.
+local function still_clean(x: number, y: number): boolean
+    for i = #clean_places, 1, -1 do
+        local place = clean_places[i]
+        if Game.now >= place.until_at then
+            table.remove(clean_places, i)
+        elseif (place.x - x) ^ 2 + (place.y - y) ^ 2 < cfg.roam_radius ^ 2 then
+            return true
+        end
+    end
+    return false
+end
+
+local function running(): boolean
+    return Outbreak.phase ~= "off" and Outbreak.mode == Mode :: any
+end
+
+Events.on("bitten", function(_, victim)
+    if running() and Game.exists(victim) then
+        local x, y = Game.position(victim)
+        if x ~= nil and not still_clean(x, y) then
+            Land.claim(x, y)
+        end
+    end
+end)
+Events.on("killed", function()
+    if running() then
+        kills_here += 1
+        if kills_here >= cfg.roam_clear then
+            clean(Game.call("PLAYER::PLAYER_PED_ID", "->h"))
+        end
+    end
+end)
+Events.on("tick", function()
+    marks:tick()
+    if running() then
+        local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
+        if Game.exists(player) then
+            Land.tick(player)
+            if cleaning ~= nil then
+                go_on_cleaning()
+            end
+        end
+    end
+end)
+Events.on("unload", function()
+    marks:cleanup()
+end)
+
+local sure_until = -1.0
+local clock = 0.0 -- also goes on while the settings are open
+Events.on("tick", function(step)
+    clock += step
+end)
+Settings.action({
+    tab = TAB,
+    key = "roam_reset",
+    label = "Take all land back",
+    help = "Starts a new outbreak, at once or in your next game. Press it twice.",
+    run = function()
+        if clock > sure_until then
+            sure_until = clock + 5
+            Notices.say("Press again to take all zombie land back")
+            return
+        end
+        sure_until = -1.0
+        Host.save(KEY, "")
+        if running() then
+            Land.lose_all()
+            unmark()
+            -- A new outbreak starts, because land that is given away is no win.
+            began, inside, cleaning, clean_since, kills_here = false, false, nil, nil, 0
+        end
+        Notices.say("The zombies hold nothing now")
+    end,
+})
+
+-- What the test runs can jump to; see core/trial.luau.
+Mode.trial = {
+    settings = { roam_clear = 2, roam_spread = 5 },
+    steps = {
+        {
+            name = "Zombie land",
+            run = function()
+                return began and Land.circles() > 0
+            end,
+        },
+        {
+            name = "One kill from clearing it",
+            run = function(player)
+                if not inside and next_look > Game.now then -- the land from last time can be far away
+                    local x, y = Game.position(player)
+                    if x ~= nil and not Land.owns(x, y) then
+                        Land.claim(x, y)
+                    end
+                end
+                kills_here = cfg.roam_clear - 1
+                return inside and #Zombies.list > 0
+            end,
+        },
+        {
+            name = "The last piece of land",
+            run = function(player)
+                local x, y = Game.position(player)
+                if x == nil then
+                    return false
+                end
+                Land.lose_all()
+                Land.claim(x, y)
+                next_look, next_spread = 0.0, Game.now + 60
+                kills_here = 0
+                return true
+            end,
+        },
+    },
+    win = take_the_win,
+    lose = lost,
+}
+
+return Mode

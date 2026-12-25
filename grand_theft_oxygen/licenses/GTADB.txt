@@ -1,0 +1,9 @@
+GTA VI Landmarks Data
+Copyright (C) 2025-2026 GTADB.ORG and contributors
+https://map.gtadb.org
+
+Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0):
+https://creativecommons.org/licenses/by/4.0/
+
+Used in scripts/lib/core/land_map.luau: the positions of the landmarks and the names of their districts.
+Changed by us: turned into a grid of 100 metre squares, and a few small districts joined to their neighbors.

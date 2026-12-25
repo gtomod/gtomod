@@ -1,0 +1,721 @@
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- The only file that talks to VISE. The rest of the mod goes through here, so if VISE ever has to be
+-- replaced, this file is what gets rewritten.
+
+local WorldNav = require("world_nav")
+local MenuBridge = require("menu_bridge")
+local NpcDirector = require("npc_director")
+local Keep = require("@/keep")
+
+local Host = {}
+
+local LONGEST = 235 -- VISE cuts a line in vise.log off after 256 characters
+local LINES = 9 -- a frame. VISE drops whatever a script writes past 16, so the rest waits its turn
+
+Host.logged = nil :: ((string, boolean) -> ())? -- told every line as well, for core/history.luau
+
+local later: { string } = {}
+local written = 0
+
+local function write(line: string)
+    written += 1
+    vise.log("gto: " .. line)
+end
+
+local function in_pieces(text: string): { string }
+    local time = string.sub(Host.stamp(), -8) .. " "
+    local pieces = {}
+    while #text > LONGEST do
+        local cut = LONGEST
+        for i = LONGEST, LONGEST - 60, -1 do
+            if string.sub(text, i, i) == " " then
+                cut = i
+                break
+            end
+        end
+        table.insert(pieces, time .. string.sub(text, 1, cut))
+        text = "... " .. string.sub(text, cut + 1)
+    end
+    table.insert(pieces, time .. text)
+    return pieces
+end
+
+-- Writes to vise.log, with the time. What does not fit on one line goes on in the next, after three dots. Many
+-- lines at once are spread over the next frames.
+function Host.log(text: string)
+    if Host.logged ~= nil then
+        Host.logged(text, false)
+    end
+    for _, line in in_pieces(text) do
+        if written < LINES and #later == 0 then
+            write(line)
+        else
+            table.insert(later, line)
+        end
+    end
+end
+
+local SAME = 3
+local times: { [string]: number } = {}
+
+-- The same for something that went wrong. It never waits behind other lines, and the same thing over and over
+-- is written a few times only.
+function Host.problem(text: string)
+    local count = (times[text] or 0) + 1
+    times[text] = count
+    if count > SAME then
+        return
+    elseif count == SAME then
+        text ..= " (again; no more lines about this)"
+    end
+    text = "PROBLEM: " .. text
+    if Host.logged ~= nil then
+        Host.logged(text, true)
+    end
+    for _, line in in_pieces(text) do
+        write(line)
+    end
+end
+
+local bones_looked_for = false -- in this frame, see Host.new_worn_prop
+
+-- Call at the start of every frame.
+function Host.new_frame()
+    bones_looked_for = false
+    written = 0
+    while written < LINES and #later > 0 do
+        write(table.remove(later, 1) :: string)
+    end
+end
+
+-- When things run ---------------------------------------------------------------------------------
+
+-- VISE lets a function that runs every frame take 120,000 steps (calls and turns of a loop) at a time. One that takes
+-- more, or that fails, is never called again, and no new one can be added while the game runs. So each of ours
+-- has two spares. When one is stopped, the next takes over in the same frame: it calls `stopped`, and goes on
+-- from the next frame.
+local LIVES = 3
+
+local function with_spares(add: ((any) -> ()) -> (), name: string, fn: (any) -> (), stopped: () -> ())
+    local current = 1
+    local inside = false -- still true when the next one runs: the last call never came to its end
+    for life = 1, LIVES do
+        add(function(value: any)
+            if life == current + 1 and inside then
+                current, inside = life, false
+                Host.problem(string.format("VISE stopped the part '%s'. What happened is in the lines above. Going on, %d left", name, LIVES - life))
+                inside = true
+                stopped()
+                inside = false
+            elseif life == current then
+                inside = true
+                fn(value)
+                inside = false
+            end
+        end)
+    end
+end
+
+-- Two of these at most: VISE takes 8 functions per script.
+function Host.every_frame(name: string, fn: (number) -> (), stopped: () -> ())
+    with_spares(vise.on_tick, name, fn, stopped)
+end
+
+function Host.on_draw(fn: () -> ())
+    with_spares(vise.ui.on_hud, "text", fn, function() end)
+end
+
+-- Runs when the mod is reloaded or removed while the game goes on, not when the game closes.
+function Host.on_unload(fn: () -> ())
+    vise.on_unload(function(reason: string)
+        if reason ~= "shutdown" then
+            fn()
+        end
+    end)
+end
+
+-- A plugin in this package. The two talk with words, over VISE's events. Nobody hears it when there is no plugin.
+function Host.tell_plugin(name: string, text: string)
+    pcall(vise.events.emit, name, text)
+end
+
+function Host.on_plugin(name: string, fn: (string) -> ())
+    pcall(vise.events.on, name, function(text: any)
+        if type(text) == "string" then
+            fn(text)
+        end
+    end)
+end
+
+-- The game ----------------------------------------------------------------------------------------
+
+function Host.game_ready(): boolean
+    return vise.native.available()
+end
+
+-- Calls one of the game's own functions. Raises an error when the game does not have it.
+-- core/game.luau wraps this; use that instead.
+function Host.call_native(name: string, signature: string, ...: any): ...any
+    return vise.native.call(name, signature, ...)
+end
+
+function Host.read_memory(address: number, size: number): buffer?
+    return vise.memory.read(address, size)
+end
+
+-- The game's names for groups and settings (32 bits) and for models (64 bits).
+function Host.hash(name: string): number
+    return vise.joaat(name)
+end
+
+-- The same as a number with a sign, which is how some calls take it.
+function Host.signed_hash(name: string): number
+    local hash = vise.joaat(name)
+    return if hash >= 2 ^ 31 then hash - 2 ^ 32 else hash
+end
+
+function Host.model_hash(name: string): any
+    return vise.mm3_64(name)
+end
+
+-- Spawns characters while the game runs: spawn_async, untrack, tick and cleanup.
+function Host.new_spawner(): any
+    return NpcDirector.Director.new({ default_cleanup_mode = "delete" })
+end
+
+Host.POLICE_WEAPONS = NpcDirector.LOADOUTS.POLICE_OFFICER -- a `loadout` for spawn_async
+
+-- The game draws a mark in the color of its style and does not let a script change that afterwards. So each color is a
+-- style of our own, which VISE adds to the game's list. Without that, the game's style that comes closest.
+type MarkColor = { name: string, rgb: number, stock: string }
+Host.MARK_RED = { name = "red", rgb = 0xF0383C, stock = "blip_style_heat_vehicle" }
+Host.MARK_YELLOW = { name = "yellow", rgb = 0xFFC61A, stock = "blip_style_objective" } -- pink
+Host.MARK_WHITE = { name = "white", rgb = 0xFFFFFF, stock = "blip_style_temporary_vehicle" }
+Host.MARK_GOAL = { name = "pink", rgb = 0xFF5FA8, stock = "blip_style_objective" }
+Host.own_colors = true -- false: only the game's styles
+Host.CIRCLE = "blip_style_objective" -- pink, and you can see the streets through it
+Host.circle_style = Host.CIRCLE
+-- What our own marks are built on. The first one looks like the game's destination and is called that on the map.
+Host.PIN = "blip_style_waypoint"
+local styles: { [string]: number } = {}
+local refused: any = nil -- the part of VISE that said no
+
+local function style_of(color: MarkColor): number
+    local map = if type(vise.gameui) == "table" then vise.gameui.map else nil
+    if Host.own_colors and refused ~= (map or false) then
+        local known = styles[color.name]
+        if known ~= nil then
+            return known
+        end
+        local ok, style, why = false, nil, "this VISE has none"
+        if type(map) == "table" and type(map.style_add) == "function" then
+            ok, style, why = pcall(map.style_add, "gto_" .. color.name, { parent = vise.joaat(Host.PIN), sprite_color = color.rgb, frame_color = color.rgb })
+        end
+        if ok and type(style) == "number" and style ~= 0 then
+            styles[color.name] = style
+            Host.log("map: our own " .. color.name)
+            return style
+        end
+        refused = map or false
+        Host.log("map: no colors of our own, so the game's: " .. tostring(if ok then why else style or why))
+    end
+    return vise.joaat(color.stock)
+end
+
+local function in_color(opts: any): any
+    if type(opts) ~= "table" or type(opts.color) ~= "table" then
+        return opts
+    end
+    local with = table.clone(opts)
+    with.style, with.color = style_of(opts.color), nil
+    return with
+end
+
+local MARK_EVERY = 0.2 -- seconds between moves of the marks that follow somebody
+
+local function place_of(entity: string): (number?, number, number)
+    if type(entity) ~= "string" or #entity ~= 16 then
+        return nil, 0, 0
+    end
+    local there, exists = pcall(vise.native.call, "ENTITY::DOES_ENTITY_EXIST", "h->b", entity)
+    if not there or exists ~= true then
+        return nil, 0, 0
+    end
+    local ok, x, y, z = pcall(vise.native.call, "ENTITY::GET_ENTITY_COORDS", "h,b->v3", entity, true)
+    if not ok or type(x) ~= "number" then
+        return nil, 0, 0
+    end
+    return x, y, z
+end
+
+-- Whether this VISE has it.
+function Host.has_native(name: string): boolean
+    local ok, there = pcall(vise.native.resolve, name)
+    return ok and there ~= nil
+end
+
+-- Goes up when a story save is loaded. Nil when this VISE does not count them.
+function Host.save_number(): number?
+    local ok, number = pcall(vise.gameui.save_get, "Grand Theft Oxygen")
+    return if ok and type(number) == "number" then number else nil
+end
+
+-- Marks on the minimap: add_entity_blip, remove_blip, tick and cleanup.
+function Host.new_map_marks(): any
+    local tracker = WorldNav.BlipTracker.new()
+    local pin = tracker.add_coord_blip
+    tracker.add_coord_blip = function(self: any, x: number, y: number, z: number, opts: any)
+        return pin(self, x, y, z, in_color(opts))
+    end
+    -- The game makes no mark for a person when a script asks for one: MAP::BLIP_ADD_FOR_ENTITY gave nothing, every time.
+    -- So theirs is one for a place, and it is moved after them.
+    local followed: { [number]: string } = {}
+    local moves_at = 0.0
+    tracker.add_entity_blip = function(self: any, entity: string, opts: any)
+        local x, y, z = place_of(entity)
+        if x == nil then
+            return nil
+        end
+        local with = in_color(if type(opts) == "table" then table.clone(opts) else {})
+        with.follows = entity -- only for our own checks
+        local id = pin(self, x, y, z, with)
+        if id ~= nil then
+            followed[id] = entity
+        end
+        return id
+    end
+    local remove, tick, cleanup = tracker.remove_blip, tracker.tick, tracker.cleanup
+    tracker.remove_blip = function(self: any, id: number)
+        followed[id] = nil
+        return remove(self, id)
+    end
+    tracker.cleanup = function(self: any)
+        table.clear(followed)
+        return cleanup(self)
+    end
+    tracker.tick = function(self: any)
+        local now = Host.seconds() or moves_at
+        if now >= moves_at or moves_at - now > MARK_EVERY then
+            moves_at = now + MARK_EVERY
+            for id, entity in followed do
+                local x, y, z = place_of(entity)
+                if x ~= nil then
+                    self:set_blip_coords(id, x, y, z)
+                end
+            end
+        end
+        return tick(self)
+    end
+    -- A circle is drawn in the color of the game's own style, also when a style of ours is built on that. So all circles
+    -- have the one the player picked, whatever `color` says.
+    local ring = tracker.add_radius_blip
+    tracker.add_radius_blip = function(self: any, x: number, y: number, z: number, radius: number, opts: any)
+        local with = if type(opts) == "table" then table.clone(opts) else {}
+        with.style, with.color = vise.joaat(Host.circle_style), nil
+        return ring(self, x, y, z, radius, with)
+    end
+    return tracker
+end
+
+-- Something worn on the head: update(dt, wanted, ped), is_worn and remove. Raises an error when this
+-- VISE does not have it. The spec is explained at the top of VISE's body_prop.luau.
+--
+-- It starts by going through every bone of the body, twice, which is about 20,000 steps each time. Ten zombies
+-- doing that in the same frame made VISE stop the whole mod. So only one a frame gets to do it; the others
+-- are sent away with an error, and Host.update_worn_prop tries again in the next frame.
+local NOT_NOW = "not now"
+
+-- How a head sits on a body that stands straight: the body's own place and axes, seen from the head's bone, the middle
+-- of the first few people it was read from. A hat goes on by this, also on somebody who leans over just then, and stays
+-- with the head. Kept in the store by bone, which is one number for all men and one for all women.
+local REST = "gto_head_rest_"
+local PEOPLE = 5
+local rests: { [number]: { any } } = {}
+local NOWHERE = { o = { 0, 0, 0 }, m = { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } } }
+
+local function times(a: any, b: any): any
+    local out = {}
+    for row = 1, 3 do
+        out[row] = {}
+        for column = 1, #b[1] do
+            out[row][column] = a[row][1] * b[1][column] + a[row][2] * b[2][column] + a[row][3] * b[3][column]
+        end
+    end
+    return out
+end
+
+local function on_the_head(prop: any, bone: number, is_straight: () -> boolean)
+    local where, axes = prop:target(NOWHERE)
+    prop.kept_place = function(): (any, any)
+        local n = vise.storage.get(REST .. bone)
+        if type(n) ~= "table" or #n ~= 12 then
+            return nil, nil
+        end
+        local m = { { n[4], n[5], n[6] }, { n[7], n[8], n[9] }, { n[10], n[11], n[12] } }
+        local at = times(m, { { where[1] }, { where[2] }, { where[3] } })
+        return { n[1] + at[1][1], n[2] + at[2][1], n[3] + at[3][1] }, times(m, axes)
+    end
+    prop.keep = function(self: any)
+        self.kept = true
+        if not is_straight() then
+            return
+        end
+        local back = { { axes[1][1], axes[2][1], axes[3][1] }, { axes[1][2], axes[2][2], axes[3][2] }, { axes[1][3], axes[2][3], axes[3][3] } }
+        local m = times(self.loc, back)
+        local at = times(m, { { where[1] }, { where[2] }, { where[3] } })
+        local list = rests[bone] or {}
+        rests[bone] = list
+        table.insert(list, { off = { self.off_b[1] - at[1][1], self.off_b[2] - at[2][1], self.off_b[3] - at[3][1] }, loc = m })
+        if #list == PEOPLE then
+            local o, turned = require("body_prop")._math.middle_of(list)
+            Host.save(REST .. bone, { o[1], o[2], o[3], turned[1][1], turned[1][2], turned[1][3], turned[2][1], turned[2][2], turned[2][3], turned[3][1], turned[3][2], turned[3][3] })
+            Host.log(string.format("hats: how a head sits on bone %d is known now, from %d people", bone, PEOPLE))
+        end
+    end
+end
+
+-- With `spec.head` it goes on that bone, and `spec.is_straight` tells whether the body stands straight now.
+function Host.new_worn_prop(spec: any): any
+    local prop = require("body_prop").new(spec)
+    if spec.head ~= nil and type(prop.target) == "function" then
+        prop.want_bone = spec.head
+        on_the_head(prop, spec.head, spec.is_straight)
+    end
+    local pick = prop.pick_bone
+    if type(pick) == "function" then
+        prop.pick_bone = function(self: any, ...: any): ...any
+            if bones_looked_for then
+                self.bone_fresh = false -- it notes that it has looked before it looks
+                error(NOT_NOW, 0)
+            end
+            bones_looked_for = true
+            return pick(self, ...)
+        end
+    end
+    return prop
+end
+
+-- For anything else that goes through all the bones of a body: false when somebody has in this frame.
+function Host.may_search_bones(): boolean
+    if bones_looked_for then
+        return false
+    end
+    bones_looked_for = true
+    return true
+end
+
+-- Call every frame. False when it broke, and why.
+function Host.update_worn_prop(prop: any, dt: number, wanted: boolean, ped: string): (boolean, string?)
+    local fine, problem = pcall(prop.update, prop, dt, wanted, ped)
+    if fine or problem == NOT_NOW then
+        return true, nil
+    end
+    return false, tostring(problem)
+end
+
+-- "Press this button" on someone, with our own words. Nil when this VISE cannot.
+local has_prompts, Prompts = pcall(require, "prompt_helpers")
+
+function Host.new_prompt(ped: string, words: string): number?
+    if not has_prompts then
+        return nil
+    end
+    local id, problem = Prompts.on(ped, words, 0, 0, 0.6)
+    if problem ~= nil then
+        Host.log("prompt: " .. tostring(problem))
+    end
+    return id
+end
+
+function Host.prompt_pressed(id: number): boolean
+    return Prompts.pressed(id)
+end
+
+function Host.prompt_exists(id: number): boolean
+    return Prompts.exists(id)
+end
+
+function Host.remove_prompt(id: number)
+    Prompts.remove(id)
+end
+
+-- Puts a weapon in someone's hands. It arrives a few frames later. False when the game refused.
+function Host.give_weapon(ped: string, weapon: number): boolean
+    local ok, taken = pcall(vise.native.call, "VISE::_GIVE_ITEM_TO_PED", "h,u32,i32->i32", ped, weapon, 1)
+    if not ok then
+        Host.problem("could not give a weapon: " .. tostring(taken))
+    end
+    return ok and taken == 1
+end
+
+-- Makes someone's head this many times its size for a moment, so it has to be called again and again. False
+-- when this VISE cannot, and why.
+-- Poses want the first half of the handle, as a number written out.
+local function pose_id(ped: string): string
+    local handle = buffer.fromstring(ped)
+    return string.format("0x%08X%08X", buffer.readu32(handle, 4), buffer.readu32(handle, 0))
+end
+
+-- Turns a bone this many degrees around its own axes, on top of what it is doing, for a moment. A body has one such
+-- change at a time. False when it did not work; with a reason when it never will.
+function Host.bend(ped: string, bone: string, x: number, y: number, z: number, ms: number): (boolean, string?)
+    if vise.anim == nil or vise.anim.pose == nil then
+        return false, "this VISE has no poses"
+    end
+    local turn = math.sqrt(x * x + y * y + z * z)
+    if turn < 0.01 then
+        return true, nil
+    end
+    local half = math.rad(turn) / 2
+    local part = math.sin(half) / turn
+    local ok, done = pcall(vise.anim.pose.set, pose_id(ped), bone, { rot = { x = x * part, y = y * part, z = z * part, w = math.cos(half) }, additive = true, ttl = ms })
+    return ok and done == true, if ok then nil else tostring(done)
+end
+
+-- The game's own movements, by the name of their file and of the clip in it. True once the file is loaded; ask again
+-- until it is. Nil when this game does not have it.
+function Host.clips_ready(file: string): boolean?
+    if vise.anim == nil or vise.anim.play == nil then
+        return nil
+    end
+    local ok, there = pcall(vise.anim.dict_exists, file)
+    if not ok or there ~= true then
+        return nil
+    end
+    pcall(vise.anim.request_dict, file)
+    local fine, loaded = pcall(vise.anim.has_dict_loaded, file)
+    return fine and loaded == true
+end
+
+function Host.drop_clips(file: string)
+    if vise.anim ~= nil and vise.anim.release_dict ~= nil then
+        pcall(vise.anim.release_dict, file)
+    end
+end
+
+-- Has somebody do a movement. False and why when it did not work.
+-- Once, and then it is over: a clip that kept its last frame could leave somebody standing there for good.
+function Host.play_clip(ped: string, file: string, clip: string, blend_in: number, blend_out: number): (boolean, string?)
+    local ok, result = pcall(vise.anim.play, ped, file, clip, { loop = false, hold_last_frame = false, blend_in = blend_in, blend_out = blend_out, rate = 1, upper_body = false, secondary = false, timeout = 5 })
+    if not ok then
+        return false, tostring(result)
+    end
+    local status = if type(result) == "table" then result.status else tostring(result)
+    return status == "playing" or status == "queued", status
+end
+
+function Host.clip_plays(ped: string, file: string, clip: string): boolean
+    local ok, plays = pcall(vise.anim.is_playing, ped, file, clip, 3)
+    return ok and plays == true
+end
+
+function Host.stop_clip(ped: string, file: string, clip: string, blend: number)
+    pcall(vise.anim.stop, ped, file, clip, blend)
+end
+
+function Host.swell_head(ped: string, size: number, ms: number): (boolean, string?)
+    if vise.anim == nil or vise.anim.pose == nil then
+        return false, "this VISE has no poses"
+    end
+    local ok, done, problem = pcall(vise.anim.pose.set, pose_id(ped), "skel_head", { scale = size, ttl = ms })
+    return ok and done == true, if ok then problem else tostring(done)
+end
+
+-- Sound ------------------------------------------------------------------------------------------
+
+-- Once VISE has been told where your ears are, every sound has a place. The ones that should be the same wherever you
+-- stand then have to be at your ears, and to come along with them.
+local ears = { x = 0.0, y = 0.0, z = 0.0 }
+local at_ears: { number } = {}
+local placed: { number } = {}
+
+local function still_playing(list: { number })
+    for i = #list, 1, -1 do
+        local ok, on = pcall(vise.audio.playing, list[i])
+        if not ok or on ~= true then
+            table.remove(list, i)
+        end
+    end
+end
+
+-- Call every frame. It only does something while a sound from Host.play_at is playing.
+function Host.keep_ears()
+    if #placed == 0 then
+        return
+    end
+    still_playing(placed)
+    still_playing(at_ears)
+    local fine, x, y, z = pcall(vise.native.call, "CAMERA::GET_FINAL_RENDERED_CAM_COORD", "->v3")
+    local turned, _, _, heading = pcall(vise.native.call, "CAMERA::GET_FINAL_RENDERED_CAM_ROT", "i32->v3", 2)
+    if not fine or not turned or type(x) ~= "number" or type(heading) ~= "number" then
+        return
+    end
+    ears.x, ears.y, ears.z = x, y, z
+    pcall(vise.audio.listener, x, y, z, heading)
+    for _, id in at_ears do
+        pcall(vise.audio.move, id, x, y, z)
+    end
+end
+
+-- Plays a .wav from the package's assets, the same wherever you stand. False when it could not.
+function Host.play_sound(path: string, volume: number): boolean
+    local ok, id = pcall(vise.audio.play_at, path, ears.x, ears.y, ears.z, { volume = volume })
+    if ok and id ~= nil then
+        still_playing(at_ears)
+        table.insert(at_ears, id)
+    end
+    return ok and id ~= nil
+end
+
+-- Plays one at a place in the world: full volume up to `near` metres, nothing from `far`.
+function Host.play_at(path: string, x: number, y: number, z: number, near: number, far: number, volume: number): boolean
+    if vise.audio.listener == nil then
+        local away = math.sqrt((x - ears.x) ^ 2 + (y - ears.y) ^ 2 + (z - ears.z) ^ 2)
+        return away < far and Host.play_sound(path, volume * (1 - away / far))
+    end
+    table.insert(placed, 0) -- so that the ears are where you are before it starts
+    Host.keep_ears()
+    local ok, id = pcall(vise.audio.play_at, path, x, y, z, { near = near, far = far, volume = volume })
+    if ok and id ~= nil then
+        table.insert(placed, id)
+    end
+    return ok and id ~= nil
+end
+
+-- Saved values and keys ---------------------------------------------------------------------------
+
+function Host.load(key: string): any
+    return Keep.load(key)
+end
+
+-- How the game counts the turn of something that is attached: this many for one radian. The worn props measure it.
+function Host.attach_unit(): number
+    local fit = vise.storage.get("body_prop_fit")
+    return if type(fit) == "string" and string.find(fit, "deg", 1, true) ~= nil then 180 / math.pi else 1
+end
+
+-- Returns false when it was not saved. How it is kept, and what goes first when there is no room: keep.luau.
+function Host.save(key: string, value: any): boolean
+    return Keep.save(key, value)
+end
+
+-- Every frame: writes what was saved since the last one.
+Host.flush = Keep.flush
+
+function Host.key_pressed(key: string): boolean
+    return vise.input.just_pressed(key)
+end
+
+-- The same for a controller, with names such as "RB" and "DPAD_UP".
+function Host.button_pressed(button: string): boolean
+    return vise.input.pad_just_pressed(button)
+end
+
+-- Only when VISE is sure. A runner can pass one off as an Xbox controller, and then this is false.
+function Host.has_playstation_pad(): boolean
+    local kind = if vise.input.pad_type ~= nil then vise.input.pad_type() else nil
+    return kind == "dualsense" or kind == "dualshock"
+end
+
+-- True for as long as it is held down.
+function Host.key_held(key: string): boolean
+    return vise.input.is_down(key) == true
+end
+
+function Host.button_held(button: string): boolean
+    return vise.input.pad_is_down(button) == true
+end
+
+-- A stick, from -1 to 1: "LX", "LY", "RX" or "RY".
+function Host.stick(axis: string): number
+    local value = vise.input.pad_axis(axis)
+    return if type(value) == "number" then value else 0
+end
+
+-- The time outside the game, in seconds since 1970, or nil when this VISE does not say.
+function Host.clock(): number?
+    if vise.time == nil then
+        return nil
+    end
+    local ok, now = pcall(vise.time.now)
+    return if ok and type(now) == "number" then now else nil
+end
+
+-- That time as words such as "May 7", the same everywhere in the world.
+function Host.date(time: number): string
+    local ok, words = pcall(vise.time.date, "!%b %d", time)
+    return if ok and type(words) == "string" then words else "today"
+end
+
+-- The time on the clock of this computer, with the year first.
+function Host.stamp(): string
+    if vise.time == nil then
+        return "no clock"
+    end
+    local ok, words = pcall(vise.time.date, "%Y-%m-%d %H:%M:%S")
+    return if ok and type(words) == "string" then words else "no clock"
+end
+
+-- The version of VISE, as words.
+function Host.vise_version(): string
+    local ok, about = pcall(vise.version)
+    return if ok and type(about) == "table" then tostring(about.version) else "unknown"
+end
+
+-- Seconds of real time from some moment on, also while the game itself is slowed down.
+function Host.seconds(): number?
+    return if vise.time ~= nil and vise.time.clock ~= nil then vise.time.clock() else nil
+end
+
+-- Drawing -----------------------------------------------------------------------------------------
+
+-- Simple text and boxes, for a screen that is 1080 high, from the top left: they grow with the screen, as the cards do.
+-- Only from Host.on_draw or the "draw" event.
+local SMALL = 13 -- the size of VISE's own text
+
+local function grown(): number
+    local ok, _, high = pcall(vise.ui.viewport_size)
+    return if ok and type(high) == "number" and high > 0 then high / 1080 else 1
+end
+
+-- How wide a line of this size is.
+function Host.text_width(text: string, size: number): number
+    local scale = grown()
+    local ok, wide = pcall(vise.ui.measure_text_px, text, size * scale, 1)
+    return if ok and type(wide) == "number" and wide > 0 then wide / scale else #text * size * 0.56
+end
+
+function Host.text(x: number, y: number, text: string, color: { number }, size: number?)
+    local scale = grown()
+    local r, g, b = color[1] / 255, color[2] / 255, color[3] / 255
+    local ok, drawn = pcall(vise.ui.draw_text_px, x * scale, y * scale, text, (size or SMALL) * scale, r, g, b, 1.0, 1)
+    if not ok or drawn ~= true then
+        vise.ui.draw_text(x * scale, y * scale, text, r, g, b, 1.0)
+    end
+end
+
+function Host.box(x: number, y: number, w: number, h: number, color: { number }, round: number)
+    local scale = grown()
+    vise.ui.draw_rect(x * scale, y * scale, w * scale, h * scale, color[1] / 255, color[2] / 255, color[3] / 255, 1.0, round * scale)
+end
+
+-- What the settings screen is drawn with, or nil when this VISE does not have it.
+local has_kit, kit = pcall(require, "ui_kit")
+if not has_kit then
+    Host.problem("ui_kit is missing, so there is no settings panel: " .. tostring(kit))
+end
+Host.screens = (if has_kit then kit else nil) :: any
+
+-- The page in the VISE Menu.
+function Host.new_menu(): any
+    return MenuBridge.new()
+end
+
+-- Last, because it writes to the log, and before anything asks for a saved value. The mod starts without them if it has to.
+local fine, trouble = pcall(Keep.start, vise.storage, Host.log)
+if not fine then
+    Host.log("the saved values could not be read: " .. tostring(trouble))
+end
+
+return Host

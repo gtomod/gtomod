@@ -1,0 +1,66 @@
+GRAND THEFT OXYGEN alpha 1.0, a zombie mod for GTA VI story mode
+Made by The GTO Team. The windows and the logs call it version 77.
+Official page: https://github.com/gtomod/gtomod
+Downloaded it somewhere else? Please get it from the official page instead.
+
+YOU NEED
+- Your own legal copy of GTA VI, and VODKA or LarpCity. The game has to start and run without this mod.
+- Nothing else. VISE by letilav0, which runs the mod, is included and goes in with it. If you already have
+  VISE 0.9.5 or newer, yours stays.
+- About 4 GB free.
+Make a manual save in the game before you play.
+
+INSTALL OR UPDATE
+1. Right-click the zip, choose Extract All, and open the new folder.
+2. Close the game.
+3. Double-click "Install or update". It counts down from 8 and starts. Press a key before that to change
+   something. It asks when it isn't sure which game folder to use.
+4. The mod takes seconds. Our characters and the skins are made on your own PC from your own game, so the
+   first time takes about ten minutes, longer on a slow PC. If it can't find your copy of the game, it asks
+   you to drag that folder in.
+5. At the end it lists what is in and what is not.
+Your settings and scores stay. After a game update, run it once more.
+
+PLAY
+Load your story save, find a crowd and press HOME. HOME again ends the outbreak. END opens the settings.
+
+IF THE CHARACTERS DON'T WORK
+The mod works without them. Start "Install or update" again to retry. For only the mod, press a key while
+it counts down and type M. It remembers that.
+
+GO BACK OR REMOVE
+"Switch version" lists the versions you had before. "Remove" takes out everything, only the characters, or
+only the skins. "Everything" also offers to take out VISE, but only if it came with this mod and no other mod needs
+it. A few empty VISE folders can stay behind; they do no harm. After a crash, LarpCity starts once in its Safe Mode, without mods. Close it normally and
+start again.
+
+SOMETHING WRONG?
+Double-click "Collect the logs". It puts a GTO-logs zip on your desktop. Do it before you start the game
+again if you can. Then report the bug on the official page and add the zip. It has the logs, our settings,
+your Windows version, processor and graphics card, and the names of your other mods. Your Windows user name
+and computer name are taken out. Look inside before you post it, because everyone can see it there.
+
+GOOD TO KNOW
+- It never changes the game's own files. It writes to the folder with vodka.exe or larp.exe (for LarpCity
+  sometimes the "mods" folder beside it) and to %LOCALAPPDATA%\GrandTheftOxygen,
+  where it also keeps the finished characters.
+- When VISE is missing or older than 0.9.5, VISE's own installer puts version 0.9.8 in. It brings the VISE
+  Menu, a trainer of its own: Insert opens it. If VISE can't go in, our mod still does, and the window tells you
+  where to get VISE.
+- To load the characters, it adds two small loader files to "mods". One of them turns off the game's check
+  that its archives are unchanged.
+- Don't share the finished .character and .skin files. They contain parts of the game.
+- Windows may ask if you want to run these files, because they came from the internet. The .cmd and .ps1
+  files are plain text: open them in Notepad to see what they do. The programs in setup\characters aren't
+  signed, so Windows or your antivirus may stop them. The mod works without them, so you don't have to
+  switch any protection off.
+- The mod's "plugins" folder holds two small program files of ours. gto-profile.asi stops the game from
+  counting zombies in the Criminal Profile. gto-limbs.asi lets arms and legs come off zombies you shoot, and
+  does nothing until you switch that on. They open no files and don't use the internet. If your virus scanner
+  minds one, close the game and delete it. The rest of the mod works without it.
+- For offline story mode only.
+
+TERMS
+Free to play, stream and make videos of. Please don't upload it again, sell it or call it your own.
+The full terms are in LICENSE.txt, and other people's work is named in CREDITS.txt. The licences are in
+"licenses", in setup\characters\licences and in setup\vise\licences.

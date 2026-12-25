@@ -1,0 +1,6 @@
+VISE by letilav0, the official release, unchanged. MIT licence, see "licences".
+https://github.com/letilav0/VISE/releases/tag/v0.9.8
+
+version=0.9.8
+file=VISE-Runner-Bundle-0.9.8-windows-x64.zip
+sha256=5d1e76c053630d163497635390da769f77dca5f99097079c472ed06bf4919f35
