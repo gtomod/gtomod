@@ -20,9 +20,9 @@ local Kinds = require("@/core/kinds")
 local Look = require("@/ui/look")
 local Notices = require("@/ui/notices")
 local Places = require("@/escort/places")
-local Pickups = require("@/core/pickups")
+local Pickups = require("@/core/joined")("pickups")
 local Puffs = require("@/ui/puffs")
-local Spots = require("@/core/spots")
+local Spots = require("@/core/joined")("spots")
 local Zombies = require("@/core/zombies")
 
 local NEARBY = 80.0 -- metres at which the trouble starts

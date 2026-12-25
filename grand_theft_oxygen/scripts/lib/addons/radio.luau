@@ -10,6 +10,7 @@ local Game = require("@/core/game")
 local Host = require("@/host")
 local Look = require("@/ui/look")
 local Settings = require("@/core/settings")
+local Survivors = require("@/core/joined")("survivor_lines")
 local Stage = require("@/ui/stage")
 
 local REST = 14.0 -- seconds between lines at least
@@ -54,9 +55,14 @@ local LINES = {
         { "over_1", "Suspects have all fallen over. Cause of death, air." },
         { "over_2", "Scene is clear. The report will say gas leak." },
     },
+    fading = Survivors.fading,
+    late = Survivors.late,
+    come = {}, -- that one goes by the place
 }
 -- When two things happen at once, the later one here is the one worth saying.
-local ORDER = { "quiet", "turned", "units", "more", "evolved", "officer", "call", "over" }
+local ORDER = { "quiet", "turned", "units", "more", "evolved", "officer", "call", "over", "fading", "late", "come" }
+local FADES_FROM = 0.3 -- of a city that falls; until then the quiet moments are as ever
+local CUT_IN = 3.0 -- seconds after a line in which the call to survivors may follow
 
 Settings.switch({ tab = "Police", key = "radio_text", label = "Police radio", help = "Radio lines about the outbreak on screen.", default = true })
 Settings.switch({ tab = "Police", key = "radio_voice", label = "Radio voice", help = "Says the lines out loud. Needs the police radio on.", default = true })
@@ -67,13 +73,22 @@ local called = false -- the police know nothing until somebody has died
 local waiting: { [string]: number } = {}
 local used: { [string]: { [string]: boolean } } = {}
 local words = ""
+local emergency = false
 local until_at = 0.0
 local free_at = 0.0
 local spoke_at = 0.0
 local no_sound = false
+local fallen, slowest = 0.0, 0.0 -- how far the city has fallen, and the seconds between two lines when all of it has
+local survivors = false -- nobody but them is left to talk to
+local place = ""
+
+-- Longer and longer, the more of the city is gone.
+local function pause(usual: number): number
+    return usual + math.max(0, slowest - usual) * fallen
+end
 
 local function wants(moment: string)
-    if called then
+    if called and not survivors then
         waiting[moment] = Game.now
     end
 end
@@ -98,10 +113,14 @@ local function pick(moment: string): { string }
 end
 
 local function say(moment: string)
-    local line = pick(moment)
+    local line = if moment == "come" then Survivors.come[place] else pick(moment)
+    if line == nil then
+        return
+    end
+    emergency = moment == "come" or moment == "late"
     words = line[2]
     until_at = Game.now + STAYS
-    free_at = Game.now + REST
+    free_at = Game.now + pause(REST)
     spoke_at = Game.now
     if cfg.radio_voice and not Host.play_sound("@/assets/radio/" .. line[1] .. ".wav", cfg.radio_volume / 100) and not no_sound then
         no_sound = true
@@ -135,6 +154,21 @@ Events.on("ended", function()
     free_at = math.min(free_at, Game.now + 3.0)
 end)
 
+-- From Free Roam, about once a second.
+Events.on("city", function(level, gap, no_police)
+    if no_police and not survivors then -- whatever the police still had to say
+        local call = waiting.come
+        table.clear(waiting)
+        waiting.come = call
+    end
+    fallen, slowest, survivors = level, gap, no_police
+end)
+Events.on("survivors", function(name)
+    place = name
+    waiting.come = Game.now
+    free_at = math.min(free_at, math.max(Game.now, until_at + CUT_IN))
+end)
+
 Events.on("tick", function()
     if not cfg.radio_text then
         table.clear(waiting)
@@ -149,13 +183,17 @@ Events.on("tick", function()
     if Game.now < free_at then
         return
     end
-    if called and Game.now - spoke_at > QUIET then
-        wants("quiet")
+    if Game.now - spoke_at > pause(QUIET) then
+        if survivors then
+            waiting.late = Game.now
+        elseif called then
+            wants(if fallen >= FADES_FROM then "fading" else "quiet")
+        end
     end
     local best = nil
     for _, moment in ORDER do
         local at = waiting[moment]
-        if at ~= nil and Game.now - at > WAITS then
+        if at ~= nil and Game.now - at > WAITS and moment ~= "come" then
             waiting[moment] = nil
         elseif at ~= nil then
             best = moment
@@ -171,11 +209,12 @@ Events.on("draw", function()
     if Game.now >= until_at then
         return
     end
-    local wide = math.max(Host.text_width(words, SIZE), Host.text_width("POLICE RADIO", SIZE)) + 28
+    local title = if emergency then "EMERGENCY RADIO" else "POLICE RADIO"
+    local wide = math.max(Host.text_width(words, SIZE), Host.text_width(title, SIZE)) + 28
     local top = math.max(TOP, Stage.card_ends + 12)
     Host.box(24, top, wide + 6, 76, Look.INK, 10)
     Host.box(27, top + 3, wide, 70, Look.TEAL, 8)
-    Host.text(41, top + 9, "POLICE RADIO", Look.INK, SIZE)
+    Host.text(41, top + 9, title, Look.INK, SIZE)
     Host.text(41, top + 37, words, Look.CREAM, SIZE)
 end)
 

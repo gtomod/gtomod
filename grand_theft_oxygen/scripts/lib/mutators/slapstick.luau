@@ -5,7 +5,7 @@
 local Events = require("@/core/events")
 local Game = require("@/core/game")
 local Sounds = require("@/ui/sounds")
-local Throws = require("@/core/throws")
+local Throws = require("@/core/joined")("throws")
 
 local AWAY = 9.0 -- metres a second
 local UP = 5.0

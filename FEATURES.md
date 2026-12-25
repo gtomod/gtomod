@@ -39,7 +39,7 @@ The germ behind the outbreak can't stand oxygen.
 | 🟢 | **Safehouse** | You start next to a store you can walk into. 🟢 Board it up by day, with planks 🟢, and hold it at night. Seal it too tightly and the air goes stale, which makes zombies stronger. | Survive three nights. |
 | 🟢 | **Last Bus Out** | Drive a bus to four stops and pick up survivors. One may be infected. A cough is your only clue, and you decide who gets off. The map shows the way to the next stop, and large words and a voice tell you what to do. 🟢 The card counts the zombies left at a stop. 🟡 | Get the bus out of the city. |
 | 🟢 | **Swarm** | They rush you and never stop: eight at once, then more, faster and tougher ones every minute. Guns you use are filled up every minute, and some kills leave a power-up can. 🟢 | Last as long as you can. Medals at 3, 5 and 10 minutes. |
-| 🟢 | **Free Roam** | The air doesn't kill these zombies. Every bite claims land, and it spreads by itself where you aren't. Go there and kill eight of them to clear a place. The land stays between games. 🟢 | Clear all of it. If they hold 3% of Leonida, you lose. You can switch winning and losing off and just roam. |
+| 🟢 | **Free Roam** | The air doesn't kill these zombies. Every bite claims land, and it spreads by itself where you aren't. Go there and kill eight of them to clear a place. The land stays between games. 🟢 | Clear all of it. If they hold 3% of Leonida, you lose. You can switch winning and losing off and just roam. Then all of Leonida falls, in about 90 minutes if you let it. 🟡 |
 
 ## Zombies that evolve
 
@@ -89,9 +89,19 @@ Switch them on under **How they stand out** on the Zombies page. Each color beha
 
 In Rounds, Bob turns your points into things you need. Food and water get dearer every round. 🟢 Rounds and the shop have been played on both VODKA and LarpCity. The newest things in it, such as body armor and the rifles, haven't been tried in the real game yet. 🟡 From round 6 on, everything else gets 10% dearer each round too.
 
-- **Guns:** ammo, Slightly Used Pistol, Grandpa's Revolver, The Loud One, Spray and Pray SMG, Brain Freeze SMG, Bullet Blender SMG, Deep Breath Shotgun, Neighborhood Watch Rifle, and Long Distance Breakup, a sniper rifle. Guns come fully loaded
+- **Guns:** ammo, Slightly Used Pistol, Grandpa's Revolver, The Loud One, Spray and Pray SMG, Brain Freeze SMG, Bullet Blender SMG, Deep Breath Shotgun, Neighborhood Watch Rifle, and Long Distance Breakup, a sniper rifle. Guns come fully loaded, with extra ammo. 🟢
 - **Health:** water for your focus, a gas station burrito, medication that gives all your health back, and adrenaline: for 30 seconds you never tire, no zombie can hold you, and bites do half the damage. Adrenaline, the beach fan and Big Breath wait in your pocket until you press Z. 🟢
 - **Gear:** body armor, which takes three quarters of the damage from zombies until it wears out, nose plugs that halve the damage from bites, Dirt Nap Shovel, Mint Condition Bat, a beach fan that blows clean air for 45 seconds, and Big Breath, which drops every zombie near you
+
+## The Vice Breeze machine
+
+In Rounds, a machine full of Vice Breeze is somewhere near, and on your map. Put in 950 points, wait for the rattle, and see what falls out. 🟢
+
+- **A gun** you don't have yet, each one once a game. 🟢
+- **A power-up can.** It can land behind you. 🟡
+- **A bad can**, with two zombies in it. 🟢
+
+After four goes it is empty, and another one is on somewhere else. 🟢 You can set the price, how often you get a gun or a bad can, how many goes it has and what it looks like, or switch it off.
 
 ## Power-up cans
 
@@ -111,6 +121,9 @@ You can switch off each kind, and set how often they appear and how long they la
 
 - **Police** come for the zombies, not for you. Officers can be bitten and turn. 🟢 Killing zombies is legal and leaves the criminal profile of Jason and Lucia alone. 🟡 A small program file in the mod is meant to keep the game from counting zombies in it, but a small purple face can still show up. 🟡
 - **Police radio** reports on the outbreak, as text on screen 🟢 and with two computer voices 🟡.
+- **The city empties** in Free Roam, with **Win and lose** switched off. The more land they hold, the fewer people and drivers are left. 🟢 Cars stand around with a door open, and you can take them. 🟢
+- **Safe places:** when half of Leonida is gone, somebody on the radio asks survivors to come to a place on your map. The air is good there for 5 minutes, and you get all your health back. 🟢 There is one in each of the 35 districts, and we have been to a few.
+- **Dropped guns:** whoever turns drops their gun. 🟢 Picking one up hasn't been checked in the real game yet. 🟡
 - **Bodies** don't pile up: above 10, the oldest vanish while you look elsewhere, and paramedics come when a game is over. 🟢
 - **Krabby Karen** walks up to the zombies now and then and tells them that they are too close. They disagree, all at once. She never turns. 🟢
 - **People run** when they see a bite. You can set how scared they are. 🟡

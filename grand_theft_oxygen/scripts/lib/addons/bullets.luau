@@ -10,8 +10,8 @@ local Hits = require("@/core/hits")
 local Host = require("@/host")
 local Rules = require("@/core/rules")
 local Settings = require("@/core/settings")
-local Shield = require("@/core/shield")
-local Shots = require("@/core/shots")
+local Shield = require("@/core/joined")("shield")
+local Shots = require("@/core/joined")("shots")
 local Zombies = require("@/core/zombies")
 
 local CLOSE_ENOUGH = 0.6 -- metres from the middle of the screen's line to the middle of the body

@@ -5,22 +5,22 @@
 -- wins when it owns most of a district.
 
 local Events = require("@/core/events")
-local Fear = require("@/core/fear")
+local Fear = require("@/core/joined")("fear")
 local Game = require("@/core/game")
-local Goal = require("@/core/goal")
+local Goal = require("@/core/joined")("goal")
 local Grab = require("@/core/grab")
 local Host = require("@/host")
 local Land = require("@/core/land")
 local Look = require("@/ui/look")
 local Notices = require("@/ui/notices")
-local Outbreak = require("@/core/outbreak")
+local Outbreak = require("@/core/joined")("outbreak")
 local Kinds = require("@/core/kinds")
-local Pickups = require("@/core/pickups")
+local Pickups = require("@/core/joined")("pickups")
 local Puffs = require("@/ui/puffs")
-local Score = require("@/core/score")
+local Score = require("@/core/joined")("score")
 local Settings = require("@/core/settings")
 local Sounds = require("@/ui/sounds")
-local Spots = require("@/core/spots")
+local Spots = require("@/core/joined")("spots")
 local Zombies = require("@/core/zombies")
 
 local KEEPS = 0.8 -- metres further than your reach, at which the button moves on to somebody else

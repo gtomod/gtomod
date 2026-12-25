@@ -3,19 +3,19 @@
 -- The hard ending: clear the Vice Breeze factory, then hold it while the cure goes into every can on the line.
 -- The whole hive comes to stop you.
 
-local Companion = require("@/core/companion")
+local Companion = require("@/core/joined")("companion")
 local Events = require("@/core/events")
 local Game = require("@/core/game")
-local Hold = require("@/core/hold")
+local Hold = require("@/core/joined")("hold")
 local Host = require("@/host")
 local Look = require("@/ui/look")
 local Notices = require("@/ui/notices")
-local Objects = require("@/core/objects")
+local Objects = require("@/core/joined")("objects")
 local Places = require("@/escort/places")
 local Puffs = require("@/ui/puffs")
 local Settings = require("@/core/settings")
-local Spots = require("@/core/spots")
-local Wave = require("@/core/wave")
+local Spots = require("@/core/joined")("spots")
+local Wave = require("@/core/joined")("wave")
 local Zombies = require("@/core/zombies")
 
 local TANK = "prop_am_tank_gas_cage_01a"

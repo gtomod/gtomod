@@ -19,7 +19,7 @@ local CHANCES = 3 -- as many failed grabs in a row, and it is not tried again in
 local STEP = 0.4 -- metres of difference in height at which there is no room for this
 local LOOSE_FOR, YOU_LOOSE_FOR = 1.5, 20 -- seconds in which a clip that begins after the end is stopped again
 local LOOK_LOOSE = 0.1 -- from one look at that to the next
-local LATE_LINES = 20 -- in the log
+local LATE_LINES = 6 -- in the log; after that every fiftieth with the count
 local late_told = 0
 local BLEND, OUT = 0.15, 0.2 -- seconds from one movement into the next, and out of the last
 local PLACING = 0.15 -- seconds they are put in place for; the game takes a moment to turn somebody
@@ -154,8 +154,8 @@ local function free_loose()
                 plays = true
                 Host.stop_clip(one.ped, one.file, clip, OUT)
                 late_told += 1
-                if late_told <= LATE_LINES then
-                    Host.log(string.format("moves: %s began after the end, so it is stopped again (%.1f s after it, try %d)", clip, now - one.from, one.tries + 1))
+                if late_told <= LATE_LINES or late_told % 50 == 0 then
+                    Host.log(string.format("moves: %s began after the end, so it is stopped again (%.1f s after it, try %d, number %d)", clip, now - one.from, one.tries + 1, late_told))
                 end
             end
         end

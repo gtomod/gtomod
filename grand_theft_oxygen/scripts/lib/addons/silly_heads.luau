@@ -17,9 +17,9 @@ local Game = require("@/core/game")
 local Heads = require("@/core/heads")
 local Host = require("@/host")
 local Kinds = require("@/core/kinds")
-local Objects = require("@/core/objects")
+local Objects = require("@/core/joined")("objects")
 local Settings = require("@/core/settings")
-local Wear = require("@/core/wear")
+local Wear = require("@/core/joined")("wear")
 local Zombies = require("@/core/zombies")
 
 type Thing = Wear.Thing

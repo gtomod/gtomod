@@ -22,12 +22,12 @@
 -- docs/ADDONS.md in the project explains how to add something new.
 
 local Host = require("@/host")
-local History = require("@/core/history") -- first, so that it sees every line
+local History = require("@/core/joined")("history") -- first, so that it sees every line
 local Events = require("@/core/events")
 local Game = require("@/core/game")
 local Grab = require("@/core/grab")
-local Outbreak = require("@/core/outbreak")
-local Pause = require("@/core/pause")
+local Outbreak = require("@/core/joined")("outbreak")
+local Pause = require("@/core/joined")("pause")
 local Photo = require("@/core/photo")
 local Presets = require("@/core/presets")
 local Settings = require("@/core/settings")
@@ -40,7 +40,7 @@ local Moves = require("@/core/moves")
 local Notices = require("@/ui/notices")
 local Panel = require("@/ui/panel")
 local Puffs = require("@/ui/puffs")
-local View = require("@/core/view")
+local View = require("@/core/joined")("view")
 
 local FIGHT_NEAR = 6.0 -- metres; with a zombie this close you can hit out while the shop is open
 

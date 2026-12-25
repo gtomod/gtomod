@@ -4,20 +4,20 @@
 -- from one pocket of fresh air to the next. None of them lasts, and each one is further away.
 
 local Events = require("@/core/events")
-local FreshAir = require("@/core/fresh_air")
+local FreshAir = require("@/core/joined")("fresh_air")
 local Game = require("@/core/game")
 local Host = require("@/host")
 local Look = require("@/ui/look")
 local Notices = require("@/ui/notices")
-local Outbreak = require("@/core/outbreak")
-local Pickups = require("@/core/pickups")
-local Route = require("@/core/route")
+local Outbreak = require("@/core/joined")("outbreak")
+local Pickups = require("@/core/joined")("pickups")
+local Route = require("@/core/joined")("route")
 local Rules = require("@/core/rules")
-local Score = require("@/core/score")
+local Score = require("@/core/joined")("score")
 local Settings = require("@/core/settings")
-local Spots = require("@/core/spots")
-local Travel = require("@/core/travel")
-local Wave = require("@/core/wave")
+local Spots = require("@/core/joined")("spots")
+local Travel = require("@/core/joined")("travel")
+local Wave = require("@/core/joined")("wave")
 local Zombies = require("@/core/zombies")
 
 local REACH = 9.0 -- metres around the middle of a pocket

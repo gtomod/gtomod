@@ -7,8 +7,8 @@ local Events = require("@/core/events")
 local Game = require("@/core/game")
 local Grab = require("@/core/grab")
 local Host = require("@/host")
-local Outbreak = require("@/core/outbreak")
-local Shield = require("@/core/shield")
+local Outbreak = require("@/core/joined")("outbreak")
+local Shield = require("@/core/joined")("shield")
 local Zombies = require("@/core/zombies")
 
 local UNARMED = 0xA2719263
@@ -153,6 +153,12 @@ end
 
 local function last_hurt(ped: string): string
     return if hurt[ped] ~= nil then string.format("you hurt it %.1f s before", Game.now - hurt[ped].at) else "you never hurt it"
+end
+
+-- Whether you hurt it no longer ago than so many seconds.
+function Hits.lately(z: Zombies.Zombie, seconds: number): boolean
+    local last = hurt[z.ped]
+    return last ~= nil and Game.now - last.at <= seconds
 end
 
 local function how_far(ped: string, player: string): string

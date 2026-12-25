@@ -7,10 +7,10 @@ local Events = require("@/core/events")
 local Game = require("@/core/game")
 local Host = require("@/host")
 local Notices = require("@/ui/notices")
-local Outbreak = require("@/core/outbreak")
-local Score = require("@/core/score")
+local Outbreak = require("@/core/joined")("outbreak")
+local Score = require("@/core/joined")("score")
 local Settings = require("@/core/settings")
-local Wave = require("@/core/wave")
+local Wave = require("@/core/joined")("wave")
 local Zombies = require("@/core/zombies")
 
 local FOR_A_KILL, FOR_A_RESCUE = 100, 250 -- what counts for the score, won or lost

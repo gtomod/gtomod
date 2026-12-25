@@ -7,7 +7,7 @@ A zombie outbreak mod for VODKA or LarpCity, where the air is the cure. Made by 
 A bad batch of Vice Breeze canned air turned people into zombies. Every breath is killing them, but the ones
 that last long enough evolve. Eleven modes, seven evolved zombies and one very suspicious brand of canned air.
 
-**[Download alpha 1.0](https://github.com/gtomod/gtomod/archive/refs/heads/download.zip)** · [Release notes](RELEASE-NOTES.md) · [Patch notes](PATCH-NOTES.md) · [Bugs and ideas](https://github.com/gtomod/gtomod/issues) · [Discord](https://discord.gg/hfgmspRxZB) · [TikTok](https://www.tiktok.com/@gtomod) · [Terms](LICENSE)
+**[Download alpha 1.1](https://github.com/gtomod/gtomod/archive/refs/heads/download.zip)** · [Release notes](RELEASE-NOTES.md) · [Patch notes](PATCH-NOTES.md) · [Bugs and ideas](https://github.com/gtomod/gtomod/issues) · [Discord](https://discord.gg/hfgmspRxZB) · [TikTok](https://www.tiktok.com/@gtomod) · [Terms](LICENSE)
 
 ![Our seven evolved zombies: Overtime Otis, Vacuum Viv, Gator Gus, Taxi Terry, Barbecue Barry, Whistle Wendy and Snorkel Sid](docs/images/zombies.png)
 
@@ -64,10 +64,10 @@ brings a trainer of its own, the VISE Menu, which opens with **Insert**.
 | Mode | What you do |
 |---|---|
 | **Outbreak** | A few people turn and it spreads through the crowd. Stop it before the city is lost |
-| **Rounds** | Waves from all sides, each one tougher. Kills earn points for Bob the Dealer's shop. Clear round 10 to win |
+| **Rounds** | Waves from all sides, each one tougher. Kills earn points for Bob the Dealer's shop and the Vice Breeze machine. Clear round 10 to win |
 | **Play as the zombie** | You are the one running out of air. Bite people to keep going, evolve, and own 75% of a district |
 | **Swarm** | They rush you and never stop. Last as long as you can |
-| **Free Roam** | The air doesn't kill these. Win Leonida back place by place |
+| **Free Roam** | The air doesn't kill these. Win Leonida back place by place, or switch winning and losing off and watch the whole city fall |
 | **Scavenger hunt** | Follow five clues to Patient Zero |
 | **Last Breath** | The whole city has bad air. Run between pockets of fresh air |
 | **Escort** | Help Dr. Gale Force make a cure, then choose how to use it |
@@ -102,7 +102,8 @@ You can change all of them under Options, Keys. On a controller, hold LB and pre
 - Difficulty numbers are early guesses. Tell us what is too easy or too hard.
 - The mouse in our settings hasn't been checked on LarpCity yet.
 
-There are more in the [release notes](RELEASE-NOTES.md).
+There are more in the [release notes](RELEASE-NOTES.md). If the newest version gives you trouble, **Switch version** takes you back to the one you had, and older
+downloads stay under [Releases](https://github.com/gtomod/gtomod/releases).
 
 ## Patch notes
 

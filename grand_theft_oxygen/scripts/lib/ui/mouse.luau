@@ -8,7 +8,7 @@ local Game = require("@/core/game")
 local Host = require("@/host")
 local Look = require("@/ui/look")
 local Settings = require("@/core/settings")
-local View = require("@/core/view")
+local View = require("@/core/joined")("view")
 
 local DEAD_ZONE = 0.02
 local STICK_REST = 0.15 -- a pad that lies on the table can read a little

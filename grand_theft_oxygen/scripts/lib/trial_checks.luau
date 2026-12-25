@@ -21,6 +21,7 @@ return {
     { group = "Rounds", mode = "Rounds", stage = "Bob's shop, with 10,000 points", ask = "Is Bob on your map in his yellow raincoat, and does his shop open when you walk up to him?" },
     { group = "Rounds", mode = "Rounds", ask = "Buy a weapon, a water and some food. Do you get all three?" },
     { group = "Rounds", mode = "Rounds", stage = "The power-up cans", ask = "Are there five colored cans, and does each one work?" },
+    { group = "Rounds", mode = "Rounds", stage = "The Vice Breeze machine, with 10,000 points", ask = "Is there a machine with purple smoke on your map, and does something fall out when you put points in?" },
     { group = "Rounds", mode = "Rounds", stage = "Round 10", ask = "Are there clearly more of them now, tougher and with evolved ones?" },
     { group = "Rounds", mode = "Rounds", stage = "The last round before the win", ask = "Kill the last one. Does it say YOU WIN, and ask if you want to play on?" },
     { group = "Rounds", mode = "Rounds", stage = "Lose it", ask = "Is there a big scorecard that says Round 10?" },
@@ -79,6 +80,7 @@ return {
 
     { group = "Free Roam", mode = "Free Roam", stage = "Zombie land", ask = "Are there circles of zombie land on your map, and zombies around you?" },
     { group = "Free Roam", mode = "Free Roam", stage = "One kill from clearing it", ask = "Kill one. Does it say that this place is clean, and is its circle gone?" },
+    { group = "Free Roam", mode = "Free Roam", stage = "The city falls", ask = "Wait a minute. Are there fewer drivers, and does the radio send you to a place that is on your map?" },
     { group = "Free Roam", mode = "Free Roam", stage = "The last piece of land", ask = "Kill two. Does it say YOU WIN, and ask if you want to play on?" },
     { group = "Free Roam", mode = "Free Roam", stage = "Lose it", ask = "Is there a big scorecard that says City lost?" },
 

@@ -7,7 +7,7 @@ local Events = require("@/core/events")
 local Game = require("@/core/game")
 local Host = require("@/host")
 local Notices = require("@/ui/notices")
-local Outbreak = require("@/core/outbreak")
+local Outbreak = require("@/core/joined")("outbreak")
 local Settings = require("@/core/settings")
 
 local PLACES = { { name = "wallet", key = 0x96F2DE61 }, { name = "bank", key = 0x545AA73A } }

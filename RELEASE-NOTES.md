@@ -2,9 +2,62 @@
 
 Newest first.
 
+## Alpha 1.1
+
+The city can fall for good now, and Vice Breeze has put a machine on the street. **Make a manual save before you update.** Your settings and scores stay.
+
+When it starts, the game says "Alpha 1.0, version 82". Version 82 is the right one.
+
+### New
+
+- **All of Leonida can fall.** Switch **Win and lose** off in Free Roam, and the zombies spread until they hold everything, in about 90 minutes. You can set how long it takes
+- **The city empties** as it falls: fewer drivers, fewer people, and cars left behind with a door open. You can take them
+- **Safe places.** The police radio goes quiet bit by bit. Then somebody asks survivors to come to a place on your map. The air is good there for 5 minutes, and you get all your health back
+- **The Vice Breeze machine** in Rounds. For 950 points you get a gun, a power-up can, or a bad can with two zombies in it. After four goes it is empty, and another one is on somewhere else
+- **Dropped guns.** Whoever turns into a zombie drops their gun
+
+You can change or switch off each of these in the settings.
+
+### Fixed
+
+- Guns you buy from Bob came without extra ammo
+- Badly hurt zombies could lie there until they died. They get up again now, and one you put down for good counts as your kill
+- Without winning and losing, Free Roam stopped at about a quarter of the city
+
+### Not seen in the real game yet
+
+This version ran for 17 minutes in the real game, in Rounds and Free Roam, without a crash. We haven't seen these yet, so tell us how they go:
+
+- Picking up a dropped gun
+- Bob's ammo and the Refill can, which should fill your guns now
+- The whole slow fall of Leonida. We jumped ahead in our test
+- Most of the 35 safe places
+- The other nine modes on this version, and LarpCity
+
+### Known issues
+
+- The first install takes about ten minutes, because the characters and skins are made on your PC.
+- The characters stop working after a game update until you run **Install or update** again.
+- A virus scanner may question `gto-profile.asi` and `gto-limbs.asi`, two small program files. The first keeps zombies out of the Criminal Profile, the second lets limbs come off. You can delete them, and the rest of the mod still works.
+- Before you update VODKA or LarpCity, copy the `scripts` folder next to `vodka.exe` or `larp.exe` to a safe place. An update can empty it, and your settings and best scores are in it.
+- Outbreak and Rounds have been played the most. The other modes have mostly had one or two short test runs.
+- Difficulty numbers are early guesses. Tell us what is too easy or too hard.
+- A small purple face can show up when you hurt a zombie. The score of your criminal profile is put back right away.
+- The Clean-Up Crew van starts in the road.
+- In Escort, Dr. Gale Force can't get into a car that is wedged against something. Get out and he carries on.
+- Breath and mist can be drawn over people standing in front of them.
+- You can see power-up cans through walls.
+- A zombie that grabs you while you crouch hardly bends down.
+- In Last Bus Out, most people stand in the aisle, because mods can only use one passenger seat.
+- Colored and rotten zombies copy the face of one man or one woman, so they look alike.
+- Backspace goes back in our menu, but another mod may react to it too. Q and END work as well.
+- Small yellow hearts can show up on some props. Our mod doesn't draw them; another mod may.
+- A gun from the Vice Breeze machine hangs on your back until you pick it, although the text says it is in your hands. You can carry two long guns, so a third one takes the place of another.
+- A can from the Vice Breeze machine can land behind you, where it is easy to miss.
+
 ## Alpha 1.0
 
-Zombies have reached Leonida, and they are allergic to our air. This is our first public release, so expect bugs. **Make a manual save before you play.**
+Zombies have reached Leonida, and they are allergic to our air. This was our first public release. You can still [download it](https://github.com/gtomod/gtomod/releases/tag/v1.0.0-alpha).
 
 ### What's in it
 
@@ -25,21 +78,4 @@ Zombies have reached Leonida, and they are allergic to our air. This is our firs
 - **Blood** from none to gory, and a settings screen to change or switch off almost everything
 - **One installer** for everything. It makes the characters and skins on your own PC from your own game, updates the mod, goes back to an older version and collects the logs for a bug report
 
-### Known issues
 
-- The first install takes about ten minutes, because the characters and skins are made on your PC.
-- The characters stop working after a game update until you run **Install or update** again.
-- A virus scanner may question `gto-profile.asi` and `gto-limbs.asi`, two small program files. The first keeps zombies out of the Criminal Profile, the second lets limbs come off. You can delete them, and the rest of the mod still works.
-- Before you update VODKA or LarpCity, copy the `scripts` folder next to `vodka.exe` or `larp.exe` to a safe place. An update can empty it, and your settings and best scores are in it.
-- Outbreak and Rounds have been played the most. The other modes have mostly had one or two short test runs.
-- Difficulty numbers are early guesses. Tell us what is too easy or too hard.
-- A small purple face can show up when you hurt a zombie. The score of your criminal profile is put back right away.
-- The Clean-Up Crew van starts in the road.
-- In Escort, Dr. Gale Force can't get into a car that is wedged against something. Get out and he carries on.
-- Breath and mist can be drawn over people standing in front of them.
-- You can see power-up cans through walls.
-- A zombie that grabs you while you crouch hardly bends down.
-- In Last Bus Out, most people stand in the aisle, because mods can only use one passenger seat.
-- Colored and rotten zombies copy the face of one man or one woman, so they look alike.
-- Backspace goes back in our menu, but another mod may react to it too. Q and END work as well.
-- Small yellow hearts can show up on some props. Our mod doesn't draw them; another mod may.

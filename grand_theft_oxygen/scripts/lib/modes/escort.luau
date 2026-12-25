@@ -6,23 +6,23 @@
 -- scientist.luau has his name and his lines, escort/ingredients.luau the ingredients, and escort/endings.luau
 -- the ways it can end.
 
-local Companion = require("@/core/companion")
+local Companion = require("@/core/joined")("companion")
 local Endings = require("@/escort/endings")
 local Events = require("@/core/events")
 local Game = require("@/core/game")
-local Hold = require("@/core/hold")
+local Hold = require("@/core/joined")("hold")
 local Host = require("@/host")
 local Ingredients = require("@/escort/ingredients")
 local Notices = require("@/ui/notices")
-local Outbreak = require("@/core/outbreak")
+local Outbreak = require("@/core/joined")("outbreak")
 local Places = require("@/escort/places")
 local Scientist = require("@/scientist")
-local Score = require("@/core/score")
+local Score = require("@/core/joined")("score")
 local Settings = require("@/core/settings")
 local Shop = require("@/ui/shop")
-local Spots = require("@/core/spots")
-local Travel = require("@/core/travel")
-local Wave = require("@/core/wave")
+local Spots = require("@/core/joined")("spots")
+local Travel = require("@/core/joined")("travel")
+local Wave = require("@/core/joined")("wave")
 local Zombies = require("@/core/zombies")
 
 local FOUND_AT = 5.0 -- metres

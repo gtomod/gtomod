@@ -3,16 +3,16 @@
 -- The easy ending: open the tank on the roof of the lab and hold out until the wind has spread it. Where there
 -- is no roof to stand on, it is done on the street in front.
 
-local Companion = require("@/core/companion")
+local Companion = require("@/core/joined")("companion")
 local Game = require("@/core/game")
-local Hold = require("@/core/hold")
+local Hold = require("@/core/joined")("hold")
 local Look = require("@/ui/look")
 local Notices = require("@/ui/notices")
-local Objects = require("@/core/objects")
+local Objects = require("@/core/joined")("objects")
 local Puffs = require("@/ui/puffs")
 local Settings = require("@/core/settings")
-local Spots = require("@/core/spots")
-local Wave = require("@/core/wave")
+local Spots = require("@/core/joined")("spots")
+local Wave = require("@/core/joined")("wave")
 
 local TANK = "prop_am_tank_gas_03a"
 local LOW, HIGH = 4.0, 45.0 -- metres above the street that a roof may be
