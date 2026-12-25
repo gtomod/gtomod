@@ -6,23 +6,24 @@
 -- outdoors it weakens them, so a fight inside is a harder one.
 
 local Bob = require("@/bob")
-local Dealer = require("@/core/dealer")
-local Drops = require("@/core/drops")
+local Breeze = require("@/core/joined")("breeze")
+local Dealer = require("@/core/joined")("dealer")
+local Drops = require("@/core/joined")("drops")
 local Events = require("@/core/events")
 local Game = require("@/core/game")
-local Gear = require("@/core/gear")
-local Goal = require("@/core/goal")
+local Gear = require("@/core/joined")("gear")
+local Goal = require("@/core/joined")("goal")
 local Hits = require("@/core/hits")
 local Host = require("@/host")
 local Notices = require("@/ui/notices")
-local Outbreak = require("@/core/outbreak")
-local Pantry = require("@/core/pantry")
-local Pocket = require("@/core/pocket")
+local Outbreak = require("@/core/joined")("outbreak")
+local Pantry = require("@/core/joined")("pantry")
+local Pocket = require("@/core/joined")("pocket")
 local Rules = require("@/core/rules")
-local Score = require("@/core/score")
+local Score = require("@/core/joined")("score")
 local Settings = require("@/core/settings")
 local Shop = require("@/ui/shop")
-local Spots = require("@/core/spots")
+local Spots = require("@/core/joined")("spots")
 local Zombies = require("@/core/zombies")
 
 local AWAY = 35.0 -- metres from you, out of sight where possible
@@ -209,6 +210,14 @@ local function buy_from_machine(does: string): boolean
     return sold
 end
 
+local function points_now(): number
+    return points
+end
+
+local function spend(amount: number)
+    points -= amount
+end
+
 local function weaken()
     for _, z in Zombies.list do
         local inside = z.air_use < 1 -- set by the stale air add-on
@@ -240,6 +249,7 @@ function Mode.start()
     Gear.clear()
     Pocket.clear()
     Drops.open()
+    Breeze.open()
     set_rules()
     local skips = if Score.practice then 0 else cfg.round_start - 1
     if skips > 0 then
@@ -323,6 +333,7 @@ function Mode.stop()
     Gear.clear()
     Pocket.clear()
     Drops.clear()
+    Breeze.close()
 end
 
 function Mode.status(): string
@@ -415,7 +426,9 @@ Events.on("tick", function(step)
         local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
         if Game.exists(player) and not Game.dead(player) then
             Pantry.tick(player, machine_price, buy_from_machine)
-            Pocket.tick()
+            if not Breeze.tick(player, points_now, spend) then
+                Pocket.tick()
+            end
         end
     end
 end)
@@ -476,6 +489,19 @@ Mode.trial = {
                     Drops.put_all(player)
                 end
                 return Drops.count() > 0
+            end,
+        },
+        {
+            name = "The Vice Breeze machine, with 10,000 points",
+            run = function(_, try)
+                if try == 1 then
+                    jump_to(math.max(round, 1))()
+                    to_come = 0
+                    points += 10000
+                    rest(120)
+                    Breeze.now()
+                end
+                return Breeze.ready()
             end,
         },
         { name = "Round 5", run = jump_to(5) },

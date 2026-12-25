@@ -401,6 +401,111 @@ function Land.grow(px: number, py: number, away: number): boolean
     return Land.claim(x, y) > 0
 end
 
+local FULL_AT = 0.95 -- of the circles there can be; from there on they get larger instead
+local WIDER, WIDEST = 50.0, 1200.0 -- metres
+local LANDS = 500.0 -- metres, of one that comes down far from all others then
+local MISSES = 10 -- in a row, and it looks for a square that is left
+local FAR = 0.04 -- of the time it turns up somewhere else entirely
+local SQUARES_A_LOOK = 200
+local misses = 0
+local cursor = 0
+
+local function too_close(x: number, y: number, r: number, px: number, py: number, away: number): boolean
+    return (x - px) ^ 2 + (y - py) ^ 2 < (away + r) ^ 2
+end
+
+-- The next square that nobody holds, a few at a time from where it looked last.
+local function free_square(): (number?, number)
+    local rows = Map.rows :: any
+    local wide = #rows[1]
+    if cursor == 0 then
+        cursor = math.random(#rows * wide)
+    end
+    for _ = 1, SQUARES_A_LOOK do
+        cursor = cursor % (#rows * wide) + 1
+        local row, column = (cursor - 1) // wide, (cursor - 1) % wide
+        if covered[row * 1000 + column] == nil and letter_at(column, row) ~= nil then
+            return Map.west + (column + 0.5) * Map.size, Map.south + (row + 0.5) * Map.size
+        end
+    end
+    return nil, 0
+end
+
+local function widen(c: Circle, r: number, px: number, py: number, away: number): number
+    if r <= c.r or r > WIDEST or too_close(c.x, c.y, r, px, py, away) then
+        return 0
+    end
+    local had = all_mine
+    resize(c, r)
+    changed = true
+    return all_mine - had
+end
+
+-- A large piece at once, for the test runs.
+function Land.flood(x: number, y: number, r: number)
+    if running and #to_load == 0 and #circles < MOST then
+        local c: Circle = { x = x, y = y, r = r }
+        count(c, 1)
+        table.insert(circles, c)
+        next_look = math.min(next_look, Game.now + 0.3)
+    end
+end
+
+-- The smallest circle goes, for a large one here. By then most of the small ones lie under others.
+local function move_smallest(x: number, y: number): number
+    local least = 1
+    for i, c in circles do
+        if c.r < circles[least].r then
+            least = i
+        end
+    end
+    local had = all_mine
+    drop(least)
+    Land.flood(x, y, LANDS)
+    changed = true
+    return all_mine - had
+end
+
+-- Like `grow`, but it goes on until all of Leonida is taken. Returns how many squares that won.
+function Land.overrun(px: number, py: number, away: number): number
+    if not running or #to_load > 0 or #circles == 0 then
+        return 0
+    end
+    local full = #circles >= MOST * FULL_AT
+    local won = 0
+    if misses >= MISSES or math.random() < FAR then
+        local x, y = free_square()
+        if x ~= nil and not full and not too_close(x, y, 0, px, py, away) then
+            won = Land.claim(x, y)
+        elseif x ~= nil and full then
+            local best, closest = nil, math.huge
+            for _, c in circles do
+                local d = (c.x - x) ^ 2 + (c.y - y) ^ 2
+                if d < closest then
+                    best, closest = c, d
+                end
+            end
+            won = widen(best :: any, math.sqrt(closest) + Map.size, px, py, away)
+            if won == 0 and not too_close(x, y, LANDS, px, py, away) then -- too far off for that
+                won = move_smallest(x, y)
+            end
+        end
+    elseif full then
+        local c = circles[math.random(#circles)]
+        won = widen(c, c.r + WIDER, px, py, away)
+    else
+        local had = all_mine
+        Land.grow(px, py, away)
+        won = all_mine - had
+    end
+    misses = if won > 0 then math.max(0, misses - 1) else misses + 1
+    return won
+end
+
+function Land.squares(): number
+    return all_squares
+end
+
 -- Everything goes, also what was saved.
 function Land.lose_all()
     forget()

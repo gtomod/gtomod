@@ -7,8 +7,8 @@ local Events = require("@/core/events")
 local Game = require("@/core/game")
 local Host = require("@/host")
 local Settings = require("@/core/settings")
-local Unlocks = require("@/core/unlocks")
-local Wear = require("@/core/wear")
+local Unlocks = require("@/core/joined")("unlocks")
+local Wear = require("@/core/joined")("wear")
 
 local PLACES = { "head", "body", "back" } -- where something counts as belonging, first one first
 local NOTHING = "Nothing"

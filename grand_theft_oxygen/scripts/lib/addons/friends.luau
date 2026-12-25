@@ -3,13 +3,13 @@
 -- Add-on: somebody you have unlocked comes along when a mode starts. They ride with you, spray clean air at
 -- zombies that get close, and go down when bitten too often. Lose them and they are back the next time.
 
-local Companion = require("@/core/companion")
+local Companion = require("@/core/joined")("companion")
 local Events = require("@/core/events")
 local Game = require("@/core/game")
 local Notices = require("@/ui/notices")
-local Outbreak = require("@/core/outbreak")
+local Outbreak = require("@/core/joined")("outbreak")
 local Settings = require("@/core/settings")
-local Unlocks = require("@/core/unlocks")
+local Unlocks = require("@/core/joined")("unlocks")
 
 local NOBODY = "Nobody"
 

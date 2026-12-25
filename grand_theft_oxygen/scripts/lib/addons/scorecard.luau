@@ -10,7 +10,7 @@ local Game = require("@/core/game")
 local Host = require("@/host")
 local Look = require("@/ui/look")
 local Makers = require("@/makers")
-local Outbreak = require("@/core/outbreak")
+local Outbreak = require("@/core/joined")("outbreak")
 local Settings = require("@/core/settings")
 local Stage = require("@/ui/stage")
 

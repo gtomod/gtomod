@@ -18,7 +18,7 @@ local Look = require("@/ui/look")
 local Puffs = require("@/ui/puffs")
 local Rules = require("@/core/rules")
 local Settings = require("@/core/settings")
-local Spurts = require("@/core/spurts")
+local Spurts = require("@/core/joined")("spurts")
 local Zombies = require("@/core/zombies")
 
 local NONE, CARTOONY, NORMAL, REALISTIC, GORY = "None", "Cartoony", "Normal", "Realistic", "Gory"

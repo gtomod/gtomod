@@ -8,11 +8,11 @@ local Game = require("@/core/game")
 local Grab = require("@/core/grab")
 local Kinds = require("@/core/kinds")
 local Notices = require("@/ui/notices")
-local Ride = require("@/core/ride")
+local Ride = require("@/core/joined")("ride")
 local Rules = require("@/core/rules")
 local Settings = require("@/core/settings")
-local Shield = require("@/core/shield")
-local Shots = require("@/core/shots")
+local Shield = require("@/core/joined")("shield")
+local Shots = require("@/core/joined")("shots")
 local Sounds = require("@/ui/sounds")
 
 local LOSE_RADIUS = 220.0 -- a zombie this far from you dies, so none linger off screen; a mode can change it
@@ -153,6 +153,7 @@ Settings.number({ tab = "Air", key = "evolve_seconds", label = "Evolves after", 
 Settings.number({ tab = "Air", key = "evolve_extra", label = "Extra time after evolving", help = "Added to its life when it evolves.", unit = " s", default = 30, min = 0, max = 300, step = 5, presets = { 0, 15, 30, 60, 120 } })
 percent("Victims", "turn_percent", "Chance a victim turns", "The ones they turn pass it on a bit less often. Higher indoors, see Air.", 30, 0, 100, 1, { 0, 10, 20, 30, 40, 60, 100 }, 15)
 Settings.switch({ tab = "Victims", key = "slow_rise", label = "Victims rise slowly", help = "They lie still, twitch, cough and get up. Until then anything finishes them off.", default = true })
+Settings.switch({ tab = "Victims", key = "guns_drop", label = "They drop their gun", help = "Whoever turns drops it, and you can pick it up. Not while you are a zombie.", default = true })
 Settings.number({ tab = "Victims", key = "max_zombies", label = "Most at once", help = "Lower this if the game slows down.", default = 20, was = 16, min = 1, max = 24, step = 1, presets = { 8, 16, 24 } })
 percent("Zombies", "speed_percent", "Zombie speed", "They slow down from here as the air gets to them.", 100, 50, 200, 5, { 60, 80, 100, 120, 150 })
 percent("Zombies", "health_percent", "Zombie health", "Applies to people who turn from now on.", 100, 10, 500, 10, { 50, 100, 150, 200, 300 })
@@ -447,6 +448,56 @@ local function disarm(ped: string)
     Game.call("WEAPON::SET_CURRENT_PED_WEAPON", "h,u32,b,i32,b,b,i32->", ped, WEAPON_UNARMED, true, 0, false, false, 0)
 end
 
+local GUNS_TOLD = 6 -- lines in the log
+local guns_told = 0
+local LIES_AFTER = 3.0 -- seconds
+local last_gun: { gun: string, at: number }? = nil
+
+-- For the log: whether the last one that fell still lies there a moment later, and where.
+local function follow_gun()
+    local g = last_gun
+    if g == nil or Game.now - g.at < LIES_AFTER then
+        return
+    end
+    last_gun = nil
+    local x, y, z = nil, 0.0, 0.0
+    if Game.exists(g.gun) then
+        x, y, z = Game.position(g.gun)
+    end
+    Host.log(if x ~= nil then string.format("that gun lies at %.0f %.0f %.1f", x, y, z) else "that gun is gone already")
+end
+
+-- Somebody who turns has no more use for a gun, so it falls to the ground. Zombies never use one.
+local function drop_gun(ped: string)
+    if not cfg.guns_drop or Zombies.you ~= nil then
+        return
+    end
+    local function is_gun(weapon: any): boolean
+        return type(weapon) == "number" and weapon ~= 0 and weapon ~= WEAPON_UNARMED and Game.call("WEAPON::IS_WEAPON_MELEE_WEAPON", "u32->b", weapon) ~= true
+    end
+    local gun = Game.call("WEAPON::GET_SELECTED_PED_WEAPON", "h->u32", ped)
+    local where = "in the hand"
+    if not is_gun(gun) then
+        gun, where = Game.call("WEAPON::GET_BEST_PED_WEAPON", "h,b,b->u32", ped, false, false), "put away"
+        if not is_gun(gun) then
+            return
+        end
+        Game.call("WEAPON::SET_CURRENT_PED_WEAPON", "h,u32,b,i32,b,b,i32->", ped, gun, true, 0, false, false, 0)
+    end
+    local dropped = Game.call("WEAPON::MAKE_PED_DROP_WEAPON", "h,b,i32,b,b->h", ped, false, 0, false, false)
+    local fell = Game.valid(dropped)
+    if not fell then
+        Game.call("WEAPON::SET_PED_DROPS_INVENTORY_WEAPON", "h,u32->", ped, gun)
+    end
+    guns_told += 1
+    if guns_told <= GUNS_TOLD then
+        Host.log(string.format("a gun, 0x%08X, %s: %s", gun, where, if fell then "dropped" else "asked for the other way"))
+        if fell then
+            last_gun = { gun = dropped, at = Game.now }
+        end
+    end
+end
+
 -- Takes the game's melee away from a ped, or gives it back. It seems to work both ways: nobody can swing at someone
 -- without it either. So a zombie only goes without while the game's own fighting moves it, and not near you.
 function Zombies.can_melee(ped: string, on: boolean)
@@ -461,6 +512,12 @@ local function fight(z: Zombie, target: string)
 end
 
 -- Makes a ped behave like a zombie. Used for people who turn and for the models they evolve into.
+-- At about a third of its health the game keeps somebody on the ground as badly hurt. Not a zombie.
+function Zombies.no_wounds(ped: string)
+    Game.call("PED::SET_PED_CAN_BE_INCAPACITATED", "h,b->", ped, false)
+    Game.call("PED::DISABLE_PED_INJURED_ON_GROUND_BEHAVIOUR", "h->", ped)
+end
+
 local function rewire(ped: string, boss: boolean)
     Game.keep_borrowed(ped)
     -- Owning the ped stops the game from despawning it mid-chase. Zombies.drop() hands it back.
@@ -476,6 +533,9 @@ local function rewire(ped: string, boss: boolean)
     Game.call("PED::SET_PED_FLEE_ATTRIBUTES", "h,i32,b->", ped, 0, false)
     Game.call("PED::SET_PED_CONFIG_FLAG", "h,i32,b->", ped, 7, true) -- shooting zombies is not a crime
     Game.call("PED::SET_PED_CONFIG_FLAG", "h,i32,b->", ped, 634, true) -- no chatting
+    if cfg.wounds_no_stop then
+        Zombies.no_wounds(ped)
+    end
     Zombies.can_melee(ped, true)
     set_proofs(ped, boss)
     Game.call("PED::_SET_HEALTH_RECHARGE_MULTIPLIER", "h,f32->", ped, 0.0) -- wounds stay
@@ -788,12 +848,16 @@ end
 
 -- Makes someone one of them. `slowly` is for a victim, who lies there for a while first. Without
 -- `gruesome`, the Look decides.
-function Zombies.turn(ped: string, slowly: boolean?, gruesome: boolean?): Zombie
+-- `new` is somebody the mod has just put there, whose gun would come from nowhere.
+function Zombies.turn(ped: string, slowly: boolean?, gruesome: boolean?, new: boolean?): Zombie
     local health = Game.call("ENTITY::GET_ENTITY_MAX_HEALTH", "h->i32", ped)
     if type(health) ~= "number" or health <= 0 then
         health = 200
     end
     local officer = Game.is_cop(ped)
+    if not new then
+        drop_gun(ped)
+    end
     rewire(ped, false)
     set_health(ped, health)
     local z = new_zombie(ped, health, officer)
@@ -955,7 +1019,7 @@ function Zombies.spawn(x: number, y: number, z: number, on_ready: (Zombie?) -> (
             on_ready(nil)
             return
         end
-        on_ready(Zombies.turn(ped, false, gruesome))
+        on_ready(Zombies.turn(ped, false, gruesome, true))
     end)
 end
 
@@ -1565,6 +1629,7 @@ end
 
 -- Runs every frame, whether or not there is an outbreak.
 function Zombies.tick(step: number)
+    follow_gun()
     spawner:tick(step)
     drop_next()
     try_again()

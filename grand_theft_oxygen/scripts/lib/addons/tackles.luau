@@ -10,10 +10,10 @@ local Grab = require("@/core/grab")
 local Host = require("@/host")
 local Notices = require("@/ui/notices")
 local Rules = require("@/core/rules")
-local Ride = require("@/core/ride")
+local Ride = require("@/core/joined")("ride")
 local Settings = require("@/core/settings")
 local Sounds = require("@/ui/sounds")
-local Throws = require("@/core/throws")
+local Throws = require("@/core/joined")("throws")
 local Zombies = require("@/core/zombies")
 
 local NEAREST, FURTHEST = 3.2, 6.5 -- metres it tackles from

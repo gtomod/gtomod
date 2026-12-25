@@ -5,7 +5,7 @@
 -- it hears about here; so nothing shows either. Going for real people still counts. Where the plugin cannot work, and
 -- for whatever gets past it, a score that moves is put back in the next frame.
 
-local Conduct = require("@/core/conduct")
+local Conduct = require("@/core/joined")("conduct")
 local Events = require("@/core/events")
 local Game = require("@/core/game")
 local Host = require("@/host")

@@ -5,7 +5,7 @@
 -- game. Nothing in here counts for scores.
 
 local Blood = require("@/core/blood")
-local BigForm = require("@/core/big_form")
+local BigForm = require("@/core/joined")("big_form")
 local Bob = require("@/bob")
 local Colors = require("@/core/colors")
 local Events = require("@/core/events")
@@ -15,17 +15,17 @@ local Host = require("@/host")
 local Kinds = require("@/core/kinds")
 local Look = require("@/ui/look")
 local Notices = require("@/ui/notices")
-local Outbreak = require("@/core/outbreak")
+local Outbreak = require("@/core/joined")("outbreak")
 local PatientZero = require("@/patient_zero") :: any
 local Scientist = require("@/scientist")
-local Score = require("@/core/score")
+local Score = require("@/core/joined")("score")
 local Settings = require("@/core/settings")
 local Skins = require("@/core/skins")
-local Spots = require("@/core/spots")
+local Spots = require("@/core/joined")("spots")
 local Sounds = require("@/ui/sounds")
 local Stage = require("@/ui/stage")
-local UseKey = require("@/core/use_key")
-local Wear = require("@/core/wear")
+local UseKey = require("@/core/joined")("use_key")
+local Wear = require("@/core/joined")("wear")
 local Zombies = require("@/core/zombies")
 
 local TAB = "Testing"

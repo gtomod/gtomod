@@ -5,6 +5,7 @@
 
 local Events = require("@/core/events")
 local Game = require("@/core/game")
+local Hits = require("@/core/hits")
 local Host = require("@/host")
 local Rules = require("@/core/rules")
 local Settings = require("@/core/settings")
@@ -17,7 +18,12 @@ local LIFT = 0.6 -- metres, from the second try on: it may be stuck in something
 
 Settings.number({ tab = "Zombies", key = "get_up", label = "Fallen ones get up within", help = "One that stays down longer is put on its feet. 0 leaves them.", unit = " s", default = 6, min = 0, max = 30, step = 1, presets = { 0, 4, 6, 10, 20 } })
 
-type Fall = { since: number, tries: number, next_at: number }
+Settings.switch({ tab = "Zombies", key = "wounds_no_stop", label = "Wounds don't stop them", help = "The game keeps badly hurt people on the ground. Zombies get up all the same.", default = true })
+
+local YOURS_FOR = 10.0 -- seconds before it went down: whoever hurt it then has killed it, when it never gets up again
+local ALL = 10000 -- harm that is meant to kill
+
+type Fall = { since: number, tries: number, next_at: number, yours: boolean? }
 
 local cfg = Rules.values
 local falls: { [any]: Fall } = {}
@@ -30,6 +36,14 @@ end
 local function help_up(z: Zombies.Zombie, fall: Fall)
     fall.tries += 1
     fall.next_at = Game.now + AGAIN_AFTER
+    if fall.tries > 1 and cfg.wounds_no_stop then
+        local health = Game.call("ENTITY::GET_ENTITY_HEALTH", "h->i32", z.ped)
+        Game.call("PED::REVIVE_INJURED_PED", "h->", z.ped)
+        Zombies.no_wounds(z.ped)
+        if type(health) == "number" and health > 0 then -- it gets up, but no healthier
+            Game.call("ENTITY::SET_ENTITY_HEALTH", "h,i32,h,b,b->", z.ped, health, Game.NOBODY, false, false)
+        end
+    end
     if fall.tries > 1 then
         local x, y, height = Game.position(z.ped)
         if x ~= nil then
@@ -39,7 +53,7 @@ local function help_up(z: Zombies.Zombie, fall: Fall)
     Game.call("TASK::CLEAR_PED_TASKS_IMMEDIATELY", "h,b,b->", z.ped, false, false)
     z.target, z.tasked_at = nil, -100.0
     local _, _, height = Game.position(z.ped)
-    Host.log(string.format("get up: one was down for %.0f s, try %d, evolved %s, health %d%%, height %.1f", Game.now - fall.since, fall.tries, tostring(z.evolved), math.floor(Zombies.health_left(z) * 100), height))
+    Host.log(string.format("get up: one was down for %.0f s, try %d, evolved %s, health %d%%, height %.1f, badly hurt %s", Game.now - fall.since, fall.tries, tostring(z.evolved), math.floor(Zombies.health_left(z) * 100), height, tostring(Game.call("PED::IS_PED_INCAPACITATED", "h->b", z.ped) == true)))
 end
 
 Events.on("tick", function()
@@ -57,7 +71,7 @@ Events.on("tick", function()
         end
         local fall = falls[z]
         if fall == nil then
-            falls[z] = { since = Game.now, tries = 0, next_at = 0.0 }
+            falls[z] = { since = Game.now, tries = 0, next_at = 0.0, yours = nil }
         elseif cfg.get_up > 0 and Game.now - fall.since >= cfg.get_up and Game.now >= fall.next_at and fall.tries < TRIES then
             help_up(z, fall)
         end
@@ -66,7 +80,14 @@ end)
 
 Zombies.add_rule(function(z)
     local fall = falls[z]
-    return if fall ~= nil and cfg.get_up > 0 and not z.boss and fall.tries >= TRIES and Game.now >= fall.next_at then "a fall" else nil
+    if fall == nil or cfg.get_up <= 0 or z.boss or fall.tries < TRIES or Game.now < fall.next_at then
+        return nil
+    elseif fall.yours == nil and Hits.lately(z, Game.now - fall.since + YOURS_FOR) then -- it went down because of you
+        fall.yours, fall.next_at = true, Game.now + 1
+        Hits.bonus(z, ALL, Game.call("PLAYER::PLAYER_PED_ID", "->h") :: any)
+        return nil
+    end
+    return "a fall"
 end)
 
 local function forget(z)

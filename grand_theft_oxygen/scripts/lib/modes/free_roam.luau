@@ -3,23 +3,26 @@
 -- Free Roam: the air is good for zombies here, so they stay until somebody stops them. Every bite of theirs claims the land
 -- around it, and it is on the map. It also spreads by itself where you are not, only on the map: people and zombies are only
 -- there around you, so when you come to zombie land, zombies are waiting in it. Kill enough of them and that piece is clean.
--- All of it clean wins. When they hold too much of Leonida, they win. With `roam_stakes` off, nobody does.
+-- All of it clean wins. When they hold too much of Leonida, they win. With `roam_stakes` off, nobody does: it can go on until
+-- all of Leonida is theirs, and the city falls with it. See roam/city.luau and roam/haven.luau.
 
 local Events = require("@/core/events")
+local City = require("@/roam/city")
 local Game = require("@/core/game")
-local Goal = require("@/core/goal")
+local Goal = require("@/core/joined")("goal")
+local Haven = require("@/roam/haven")
 local Host = require("@/host")
 local Land = require("@/core/land")
 local Look = require("@/ui/look")
 local Notices = require("@/ui/notices")
-local Outbreak = require("@/core/outbreak")
-local Score = require("@/core/score")
+local Outbreak = require("@/core/joined")("outbreak")
+local Score = require("@/core/joined")("score")
 local Settings = require("@/core/settings")
-local Wave = require("@/core/wave")
+local Wave = require("@/core/joined")("wave")
 local Zombies = require("@/core/zombies")
 
 local TAB = "Free Roam"
-local KEY = "roam_land"
+local KEY, KEY_FREE = "roam_land", "roam_land_free" -- where the land is saved, with win and lose and without
 local LOOK_EVERY = 0.5
 local SEEDS = 3 -- places that are theirs when a new one starts
 local SEED_AWAY = 350.0 -- metres
@@ -30,6 +33,10 @@ local COUNTS_NEAR = 40.0 -- metres outside zombie land at which a kill still cou
 local AGAIN_AFTER = 45.0 -- seconds of a clean city before they are back, once you have won or nobody can
 local SAYS_EVERY = 20.0
 local WARN_AT = 0.75 -- of what they may hold
+local TRIES = 2 -- to take a piece of land in one look, while the city falls
+local OWED_MOST = 40.0 -- squares it may be behind
+local FALLEN = 97 -- percent of Leonida that count as all of it; from there on nowhere is left out
+local TELLS_EVERY = 1.0
 
 local function number(key: string, label: string, help: string, unit: string, default: number, min: number, max: number, step: number, presets: { number })
     Settings.number({ tab = TAB, key = key, label = label, help = help, unit = unit, default = default, min = min, max = max, step = step, presets = presets })
@@ -45,6 +52,14 @@ number("roam_radius", "A bite claims", "In every direction.", " m", 150, 100, 50
 number("roam_spread", "It spreads every", "By itself, away from you. 0 is never.", " s", 20, 0, 300, 5, { 0, 10, 20, 40, 90 })
 number("roam_clean", "Stays clean for", "Bites claim nothing there until then.", " s", 60, 0, 600, 10, { 0, 30, 60, 120, 300 })
 Settings.switch({ tab = TAB, key = "roam_keep", label = "Keep it between games", help = "Off starts every game with a new outbreak.", default = true })
+number("roam_full", "All of Leonida falls in", "With Win and lose off. 0: it only spreads as set above, to about a quarter.", " min", 90, 0, 480, 10, { 0, 30, 60, 90, 180 })
+Settings.switch({ tab = TAB, key = "roam_empties", label = "The city empties", help = "With Win and lose off: fewer drivers and people the more land they hold.", default = true })
+number("roam_drivers", "Drivers at the end", "How much of the traffic is left when they hold everything.", "%", 3, 0, 100, 1, { 0, 3, 10, 25, 50 })
+number("roam_people", "People at the end", "How many still walk about when they hold everything.", "%", 15, 0, 100, 5, { 0, 5, 15, 30, 50 })
+number("roam_cars", "Cars left behind", "Around you at most, once the city has fallen. 0 is none.", "", 8, 0, 16, 1, { 0, 4, 8, 12, 16 })
+number("roam_radio", "Radio calls at the end", "The time between two when they hold everything.", " s", 240, 15, 900, 15, { 15, 60, 120, 240, 600 })
+number("roam_haven", "Survivors are called at", "How much they hold when the radio sends you somewhere. 0 is never.", "%", 50, 0, 95, 5, { 0, 25, 50, 75 })
+number("roam_haven_for", "That place is safe for", "Then it falls, and there is another.", " min", 5, 1, 60, 1, { 2, 5, 10, 20 })
 number("roam_marks", "How many on the map", "Circles of zombie land, the closest ones. 0 is none.", "", 40, 0, 100, 10, { 0, 20, 40, 100 })
 
 local cfg = Settings.values
@@ -63,6 +78,20 @@ local clean_since: number? = nil
 local began = false -- the first land is there
 local warned = false
 local ending, ending_line = "", ""
+local fallen = false -- it was said that all of it is theirs
+local owed = 0.0 -- squares that should have fallen by now
+local thought_at, next_tell = 0.0, 0.0
+local floods = 0
+local shown = false -- a test run looks at the falling city, whatever the settings are
+
+-- How far the city has fallen, from 0 to 1.
+local function level(): number
+    return if (shown or not cfg.roam_stakes) and cfg.roam_empties then Land.share() / 100 else 0
+end
+
+local function calls(): boolean
+    return (shown or not cfg.roam_stakes) and cfg.roam_haven > 0 and Land.share() >= cfg.roam_haven
+end
 
 local way: Land.Way = {
     key = KEY,
@@ -106,8 +135,16 @@ function Mode.start(player: string)
     table.clear(clean_places)
     next_look, next_spread, next_word = 0.0, Game.now + cfg.roam_spread, 0.0
     ending, ending_line = "You called it a day", "Zombie land stays where it is"
+    fallen, owed, thought_at, next_tell, shown, floods = false, 0, Game.now, 0, false, 0
     set_rules()
     way.keep = cfg.roam_keep
+    way.key = if cfg.roam_stakes then KEY else KEY_FREE
+    if way.key == KEY_FREE and Host.load(KEY_FREE) == nil then -- from before the two were apart
+        local old = Host.load(KEY)
+        if type(old) == "string" then
+            Host.save(KEY_FREE, old)
+        end
+    end
     unmark()
     Wave.reset()
     Land.start(Score.practice, way)
@@ -200,7 +237,7 @@ local function look(player: string)
     end
     local cx, cy, away = Land.closest(x, y)
     local was = inside
-    inside = cx ~= nil and away < 0
+    inside = cx ~= nil and away < 0 and not Haven.at(x, y)
     if cx == nil then
         unmark()
         return
@@ -221,6 +258,38 @@ local function look(player: string)
             Notices.say(string.format("This is zombie land. Kill %d of them to clear it", cfg.roam_clear))
         end
     end
+end
+
+-- Land falls at a steady pace, so what you clear is won time.
+local function fall(player: string)
+    local x, y = Game.position(player)
+    if x == nil or Land.circles() == 0 then
+        return
+    end
+    owed = math.min(OWED_MOST, owed + (Game.now - thought_at) * Land.squares() / (cfg.roam_full * 60))
+    local share = Land.share()
+    for _ = 1, TRIES do
+        if owed <= 0 then
+            break
+        end
+        owed -= Land.overrun(x, y, if share >= FALLEN then 0 else NOT_NEAR)
+    end
+    if share >= FALLEN and not fallen then
+        fallen = true
+        Notices.say("All of Leonida is theirs. You are one of the last")
+    elseif share < FALLEN / 2 then
+        fallen = false
+    end
+end
+
+local function tell(player: string)
+    if Game.now < next_tell then
+        return
+    end
+    next_tell = Game.now + TELLS_EVERY
+    local x, y = Game.position(player)
+    City.set(level(), x ~= nil and Haven.at(x, y))
+    Events.fire("city", level(), cfg.roam_radio, calls())
 end
 
 function Mode.thought(player: string)
@@ -244,11 +313,16 @@ function Mode.thought(player: string)
         next_look = Game.now + LOOK_EVERY
         look(player)
     end
-    if cfg.roam_spread > 0 and Game.now >= next_spread then
+    if not cfg.roam_stakes and cfg.roam_full > 0 then
+        fall(player)
+    elseif cfg.roam_spread > 0 and Game.now >= next_spread then
         local x, y = Game.position(player)
         -- Where there is no room for more, it tries again a moment later.
         next_spread = Game.now + (if x ~= nil and Land.grow(x, y, NOT_NEAR) then cfg.roam_spread else 1.0)
     end
+    thought_at = Game.now
+    tell(player)
+    Haven.tick(player, calls())
     if inside then
         Wave.tick(player, math.min(cfg.roam_zombies, cfg.max_zombies), COMES_EVERY)
     end
@@ -269,7 +343,7 @@ function Mode.thought(player: string)
         return
     end
     clean_since = nil
-    if cfg.roam_stakes then
+    if cfg.roam_stakes and not shown then
         local share = Land.share()
         if share >= cfg.roam_lose then
             lost()
@@ -285,6 +359,9 @@ function Mode.thought(player: string)
 end
 
 function Mode.stop()
+    City.stop()
+    Haven.stop()
+    Events.fire("city", 0, 0, false)
     unmark()
     Wave.reset()
     Land.stop()
@@ -310,7 +387,7 @@ function Mode.card(): any
         stats = {
             { "Zombie land", if cfg.roam_stakes and not Goal.won then string.format("%s of %d%%", held, cfg.roam_lose) else held },
             if name ~= nil then { name, Land.words(percent), if percent == 0 then Look.GOOD_ON_CARD else nil } else { "Cleared", cleared },
-            if inside then { "Kills to clear it", math.max(0, cfg.roam_clear - kills_here) } elseif where ~= nil then { "Closest", string.format("%d m", math.max(0, where.away)) } else { "Closest", "None" },
+            if Haven.place ~= nil and x ~= nil and Haven.place.reached == nil then { Haven.place.name, string.format("%d m", Game.distance(x, y, 0, Haven.place.x, Haven.place.y, 0)) } elseif inside then { "Kills to clear it", math.max(0, cfg.roam_clear - kills_here) } elseif where ~= nil then { "Closest", string.format("%d m", math.max(0, where.away)) } else { "Closest", "None" },
             { "Kills", Score.kills },
         },
     }
@@ -374,6 +451,7 @@ Events.on("tick", function()
         local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
         if Game.exists(player) then
             Land.tick(player)
+            City.tick(player)
             if cleaning ~= nil then
                 go_on_cleaning()
             end
@@ -402,6 +480,7 @@ Settings.action({
         end
         sure_until = -1.0
         Host.save(KEY, "")
+        Host.save(KEY_FREE, "")
         if running() then
             Land.lose_all()
             unmark()
@@ -436,12 +515,29 @@ Mode.trial = {
             end,
         },
         {
+            name = "The city falls",
+            run = function()
+                shown = true
+                if Land.share() >= 70 then
+                    next_tell = 0.0
+                    return true
+                end
+                for _ = 1, 2 do -- in a spiral over all of it
+                    floods += 1
+                    local turn, away = floods * 2.4, 400 * math.sqrt(floods)
+                    Land.flood(-3000 + math.cos(turn) * away, math.sin(turn) * away, 900)
+                end
+                return false
+            end,
+        },
+        {
             name = "The last piece of land",
             run = function(player)
                 local x, y = Game.position(player)
                 if x == nil then
                     return false
                 end
+                shown = false
                 Land.lose_all()
                 Land.claim(x, y)
                 next_look, next_spread = 0.0, Game.now + 60

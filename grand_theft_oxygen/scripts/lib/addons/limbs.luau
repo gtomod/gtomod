@@ -12,7 +12,7 @@
 --
 -- After an idea of Enhanced Gore by HowardTW (MIT).
 
-local Bodies = require("@/core/body_parts")
+local Bodies = require("@/core/joined")("body_parts")
 local Events = require("@/core/events")
 local Game = require("@/core/game")
 local Grab = require("@/core/grab")
@@ -21,7 +21,7 @@ local Host = require("@/host")
 local Rules = require("@/core/rules")
 local Settings = require("@/core/settings")
 local Zombies = require("@/core/zombies")
-require("@/core/landed") -- which says where a shot really landed
+require("@/core/joined")("landed") -- which says where a shot really landed
 
 local TELL, SAYS = "gto.limbs", "gto.limbs.says"
 local ANSWERS_WITHIN = 5.0

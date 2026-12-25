@@ -7,9 +7,9 @@ local Events = require("@/core/events")
 local Host = require("@/host")
 local Kinds = require("@/core/kinds")
 local Notices = require("@/ui/notices")
-local Outbreak = require("@/core/outbreak")
+local Outbreak = require("@/core/joined")("outbreak")
 local Settings = require("@/core/settings")
-local Unlocks = require("@/core/unlocks")
+local Unlocks = require("@/core/joined")("unlocks")
 
 local TAB = "Unlocks"
 

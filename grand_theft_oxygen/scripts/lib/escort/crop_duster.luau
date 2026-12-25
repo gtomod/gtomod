@@ -2,7 +2,7 @@
 --
 -- The medium ending: fly a crop duster low over the outbreak and spray every circle before the tank is empty.
 
-local Companion = require("@/core/companion")
+local Companion = require("@/core/joined")("companion")
 local Events = require("@/core/events")
 local Game = require("@/core/game")
 local Host = require("@/host")
@@ -11,8 +11,8 @@ local Notices = require("@/ui/notices")
 local Places = require("@/escort/places")
 local Puffs = require("@/ui/puffs")
 local Settings = require("@/core/settings")
-local Spots = require("@/core/spots")
-local Vehicles = require("@/core/vehicles")
+local Spots = require("@/core/joined")("spots")
+local Vehicles = require("@/core/joined")("vehicles")
 
 local PLANE = "duster"
 local APPEARS_AT = 120.0 -- metres

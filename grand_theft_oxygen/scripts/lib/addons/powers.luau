@@ -12,7 +12,7 @@ local Notices = require("@/ui/notices")
 local Rules = require("@/core/rules")
 local Settings = require("@/core/settings")
 local Sounds = require("@/ui/sounds")
-local Throws = require("@/core/throws")
+local Throws = require("@/core/joined")("throws")
 local Zombies = require("@/core/zombies")
 
 local FIRST_REST = 4.0 -- seconds after evolving

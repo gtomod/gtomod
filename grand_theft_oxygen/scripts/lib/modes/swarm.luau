@@ -4,17 +4,17 @@
 -- ever wins the fight itself; it is about how long you last. 3, 5 and 10 minutes are the marks to reach.
 
 local Cue = require("@/ui/cue")
-local Drops = require("@/core/drops")
+local Drops = require("@/core/joined")("drops")
 local Events = require("@/core/events")
 local Game = require("@/core/game")
-local Gear = require("@/core/gear")
+local Gear = require("@/core/joined")("gear")
 local Host = require("@/host")
 local Notices = require("@/ui/notices")
-local Outbreak = require("@/core/outbreak")
+local Outbreak = require("@/core/joined")("outbreak")
 local Rules = require("@/core/rules")
-local Score = require("@/core/score")
+local Score = require("@/core/joined")("score")
 local Settings = require("@/core/settings")
-local Wave = require("@/core/wave")
+local Wave = require("@/core/joined")("wave")
 local Zombies = require("@/core/zombies")
 
 local READY = 6.0 -- seconds before the rush

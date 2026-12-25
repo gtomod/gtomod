@@ -6,11 +6,11 @@
 -- sight in mind; when you have fired and that same line suddenly reaches further, what was in the way broke.
 
 local Events = require("@/core/events")
-local FreshAir = require("@/core/fresh_air")
+local FreshAir = require("@/core/joined")("fresh_air")
 local Game = require("@/core/game")
 local Host = require("@/host")
 local Notices = require("@/ui/notices")
-local Outbreak = require("@/core/outbreak")
+local Outbreak = require("@/core/joined")("outbreak")
 local Settings = require("@/core/settings")
 
 local EVERY = 0.15 -- seconds between looks
