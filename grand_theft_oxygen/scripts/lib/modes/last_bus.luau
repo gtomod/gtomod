@@ -63,7 +63,7 @@ Settings.switch({ tab = "Last Bus Out", key = "bus_clear", label = "Clear the st
 number("bus_clear_range", "Zombies that count", "How far from the bus they still belong to the stop.", " m", 60, 10, 90, 5, { 15, 30, 60, 90 })
 Settings.switch({ tab = "Last Bus Out", key = "bus_count", label = "Count the zombies left", help = "On the card at a stop, with an arrow when none is in view.", default = true })
 Settings.switch({ tab = "Last Bus Out", key = "bus_words", label = "Cues on screen", help = "Large words: when to fight, when to get back in.", default = true })
-Settings.switch({ tab = "Last Bus Out", key = "bus_voice", label = "Spoken cues", help = "The dispatcher says them. As loud as the radio volume under Police.", default = true })
+Settings.switch({ tab = "Last Bus Out", key = "bus_voice", label = "Spoken cues", help = "The dispatcher says them. As loud as the police radio.", default = true })
 
 local cfg = Settings.values
 local marks = Host.new_map_marks()

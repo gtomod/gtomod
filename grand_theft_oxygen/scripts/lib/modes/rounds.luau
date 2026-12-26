@@ -57,7 +57,7 @@ number("round_break", "Break between rounds", "Time to shop. The clock stops whi
 Settings.switch({ tab = "Rounds", key = "round_air", label = "Outdoor air weakens them", help = "They lose up to 60% of their health out in the open, and none inside.", default = true })
 Settings.number({ tab = "Rounds", key = "round_bites", label = "Bites get worse", help = "How much more a bite hurts you, for every round that is over.", unit = "%", default = 0, was = 3, min = 0, max = 25, step = 1, presets = { 0, 3, 5, 10 } })
 number("price_growth", "Food and water cost more", "How much their price goes up every round. So you cannot live on them.", "%", 15, 0, 100, 5, { 0, 15, 30, 50 })
-number("price_late", "Bob's prices after round 5", "Added every round, except for food and water, which rise by themselves.", "%", 10, 0, 50, 5, { 0, 10, 20, 30 })
+number("price_late", "Bob's prices after round 5", "Added every round. Food and water rise by themselves.", "%", 10, 0, 50, 5, { 0, 10, 20, 30 })
 number("points_kill", "Points for a kill", "Evolved zombies are worth three times as much.", "", 100, 0, 1000, 10, { 50, 100, 200, 500 })
 number("points_melee", "Points for a melee kill", "For anything you swing, fists too.", "", 200, 0, 1000, 10, { 100, 200, 400, 1000 })
 number("points_headshot", "Extra for a headshot", "On top of the points for the kill.", "", 100, 0, 1000, 10, { 0, 50, 100, 200 })

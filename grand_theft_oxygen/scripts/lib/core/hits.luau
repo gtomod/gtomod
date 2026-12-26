@@ -1,7 +1,7 @@
 -- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
 --
 -- Notices when you hurt a zombie, and how you killed one. Fires "hit" with the zombie, the health it lost
--- and the weapon in your hands.
+-- and the weapon in your hands. Fires "lost_health" with the zombie and how much, whoever or whatever did it.
 
 local Events = require("@/core/events")
 local Game = require("@/core/game")
@@ -17,6 +17,7 @@ local DIES_WITHIN = 0.6 -- seconds after one through the head
 local CERTAIN = 10000 -- that much harm is meant to kill
 local STILL_UP = 0.15 -- seconds after which one that should be dead is made dead (bug 99)
 local ARMS_LENGTH = 3.0 -- metres
+local SAME_BLOW = 0.3 -- seconds: it dies of a blow of yours no longer ago than this, whoever else the game names
 local SWING = 5.0 -- metres: a blow can knock it back a bit
 local KNOCKED_OUT = 10 -- what this game leaves of somebody's health when it knocks them out
 local LOGGED = 12 -- kills written to vise.log in each game, to check what the real game answers
@@ -177,17 +178,28 @@ function Hits.kill(z: Zombies.Zombie, player: string): Kill?
     local named = killer == player or by_car
     -- For a bat the game may name the bat, or nobody. Then it is yours if you were the last to hurt it.
     if not named then
+        local last = hurt[z.ped]
+        local blow = last ~= nil and Game.now - last.at < SAME_BLOW -- the butt of a gun too
         local before = health[z.ped]
         if before ~= nil and before > 0 and by_you(z.ped, player) then -- the blow that killed it, not seen yet
             hurt[z.ped] = { at = Game.now, weapon = used(player) }
         end
         local mine = hurt[z.ped] ~= nil and Game.now - hurt[z.ped].at < JUST_NOW
         local someone = Game.valid(killer) and killer ~= z.ped and Game.exists(killer) and Game.call("ENTITY::IS_ENTITY_A_PED", "h->b", killer) == true
+        if someone and not blow and swings(player) then -- in a crowd it can name the one beside it
+            local away = metres_between(z.ped, player)
+            blow = away ~= nil and away < ARMS_LENGTH and Game.call("PED::IS_PED_PERFORMING_MELEE_ACTION", "h,i32,u32->b", player, 0, 0) == true
+        end
+        if someone and blow then
+            local away = metres_between(z.ped, player)
+            blow = away ~= nil and away < SWING
+        end
+        local counts = mine and (blow or not someone)
         if unsure < LOGGED then
             unsure += 1
-            Host.log(string.format("the game does not name you for this kill: it names %s, cause %s, %s, %s away, so it %s", if someone then "someone else" elseif Game.valid(killer) then "a thing" else "nobody", tostring(Game.call("PED::GET_PED_CAUSE_OF_DEATH", "h->u32", z.ped)), last_hurt(z.ped), how_far(z.ped, player), if mine and not someone then "counts" else "does not count"))
+            Host.log(string.format("the game does not name you for this kill: it names %s, cause %s, %s, %s away, so it %s", if someone then "someone else" elseif Game.valid(killer) then "a thing" else "nobody", tostring(Game.call("PED::GET_PED_CAUSE_OF_DEATH", "h->u32", z.ped)), last_hurt(z.ped), how_far(z.ped, player), if counts then "counts" else "does not count"))
         end
-        if someone or not mine then
+        if not counts then
             return nil
         end
     end
@@ -278,6 +290,9 @@ Events.on("tick", function()
             Game.call("ENTITY::SET_ENTITY_HEALTH", "h,i32,h,b,b->", z.ped, now, Game.NOBODY, false, false)
         end
         health[z.ped] = now
+        if before ~= nil and now < before then
+            Events.fire("lost_health", z, before - now) -- to whatever it was
+        end
         if before ~= nil and now < before and by_you(z.ped, player) then
             hurt[z.ped] = { at = Game.now, weapon = used(player) }
             splashed[z.ped] = nil

@@ -31,10 +31,10 @@ local function number(key: string, label: string, help: string, unit: string, de
     Settings.number({ tab = "Swarm", key = key, label = label, help = help, unit = unit, default = default, min = min, max = max, step = step, presets = presets })
 end
 
-number("swarm_first", "Zombies in the first rush", "They all come at once. \"Most at once\" under Zombies is the limit.", "", 8, 2, 30, 1, { 5, 8, 12, 20 })
+number("swarm_first", "Zombies in the first rush", "They all come at once. \"Most at once\" under Difficulty is the limit.", "", 8, 2, 30, 1, { 5, 8, 12, 20 })
 number("swarm_more", "More every minute", "Added to how many are after you.", "", 3, 0, 15, 1, { 0, 2, 3, 5, 10 })
 number("swarm_every", "The next one comes after", "When you kill one. It gets shorter every minute.", " s", 2, 0.5, 15, 0.5, { 0.5, 1, 2, 4 })
-number("swarm_speed", "How fast they run", "On top of the speed under Zombies.", "%", 110, 50, 200, 5, { 80, 100, 110, 130, 150 })
+number("swarm_speed", "How fast they run", "On top of the speed under Difficulty.", "%", 110, 50, 200, 5, { 80, 100, 110, 130, 150 })
 number("swarm_faster", "Faster every minute", "", "%", 4, 0, 25, 1, { 0, 4, 8, 15 })
 number("swarm_tougher", "Tougher every minute", "Health added every minute.", "%", 10, 0, 50, 1, { 0, 5, 10, 20 })
 Settings.switch({ tab = "Swarm", key = "swarm_ammo", label = "Ammo every minute", help = "Fills up the guns you have used, for every minute you last.", default = true })

@@ -1,12 +1,12 @@
-"""Builds our three models (torn belly, torn belly with ribs, guts on the ground) from a small camera of the player's own
+"""Builds our models (torn bellies, guts on the ground, holes through a chest, pieces that fly) from a small camera of the player's own
 game and puts them where VISE looks for models. The game must be closed.
 
-    python build_guts.py add <game folder> <characters-setup folder> <folder with vodka.exe or larp.exe> <folder for the report>
+    python build_guts.py add <game folder> <characters-setup folder> <folder with vodka.exe, vodka-continued.exe or larp.exe> <folder for the report>
     python build_guts.py update <the same four folders>
     python build_guts.py try <the same four folders>
-    python build_guts.py remove <folder with vodka.exe>
+    python build_guts.py remove <folder with the same program>
 
-`add` only reads the game. It writes nothing until all three are built, and only files named gto_*. `try`
+`add` only reads the game. It writes nothing until all of them are built, and only files named gto_*. `try`
 builds them and throws them away again, so the game may run meanwhile. `remove` takes away exactly
 what `add` put there. `update` is for the setup: it adds them, or puts new ones over those that `add` put there, and
 leaves the old ones alone when the new ones can't be built. The models hold data of the game: they stay on this computer. report.txt has only facts.
@@ -20,13 +20,17 @@ import drawable_write, map_types, mesh, rsc8, stream_prop, zdr_slots  # noqa: E4
 
 CAMERA = stream_prop.DEFAULT_MODEL
 PLACE = "levels.rpf/levels/americas/props/electronics"
-MODELS = {"belly": "gto_torn_belly", "rib": "gto_torn_belly_rib", "pile": "gto_guts"}
+MODELS = {
+    "belly": "gto_torn_belly", "rib": "gto_torn_belly_rib", "pile": "gto_guts",
+    "hole": "gto_chest_hole", "hole_b": "gto_chest_hole_b", "hole_big": "gto_chest_hole_big", "hole_big_b": "gto_chest_hole_big_b",
+    "chunk": "gto_flesh_chunk", "strand": "gto_gut_strand",
+}
 SEEN_FROM = [5.0, 12.0, 30.0, 9998.0]  # metres up to which each of the four levels of detail is drawn
 TINT = 0x2C8D7182  # the palette that this camera multiplies its colours with
 LIST = "gto_guts_files.txt"
-RUNNERS = ("vodka.exe", "larp.exe", "larpcity.exe")
+RUNNERS = ("vodka.exe", "vodka-continued.exe", "larp.exe", "larpcity.exe")
 # Whose palette each one gets: the camera's own, as VISE does it, or that of the colour chart, which makes grays violet.
-PALETTE = {"belly": "own", "rib": "own", "pile": "own"}
+PALETTE = {folder: "own" for folder in MODELS}
 
 
 class Game:
@@ -111,7 +115,7 @@ def add(folder, setup, runner, out, keep=True, over=False):
         print(text); report.write(text + "\n"); report.flush()
 
     if not any(os.path.isfile(os.path.join(runner, r)) for r in RUNNERS):
-        sys.exit(f"no vodka.exe or larp.exe in {runner}")
+        sys.exit(f"no vodka.exe, vodka-continued.exe or larp.exe in {runner}")
     if not over and os.path.exists(os.path.join(runner, "mods", LIST)):
         sys.exit("they are there already: remove them first")
     runner_state(runner, say)
@@ -121,7 +125,7 @@ def add(folder, setup, runner, out, keep=True, over=False):
         with tempfile.TemporaryDirectory(prefix="gto_guts_") as work:
             build(game, work, say)
             if not keep:
-                say("DONE, all three can be built, nothing was put in the game"); return 0
+                say("DONE, all of them can be built, nothing was put in the game"); return 0
             files = sorted(p for p in pathlib.Path(work).rglob("*") if p.is_file())
             if over:
                 remove(runner)

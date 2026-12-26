@@ -8,6 +8,7 @@
 
 local Events = require("@/core/events")
 local Fit = require("@/core/joined_screens")("ui/fit")
+local Gore = require("@/core/joined")("core/gore")
 local Host = require("@/host")
 local Look = require("@/core/joined_screens")("ui/look")
 local Mouse = require("@/core/joined_screens")("ui/mouse")
@@ -35,6 +36,7 @@ local SLIDER_W = 190
 local SCROLLS_EVERY = 0.22 -- seconds, while the pointer rests on one of the small triangles
 local BAR_X, BAR_W = RIGHT + 18, 14 -- shows where you are in a long list, and can be dragged
 local BAR_TOP, BAR_H = ROWS_Y + 4, SHOWN * ROW_H - 8
+local SIGN_X, SIGN_Y, SIGN_W, SIGN_H = CARD_X + CARD_W + 6, CARD_Y + 326, 270, 236 -- what it is rated, beside the card
 local GAP = 24 -- between a label and its value
 local VALUE_ROOM = 520 -- the most a value may take, so that its label can still be read
 
@@ -42,6 +44,7 @@ local Panel = {}
 
 if UI ~= nil then
     Settings.choice({ tab = "Keys", key = "panel_key", label = "Open this panel", help = "On a pad, hold LB and press D-pad down.", default = "END", options = { "END", "PAGEDOWN", "PAUSE", "NUMPAD1", "NUMPAD2", "F9" } })
+    Settings.switch({ tab = "Keys", key = "mods_page", label = "List of all mods", help = "VISE's own page, on F7 or LB and RB. It gets in the way of your items. From the next start on.", default = false })
 end
 
 local page = "Play" -- the open page
@@ -58,6 +61,7 @@ local sure_left = 0.0
 local tabs_at: { { x: number, w: number, name: string? } } = {} -- where the names of the pages were drawn; no name is the arrow back
 local values_at: { [number]: number } = {} -- where the value of each line starts
 local scroll_wait = 0.0
+local went_there = false -- it was the mouse that brought the pointer onto one of them: one that lies there from before scrolls nothing
 local sliding: Settings.Item? = nil -- the slider you hold
 
 local dragging = false -- you hold the scroll bar
@@ -311,8 +315,9 @@ local function point(dt: number): (boolean, boolean)
     end
     scroll_wait = math.max(0, scroll_wait - dt)
     local by = if Mouse.is_in(CARD_X + 340, ROWS_Y - 24, 160, 24) then -1 elseif Mouse.is_in(CARD_X + 340, ROWS_Y + SHOWN * ROW_H, 160, 28) then 1 else 0
+    went_there = by ~= 0 and (went_there or Mouse.moved)
     if by ~= 0 then
-        if clicked or scroll_wait <= 0 then
+        if clicked or (went_there and scroll_wait <= 0) then
             scroll_wait = SCROLLS_EVERY
             scroll(by)
         end
@@ -361,6 +366,7 @@ local function pointer(dt: number): (boolean, boolean)
     if not worked then
         mouse_broke = true
         Mouse.hide()
+        went_there = false
         Host.problem("the mouse is off in the settings: " .. tostring(all))
         return false, true
     end
@@ -408,10 +414,10 @@ function screen:update(dt: number): boolean
         return true
     elseif input.pressed("up") then
         move(-1)
-        sure_left = 0
+        sure_left, went_there = 0, false
     elseif input.pressed("down") then
         move(1)
-        sure_left = 0
+        sure_left, went_there = 0, false
     end
     local row = list[selected]
     if row == nil then
@@ -441,19 +447,26 @@ local function words(text: string, x: number, y: number, size: number, face: str
     UI.draw.text(text, x, y, options)
 end
 
+-- Who made it. Not with the testing tools: its letters go to their tab, because the game shows only so many.
+local function draw_makers(x: number, y: number)
+    if not Settings.values.testing_tools then
+        words("(by " .. Makers .. ")", x, y, 18, "bold", Look.INK)
+    end
+end
+
 local function draw_card()
     local draw = UI.draw
     local card = draw.picture("@/assets/panel.png")
     if card ~= nil then
         draw.image(card, CARD_X, CARD_Y, CARD_W, CARD_H)
-        words("(by " .. Makers .. ")", LEFT + 312, CARD_Y + 192, 18, "bold", Look.INK)
+        draw_makers(LEFT + 312, CARD_Y + 192)
         return
     end
     draw.rect(CARD_X + 16, CARD_Y + 92, 808, 892, Look.INK)
     draw.rect(CARD_X + 24, CARD_Y + 100, 792, 146, Look.YELLOW)
     draw.rect(CARD_X + 24, CARD_Y + 252, 792, 724, Look.CREAM)
     words("GRAND THEFT OXYGEN", LEFT, CARD_Y + 146, 58, "heavy", Look.INK)
-    words("(by " .. Makers .. ")", LEFT + 4, CARD_Y + 212, 18, "bold", Look.INK)
+    draw_makers(LEFT + 4, CARD_Y + 212)
 end
 
 -- The names of the pages, or that of the open group with an arrow back.
@@ -467,15 +480,18 @@ local function draw_tabs()
         table.insert(tabs_at, { x = LEFT - 12, w = w + 68 })
         return
     end
+    local names = Pages.names()
+    local apart = if #names > 5 then 26 else 44
+    local size = Fit.size(table.concat(names, ""), 26, "heavy", RIGHT - LEFT - apart * (#names - 1))
     local x = LEFT
-    for _, name in Pages.names() do
-        local w = UI.draw.measure(name, 26, "heavy")
+    for _, name in names do
+        local w = UI.draw.measure(name, size, "heavy")
         if name == page then
             UI.draw.rect(x - 12, TABS_Y - 4, w + 24, 42, Look.INK)
         end
-        words(name, x, TABS_Y, 26, "heavy", if name == page then Look.YELLOW else Look.INK)
-        table.insert(tabs_at, { x = x - 16, w = w + 32, name = name })
-        x += w + 44
+        words(name, x, TABS_Y + (26 - size) / 2, size, "heavy", if name == page then Look.YELLOW else Look.INK)
+        table.insert(tabs_at, { x = x - apart / 2, w = w + apart, name = name })
+        x += w + apart
     end
 end
 
@@ -492,7 +508,7 @@ local function draw_value(item: Settings.Item, mid: number): number
     local value = Settings.values[item.key]
     if item.kind == "number" then
         local min, max = item.min :: number, item.max :: number
-        local text = string.format("%d%s", value, item.unit or "")
+        local text = string.format(if value % 1 == 0 then "%d%s" else "%g%s", value, item.unit or "")
         ending_at(text, RIGHT - 12, mid, 106, Look.INK)
         local x = RIGHT - 130 - SLIDER_W
         local filled = (SLIDER_W - 6) * (value - min) / (max - min)
@@ -591,6 +607,26 @@ local function draw_modes(at: number)
     end
 end
 
+local SIGNS = { Look.TEAL, Look.BLUE, Look.YELLOW, Look.FIRE, Look.RED }
+
+-- Our own sign for how bloody it is, while that line is picked.
+local function draw_sign()
+    local level, word = Gore.level()
+    if level == nil then
+        return
+    end
+    local draw, middle = UI.draw, SIGN_X + SIGN_W / 2
+    draw.rect(SIGN_X, SIGN_Y, SIGN_W, SIGN_H, Look.INK)
+    draw.rect(SIGN_X + 7, SIGN_Y + 7, SIGN_W - 14, SIGN_H - 14, Look.CREAM)
+    draw.rect(SIGN_X + 7, SIGN_Y + 58, SIGN_W - 14, 88, SIGNS[level])
+    words("RATED", middle, SIGN_Y + 18, 28, "heavy", Look.INK, { align = "center" })
+    words(string.upper(word), middle, SIGN_Y + 70, 60, "heavy", if SIGNS[level] == Look.YELLOW then Look.INK else Look.CREAM, { align = "center" })
+    words("by the GTO", middle, SIGN_Y + 154, 24, "bold", Look.INK, { align = "center" })
+    for i = 1, #SIGNS do
+        draw.rect(middle - 92 + (i - 1) * 38, SIGN_Y + 194, 32, 14, if i <= level then SIGNS[level] else Look.SAND)
+    end
+end
+
 function screen:draw(on_top: boolean)
     draw_card()
     draw_tabs()
@@ -601,6 +637,9 @@ function screen:draw(on_top: boolean)
         help = Pages.about(Pages.modes()[picking] or "")
     else
         draw_rows()
+        if row ~= nil and row.item ~= nil and row.item.key == "gore" then
+            draw_sign()
+        end
     end
     words(help, LEFT, HELP_Y, 25, "plain", Look.INK, { wrap = RIGHT - LEFT })
     if on_top then
@@ -620,6 +659,7 @@ function screen:_opened()
     sure_left = 0
     picking, sliding, dragging = nil, nil, false
     Mouse.reset()
+    went_there = false
     refresh()
 end
 
@@ -639,7 +679,11 @@ function Panel.build()
     Pages.build()
     to_top()
     UI.open_with(screen, { pad = OPEN_PAD })
-    UI.register("Grand Theft Oxygen", screen, { desc = "Zombie outbreak that dies out in our air." })
+    -- This also takes F7 and LB + RB for the page with all mods, over the first-person view of the runners and the game's own
+    -- items (226). Without it other mods still have that page.
+    if Settings.values.mods_page then
+        UI.register("Grand Theft Oxygen", screen, { desc = "Zombie outbreak that dies out in our air." })
+    end
 end
 
 -- True while the settings are open, also when something they opened, such as a keyboard, lies over them.

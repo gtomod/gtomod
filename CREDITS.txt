@@ -10,11 +10,11 @@ Grand Theft Oxygen is made by The GTO Team. The zombies, sounds, pictures and sc
 | [Python](https://www.python.org) and [Pillow](https://python-pillow.org) | Run the character setup. In our download. | [PSF License](licenses/Python.txt), [MIT-CMU](licenses/Pillow.txt) |
 | Landmarks data from [GTADB.org](https://map.gtadb.org) and contributors | Places and districts for the land in Play as the zombie and Free Roam. We turned them into a grid of 100 m squares and joined a few small districts to their neighbors. | [CC BY 4.0](licenses/GTADB.txt) |
 | Fair Profile, by the Fair Profile authors | Found the spot in the game where our `plugins/gto-profile.asi` works | [MIT](licenses/Fair-Profile.txt) |
-| [Enhanced Gore](https://github.com/ChuangHoward902/gta6-enhanced-gore) by HowardTW, based on [Kerosene](https://github.com/ACDevkit/Kerosene) | Found how the game takes a limb off, which our `plugins/gto-limbs.asi` asks it to do | [MIT](licenses/Enhanced-Gore.txt) |
+| [Enhanced Gore](https://github.com/ChuangHoward902/gta6-enhanced-gore) by HowardTW, based on [Kerosene](https://github.com/ACDevkit/Kerosene) | Found how the game takes a limb off, how to draw only the limb, and how a body gives way at a wound. Our `gto-limbs.asi` and `gto-bodies.asi` follow its version 1.2 | [MIT](licenses/Enhanced-Gore.txt) |
 | Zombie sounds by khaosm0nst3r | The growls, screams, bites and the heartbeat, made by one of our testers. We trimmed them and evened out the loudness. | Made for this mod |
 | [Bowlby One](https://fonts.google.com/specimen/Bowlby+One) | Lettering in the logo and on the settings screen. The font itself isn't included. | SIL Open Font License 1.1 |
 | [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) | The voices on the police radio. The program isn't included. | Apache 2.0 |
 
-Thank you to letilav0 for VISE, to FrosttysBots and Ethan Aldrich for VicePeds and vicerpf, to khaosm0nst3r for the sounds, and to everyone who tests the mod and tells us what breaks.
+Thank you to letilav0 for VISE, to FrosttysBots and Ethan Aldrich for VicePeds and vicerpf, to khaosm0nst3r for the sounds and the ideas of dangerous nights and gunshots that draw zombies, to EliParker for the idea of the fog, and to everyone who tests the mod and tells us what breaks.
 
 This is an unofficial fan project.

@@ -11,6 +11,7 @@
 -- walk and a speed of 0 for the player, so there are two other ways, and when you still move the next one is tried.
 -- Mash a key to shove it off, or shoot or hit it. Every hold ends by itself by the time set for it, whatever happens.
 
+local Bones = require("@/core/joined")("core/bones")
 local Host = require("@/host")
 local Events = require("@/core/events")
 local Game = require("@/core/game")
@@ -62,7 +63,15 @@ local ROCK = 0.12 -- metres they push each other back and forth
 local DRAGS = 0.3 -- metres a second that one from behind drags them backwards
 local STIFF, FASTEST = 6.0, 1.8 -- how hard they are moved to where they should be, and metres a second at most
 local ENOUGH = 0.015 -- metres off at which nobody is moved
-local SPINE, BEND_EVERY, BEND_LASTS_MS = "skel_spine3", 0.1, 400
+local BEND_EVERY, BEND_LASTS_MS = 0.1, 400
+local OWN_EYES = 0.6 -- metres from the middle of the player to the picture, in first person
+local ROOM = 0.34 -- metres: a head closer to the picture than this has its hair or its inside in it
+local ROOM_GOOD = 0.42 -- from here on it comes back
+local AWAY_BACK, AWAY_ASIDE = 28, 25 -- degrees at most that it leans back and tips its neck out of the way
+local AWAY_IN = 0.25 -- seconds until it is all the way out
+local AWAY_EVERY = 0.05
+local AWAY_LOGGED = 12
+local ENOUGH_FAILED = 20 -- tries without a single one that works
 local BEHIND_FROM = -0.35 -- how far round the back counts as behind: the cosine of the angle
 local FACING_FROM = 0.4 -- the same for you, below which you are turned to face it
 
@@ -86,6 +95,10 @@ export type Grab = {
     side: number, -- 1 or -1: which way round they swing, and which side of the neck it goes for
     clinch: { x: number, y: number, dx: number, dy: number, at: number }?, -- where the two came together
     bend_at: number,
+    away: number, -- in first person: how far it leans out of your eyes, 0 to 1
+    away_at: number,
+    away_side: number, -- 1 to its right, -1 to its left
+    nearest: number, -- metres its head has been from the picture
     presses: number, -- how often you have pressed the key to get away
     x: number, -- where you were when it got you
     y: number,
@@ -122,9 +135,10 @@ Settings.choice({ tab = "Keys", key = "struggle_button", label = "Shove it off, 
 Settings.number({ tab = "Grabs", key = "struggle_presses", label = "Presses to break free", help = "How often you press the key to shove off one that has you.", default = 6, min = 1, max = 20, step = 1, presets = { 3, 6, 8, 12 } })
 
 Settings.choice({ tab = "Grabs", key = "grab_style", label = "How they grab", help = "The game's own wrestling moves, or ours: face to face, from behind, or arms out. Compare them in Testing.", default = REAL, was = WRESTLE, options = { REAL, WRESTLE, MIX, BEHIND, ARMS_OUT } })
-Settings.switch({ tab = "Grabs", key = "grab_turns", label = "They turn you round", help = "When one gets you from behind, you end up face to face.", default = true })
+Settings.switch({ tab = "Grabs", key = "grab_turns", label = "They turn you round", help = "When one gets you from behind, you end up face to face. The game's own moves always do that.", default = true })
 Settings.number({ tab = "Grabs", key = "wrestle_seconds", label = "Wrestle before the bite", help = "How long their victims can struggle, and you can still save them.", unit = " s", default = 1, min = 0, max = 5, step = 0.5, presets = { 0, 1, 2, 3 } })
 Settings.switch({ tab = "Grabs", key = "grab_close", label = "Hold them closer", help = "Chest to chest. Off leaves a little room between the two.", default = true, was = false })
+Settings.switch({ tab = "Grabs", key = "grab_away", label = "Faces out of your eyes", help = "In first person: a head that would cover your view leans away.", default = true })
 
 local Grab = {}
 Grab.styles = { REAL, WRESTLE, BEHIND, ARMS_OUT }
@@ -137,7 +151,8 @@ local player_free_at = 0.0
 
 local told = 0
 local logged = false
-local no_bend = false
+local no_bend, failed = false, 0
+local aways = 0
 
 -- True while a zombie has hold of this ped.
 function Grab.is_held(ped: string): boolean
@@ -265,6 +280,10 @@ function Grab.start(ped: string, target: string, player: boolean, bites: number,
         side = if math.random() < 0.5 then 1 else -1,
         clinch = nil,
         bend_at = 0,
+        away = 0,
+        away_at = 0,
+        away_side = 1,
+        nearest = math.huge,
         head = Game.call("ENTITY::GET_ENTITY_BONE_INDEX_BY_NAME", "h,i32->i32", target, Host.signed_hash("SKEL_Head")) or -1,
         base = 0,
         low = 0,
@@ -302,6 +321,10 @@ local function let_go(g: Grab, got_away: boolean, saved: boolean?, why: string?)
     local at = table.find(grabs, g)
     if at ~= nil then
         table.remove(grabs, at)
+        if g.nearest < math.huge and aways < AWAY_LOGGED then
+            aways += 1
+            Host.log(string.format("grab: in first person its head came to %.2f m from the picture, in the end it leant %.0f%% away", g.nearest, g.away * 100))
+        end
     end
     held[g.target] = nil
     holding[g.ped] = nil
@@ -357,15 +380,26 @@ local function reach(ped: string, part: number, x: number, y: number, z: number)
     Game.call("PED::SET_IK_TARGET", "h,i32,h,i32,v3,i32,i32,i32->", ped, part, Game.NOBODY, -1, x, y, z, 0, 200, 200)
 end
 
+-- Whether the picture is taken from the player's own head.
+local function sees_from_own_eyes(x: number, y: number, z: number): boolean
+    local cx, cy, cz = Game.call("CAMERA::GET_FINAL_RENDERED_CAM_COORD", "->v3")
+    return type(cx) == "number" and math.abs(cz - z) < 1.3 and math.sqrt((cx - x) ^ 2 + (cy - y) ^ 2) < OWN_EYES
+end
+
 -- Leans a back forward, or backward below 0. The game forgets this after a moment.
 local function lean(ped: string, degrees: number)
     if no_bend then
         return
     end
-    local fine, problem = Host.bend(ped, SPINE, 0, degrees, 0, BEND_LASTS_MS)
-    if not fine and problem ~= nil then
+    local fine, problem = Bones.lean(ped, degrees, BEND_LASTS_MS)
+    if fine then
+        failed = -math.huge
+        return
+    end
+    failed += 1 -- one body may be built in another way, but not all of them
+    if failed > ENOUGH_FAILED then
         no_bend = true
-        Host.log("grab: backs cannot bend here: " .. problem)
+        Host.log("grab: backs cannot bend here: " .. tostring(problem))
     end
 end
 
@@ -415,7 +449,8 @@ local function clinch(g: Grab, x: number, y: number, z: number, tx: number, ty: 
     local behind = g.style == BEHIND
     local angle = math.atan2(from.dy, from.dx) + math.sin(t * 1.9) * (if behind then SWING_BEHIND else SWING) * g.side
     local ax, ay = math.cos(angle), math.sin(angle)
-    local half = (BETWEEN[g.style] - (if g.close then CLOSER else 0)) / 2
+    local eyes = g.player and cfg.grab_away and sees_from_own_eyes(tx, ty, tz) -- chest to chest its head would be in your eyes
+    local half = (BETWEEN[g.style] - (if g.close and not eyes then CLOSER else 0)) / 2
     if g.close then
         Game.call("ENTITY::SET_ENTITY_NO_COLLISION_ENTITY", "h,h,b->", g.ped, g.target, true)
         Game.call("ENTITY::SET_ENTITY_NO_COLLISION_ENTITY", "h,h,b->", g.target, g.ped, true)
@@ -481,7 +516,7 @@ local function wrestle(g: Grab, x: number, y: number, z: number, tx: number, ty:
             at_zombie(g.target, IK_RIGHT_ARM, 0.1 - pull, 0.14, if s > 0 then 0.52 else 0.28)
         end
     end
-    if bites then
+    if bites and g.away == 0 then
         at_victim(g.ped, IK_HEAD, 0, 0.1 * g.side, NECK_UP - 0.06)
     end
     if not g.player then -- the head goes away from the teeth
@@ -489,10 +524,43 @@ local function wrestle(g: Grab, x: number, y: number, z: number, tx: number, ty:
     end
     if Game.now >= g.bend_at then
         g.bend_at = Game.now + BEND_EVERY
-        lean(g.ped, (if bites then 26 else 12 + pull * 60) + g.low * STOOPS)
+        if not (g.player and sees_from_own_eyes(tx, ty, tz)) then -- or you look at its head from the inside
+            lean(g.ped, (if bites then 26 else 12 + pull * 60) + g.low * STOOPS)
+        end
         if not g.player then
             lean(g.target, (if g.style == BEHIND then -10 else -15) + pull * 90)
         end
+    end
+end
+
+-- In first person a head can end up right at the picture, and long hair then hides everything. That one leans back and to its
+-- own side until there is room, whichever moves it is in, and comes back when there is more than enough. `dx`, `dy`: where it looks.
+local function out_of_your_eyes(g: Grab, tx: number, ty: number, tz: number, dx: number, dy: number)
+    if not cfg.grab_away or Game.now < g.away_at then
+        return
+    end
+    g.away_at = Game.now + AWAY_EVERY
+    local cx, cy, cz = Game.call("CAMERA::GET_FINAL_RENDERED_CAM_COORD", "->v3")
+    local bone = Game.call("ENTITY::GET_ENTITY_BONE_INDEX_BY_NAME", "h,i32->i32", g.ped, Host.signed_hash("SKEL_Head"))
+    local hx, hy, hz = nil, 0.0, 0.0
+    if type(bone) == "number" and bone >= 0 and type(cx) == "number" and sees_from_own_eyes(tx, ty, tz) then
+        hx, hy, hz = Game.call("ENTITY::GET_WORLD_POSITION_OF_ENTITY_BONE", "h,i32->v3", g.ped, bone)
+    end
+    local off = if type(hx) == "number" and (hx ~= 0 or hy ~= 0) then Game.distance(hx, hy, hz, cx, cy, cz) else math.huge
+    g.nearest = math.min(g.nearest, off)
+    if off < ROOM then
+        if g.away == 0 then
+            g.away_side = if (hx - cx) * dy - (hy - cy) * dx >= 0 then 1 else -1
+        end
+        g.away = math.min(1, g.away + AWAY_EVERY / AWAY_IN)
+    elseif off > ROOM_GOOD then
+        g.away = math.max(0, g.away - AWAY_EVERY / AWAY_IN / 2)
+    end
+    if g.away > 0 then
+        lean(g.ped, -AWAY_BACK * g.away)
+        Host.lean(g.ped, "aside", AWAY_ASIDE * g.away * g.away_side, BEND_LASTS_MS, function()
+            return false, nil
+        end)
     end
 end
 
@@ -681,6 +749,9 @@ local function update(g: Grab)
     local dx, dy = tx - x, ty - y
     local flat = math.max(math.sqrt(dx * dx + dy * dy), 0.01)
     dx, dy = dx / flat, dy / flat
+    if g.player then
+        out_of_your_eyes(g, tx, ty, tz, dx, dy)
+    end
     if g.moves ~= nil then
         with_moves(g, g.moves, dx, dy)
         return
@@ -764,6 +835,17 @@ local function update(g: Grab)
             g.on_done()
         end
     end
+end
+
+-- Whether this one has you right before your own eyes, where nothing should be too big.
+function Grab.in_your_eyes(ped: string): boolean
+    for _, g in grabs do
+        if g.ped == ped and g.player then
+            local x, y, z = Game.position(g.target)
+            return x ~= nil and sees_from_own_eyes(x, y, z)
+        end
+    end
+    return false
 end
 
 function Grab.tick()

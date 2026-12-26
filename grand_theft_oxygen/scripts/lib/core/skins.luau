@@ -230,6 +230,32 @@ local function at_place(items: { Item }, place: string): { Item }
     return out
 end
 
+-- Takes out the clothes that answer to none of these words, and says what they were. Small pieces that answer to none stay,
+-- and it says how many: nobody knows what they are, and without them a person doesn't get dressed any more.
+local function keep_only(collection: number, words: { string | number }): ({ string }, number)
+    local others = Game.call("MISC::_REQUEST_OUTFIT_COLLECTION", "->i32")
+    if others == nil then
+        return {}, 0
+    end
+    for _, id in worn_things(collection) do
+        insert(others, id)
+    end
+    for _, word in words do
+        Game.call("MISC::_REMOVE_OUTFIT_COLLECTION_ITEMS_WITH_TAG", "i32,u32->b", others, if type(word) == "string" then Host.hash(word) else word)
+    end
+    local out, stay = {}, 0
+    for _, id in worn_things(others) do
+        if string.sub(id, 1, #SMALL_PIECE) == SMALL_PIECE then
+            stay += 1
+        else
+            table.insert(out, id)
+            take_out(collection, id)
+        end
+    end
+    release(others)
+    return out, stay
+end
+
 local function copy_of(ped: string): number?
     local collection = Game.call("MISC::_REQUEST_OUTFIT_COLLECTION", "->i32")
     if collection ~= nil and Game.call("MISC::_COPY_PED_OUTFIT_TO_COLLECTION", "h,i32->b", ped, collection) ~= true then
@@ -405,6 +431,7 @@ function Skins.someone(name: string, player: string): (string, { Item })
 end
 
 Skins.wears, Skins.at_place, Skins.copy_of, Skins.release = wears, at_place, copy_of, release
+Skins.keep_only, Skins.worn_things, Skins.worn_ids = keep_only, worn_things, worn_ids
 Skins.insert, Skins.take_out, Skins.things_in = insert, take_out, worn_things
 
 local function send_away(s: Source)
@@ -569,12 +596,12 @@ local function drop_job()
 end
 
 local function can_change(z: any): boolean
-    return Skins.wanted(z) and not z.own_body and not z.hidden and not Zombies.is_lying(z) and Game.exists(z.ped) and not Game.dead(z.ped)
+    return Skins.wanted(z) and not z.headless and not z.own_body and not z.hidden and not Zombies.is_lying(z) and Game.exists(z.ped) and not Game.dead(z.ped)
 end
 
 local function go_on(j: Job)
     -- One who lost clothes gets them back even while down.
-    local fine = if j.repair > 0 then Game.exists(j.ped) and not Game.dead(j.ped) else can_change(j.z)
+    local fine = if j.z.headless then false elseif j.repair > 0 then Game.exists(j.ped) and not Game.dead(j.ped) else can_change(j.z)
     if not fine or j.z.ped ~= j.ped then
         drop_job()
         return
@@ -639,7 +666,7 @@ local function repair(c: Check, lost: { string }): boolean
 end
 
 local function look_at(c: Check)
-    if done[c.z] == nil or c.z.ped ~= c.ped or not Game.exists(c.ped) then
+    if done[c.z] == nil or c.z.headless or c.z.ped ~= c.ped or not Game.exists(c.ped) then
         check = nil
         return
     end

@@ -137,6 +137,7 @@ function Daily.play()
         end
     end
     values.mode = challenge.mode
+    values.fog = "Off" -- it comes when it likes, which would not be the same for everyone
     values.color_power = 0 -- the colors are yours to pick, so they may not change the odds
     for _, entry in challenge.mutators do
         values[Mutators.setting(entry.mutator)] = entry.value

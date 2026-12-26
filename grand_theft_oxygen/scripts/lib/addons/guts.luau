@@ -1,26 +1,29 @@
 -- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
 --
--- Add-on: shots in the belly tear it open, in the Gruesome look with Blood on Gory. The wound stays on the zombie, which
+-- Add-on: shots in the belly, blades and explosions tear it open, in the Gruesome look with Blood on Gory. The wound stays on the zombie, which
 -- keeps coming. In some a broken rib sticks out. One that lies on the ground with an open belly has its guts beside it.
 -- Off until the player switches it on.
 --
 -- The wound and the guts are models of our own, which the setup builds from a prop of the player's own game. Where they
--- are missing nothing tears, and all else stays as it is. There is no real hole in the body: that would take changes to
--- the game's graphics programs. The wound is a hollow of its own that sits on the clothes.
+-- are missing nothing tears, and all else stays as it is. The wound is a hollow of its own that sits on the clothes. Where
+-- the player wants it and the game allows it, the body gives way and it lies inside (core/hollows.luau).
 --
 -- Never from a child, see core/body_parts.luau. After an idea of Enhanced Gore by HowardTW (MIT).
 
+local Bleeds = require("@/core/joined")("core/bleeds")
 local Bodies = require("@/core/joined")("core/body_parts")
 local Events = require("@/core/events")
 local Game = require("@/core/game")
 local Heads = require("@/core/heads")
 local Hits = require("@/core/hits")
+local Holes = require("@/core/joined_2")("core/holes")
+local Hollows = require("@/core/joined_2")("core/hollows")
 local Host = require("@/host")
-local Objects = require("@/core/joined")("core/objects")
+local Objects = require("@/core/joined_2")("core/objects")
 local Rules = require("@/core/rules")
 local Settings = require("@/core/settings")
 local Zombies = require("@/core/zombies")
-require("@/core/joined")("core/landed") -- which says where a shot really landed
+require("@/core/joined_2")("core/landed") -- which says where a shot really landed
 
 -- Metres. The wound faces ahead, and its middle is on the skin. The guts start at the body and go ahead from there.
 local WOUND, WOUND_RIB, PILE = "gto_torn_belly", "gto_torn_belly_rib", "gto_guts"
@@ -46,15 +49,15 @@ local POOL = 0.45 -- the blood under the guts
 -- The wound turns with this bone. The first one that the game knows by its name; otherwise VISE looks for the nearest.
 local SPINE = { "SKEL_Spine1", "SKEL_Spine2", "SKEL_Spine0", "SKEL_Spine3" }
 
--- The effects and their file, by name, as Enhanced Gore plays them. At its own size the largest piece of the first is as
--- long as a hand. The second paints the clothes around it red, but only when it is played on a bone.
-local EFFECT_FILE, FLESH, BLOOD = "core_blood", "blood_dismemberment_limb", "blood_dismemberment_head"
 local FLESH_SIZE, BLOOD_SIZE = 0.3, 0.9
 
 local COMES, DIES = "It keeps coming", "Kills it"
 
 Settings.switch({ tab = "Guts", key = "guts", label = "Bellies tear open", help = "From shots. Only in the Gruesome look with Blood on Gory.", default = false })
 Settings.number({ tab = "Guts", key = "gut_shots", label = "Shots to tear one", help = "In the belly. A shotgun counts double.", unit = "", default = 3, min = 1, max = 10, step = 1, presets = { 1, 2, 3, 5, 8 } })
+Settings.switch({ tab = "Guts", key = "gut_blades", label = "Blades tear one too", help = "Of the dead as well.", default = true })
+Settings.number({ tab = "Guts", key = "gut_stabs", label = "Stabs to tear one", help = "With a knife, a machete or a cleaver.", unit = "", default = 2, min = 1, max = 10, step = 1, presets = { 1, 2, 3, 5 } })
+Settings.switch({ tab = "Guts", key = "gut_blasts", label = "Explosions tear one too", help = "Of whoever is close to one.", default = true })
 Settings.choice({ tab = "Guts", key = "gut_kills", label = "A torn belly", help = "What it does to a zombie.", default = COMES, options = { COMES, DIES } })
 Settings.number({ tab = "Guts", key = "gut_rib", label = "A rib sticks out", help = "In how many of the wounds.", unit = "%", default = 35, min = 0, max = 100, step = 5, presets = { 0, 20, 35, 50, 100 } })
 Settings.switch({ tab = "Guts", key = "gut_ground", label = "Guts on the ground", help = "Beside one that lies there with its belly open.", default = true })
@@ -85,13 +88,13 @@ type Lying = { object: Objects.Object, at: number, heading: number }
 
 local cfg = Rules.values
 local shots: { [any]: { ped: string, count: number, at: number } } = {}
+local stabs: { [string]: number } = {} -- by body
 local torn: { [string]: boolean } = {} -- by body: once is enough
 local open: { Open } = {}
 local leaving: { { prop: any, ped: string, gone_at: number } } = {}
 local lying: { Lying } = {}
 local here: { [string]: boolean } = {} -- the models that this game has
 local looked_for_models = -math.huge
-local effect_asked = false
 local next_look, lines = 0.0, 0
 
 local function note(text: string)
@@ -124,10 +127,7 @@ local function ask_for_everything()
             end
         end
     end
-    if not effect_asked then
-        effect_asked = true
-        Game.call("STREAMING::REQUEST_NAMED_PTFX_ASSET", "u32->", Host.hash(EFFECT_FILE))
-    end
+    Bleeds.ask("guts")
 end
 
 local function let_go_of_everything()
@@ -135,10 +135,7 @@ local function let_go_of_everything()
         Game.call("STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", "u64->", Host.model_hash(model))
     end
     table.clear(here)
-    if effect_asked then
-        effect_asked = false
-        Game.call("STREAMING::REMOVE_NAMED_PTFX_ASSET", "u32->", Host.hash(EFFECT_FILE))
-    end
+    Bleeds.let_go("guts")
 end
 
 -- On the ground ---------------------------------------------------------------------------------------
@@ -225,14 +222,14 @@ local function spine_of(ped: string): number?
     return nil
 end
 
-local function wound_on(ped: string): any?
+local function wound_on(ped: string, inside: boolean): any?
     local model = if here[WOUND_RIB] and math.random() * 100 < cfg.gut_rib then WOUND_RIB else WOUND
     if not here[model] then
         return nil
     end
     local made, prop = pcall(Host.new_worn_prop, {
         models = { model },
-        forward = FRONT + cfg.gut_out / 100,
+        forward = FRONT + cfg.gut_out / 100 - (if inside then cfg.gut_deep / 100 else 0),
         height = UP + cfg.gut_up / 100,
         side = cfg.gut_side / 100,
         yaw = cfg.gut_turn,
@@ -258,6 +255,7 @@ local function take_off(one: Open)
     if one.prop ~= nil then
         table.insert(leaving, { prop = one.prop, ped = one.ped, gone_at = Game.now + TIDY })
         one.prop = nil
+        Hollows.close(one.ped)
     end
 end
 
@@ -281,7 +279,7 @@ local function check(one: Open)
 end
 
 local function has_effects(): boolean
-    return cfg.gut_spray and Game.call("STREAMING::HAS_NAMED_PTFX_ASSET_LOADED", "u32->b", Host.hash(EFFECT_FILE)) == true
+    return cfg.gut_spray and Bleeds.ready()
 end
 
 local function spray(ped: string)
@@ -290,30 +288,14 @@ local function spray(ped: string)
     if not has_effects() or type(x) ~= "number" or bx == nil then
         return
     end
-    Game.call("GRAPHICS::USE_PARTICLE_FX_ASSET", "u32->", Host.hash(EFFECT_FILE))
-    Game.call("GRAPHICS::_TRIGGER_PARTICLE_FX_NON_LOOPED_AT_COORD", "u32,v3,v3,f32,b,b,b,b,i32->i32", Host.hash(FLESH), x, y, z, 0.0, 0.0, math.atan2(y - by, x - bx), FLESH_SIZE, false, false, false, false, 0)
+    Bleeds.at(Bleeds.FLESH, x, y, z, 0.0, math.atan2(y - by, x - bx), FLESH_SIZE)
 end
 
--- Blood on the clothes round the wound. The effect goes along its own first axis, which has to be the way the wound
--- faces, the second axis of it as its bone has them. Of the two ways to turn it so, the one is taken that is further
--- from pointing straight up, where the game's three angles say nothing.
+-- Blood on the clothes round the wound.
 local function paint(one: Open)
     one.painted = true
-    local prop = one.prop
-    local at, m = prop.off_b, prop.loc
-    if not has_effects() or type(at) ~= "table" or type(m) ~= "table" or type(prop.bone) ~= "number" then
-        return
-    end
-    local second, third = 3, 1 -- columns
-    local sign = 1
-    if math.abs(m[3][3]) > math.abs(m[3][1]) then
-        second, third, sign = 1, 3, -1
-    end
-    local pitch = math.asin(math.clamp(sign * m[3][second], -1, 1))
-    local roll, yaw = math.atan2(-m[3][2], m[3][third]), math.atan2(-sign * m[1][second], sign * m[2][second])
-    for effect, size in { [FLESH] = FLESH_SIZE, [BLOOD] = BLOOD_SIZE } do
-        Game.call("GRAPHICS::USE_PARTICLE_FX_ASSET", "u32->", Host.hash(EFFECT_FILE))
-        Game.call("GRAPHICS::_START_PARTICLE_FX_NON_LOOPED_ON_ENTITY_BONE", "u32,h,i32,v3,v3,f32,b,b,b,b,i32->i32", Host.hash(effect), one.ped, prop.bone, at[1], at[2], at[3], pitch, roll, yaw, size, false, false, false, false, 0)
+    if has_effects() then
+        Bleeds.on_bone(one.ped, one.prop, { [Bleeds.FLESH] = FLESH_SIZE, [Bleeds.BLOOD] = BLOOD_SIZE }, 0, false)
     end
 end
 
@@ -330,15 +312,27 @@ local function tear(z: any)
     while #open >= MOST_OPEN do
         take_off(table.remove(open, 1) :: Open)
     end
-    table.insert(open, { z = z, ped = z.ped, prop = wound_on(z.ped), at = Game.now, settled = false, painted = false, spilled = false, still = 0, check_at = 0, again = 0 })
+    table.insert(open, { z = z, ped = z.ped, prop = wound_on(z.ped, Hollows.open(z.ped, cfg.gut_side / 100, UP + cfg.gut_up / 100)), at = Game.now, settled = false, painted = false, spilled = false, still = 0, check_at = 0, again = 0 })
     if cfg.gut_kills == DIES and not Game.dead(z.ped) then
         Hits.bonus(z, FULL, Game.call("PLAYER::PLAYER_PED_ID", "->h"))
     end
 end
 
 local function may_tear(z: any): boolean
-    return cfg.guts and z.gruesome and cfg.blood == "Gory" and Game.exists(z.ped) and not torn[z.ped]
+    return cfg.guts and z.gruesome and cfg.blood == "Gory" and Game.exists(z.ped) and not torn[z.ped] and not Holes.has(z.ped)
 end
+
+-- Shots in the body that open nothing leave a small hollow.
+Events.on("landed", function(z, hits, head)
+    if head or not cfg.guts or not cfg.gut_depth or not z.gruesome or cfg.blood ~= "Gory" or not Game.exists(z.ped) or not Bodies.may_break(z) then
+        return
+    end
+    for _, hit in hits do
+        if hit.limb == nil and hit.within ~= nil then
+            Hollows.hit(z.ped, hit.within, Bodies.shot_weight())
+        end
+    end
+end)
 
 Events.on("landed", function(z, hits, head)
     if head or not may_tear(z) then
@@ -365,6 +359,19 @@ Events.on("landed", function(z, hits, head)
         shots[z] = nil
         tear(z)
     end
+end)
+
+Events.on("blow", function(z, blow)
+    if blow.how == "car" or not (if blow.how == "blade" then cfg.gut_blades else cfg.gut_blasts) or not may_tear(z) or not Bodies.may_break(z) then
+        return
+    elseif blow.how == "blade" then
+        stabs[z.ped] = (stabs[z.ped] or 0) + 1
+        if stabs[z.ped] < cfg.gut_stabs then
+            return
+        end
+    end
+    stabs[z.ped] = nil
+    tear(z)
 end)
 
 -- Some of those that are killed lie there torn open, wherever they were hit. Not those that ran out of air.
@@ -478,6 +485,7 @@ end)
 Events.on("started", function()
     lines = 0
     table.clear(shots)
+    table.clear(stabs)
     table.clear(torn)
 end)
 

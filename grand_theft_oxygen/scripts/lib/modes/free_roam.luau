@@ -71,6 +71,8 @@ number("roam_haven_for", "That place is safe for", "Then it falls, and there is 
 number("roam_marks", "How many on the map", "Circles of zombie land, the closest ones. 0 is none.", "", 40, 0, 100, 10, { 0, 20, 40, 100 })
 
 number("other_held", "Theirs in the other city", "How much of the other Vice City is zombie land when you first get there.", "%", 40, 0, 95, 5, { 0, 20, 40, 60, 80 })
+number("other_near", "Zombies on arrival", "In the other Vice City. 0: you have to look for them.", "", 4, 0, 20, 1, { 0, 2, 4, 8, 12 })
+number("other_quiet", "They come after", "A moment to look around there first.", " s", 12, 0, 120, 2, { 0, 6, 12, 30, 60 })
 Settings.switch({ tab = TAB, key = "other_dark", label = "Night in the other city", help = "It stays night in the other Vice City until you go home.", default = true })
 
 local cfg = Settings.values
@@ -101,6 +103,7 @@ local owed = 0.0 -- squares that should have fallen by now
 local thought_at, next_tell = 0.0, 0.0
 local floods = 0
 local filling = 0 -- pieces of land still to be tried, before you have arrived
+local finds_you_at: number? = nil -- in the other Vice City, for those who stay where they arrive
 local dark = false
 local shown = false -- a test run looks at the falling city, whatever the settings are
 
@@ -170,6 +173,7 @@ function Mode.start(player: string)
     unmark()
     Wave.reset()
     Land.start(Score.practice, way)
+    finds_you_at = if Mode.other and cfg.other_near > 0 then Game.now + cfg.other_quiet else nil
     dark = Mode.other and cfg.other_dark
     if dark then
         Night.start()
@@ -189,7 +193,7 @@ local function seed(player: string)
     if x == nil then
         return
     end
-    if not Mode.other then -- there, you get a moment to look around
+    if not Mode.other then -- there, you get a moment to look around; see find_you
         Zombies.infect_near(player, cfg.roam_first)
         Land.claim(x, y)
     end
@@ -205,6 +209,23 @@ local function seed(player: string)
         end
     end
     Host.log(string.format("roam: a new outbreak, %d places", Land.circles()))
+end
+
+-- The land that is theirs can be far from where you arrive. So the place where you are becomes theirs too, with the first of
+-- them near you; more keep coming, as anywhere in zombie land.
+local function find_you(player: string)
+    local x, y = Game.position(player)
+    if x == nil or Haven.at(x, y) then
+        return
+    end
+    finds_you_at = nil
+    if not Land.owns(x, y) then
+        Land.claim(x, y)
+        next_look = 0.0
+    end
+    local some = Zombies.infect_near(player, math.max(0, cfg.other_near - #Zombies.list))
+    Host.log(string.format("roam: they find you, %d turned near you, %d about", some, #Zombies.list))
+    Notices.say("They know that you are here")
 end
 
 -- Pieces all over, so that much of the other city is theirs from the start. A few at a time, for they cost time to count.
@@ -354,6 +375,9 @@ function Mode.thought(player: string)
             seed(player)
             filling = if Mode.other then FILL_TRIES else 0
         end
+    end
+    if finds_you_at ~= nil and Game.now >= finds_you_at then
+        find_you(player)
     end
     if Game.now >= next_look then
         next_look = Game.now + LOOK_EVERY

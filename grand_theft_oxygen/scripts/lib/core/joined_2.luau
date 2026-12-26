@@ -5,6 +5,1848 @@
 local parts: { [string]: () -> any } = {}
 local made: { [string]: any } = {}
 
+parts["core/holes"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- A close shotgun blast in the chest goes right through: blood and pieces fly out of the back and the front, and what is
+-- left is a ragged oval that one sees daylight through. The zombie is thrown back a step, stands there swaying and looks
+-- down at it, and then falls dead. Now and then one takes a few more steps first. Off until the player switches it on.
+--
+-- The hole itself is the plugin's work (core/hollows.luau), and its lining and the pieces are models of our own, which the
+-- setup builds from a prop of the player's own game. Without the models there is still the hole and the blood. The pieces
+-- are made while you carry a shotgun and wait out of sight, because one that is only asked for in the blast comes too late.
+--
+-- Never through a child, see core/body_parts.luau.
+
+local Bleeds = require("@/core/joined")("core/bleeds")
+local Bodies = require("@/core/joined")("core/body_parts")
+local Events = require("@/core/events")
+local Game = require("@/core/game")
+local Heads = require("@/core/heads")
+local Hits = require("@/core/hits")
+local Hollows = require("@/core/joined_2")("core/hollows")
+local Host = require("@/host")
+local Landed = require("@/core/joined_2")("core/landed")
+local Objects = require("@/core/joined_2")("core/objects")
+local Rules = require("@/core/rules")
+local Settings = require("@/core/settings")
+local Spots = require("@/core/joined_2")("core/spots")
+local Throws = require("@/core/joined_2")("core/throws")
+local Zombies = require("@/core/zombies")
+
+local SHOTGUN = Host.signed_hash("GROUP_SHOTGUN")
+local FULL = 100000
+local LOGGED = 80
+
+-- Sizes as core/hollows.luau counts them, and the lining that fits.
+local SMALL, LARGE = "11 cm", "14 cm"
+local SIZES = { [SMALL] = 2, [LARGE] = 3 }
+local LININGS = { [SMALL] = "gto_chest_hole", [LARGE] = "gto_chest_hole_big" }
+local OTHER = "_b" -- the same for one that leans the other way, with other bones
+local CHUNK, STRAND = "gto_flesh_chunk", "gto_gut_strand"
+local MODELS = { LININGS[SMALL], LININGS[LARGE], LININGS[SMALL] .. OTHER, LININGS[LARGE] .. OTHER, CHUNK, STRAND }
+local LOOK_FOR_MODELS = 3.0 -- VISE adds them some seconds after the start
+-- The lining turns with this bone. The first one that the game knows by its name.
+local SPINE = { "SKEL_Spine3", "SKEL_Spine2", "SKEL_Spine1" }
+local MOST_LININGS = 6 -- the oldest one goes first; the hole itself stays
+local ON_WITHIN, ON_DEAD_WITHIN, TIDY = 4.0, 9.0, 10.0 -- seconds for one to get on, and to take away one that came too late
+
+local SKIN = 0.13 -- metres from the middle of a chest to its front and its back
+local CHEST = { 0.38, 1.1 } -- parts of the way from the hips to the neck
+local STRAIGHT = 0.45 -- how straight from the front or the back a shot has to come: the cosine of the angle
+local BRACED_AT = 0.24 -- metres from the middle of the chest at which the line you aim along may pass
+local BRACED_FOR = 0.4 -- seconds a body keeps its feet after you last aimed at its chest
+
+local JERK_FOR, JERK = 0.42, 30 -- seconds and degrees that its back gives
+local LINED_WITHIN = 1.6 -- seconds the pause waits for the lining at most
+local DOWN_IN = 0.45 -- seconds in which the head goes down
+local SWAYS, SWAYS_BY = 2.6, 5 -- radians a second, and degrees
+local BEND_MS = 220
+local USUAL_WAY = "now xyz" -- of the ways that Bodies.turns knows, the one that fits build 1.0.2.1
+local IK_HEAD = 1
+-- What still flies out of the lining, on its bone. In the game two beams, metres long, stood out of the body for seconds then,
+-- so there is nothing until it is known which of the two does that.
+local ON_IT: { [string]: { [string]: number } } = { A = {}, B = { [Bleeds.BLOOD] = 0.9 }, C = { [Bleeds.FLESH] = 0.3 }, D = {}, E = {} }
+local NEARER = 0.3 -- metres: so much closer it opens again, or it would flicker right at the edge
+local TO_HOLE, UP = "to the hole", "up"
+local HANDS = { A = "both", B = TO_HOLE, C = UP } -- up in shock and then to the hole, or only one of the two
+local ARMS_AT, ARMS_IN, SHOCKED_FOR, ARMS_ON_IN = 0.1, 0.24, 0.75, 0.45 -- seconds after the blast, to come up, up there, and on to the hole
+local HAND_UP, HAND_ON = { 0.27, 0.34, 0.08 }, { 0.15, 0.24, -0.13 } -- metres to its side, ahead and up from the middle of the hole
+local TELL, SAYS = "gto.arms", "gto.arms.says"
+local TREMBLES, TREMBLES_BY = 23, 0.008 -- radians a second, and metres
+local WALKS_FOR, WALKS_UP_TO = 1.7, 1.5 -- seconds of the extra steps, and how close to you they end
+local DIES_AFTER = 0.12 -- seconds from the push to the end
+local BACK_SPEED, FRONT_SPEED = 2.4, 0.9 -- metres a second that it falls with
+
+local BLEEDS_EVERY = 0.9 -- seconds, while it stands there
+local SPRAYS_FOR, SPRAY_WIDE = 1.5, 0.4 -- seconds the burst has at least, and metres around it that are cleared then
+local TURNED = 0.05 -- radians that it may turn while it stands there
+
+local LITTLE, NORMAL, LOTS = "A little", "Normal", "A lot"
+local BURSTS = { [LITTLE] = { pieces = 5, size = 0.7 }, [NORMAL] = { pieces = 10, size = 1.0 }, [LOTS] = { pieces = 16, size = 1.4 } }
+local POOLS = 2 -- so many blasts' worth of pieces
+local MADE_EVERY, MOVED_EVERY, FOUND_WITHIN, GIVES_UP = 0.06, 4.0, 0.2, 3.0
+local BELOW, APART, FAR = 9.0, 0.45, 25.0 -- metres: under you, from one to the next, and how far off they may be left behind
+local KEPT_FOR = 45.0 -- seconds after you put the shotgun away
+local FALLS = 9.8
+local OUT_BACK = 0.7 -- part of the pieces that go out of the far side
+
+local MIXED, BACKWARD, FORWARD = "Mixed", "Backward", "Forward"
+local BOTH, NECK_ONLY, GAZE_ONLY = "Both", "Neck", "Eyes"
+
+Settings.switch({ tab = "Guts", key = "hole", label = "Shotguns blow holes", help = "Through a chest, up close. Needs \"Wounds go into the body\".", default = false })
+Settings.number({ tab = "Guts", key = "hole_far", label = "Hole: from how far", help = "The furthest a shotgun still does it.", unit = " m", default = 6, min = 1, max = 20, step = 1, presets = { 3, 6, 10, 15 } })
+Settings.number({ tab = "Guts", key = "hole_often", label = "Hole: how often", help = "Of the close hits in the chest.", unit = "%", default = 100, min = 5, max = 100, step = 5, presets = { 25, 50, 75, 100 } })
+Settings.choice({ tab = "Guts", key = "hole_size", label = "Hole: how wide", help = "It is a third taller than that.", default = LARGE, options = { SMALL, LARGE } })
+Settings.number({ tab = "Guts", key = "hole_see", label = "Hole: see through it up to", help = "From the camera. Further off it is a red wound. Less if a strip hangs out.", unit = " m", default = 4.5, min = 0, max = 30, step = 0.5, presets = { 0, 3, 4.5, 6, 30 } })
+Settings.switch({ tab = "Guts", key = "hole_women", label = "Hole: right through women too", help = "Off: a red wound that leaves their clothes alone.", default = true })
+Settings.choice({ tab = "Guts", key = "hole_burst", label = "Hole: what bursts out", help = "Blood and pieces, out of the back and the front.", default = NORMAL, options = { LITTLE, NORMAL, LOTS } })
+Settings.number({ tab = "Guts", key = "hole_pause", label = "Hole: it stands there for", help = "Before it falls. 0 and it drops at once.", unit = " s", default = 2, min = 0, max = 6, step = 0.25, presets = { 0, 0.5, 1.25, 2, 4 } })
+Settings.switch({ tab = "Guts", key = "hole_looks", label = "Hole: it looks down at it", help = "While it stands there.", default = true })
+Settings.switch({ tab = "Guts", key = "hole_hands", label = "Hole: its hands come up", help = "In shock, and then to the hole.", default = true })
+Settings.number({ tab = "Guts", key = "hole_most", label = "Hole: most standing at once", help = "The others drop at once.", unit = "", default = 2, min = 1, max = 6, step = 1, presets = { 1, 2, 3, 6 } })
+Settings.number({ tab = "Guts", key = "hole_steps", label = "Hole: a few more steps", help = "How many still come on before they fall.", unit = "%", default = 10, min = 0, max = 100, step = 5, presets = { 0, 10, 25, 50, 100 } })
+Settings.choice({ tab = "Guts", key = "hole_falls", label = "Hole: which way it falls", help = "Backward is away from the shot. Mixed is mostly that.", default = MIXED, options = { MIXED, BACKWARD, FORWARD } })
+
+type Axes = { o: { number }, m: { { number } } }
+type One = {
+    z: any,
+    ped: string,
+    view: Hollows.View,
+    at: number,
+    dx: number, -- the way the shot went
+    dy: number,
+    front: boolean, -- it came from the front
+    state: string, -- "jerks", "stands", "walks", "falls", "done"
+    since: number,
+    prop: any?,
+    lined_at: number?,
+    settled: boolean,
+    long: number?, -- how long it stands there, when it is not what the player picked
+    leans: number, -- -1 or 1
+    heading: number?,
+    bleeds_at: number,
+    sprays: { { number } }?, -- where the burst was, till the body is gone from there
+}
+type Piece = {
+    object: Objects.Object,
+    state: string, -- "comes", "waits", "flies", "lies"
+    since: number,
+    from: { number },
+    speed: { number },
+    turn: { number },
+    spin: { number },
+    lasts: number, -- seconds in the air
+}
+
+local cfg = Rules.values
+local all: { One } = {}
+local holed: { [string]: boolean } = {} -- by body
+local here: { [string]: boolean } = {} -- the models that this game has
+local pieces: { Piece } = {}
+local leaving: { { prop: any, ped: string, gone_at: number } } = {}
+local braced: { [string]: number } = {} -- until when
+local looked_for_models, next_piece, armed_at = -math.huge, 0.0, -math.huge
+local spot, lines = 0, 0
+local asked_for = false
+local last_leant = 1 -- one leans this way, the next the other way
+local no_bend = false
+
+local Holes = {}
+
+local function note(text: string)
+    lines += 1
+    if lines <= LOGGED then
+        Host.log("hole: " .. text)
+    end
+end
+
+Settings.info({
+    tab = "Guts",
+    key = "hole_state",
+    label = "Holes",
+    help = "Whether they work in this game, and with what inside.",
+    has_help = true,
+    text = function()
+        return if not Hollows.ready() then "See Room in the body" elseif looked_for_models < 0 then "Ready" elseif here[LININGS[LARGE]] and here[CHUNK] then "Ready" else "Without flesh"
+    end,
+})
+
+-- Whether this body has one.
+function Holes.has(ped: string): boolean
+    return holed[ped] == true
+end
+
+local function player_ped(): string
+    return Game.call("PLAYER::PLAYER_PED_ID", "->h")
+end
+
+local arms_ready = false
+
+local function ask_for_everything()
+    asked_for = true
+    if not arms_ready then
+        Host.tell_plugin(TELL, "hello")
+    end
+    if Game.now - looked_for_models >= LOOK_FOR_MODELS then
+        looked_for_models = Game.now
+        for _, model in MODELS do
+            if not here[model] and Game.call("STREAMING::IS_MODEL_VALID", "u64->b", Host.model_hash(model)) == true then
+                here[model] = true
+                Game.call("STREAMING::REQUEST_MODEL", "u64->", Host.model_hash(model))
+                note(model .. " is there")
+            end
+        end
+    end
+    Bleeds.ask("holes")
+end
+
+-- Places ----------------------------------------------------------------------------------------------
+
+local function is_woman(ped: string): boolean
+    return Game.call("PED::IS_PED_MALE", "h->b", ped) ~= true
+end
+
+-- How a top goes along with the hole. On a woman skin showed beside it when her top followed the bones and the skin under it went
+-- only as wide as the top, so hers hangs as the game has it and the skin goes wider.
+local function top_of(ped: string): Hollows.Top
+    return if is_woman(ped) then "loose" else "bones"
+end
+
+-- So far ahead of the body's middle the flesh sits, in metres. A top stands off further from a woman's chest.
+local function further(ped: string): number
+    return (cfg.hole_ahead + (if is_woman(ped) then cfg.hole_ahead_women else 0)) / 100
+end
+
+-- Where the middle of the hole is: the body's own axes, with their middle there.
+local function middle(ped: string): Axes?
+    local frame = Bodies.frame(ped)
+    local hips, neck = Bodies.trunk(ped)
+    if frame == nil or hips == nil or neck == nil then
+        return nil
+    end
+    local up = Game.distance(hips.x, hips.y, hips.z, neck.x, neck.y, neck.z) * cfg.hole_high / 100
+    local m = frame.m
+    local ahead = further(ped)
+    return { o = { frame.o[1] + m[1][3] * up + m[1][2] * ahead, frame.o[2] + m[2][3] * up + m[2][2] * ahead, frame.o[3] + m[3][3] * up + m[3][2] * ahead }, m = m }
+end
+
+local function from(a: Axes, right: number, ahead: number, up: number): (number, number, number)
+    local m = a.m
+    return a.o[1] + m[1][1] * right + m[1][2] * ahead + m[1][3] * up, a.o[2] + m[2][1] * right + m[2][2] * ahead + m[2][3] * up, a.o[3] + m[3][1] * right + m[3][2] * ahead + m[3][3] * up
+end
+
+local function between(low: number, high: number): number
+    return low + (high - low) * math.random()
+end
+
+-- Pieces ----------------------------------------------------------------------------------------------
+
+local function hide(piece: Piece, x: number, y: number, z: number)
+    local handle = piece.object.handle :: string
+    Game.call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", handle, false)
+    Game.call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", handle, x, y, z, false, false, false, 0.0)
+    piece.object.x, piece.object.y, piece.object.z = x, y, z
+    piece.state, piece.since = "waits", Game.now
+end
+
+local function drop_pieces()
+    for _, piece in pieces do
+        Objects.remove(piece.object)
+    end
+    table.clear(pieces)
+end
+
+-- Keeps enough of them ready, one after the other, under the ground below you.
+local function make_ready(x: number, y: number, z: number)
+    if Game.now < next_piece or not here[CHUNK] or not here[STRAND] then
+        return
+    end
+    next_piece = Game.now + MADE_EVERY
+    spot = (spot + 1) % 49
+    local px, py, pz = x + (spot % 7 - 3) * APART, y + (spot // 7 - 3) * APART, z - BELOW
+    for _, piece in pieces do -- those that were left behind come along, one at a time
+        if piece.state == "waits" and Game.now - piece.since > MOVED_EVERY and Game.distance(piece.object.x, piece.object.y, piece.object.z, x, y, z) > FAR then
+            hide(piece, px, py, pz)
+            return
+        end
+    end
+    if #pieces < BURSTS[cfg.hole_burst].pieces * POOLS then
+        local model = if #pieces % 5 < 3 then CHUNK else STRAND
+        local object = Objects.create(model, px, py, pz)
+        table.insert(pieces, { object = object, state = "comes", since = Game.now, from = { 0, 0, 0 }, speed = { 0, 0, 0 }, turn = { 0, 0, 0 }, spin = { 0, 0, 0 }, lasts = 0 })
+    end
+end
+
+local function next_free(): Piece?
+    local oldest: Piece? = nil
+    for _, piece in pieces do
+        if piece.state == "waits" then
+            return piece
+        elseif piece.state == "lies" and (oldest == nil or piece.since < oldest.since) then
+            oldest = piece
+        end
+    end
+    return oldest
+end
+
+-- One flies from here, that fast, and lies where it comes down.
+local function fling(x: number, y: number, z: number, sx: number, sy: number, up: number): boolean
+    local piece = next_free()
+    if piece == nil then
+        return false
+    end
+    local floor = Spots.under(x, y, z + 0.2)
+    local drop = if floor ~= nil then math.max(0.05, z - floor) else 1.3
+    local t = (up + math.sqrt(up * up + 2 * FALLS * drop)) / FALLS
+    local there = Spots.under(x + sx * t, y + sy * t, z + 0.3) -- the ground may be higher or lower there
+    if there ~= nil and there < z then
+        t = (up + math.sqrt(up * up + 2 * FALLS * math.max(0.05, z - there - 0.02))) / FALLS
+    end
+    piece.from, piece.speed = { x, y, z }, { sx, sy, up }
+    piece.turn = { between(-3, 3), between(-3, 3), between(-3, 3) }
+    piece.spin = { between(-9, 9), between(-9, 9), between(-6, 6) }
+    piece.lasts = math.min(t, 6)
+    piece.state, piece.since = "flies", Game.now
+    local handle = piece.object.handle :: string
+    Game.call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", handle, x, y, z, false, false, false, 0.0)
+    Game.call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", handle, true)
+    return true
+end
+
+local function move_pieces()
+    for i = #pieces, 1, -1 do
+        local piece = pieces[i]
+        local object, t = piece.object, Game.now - piece.since
+        if piece.state == "comes" then
+            local handle = Objects.find(object, FOUND_WITHIN)
+            if handle ~= nil then
+                object.handle = handle
+                Game.call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", handle, true, true)
+                Game.call("ENTITY::SET_ENTITY_COLLISION", "h,b,b,b->", handle, false, false, false)
+                Game.call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", handle, true)
+                hide(piece, object.x, object.y, object.z)
+            elseif t > GIVES_UP then
+                table.remove(pieces, i)
+            end
+        elseif not Game.exists(object.handle) then
+            table.remove(pieces, i)
+        elseif piece.state == "flies" then
+            local into = math.min(t, piece.lasts)
+            local p, v = piece.from, piece.speed
+            local x, y, z = p[1] + v[1] * into, p[2] + v[2] * into, p[3] + v[3] * into - FALLS / 2 * into * into
+            local rx, ry, rz = piece.turn[1] + piece.spin[1] * into, piece.turn[2] + piece.spin[2] * into, piece.turn[3] + piece.spin[3] * into
+            if t >= piece.lasts then
+                rx, ry = 0, 0 -- flat
+                piece.state, piece.since = "lies", Game.now
+                object.x, object.y, object.z = x, y, z
+                Game.call("GRAPHICS::_ADD_BLOOD_POOL_AT_COORDS_WITH_PARAMS", "v3,f32,f32,f32,b,f32,b->", x, y, z, 0.16, 0.16, 0.0, true, 1.0, false)
+            end
+            Game.call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", object.handle, x, y, z, false, false, false, 0.0)
+            Game.call("ENTITY::SET_ENTITY_ROTATION", "h,v3,i32,b->", object.handle, rx, ry, rz, 2, true)
+        elseif piece.state == "lies" and t > cfg.gut_stays then
+            hide(piece, object.x, object.y, object.z - BELOW)
+        end
+    end
+end
+
+-- The blast -------------------------------------------------------------------------------------------
+
+-- All of it in one moment, so that nobody sees the hole come.
+local function burst(one: One, a: Axes)
+    local how = BURSTS[cfg.hole_burst]
+    local far = if one.front then -1 else 1 -- the side that it goes out of, along the body's own way ahead
+    if Bleeds.ready() then
+        for _, way in { far, -far } do
+            local x, y, z = from(a, 0, SKIN * way, 0)
+            local yaw = math.atan2(a.m[2][2] * way, a.m[1][2] * way)
+            local size = how.size * (if way == far then 1 else 0.65)
+            Bleeds.at(Bleeds.FLESH, x, y, z, 0.0, yaw, 0.5 * size)
+            Bleeds.at(Bleeds.BLOOD, x, y, z, 0.0, yaw, 1.2 * size)
+            table.insert(one.sprays :: { { number } }, { x, y, z })
+        end
+    end
+    local flown = 0
+    for i = 1, if cfg.hole_on_it == "E" then 0 else how.pieces do
+        local way = if i <= math.ceil(how.pieces * OUT_BACK) then far else -far
+        local x, y, z = from(a, between(-0.04, 0.04), (SKIN + 0.03) * way, between(-0.04, 0.04))
+        local fast = if way == far then between(2.2, 6.0) else between(1.0, 2.6)
+        local ax, ay = a.m[1][2] * way, a.m[2][2] * way
+        local long = math.max(0.3, math.sqrt(ax * ax + ay * ay))
+        ax, ay = ax / long, ay / long
+        local aside = between(-0.35, 0.35) * fast
+        if fling(x, y, z, ax * fast - ay * aside, ay * fast + ax * aside, between(0.2, 2.6)) then
+            flown += 1
+        end
+    end
+    local x, y, z = from(a, 0, far * 0.9, 0)
+    local floor = Spots.under(x, y, z)
+    if floor ~= nil and z - floor < 3 then
+        Game.call("GRAPHICS::_ADD_BLOOD_POOL_AT_COORDS_WITH_PARAMS", "v3,f32,f32,f32,b,f32,b->", x, y, floor, 0.5 * how.size, 0.5 * how.size, 0.0, true, 1.0, false)
+    end
+    return flown
+end
+
+local function line(ped: string, leans: number): any?
+    local model = LININGS[cfg.hole_size]
+    if leans > 0 then
+        model ..= OTHER
+    end
+    local hips, neck = Bodies.trunk(ped)
+    if not here[model] or hips == nil or neck == nil or cfg.hole_on_it == "D" then
+        return nil
+    end
+    local bone = nil
+    for _, name in SPINE do
+        local number = Game.call("ENTITY::GET_ENTITY_BONE_INDEX_BY_NAME", "h,i32->i32", ped, Host.signed_hash(name))
+        if type(number) == "number" and number >= 0 then
+            bone = number
+            break
+        end
+    end
+    local made, prop = pcall(Host.new_worn_prop, {
+        models = { model },
+        forward = further(ped),
+        height = Game.distance(hips.x, hips.y, hips.z, neck.x, neck.y, neck.z) * cfg.hole_high / 100,
+        side = 0,
+        yaw = 0,
+        bone = bone,
+        body = function(): any?
+            return Bodies.frame(ped)
+        end,
+        looks = 1, -- it does not stand still for long
+        log = function(text: string)
+            if cfg.testing_tools or string.find(text, "giving up", 1, true) ~= nil or string.find(text, "would not go", 1, true) ~= nil then
+                note(model .. ": " .. text)
+            end
+        end,
+    })
+    if not made then
+        Host.problem("a hole stays empty: " .. tostring(prop))
+        return nil
+    end
+    return prop
+end
+
+local function unline(one: One)
+    if one.prop ~= nil then
+        table.insert(leaving, { prop = one.prop, ped = one.ped, gone_at = Game.now + TIDY })
+        one.prop = nil
+    end
+end
+
+local function to_state(one: One, state: string)
+    one.state, one.since = state, Game.now
+end
+
+local function standing(): number
+    local count = 0
+    for _, one in all do
+        if one.state == "jerks" or one.state == "stands" or one.state == "walks" then
+            count += 1
+        end
+    end
+    return count
+end
+
+-- It goes down for good, away from the shot or toward it.
+local function fall(one: One, back: boolean)
+    to_state(one, "falls")
+    Game.call("PED::SET_PED_CAN_RAGDOLL", "h,b->", one.ped, true)
+    local speed = if back then BACK_SPEED else -FRONT_SPEED
+    Throws.throw(one.ped, one.dx * speed, one.dy * speed, if back then 0.6 else -0.2)
+    note(string.format("it falls %s after %.1f s", if back then "backward" else "forward", Game.now - one.at))
+end
+
+local function falls_back(): boolean
+    return cfg.hole_falls == BACKWARD or (cfg.hole_falls == MIXED and math.random() < 0.7)
+end
+
+-- Whether one can see through it from here. A few metres off the game draws a simpler body, and that one can't have a gap: what
+-- is taken away there is pulled out into a strip down to the street. So from there on the body keeps its shape, and it is a
+-- red wound without the daylight.
+local function view_of(ped: string, now: Hollows.View): Hollows.View
+    if not cfg.hole_women and is_woman(ped) then
+        return "none"
+    end
+    local cx, cy, cz = Game.call("CAMERA::GET_FINAL_RENDERED_CAM_COORD", "->v3")
+    local x, y, z = Game.position(ped)
+    if cx == nil or x == nil then
+        return "shut"
+    end
+    return if Game.distance(cx, cy, cz, x, y, z) < cfg.hole_see - (if now == "open" then 0 else NEARER) then "open" else "shut"
+end
+
+-- True when there is a hole now.
+local function blast(z: any, dx: number, dy: number, long: number?): boolean
+    ask_for_everything()
+    local ped = z.ped
+    local a = middle(ped)
+    local leans = if last_leant < 0 and here[LININGS[cfg.hole_size] .. OTHER] then 1 else -1
+    local view = view_of(ped, "shut")
+    if a == nil or not Hollows.through(ped, cfg.hole_high / 100, SIZES[cfg.hole_size], leans, view, top_of(ped)) then
+        return false
+    end
+    holed[ped] = true
+    braced[ped] = nil
+    last_leant = leans
+    local one: One = { z = z, ped = ped, at = Game.now, dx = dx, dy = dy, front = dx * a.m[1][2] + dy * a.m[2][2] < 0, state = "done", since = Game.now, prop = nil, lined_at = nil, settled = false, long = long, leans = leans, heading = Game.call("ENTITY::GET_ENTITY_HEADING", "h->f32", ped), bleeds_at = math.huge, sprays = {}, view = view }
+    local flown = burst(one, a)
+    local linings = 0
+    for i = #all, 1, -1 do
+        linings += if all[i].prop ~= nil then 1 else 0
+        if linings >= MOST_LININGS then
+            unline(all[i])
+        end
+    end
+    one.prop = line(ped, leans)
+    one.settled = one.prop == nil
+    local how = "it was dead at once"
+    if Game.dead(ped) then
+        Game.call("PED::SET_PED_CAN_RAGDOLL", "h,b->", ped, true)
+    else
+        local down = Heads.is_down(ped)
+        local pause = long or cfg.hole_pause
+        if down or z.lame or pause <= 0 or standing() >= cfg.hole_most then
+            how = if down then "it lies already" else "it drops at once"
+            fall(one, true)
+        else
+            how = "it stands"
+            to_state(one, "jerks")
+            Game.call("PED::SET_PED_CAN_RAGDOLL", "h,b->", ped, false)
+            Zombies.stagger(z, true)
+            z.busy_until = 0.0
+            Zombies.hold(z, JERK_FOR + LINED_WITHIN + pause + 1)
+        end
+    end
+    table.insert(all, one)
+    note(string.format("right through, from the %s, %d pieces fly, %s, %s", if one.front then "front" else "back", flown, if one.prop ~= nil then "with a lining" else "without a lining", how))
+    return true
+end
+
+-- What it does then -----------------------------------------------------------------------------------
+
+-- The game forgets this every frame.
+local function reach(ped: string, part: number, how: number, x: number, y: number, z: number)
+    Game.call("PED::SET_IK_TARGET", "h,i32,h,i32,v3,i32,i32,i32->", ped, part, Game.NOBODY, -1, x, y, z, how, 200, 200)
+end
+
+local function times(a: { number }, b: { number }): number
+    return a[1] * b[1] + a[2] * b[2] + a[3] * b[3]
+end
+
+local function one_long(a: { number }): ({ number }, number)
+    local long = math.max(1e-5, math.sqrt(times(a, a)))
+    return { a[1] / long, a[2] / long, a[3] / long }, long
+end
+
+-- A line of the world as the bone has it.
+local function seen_by(axes: { { number } }, v: { number }): { number }
+    return { times(axes[1], v), times(axes[2], v), times(axes[3], v) }
+end
+
+-- Tips its head or its back over, forward and to its right, by so many degrees. Which way a bone's own axes point is not taken on
+-- trust: the lines it turns about are those of the body, as the bone has them at that moment.
+local function tip_with_vise(one: One, bone: string, name: string, forward: number, aside: number): (boolean, string?)
+    local a, turns = middle(one.ped), if no_bend then {} else Bodies.turns(one.ped, bone)
+    local axes = turns[USUAL_WAY]
+    if a == nil or axes == nil then
+        return true, nil
+    end
+    local m = a.m
+    local about = {}
+    for i = 1, 3 do
+        about[i] = aside * m[i][2] - forward * m[i][1]
+    end
+    local line, angle = one_long(about)
+    if angle < 0.01 then
+        line, angle = { 1, 0, 0 }, 0
+    end
+    return Host.bend_about(one.ped, { [name] = { line = (one_long(seen_by(axes, line))), angle = math.rad(angle) } }, BEND_MS)
+end
+
+local function tip(one: One, bone: string, name: string, forward: number, aside: number)
+    local back = name == "skel_spine3"
+    if not back then
+        Host.lean(one.ped, "aside", aside, BEND_MS, function()
+            return true, nil -- comes with the other
+        end)
+    end
+    local fine, problem = Host.lean(one.ped, if back then "back" else "neck", forward, BEND_MS, function()
+        return tip_with_vise(one, bone, name, forward, aside)
+    end)
+    if not fine then
+        no_bend = true
+        note("nobody can bend here: " .. tostring(problem))
+    end
+end
+
+local function smooth(t: number): number
+    t = math.clamp(t, 0, 1)
+    return t * t * (3 - 2 * t)
+end
+
+-- Its arms. The game doesn't take hands anywhere on somebody who stands there like that, so our plugin bends them
+-- (native/gto-arms.c). It wants the places from the hips on, and forgets them when they are not said again.
+Host.on_plugin(SAYS, function(text: string)
+    if text == "other places" then
+        local cx, cy, cz = Game.call("CAMERA::GET_FINAL_RENDERED_CAM_COORD", "->v3")
+        local far = {}
+        for _, one in all do
+            local x, y, z = Game.position(one.ped)
+            if cx ~= nil and x ~= nil then
+                table.insert(far, string.format("%.1f m %s", Game.distance(cx, cy, cz, x, y, z), one.view))
+            end
+        end
+        note("another model of the body, its arms are learned anew; holes are at " .. table.concat(far, ", "))
+        return
+    end
+    arms_ready = text == "ready 1"
+    note(if arms_ready then "arms can go up" elseif text == "fault" then "arms: the plugin ran into something and leaves them alone" else "arms: not yet, or not in this game")
+end)
+
+local function in_hex(ped: string): string
+    return (string.gsub(ped, ".", function(c)
+        return string.format("%02x", string.byte(c))
+    end))
+end
+
+local function arms(one: One)
+    local how = HANDS[cfg.hole_reach]
+    local t = Game.now - one.at - ARMS_AT
+    if not cfg.hole_hands or not arms_ready or t < 0 then
+        return
+    end
+    local hips, neck = Bodies.trunk(one.ped)
+    if hips == nil or neck == nil then
+        return
+    end
+    local high = Game.distance(hips.x, hips.y, hips.z, neck.x, neck.y, neck.z) * cfg.hole_high / 100
+    local on = if how == UP then 0 elseif how == TO_HOLE then 1 else smooth((t - SHOCKED_FOR) / ARMS_ON_IN)
+    local places = {}
+    for _, side in { -1, 1 } do
+        local to = {}
+        for i = 1, 3 do
+            to[i] = HAND_UP[i] + (HAND_ON[i] - HAND_UP[i]) * on
+        end
+        local shake = TREMBLES_BY * math.sin(Game.now * TREMBLES + side)
+        table.insert(places, string.format("%d %d %d", math.round(to[1] * side * 1000), math.round((to[2] + further(one.ped)) * 1000), math.round((to[3] + high + shake) * 1000)))
+    end
+    Host.tell_plugin(TELL, string.format("reach %s %d %s", in_hex(one.ped), math.round(smooth(t / ARMS_IN) * 100), table.concat(places, " ")))
+end
+
+-- Head down, and at the hole.
+local function stare(one: One, t: number)
+    local down = math.min(1, t / DOWN_IN)
+    down = down * down * (3 - 2 * down)
+    local a = middle(one.ped)
+    if a == nil then
+        return
+    end
+    if cfg.hole_looks then
+        if cfg.hole_gaze ~= GAZE_ONLY then
+            tip(one, "SKEL_Neck1", "skel_neck1", cfg.hole_bend * down, math.sin(t * SWAYS) * SWAYS_BY)
+        end
+        if cfg.hole_gaze ~= NECK_ONLY then
+            reach(one.ped, IK_HEAD, 0, from(a, 0, 0.32, -0.12))
+        end
+    else
+        tip(one, "SKEL_Neck1", "skel_neck1", 0, math.sin(t * SWAYS) * SWAYS_BY)
+    end
+end
+
+local function finish(one: One)
+    to_state(one, "done")
+    if one.z.ped == one.ped and Game.exists(one.ped) and not Game.dead(one.ped) then
+        Hits.bonus(one.z, FULL, player_ped())
+    end
+end
+
+local function act(one: One)
+    local ped, t = one.ped, Game.now - one.since
+    if one.state == "done" then
+        return
+    elseif one.z.ped ~= ped or Game.dead(ped) then
+        Game.call("PED::SET_PED_CAN_RAGDOLL", "h,b->", ped, true)
+        to_state(one, "done")
+        return
+    elseif one.state == "falls" then
+        if t >= DIES_AFTER then
+            finish(one)
+        end
+        return
+    elseif Game.call("PED::IS_PED_RAGDOLL", "h->b", ped) == true then -- something else took it off its feet
+        note("it could not keep its feet")
+        fall(one, true)
+        return
+    end
+    if one.state ~= "walks" and one.heading ~= nil then -- or it turns away from you, to where it wanted to go
+        local now = Game.call("ENTITY::GET_ENTITY_HEADING", "h->f32", ped)
+        if type(now) == "number" and math.abs((now - one.heading + math.pi) % (2 * math.pi) - math.pi) > TURNED then
+            Game.call("ENTITY::SET_ENTITY_HEADING", "h,f32->", ped, one.heading)
+        end
+    end
+    arms(one)
+    if one.state == "jerks" then
+        -- Only its back gives way. Putting the body itself back a little pulled loose shirts out into a strip metres long.
+        tip(one, "SKEL_Spine3", "skel_spine3", JERK * math.sin(math.pi * math.min(1, t / JERK_FOR)) * (if one.front then -1 else 1), 0)
+        if t >= JERK_FOR then
+            to_state(one, "stands")
+        end
+    elseif one.state == "stands" then
+        stare(one, t)
+        if one.prop ~= nil and one.lined_at == nil and Game.now - one.at < LINED_WITHIN then
+            one.since = math.max(one.since, Game.now - DOWN_IN) -- time only counts once there is flesh in it
+        end
+        if t >= math.max(DOWN_IN, one.long or cfg.hole_pause) then
+            if one.long == nil and math.random() * 100 < cfg.hole_steps then
+                to_state(one, "walks")
+                one.z.still_until = Game.now + WALKS_FOR + 1 -- it goes nowhere else, and gets hold of nobody
+                Game.call("TASK::TASK_GO_TO_ENTITY", "h,h,i32,f32,f32->", ped, player_ped(), -1, WALKS_UP_TO, 1.0)
+                note("it comes on")
+            else
+                fall(one, falls_back())
+            end
+        end
+    elseif one.state == "walks" then
+        local x, y, z = Game.position(ped)
+        local px, py, pz = Game.position(player_ped())
+        if t >= WALKS_FOR or x == nil or px == nil or (t > 0.4 and Game.distance(x, y, z, px, py, pz) < WALKS_UP_TO + 0.1) then
+            fall(one, false)
+        end
+    end
+end
+
+local function lining(one: One, dt: number)
+    local prop = one.prop
+    if prop == nil then
+        return
+    end
+    local fine, problem = Host.update_worn_prop(prop, dt, true, one.ped)
+    if not fine then
+        Host.problem("holes: " .. tostring(problem))
+        one.prop, one.settled = nil, true
+    elseif one.settled then
+        return
+    elseif prop:is_worn() then
+        one.settled = true
+        one.lined_at = Game.now
+        one.bleeds_at = Game.now + BLEEDS_EVERY
+        local off, turned = Host.worn_off(prop)
+        note(string.format("the lining is on after %.2f s, %s", Game.now - one.at, if off ~= nil and turned ~= nil then string.format("%.0f cm and %.0f degrees off", off * 100, turned) else "place unknown"))
+        local sizes = ON_IT[cfg.hole_on_it]
+        if next(sizes) ~= nil and Bleeds.ready() then
+            for _, back in { false, true } do
+                Bleeds.on_bone(one.ped, prop, sizes, SKIN, back)
+            end
+        end
+    elseif Game.now - one.at > (if one.state ~= "done" then ON_WITHIN else ON_DEAD_WITHIN) then
+        one.settled = true
+        note("the lining did not get on")
+        unline(one)
+    end
+end
+
+-- The burst goes on dripping where it was for some seconds, in the air, once the body has fallen or walked on.
+local function clear_air(one: One, now: boolean)
+    if one.sprays == nil or not (now or (one.state ~= "jerks" and one.state ~= "stands" and Game.now - one.at >= SPRAYS_FOR)) then
+        return
+    end
+    for _, spot in one.sprays do
+        Game.call("GRAPHICS::REMOVE_PARTICLE_FX_IN_RANGE", "v3,f32->", spot[1], spot[2], spot[3], SPRAY_WIDE)
+    end
+    one.sprays = nil
+end
+
+-- On its own bone, so that nothing stays in the air when it falls.
+local function bleed(one: One)
+    if ON_IT[cfg.hole_on_it][Bleeds.BLOOD] == nil or Game.now < one.bleeds_at or one.prop == nil or not (one.state == "stands" or one.state == "walks") or Game.now - one.at > 8 or not Bleeds.ready() then
+        return
+    end
+    one.bleeds_at = Game.now + BLEEDS_EVERY * between(0.7, 1.3)
+    Bleeds.on_bone(one.ped, one.prop, { [Bleeds.BLOOD] = 0.35 }, SKIN, math.random() < 0.5)
+end
+
+-- Whose chest it is ------------------------------------------------------------------------------------
+
+local function may_have_one(z: any): boolean
+    return cfg.hole and z.gruesome and cfg.blood == "Gory" and Game.exists(z.ped) and not holed[z.ped] and Hollows.ready()
+end
+
+local function carries_shotgun(player: string): boolean
+    return Game.call("WEAPON::GET_WEAPONTYPE_GROUP", "u32->i32", Hits.weapon(player)) == SHOTGUN
+end
+
+-- The way from you to it along the ground, when that is close enough and straight enough on its front or its back.
+local function shot_at(z: any, player: string): (number?, number)
+    local x, y, height = Game.position(z.ped)
+    local px, py, pz = Game.position(player)
+    if x == nil or px == nil or Game.distance(x, y, height, px, py, pz) > cfg.hole_far then
+        return nil, 0
+    end
+    local dx, dy = x - px, y - py
+    local far = math.sqrt(dx * dx + dy * dy)
+    local frame = Bodies.frame(z.ped)
+    if far < 0.05 or frame == nil then
+        return nil, 0
+    end
+    dx, dy = dx / far, dy / far
+    local fx, fy = frame.m[1][2], frame.m[2][2]
+    local flat = math.sqrt(fx * fx + fy * fy)
+    if flat > 0.5 and math.abs(dx * fx + dy * fy) / flat < STRAIGHT then
+        return nil, 0
+    end
+    return dx, dy
+end
+
+function Landed.goes_through(z: any): boolean
+    local player = player_ped()
+    return may_have_one(z) and carries_shotgun(player) and Bodies.may_break(z) and shot_at(z, player) ~= nil
+end
+
+-- A shotgun throws people off their feet, and from there nobody can stand and look down at himself. So whoever's chest you
+-- aim at up close keeps his feet for as long as you do.
+local function brace(player: string)
+    for ped, until_when in braced do
+        if Game.now >= until_when or Game.dead(ped) then -- a dead one has to go limp
+            braced[ped] = nil
+            if Game.exists(ped) then
+                Game.call("PED::SET_PED_CAN_RAGDOLL", "h,b->", ped, true)
+            end
+        end
+    end
+    if cfg.hole_pause <= 0 then
+        return
+    end
+    local cx, cy, cz, dx, dy, dz = Game.line_of_sight()
+    if cx == nil then
+        return
+    end
+    for _, z in Zombies.list do
+        local x, y, height = nil, 0.0, 0.0
+        if Game.exists(z.ped) then
+            x, y, height = Game.position(z.ped)
+        end
+        if x == nil then
+            continue
+        end
+        local along = (x - cx) * dx + (y - cy) * dy + (height - cz) * dz
+        if along <= 0 or along > cfg.hole_far + 6 or Game.distance(cx + dx * along, cy + dy * along, cz + dz * along, x, y, height) > 1.2 then
+            continue
+        end
+        if not may_have_one(z) or Game.dead(z.ped) or z.lame or not Bodies.may_break(z) or shot_at(z, player) == nil then
+            continue
+        end
+        local a = middle(z.ped)
+        if a ~= nil then
+            local far = (a.o[1] - cx) * dx + (a.o[2] - cy) * dy + (a.o[3] - cz) * dz
+            if Game.distance(cx + dx * far, cy + dy * far, cz + dz * far, a.o[1], a.o[2], a.o[3]) < BRACED_AT then
+                if braced[z.ped] == nil then
+                    Hollows.meet(z.ped)
+                    if not Heads.is_down(z.ped) then
+                        Game.call("PED::SET_PED_CAN_RAGDOLL", "h,b->", z.ped, false)
+                    end
+                end
+                braced[z.ped] = Game.now + BRACED_FOR
+            end
+        end
+    end
+end
+
+-- Whether any of it went into the chest.
+local function in_chest(z: any, hits: any): boolean
+    local hips, neck = Bodies.trunk(z.ped)
+    if hips == nil or neck == nil then
+        return false
+    end
+    local long = Game.distance(hips.x, hips.y, hips.z, neck.x, neck.y, neck.z)
+    for _, hit in hits do
+        if hit.chest then
+            return true
+        elseif hit.limb == nil then
+            if hit.within ~= nil then
+                local high = hit.within.z / long
+                if high >= CHEST[1] and high <= CHEST[2] then
+                    return true
+                end
+            elseif not hit.belly then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+Events.on("landed", function(z, hits, head)
+    if head or not may_have_one(z) then
+        for _, one in all do -- a second shot, and that is that
+            if one.ped == z.ped and not head and one.long == nil and (one.state == "stands" or one.state == "walks") then
+                fall(one, true)
+            end
+        end
+        return
+    end
+    local player = player_ped()
+    if not carries_shotgun(player) or not Bodies.may_break(z) or not in_chest(z, hits) or math.random() * 100 >= cfg.hole_often then
+        return
+    end
+    local dx, dy = shot_at(z, player)
+    if dx ~= nil then
+        blast(z, dx, dy)
+    end
+end)
+
+-- Every frame -----------------------------------------------------------------------------------------
+
+local function let_go(one: One)
+    unline(one)
+    clear_air(one, true)
+    if Game.exists(one.ped) then
+        Hollows.mend(one.ped)
+        Game.call("PED::SET_PED_CAN_RAGDOLL", "h,b->", one.ped, true)
+        if one.state ~= "done" and one.z.ped == one.ped then
+            one.z.still_until = Game.now
+        end
+    end
+    holed[one.ped] = nil
+end
+
+local function close_all()
+    for _, one in all do
+        let_go(one)
+    end
+    table.clear(all)
+end
+
+local function forget_everything()
+    drop_pieces()
+    for model in here do
+        Game.call("STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", "u64->", Host.model_hash(model))
+    end
+    table.clear(here)
+    Bleeds.let_go("holes")
+    looked_for_models, asked_for = -math.huge, false
+end
+
+local was_on = false
+
+Events.on("tick", function(dt)
+    if was_on and not cfg.hole then
+        close_all()
+    end
+    was_on = cfg.hole
+    local player = player_ped()
+    local armed = cfg.hole and #Zombies.list > 0 and cfg.blood == "Gory" and Hollows.ready() and Game.exists(player) and carries_shotgun(player)
+    if armed then
+        armed_at = Game.now
+        ask_for_everything()
+        local x, y, z = Game.position(player)
+        if x ~= nil then
+            make_ready(x, y, z)
+        end
+        brace(player)
+    elseif next(braced) ~= nil then
+        for ped in braced do
+            if Game.exists(ped) then
+                Game.call("PED::SET_PED_CAN_RAGDOLL", "h,b->", ped, true)
+            end
+        end
+        table.clear(braced)
+    end
+    move_pieces()
+    for i = #all, 1, -1 do
+        local one = all[i]
+        if not Game.exists(one.ped) then
+            unline(one)
+            clear_air(one, true)
+            holed[one.ped] = nil
+            table.remove(all, i)
+        else
+            act(one)
+            one.view = view_of(one.ped, one.view)
+            Hollows.look(one.ped, one.view, top_of(one.ped))
+            lining(one, dt)
+            bleed(one)
+            clear_air(one, false)
+        end
+    end
+    for i = #leaving, 1, -1 do
+        local one = leaving[i]
+        Host.update_worn_prop(one.prop, dt, false, if Game.exists(one.ped) then one.ped else Game.NOBODY)
+        if Game.now >= one.gone_at then
+            table.remove(leaving, i)
+        end
+    end
+    if asked_for and Game.now - armed_at > KEPT_FOR and #all == 0 and #leaving == 0 then
+        forget_everything()
+    end
+end)
+
+Events.on("started", function()
+    lines = 0
+end)
+
+Events.on("unload", function()
+    for _, one in all do
+        if one.prop ~= nil then
+            one.prop:remove("unload")
+        end
+        if Game.exists(one.ped) then
+            Game.call("PED::SET_PED_CAN_RAGDOLL", "h,b->", one.ped, true)
+        end
+    end
+    for _, one in leaving do
+        one.prop:remove("unload")
+    end
+    table.clear(all)
+    table.clear(leaving)
+    forget_everything()
+end)
+
+-- For testers: whatever the look and the weapon, but never through anybody who is not grown ------------
+
+Settings.number({ tab = "Testing", key = "hole_high", label = "Hole: how high", help = "On the way from the hips to the neck.", unit = "%", default = 62, min = 45, max = 90, step = 1, presets = { 58, 62, 66, 70 } })
+Settings.number({ tab = "Testing", key = "hole_ahead", label = "Hole: the flesh further ahead", help = "If the lining sticks out of the back or the front.", unit = " cm", default = 0, min = -8, max = 8, step = 1, presets = { -3, 0, 3 } })
+Settings.number({ tab = "Testing", key = "hole_ahead_women", label = "Hole: and on women so much more", help = "If the ring is hidden in the top.", unit = " cm", default = 2, min = -8, max = 8, step = 1, presets = { 0, 2, 3, 5 } })
+Settings.number({ tab = "Testing", key = "hole_bend", label = "Hole: how far the head goes down", help = "Below 0 is the other way, if it looks up.", unit = " degrees", default = 40, min = -70, max = 70, step = 5, presets = { -40, 20, 40, 60 } })
+Settings.choice({ tab = "Testing", key = "hole_gaze", label = "Hole: it looks down with", help = "Pick what looks best.", default = GAZE_ONLY, options = { GAZE_ONLY, NECK_ONLY, BOTH } })
+
+Settings.choice({ tab = "Testing", key = "hole_on_it", label = "Hole: bleeds on the body", help = "A: not at all. B: blood. C: flesh. D: as A, no lining. E: as A, no pieces.", default = "A", options = { "A", "B", "C", "D", "E" } })
+
+Settings.choice({ tab = "Testing", key = "hole_reach", label = "Hole: its hands come up with", help = "A: up in shock, then to the hole. B: only to it. C: only up.", default = "A", options = { "A", "B", "C" } })
+
+local function test(long: number?)
+    ask_for_everything()
+    local player = player_ped()
+    local x, y, height = Game.position(player)
+    local best, far = nil, math.huge
+    for _, z in Zombies.list do
+        if x ~= nil and Game.exists(z.ped) and not Game.dead(z.ped) and not holed[z.ped] and Bodies.may_break(z) then
+            local zx, zy, zz = Game.position(z.ped)
+            if zx ~= nil and Game.distance(x, y, height, zx, zy, zz) < far then
+                best, far = z, Game.distance(x, y, height, zx, zy, zz)
+            end
+        end
+    end
+    if best == nil or not Hollows.ready() then
+        Host.log("hole: " .. (if best == nil then "no zombie near" else "bodies can't give way now, see Guts > Room in the body"))
+        return
+    end
+    armed_at = Game.now
+    local zx, zy = Game.position(best.ped)
+    local dx, dy = zx - x, zy - y
+    local flat = math.max(0.05, math.sqrt(dx * dx + dy * dy))
+    if not blast(best, dx / flat, dy / flat, long) then
+        Host.log("hole: this body can't have one")
+    end
+end
+
+Settings.action({ tab = "Testing", key = "hole_now", label = "Blast through a chest", help = "The nearest zombie, as a shotgun would. All of it, to the fall.", run = function()
+    test(nil)
+end })
+Settings.action({ tab = "Testing", key = "hole_stands", label = "The same, and it stands for a minute", help = "To look at it and to film it.", run = function()
+    test(60)
+end })
+Settings.action({ tab = "Testing", key = "hole_close", label = "Close all holes", help = "And let those zombies go.", run = close_all })
+
+return Holes
+end
+
+parts["core/hollows"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Lets a zombie's body give way where it is hurt: deep where a belly tears open, so that the wound lies inside it, and a
+-- little where a bullet went in. For addons/guts.luau.
+--
+-- The plugin does it (plugins/gto-bodies.asi, source in native/gto-depth.c). It has to work while the game starts, so it is told here
+-- whether the player wants it, and goes by that from the next start on: while the setting is off it touches nothing. Where
+-- it can't, wounds sit on the clothes as before. After a start that failed with it on, it stays out and the setting goes off.
+--
+-- Places are in the pose that bodies are modeled in, in metres: x across, y to the back, z up, 0 at the hips. How hits add
+-- up and how a hollow is written down is after Enhanced Gore 1.2 by HowardTW (MIT, see licenses/Enhanced-Gore.txt).
+
+local Bodies = require("@/core/joined")("core/body_parts")
+local Events = require("@/core/events")
+local Game = require("@/core/game")
+local Host = require("@/host")
+local Rules = require("@/core/rules")
+local Settings = require("@/core/settings")
+
+local TELL, SAYS = "gto.depth", "gto.depth.says"
+local ASK_AGAIN, TIMES = 5.0, 4 -- seconds, and how often at most
+local MOST = 6 -- hollows in one body
+local WIDE, THICK = 0.17, 0.135 -- half of a body
+local TOP, LOW = 0.95, -0.05 -- parts of the way from the hips to the neck: hits further up or down make none
+local SAME = 0.065 -- metres: a hit this near an old one makes that one deeper
+local BESIDE = 0.10 -- and one this near an open one makes none
+local FIRST, DEEPEST, AFTER = 0.015, 0.045, 5 -- metres after one shot, and after so many in the same place
+local OPEN = 7 -- the depth of an open one, as it is written down
+local LOGGED = 40
+local CUT_OUT = { [-1] = 1, [1] = 2 } -- how a hole right through is made, leaning one way or the other; see native/make_through.py
+local THROUGH_AT = 0.125 -- metres: from the middle of a chest to its front and to its back
+
+Settings.switch({ tab = "Guts", key = "gut_depth", label = "Wounds go into the body", help = "The body itself gives way. Restart the game after switching it on.", default = false })
+Settings.number({ tab = "Guts", key = "gut_deep", label = "How deep the wound lies", help = "With the body giving way. Less if it is hidden in there.", unit = " cm", default = 3, min = 0, max = 12, step = 1, presets = { 0, 2, 3, 5 } })
+Settings.switch({ tab = "Guts", key = "gut_dents", label = "Shots leave hollows", help = "With the body giving way. Each shot in the same place makes it deeper.", default = true })
+
+type Hollow = { x: number, y: number, z: number, down: number, weight: number, open: boolean }
+type Shot = { right: number, ahead: number, up: number, weight: number }
+-- How the clothes and the skin under them go along with a hole right through (native/make_kept.py): they follow the bones, or hang as the
+-- game has them, and the skin may go wider than they do.
+local NO_CLOTH, SHUT, KEPT, WIDER, NOT_IN_CLOTH = 0x80000000, 0x80000, 0x100000, 0x200000, 0x60000
+-- Seen in the game with "loose": nothing bare on a dozen women. The game's own cloth is not told of the hole then.
+type Top = "bones" | "loose"
+local TOPS: { [Top]: number } = { bones = NO_CLOTH, loose = KEPT + WIDER + NOT_IN_CLOTH }
+
+-- What there is of a hole right through: one can see through it, the body keeps its shape in there, or the body is left as it is.
+type View = "open" | "shut" | "none"
+type Person = { ped: string, waiting: { Shot }, neck: number?, side: number, hollows: { Hollow }, at: { x: number, up: number }?, through: { high: number, wide: number, leans: number, view: View, top: Top }? }
+
+local cfg = Rules.values
+local people: { [string]: Person } = {} -- by body
+local by_hex: { [string]: string } = {}
+local ready: boolean? = nil -- nil: not known yet
+local why = ""
+local failed = false -- the last start of the game with it on
+local wanted: boolean? = nil -- what the plugin was told
+local asked_at, asked = -math.huge, 0
+local lines = 0
+
+local Hollows = {}
+
+local function note(text: string)
+    lines += 1
+    if lines <= LOGGED then
+        Host.log("guts: " .. text)
+    end
+end
+
+Settings.info({
+    tab = "Guts",
+    key = "depth_state",
+    label = "Room in the body",
+    help = "Whether bodies can give way in this game.",
+    has_help = true,
+    text = function()
+        return if ready then "Ready" elseif not cfg.gut_depth then (if failed then "Off, a start failed" else "Switch it on first") elseif why == "off" then "Restart the game" elseif ready == false then "Not in this game" else "Asking"
+    end,
+})
+
+local function in_hex(ped: string): string
+    local hex = string.gsub(ped, ".", function(c)
+        return string.format("%02x", string.byte(c))
+    end)
+    return hex
+end
+
+-- Writing it down --------------------------------------------------------------------------------------
+
+local function steps(value: number, from: number, by: number, most: number): number
+    return math.clamp(math.round((value - from) / by), 0, most)
+end
+
+local function depth(h: Hollow): number
+    return FIRST + (DEEPEST - FIRST) * math.sqrt(math.clamp((h.weight - 1) / (AFTER - 1), 0, 1))
+end
+
+local function word(h: Hollow): string
+    local deep = if h.open then OPEN else steps(depth(h), 0.015, 0.0055, OPEN - 1)
+    local place = steps(h.x, -0.255, 0.002, 255) + steps(h.y, -0.255, 0.002, 255) * 0x100 + steps(h.z, -0.05, 0.0015, 511) * 0x10000
+    return string.format("%08x", place + steps(h.down, 0, 0.65 / 3, 3) * 0x2000000 + deep * 0x8000000)
+end
+
+local function send(p: Person)
+    if p.neck == nil then
+        return
+    end
+    table.sort(p.hollows, function(a, b)
+        if a.open ~= b.open then
+            return a.open
+        end
+        return a.weight > b.weight
+    end)
+    while #p.hollows > MOST do
+        table.remove(p.hollows)
+    end
+    local words = {}
+    local t = p.through
+    if t ~= nil and t.view ~= "none" then -- a hole right through, once from the front and once from the back
+        for _, y in { -THROUGH_AT, THROUGH_AT } do
+            local place = steps(0, -0.255, 0.002, 255) + steps(y, -0.255, 0.002, 255) * 0x100 + steps(t.high * p.neck, -0.05, 0.0015, 511) * 0x10000
+            table.insert(words, string.format("%08x", place + CUT_OUT[t.leans * p.side] * 0x2000000 + OPEN * 0x8000000 + (t.wide - 1) * 0x40000000))
+        end
+    end
+    for _, h in p.hollows do
+        if #words < MOST then
+            table.insert(words, word(h))
+        end
+    end
+    Host.tell_plugin(TELL, if #words > 0 then (if t ~= nil and t.view ~= "none" then "through " else "wounds ") .. in_hex(p.ped) .. " " .. (if t ~= nil and t.view ~= "none" then string.format("%08x ", TOPS[t.top] + (if t.view == "shut" then SHUT else 0)) else "") .. table.concat(words, " ") else "whole " .. in_hex(p.ped))
+end
+
+-- Onto the skin of a body that is as wide and thick as most are: how far out, and how much a hollow there leads down.
+local function on_skin(x: number, y: number, high: number): (number, number, number)
+    local out = math.sqrt((x / WIDE) ^ 2 + (y / THICK) ^ 2)
+    if out > 1e-3 then
+        local most = if high < 0.6 then 1.07 - 0.35 * math.max(0, high - 0.4) else math.max(0.6, 1 - 1.2 * (high - 0.6))
+        local to = math.min(most, math.max(0.72 * most, out)) / out
+        x, y = x * to, y * to
+    else
+        y = -THICK
+    end
+    local ix, iy = -x / WIDE ^ 2, -y / THICK ^ 2
+    local long = math.max(1e-6, math.sqrt(ix * ix + iy * iy))
+    ix, iy = ix / long, iy / long
+    local back = 0.03 * math.max(0, -iy) -- the game feels hits on the back further in
+    return x - ix * back, y - iy * back, 0.65 * math.clamp((high - 0.58) / 0.27, 0, 1)
+end
+
+-- People ----------------------------------------------------------------------------------------------
+
+local function forget(ped: string)
+    if people[ped] ~= nil then
+        people[ped] = nil
+        by_hex[in_hex(ped)] = nil
+        Host.tell_plugin(TELL, "whole " .. in_hex(ped))
+    end
+end
+
+local function person(ped: string): Person
+    local p = people[ped]
+    if p == nil then
+        p = { ped = ped, waiting = {}, neck = nil, side = 1, hollows = {}, at = nil, through = nil }
+        people[ped] = p
+        by_hex[in_hex(ped)] = ped
+        Host.tell_plugin(TELL, "ask " .. in_hex(ped))
+    end
+    return p
+end
+
+-- Puts the open one in, once it is known how this body is made.
+local function put_open(p: Person)
+    local at, neck = p.at, p.neck
+    if at == nil or neck == nil then
+        return
+    end
+    p.at = nil
+    local x = at.x * p.side
+    for i = #p.hollows, 1, -1 do
+        local h = p.hollows[i]
+        if h.y < 0 and math.sqrt((h.x - x) ^ 2 + (h.z - at.up) ^ 2) < BESIDE then
+            table.remove(p.hollows, i)
+        end
+    end
+    table.insert(p.hollows, { x = x, y = -THICK, z = at.up, down = 0, weight = 100, open = true })
+    send(p)
+end
+
+-- Such a hit, once it is known how this body is made.
+local function dent(p: Person, neck: number, shot: Shot)
+    local high = shot.up / neck
+    if high > TOP or high < LOW then
+        return
+    end
+    local x, y, down = on_skin(shot.right * p.side, -shot.ahead, high)
+    local best, near = nil, SAME
+    for _, h in p.hollows do
+        local far = math.sqrt((h.x - x) ^ 2 + (h.y - y) ^ 2 + (h.z - shot.up) ^ 2)
+        if h.open and far < BESIDE then
+            return
+        elseif not h.open and far < near then
+            best, near = h, far
+        end
+    end
+    if best ~= nil then
+        best.weight += shot.weight
+    else
+        table.insert(p.hollows, { x = x, y = y, z = shot.up, down = down, weight = shot.weight, open = false })
+    end
+    send(p)
+end
+
+local function on(): boolean
+    return cfg.gut_depth and ready == true
+end
+
+-- A belly tears open: so far to its own right, and up from the hips. True when the body gives way there.
+function Hollows.open(ped: string, right: number, up: number): boolean
+    if not on() then
+        return false
+    end
+    local p = person(ped)
+    p.at = { x = right, up = up }
+    put_open(p)
+    return true
+end
+
+-- Whether bodies can give way now.
+function Hollows.ready(): boolean
+    return on()
+end
+
+-- Asks how this body is made, so that whatever happens to it next shows at once.
+function Hollows.meet(ped: string)
+    if on() then
+        person(ped)
+    end
+end
+
+-- An oval right through the chest, so high (a part of the way from the hips to the neck), 1 to 4 wide and leaning one way
+-- (-1) or the other (1). True when bodies can give way.
+function Hollows.through(ped: string, high: number, wide: number, leans: number, view: View, top: Top): boolean
+    if not on() then
+        return false
+    end
+    local p = person(ped)
+    p.through = { high = high, wide = wide, leans = leans, view = view, top = top }
+    send(p) -- or as soon as it is known how this body is made
+    return true
+end
+
+-- Whole again, when the wound that was in there is gone. A hole right through stays.
+function Hollows.close(ped: string)
+    local p = people[ped]
+    if p == nil or p.through == nil then
+        forget(ped)
+        return
+    end
+    p.at = nil
+    for i = #p.hollows, 1, -1 do
+        if p.hollows[i].open then
+            table.remove(p.hollows, i)
+        end
+    end
+    send(p)
+end
+
+-- Whole again, with nothing left in it at all.
+function Hollows.mend(ped: string)
+    forget(ped)
+end
+
+-- A bullet went into the body, so far to its own right, ahead and up from the hips.
+function Hollows.hit(ped: string, within: Bodies.Spot, weight: number)
+    if not on() or not cfg.gut_dents then
+        return
+    end
+    local p = person(ped)
+    local shot = { right = within.x, ahead = within.y, up = within.z, weight = weight }
+    if p.neck ~= nil then
+        dent(p, p.neck, shot)
+    elseif #p.waiting < MOST then
+        table.insert(p.waiting, shot) -- until it is known how this body is made
+    end
+end
+
+-- The plugin ------------------------------------------------------------------------------------------
+
+Host.on_plugin(SAYS, function(text: string)
+    local state, reason = string.match(text, "^ready (%d) ?(.*)$")
+    if state ~= nil then
+        if (state == "1") ~= ready then
+            note(if state == "1" then "bodies can give way" else "bodies stay whole: " .. tostring(reason))
+        end
+        ready, why = state == "1", string.match(tostring(reason), "^%a*") or ""
+        if why == "last" then
+            failed = true
+            note("the game did not get as far as the city the last time with this on, so it is off now")
+            Settings.set("gut_depth", false)
+        elseif why == "off" then
+            asked = TIMES -- not before the next start
+        end
+        return
+    end
+    local hex, neck, left = string.match(text, "^body (%x+) (%d+) ([01])$")
+    local p = if hex ~= nil then people[by_hex[hex] or ""] else nil
+    if p ~= nil then
+        p.neck = (tonumber(neck) :: number) / 1000
+        p.side = if left == "1" then -1 else 1 -- of that pose, to the body's own right
+        if p.through ~= nil then
+            note(string.format("a hole right through, %d wide, neck at %.3f", p.through.wide, p.neck :: number))
+            send(p)
+        end
+        put_open(p)
+        for _, shot in p.waiting do
+            dent(p, p.neck :: number, shot)
+        end
+        table.clear(p.waiting)
+        return
+    end
+    local no, reason_no = string.match(text, "^no (%x+) (.*)$")
+    if no ~= nil then
+        note("a body stays whole: " .. tostring(reason_no))
+        if reason_no == "fault" then
+            ready, why = false, "fault"
+        end
+        if by_hex[no] ~= nil then
+            people[by_hex[no]] = nil
+            by_hex[no] = nil
+        end
+    end
+end)
+
+-- How much of it there is to be from now on.
+function Hollows.look(ped: string, view: View, top: Top)
+    local p = people[ped]
+    if p ~= nil and p.through ~= nil and (p.through.view ~= view or p.through.top ~= top) then
+        p.through.view, p.through.top = view, top
+        send(p)
+    end
+end
+
+Events.on("tick", function()
+    if wanted ~= cfg.gut_depth then
+        wanted = cfg.gut_depth
+        Host.tell_plugin(TELL, if wanted then "on" else "off")
+    end
+    if cfg.gut_depth and ready ~= true and asked < TIMES and Game.now - asked_at >= ASK_AGAIN and Game.exists(Game.call("PLAYER::PLAYER_PED_ID", "->h")) then
+        asked += 1
+        asked_at = Game.now
+        Host.tell_plugin(TELL, "hello")
+    end
+    for ped in table.clone(people) do
+        if not cfg.gut_depth or not Game.exists(ped) then
+            forget(ped)
+        end
+    end
+end)
+
+Events.on("started", function()
+    lines = 0
+end)
+
+Host.on_unload(function()
+    for ped in table.clone(people) do
+        forget(ped)
+    end
+end)
+
+return Hollows
+end
+
+parts["core/landed"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Where your bullets really landed on a zombie. For limbs.luau and guts.luau in the add-ons and core/holes.luau, which need
+-- the exact spot.
+--
+-- What bullets.luau goes by is the line you look along. That is right when you aim, but not from the hip at somebody a
+-- step away, nor for a shotgun, whose pellets spread and throw the body before anybody can look. The game itself keeps
+-- the places for one frame, so it is asked for them. Where it does not say, the line you look along still counts.
+--
+-- Fires "landed" with the zombie and what was hit, or with nothing hit and true for the head by that line. What was hit
+-- is worked out right away, because a body moves on until the event comes.
+
+local Bodies = require("@/core/joined")("core/body_parts")
+local Events = require("@/core/events")
+local Game = require("@/core/game")
+local Host = require("@/host")
+local Rules = require("@/core/rules")
+local Zombies = require("@/core/zombies")
+
+local AFTER = 0.3 -- seconds from the shot in which a bullet lands
+local WAIT = 0.1 -- and in which the game's word is waited for
+local SAME = 0.15 -- the line you look along says nothing new this soon after the game's word
+local NEAR = 1.4 -- metres from the middle of a body to a spot on it
+local LOGGED = 40
+local WIDER = 1.8 -- how much thicker a part is taken to be when a bullet landed on somebody but in none of them
+local LINE_WIDER = 1.3 -- the same for the line you look along
+local WATCHED, BESIDE, FURTHEST = 2, 1.0, 60 -- how many you look at, and metres from the line you look along, and along it
+local BODY: Hit = { limb = nil, piece = 0, belly = false }
+local BELLY: Hit = { limb = nil, piece = 0, belly = true }
+local CHEST: Hit = { limb = nil, piece = 0, belly = false, chest = true }
+local SEARCHED = 2 -- bodies in one frame that are gone over piece by piece; for the others the line you look along counts
+
+type Spot = Bodies.Spot
+type Hit = Bodies.Hit
+type Ball = Bodies.Ball
+type Limb = Bodies.Limb
+type Aimed = { ped: string, hit: Hit, at: number }
+type Was = { ped: string, balls: { Ball }, hips: Spot?, neck: Spot? }
+type Guess = { z: any, ped: string, head: boolean, chest: boolean, hit: Hit, at: number }
+
+local cfg = Rules.values
+local guesses: { [any]: Guess } = {} -- by zombie
+local aimed: { [any]: Aimed } = {} -- what the line you look along went through in your last shot
+local into_belly: { [any]: number } = {} -- when that line last went through the belly, behind an arm too
+local into_chest: { [any]: number } = {} -- the same for the chest
+local told: { [any]: number } = {} -- when the game last said something about it
+local until_at = -math.huge
+local lines = 0
+local searched = 0 -- in this frame
+local was: { [any]: Was } = {} -- where the parts of those you look at were in the frame before
+local place = buffer.create(16)
+
+local Landed = {
+    -- Set by core/holes.luau: whether a blast in the chest would go right through this one now. Then an arm in front of the
+    -- chest does not count.
+    goes_through = nil :: ((any) -> boolean)?,
+}
+
+local function right_through(z: any): boolean
+    return Game.now - (into_chest[z] or -math.huge) < WAIT and Landed.goes_through ~= nil and Landed.goes_through(z)
+end
+
+local function note(text: string)
+    lines += 1
+    if lines <= LOGGED then
+        Host.log("landed: " .. text)
+    end
+end
+
+-- Where your last bullet landed, on whatever that was. The game says so in the frame in which it does.
+local function last_place(player: string): Spot?
+    buffer.fill(place, 0, 0)
+    if Game.call("WEAPON::GET_PED_LAST_WEAPON_IMPACT_COORD", "h,buf->b", player, place) ~= true then
+        return nil
+    end
+    local x, y, z = buffer.readf32(place, 0), buffer.readf32(place, 4), buffer.readf32(place, 8)
+    return if x == 0 and y == 0 and z == 0 then nil else { x = x, y = y, z = z }
+end
+
+local function in_ball(x: number, y: number, z: number, radius: number): boolean
+    return Game.call("MISC::HAS_BULLET_IMPACTED_IN_AREA", "v3,f32,b,b->b", x, y, z, radius, true, false) == true
+end
+
+-- Which of these balls a bullet landed in.
+local function touched(balls: { Ball }, wider: number): { Ball }
+    local list = {}
+    for _, ball in balls do
+        if in_ball(ball.x, ball.y, ball.z, if ball.limb ~= nil then ball.radius * wider else ball.radius) then
+            table.insert(list, ball)
+        end
+    end
+    return list
+end
+
+-- What a bullet hit that landed in the body and in no arm or leg.
+local function in_body(list: { Ball }): Hit
+    for _, ball in list do
+        if ball.belly then
+            return BELLY
+        end
+    end
+    return BODY
+end
+
+-- Of what was touched, the one part that was touched most. Nothing when one landed in the body itself.
+local function most_touched(list: { Ball }): Hit?
+    local times: { [Limb]: number } = {}
+    local best: Ball? = nil
+    for _, ball in list do
+        local limb = ball.limb
+        if limb == nil then
+            return nil
+        end
+        times[limb] = (times[limb] or 0) + 1
+        if best == nil or times[limb] > times[best.limb :: Limb] then
+            best = ball
+        end
+    end
+    return if best ~= nil then { limb = best.limb, piece = best.piece, belly = false } else nil
+end
+
+-- What the line you look along went through, by where the parts were just before the shot: a shotgun throws a body in the
+-- same moment. Nothing when it passes by.
+local function on_line(balls: { Ball }): Hit?
+    local cx, cy, cz, dx, dy, dz = Game.line_of_sight()
+    if cx == nil then
+        return nil
+    end
+    local best: Ball?, nearest = nil, LINE_WIDER
+    for _, ball in balls do
+        local along = (ball.x - cx) * dx + (ball.y - cy) * dy + (ball.z - cz) * dz
+        local off = Game.distance(cx + dx * along, cy + dy * along, cz + dz * along, ball.x, ball.y, ball.z) / ball.radius
+        if along > 0 and off < nearest then
+            best, nearest = ball, off
+        end
+    end
+    return if best ~= nil then { limb = best.limb, piece = best.piece, belly = best.belly } else nil
+end
+
+-- What bullets hit that landed on this one, when the game does not say where the last one did. That is what you aimed at.
+-- When you aimed at nothing, the game is asked piece by piece. It is not exact: a shot in an ankle came back as one in the
+-- body too.
+local function search(z: any, bullets: number): ({ Hit }, string)
+    local line = aimed[z]
+    if line ~= nil and line.ped == z.ped and Game.now - line.at < WAIT then
+        return { line.hit }, "by the line you look along"
+    end
+    local hits: { Hit } = {}
+    local found: { [Limb]: boolean } = {}
+    local now = touched(Bodies.balls(z.ped), 1)
+    local trunk = false
+    for _, ball in now do
+        local limb = ball.limb
+        if limb == nil then
+            trunk = true
+        elseif not found[limb] then
+            local hit = Bodies.hit_at(z.ped, ball)
+            if hit.limb ~= nil then
+                found[hit.limb] = true
+                table.insert(hits, hit)
+                if bullets <= 1 then
+                    break -- one bullet hits one thing
+                end
+            end
+        end
+    end
+    if #hits > 0 then
+        return hits, "by its parts"
+    elseif trunk then
+        return { in_body(now) }, "by its parts"
+    end
+    local before = was[z]
+    local hit = nil
+    if before ~= nil and before.ped == z.ped then
+        local then_ = touched(before.balls, 1)
+        hit = most_touched(then_)
+        if hit ~= nil then
+            return { hit }, "by where its parts were"
+        elseif #then_ > 0 then
+            return { in_body(then_) }, "by where its parts were"
+        end
+    end
+    hit = most_touched(touched(if before ~= nil then before.balls else Bodies.balls(z.ped), WIDER))
+    return { hit or BODY }, if hit ~= nil then "close by" else "nowhere in it"
+end
+
+-- What has landed on this one in this frame.
+local function look(z: any, last: Spot?): { Hit }?
+    local count = Game.call("MISC::_GET_NUMBER_OF_BULLETS_IMPACTED_ENTITY", "h,b,b->i32", z.ped, true, false)
+    local bullets = if type(count) == "number" then count else 0
+    local hits: { Hit } = {}
+    local how = "last place known"
+    if last ~= nil then
+        local x, y, height = Game.position(z.ped)
+        if x ~= nil and Game.distance(x, y, height, last.x, last.y, last.z) < NEAR then
+            local hit = Bodies.hit_at(z.ped, last)
+            if hit.limb == nil and cfg.guts and cfg.gut_depth then
+                hit.within = Bodies.within(z.ped, last)
+            end
+            if bullets > 0 or hit.limb ~= nil or hit.belly then
+                table.insert(hits, hit)
+            end
+        end
+    end
+    if bullets == 0 and #hits == 0 then
+        return nil
+    elseif right_through(z) then
+        note(string.format("%d on one, by the line you look along: chest", bullets))
+        return { CHEST }
+    elseif bullets > 1 or #hits == 0 then -- a shotgun, or the last bullet went elsewhere: ask piece by piece
+        if searched >= SEARCHED then
+            return if #hits > 0 then hits else nil
+        end
+        searched += 1
+        local more, by = search(z, bullets)
+        how = if #hits > 0 then how .. " and " .. by else by
+        for _, hit in more do
+            table.insert(hits, hit)
+        end
+    end
+    if cfg.guts and Game.now - (into_belly[z] or -math.huge) < WAIT then
+        local there = false
+        for _, hit in hits do
+            there = there or hit.belly
+        end
+        if not there then
+            table.insert(hits, BELLY)
+        end
+    end
+    local names = {}
+    for _, hit in hits do
+        table.insert(names, if hit.limb ~= nil then hit.limb.name .. " " .. hit.piece elseif hit.belly then "belly" else "body")
+    end
+    note(string.format("%d on one, %s: %s", bullets, how, table.concat(names, ", ")))
+    return hits
+end
+
+local function wanted(z: any): boolean
+    return z.gruesome and Game.exists(z.ped) and Bodies.may_break(z)
+end
+
+-- Remembers where the parts of those are that you look at: the nearest two around the middle of the screen.
+local function remember()
+    local cx, cy, cz, dx, dy, dz = Game.line_of_sight()
+    local near: { { z: any, along: number } } = {}
+    if cx ~= nil then
+        for _, z in Zombies.list do
+            local x, y, height = nil, 0.0, 0.0
+            if z.gruesome and Game.exists(z.ped) then
+                x, y, height = Game.position(z.ped)
+            end
+            if x ~= nil then
+                local along = (x - cx) * dx + (y - cy) * dy + (height - cz) * dz
+                if along > 0 and along < FURTHEST and Game.distance(cx + dx * along, cy + dy * along, cz + dz * along, x, y, height) < BESIDE + along * 0.02 then
+                    table.insert(near, { z = z, along = along })
+                end
+            end
+        end
+    end
+    table.sort(near, function(a, b)
+        return a.along < b.along
+    end)
+    table.clear(was)
+    for i = 1, math.min(WATCHED, #near) do
+        local z = near[i].z
+        if Bodies.may_break(z) then
+            local hips, neck = Bodies.trunk(z.ped)
+            was[z] = { ped = z.ped, balls = Bodies.balls(z.ped), hips = hips, neck = neck }
+        end
+    end
+end
+
+Events.on("struck", function(z, head, x, y, height)
+    if not (cfg.limbs or cfg.guts or cfg.hole) or not wanted(z) then
+        return
+    end
+    if guesses[z] == nil and Game.now - (told[z] or -math.huge) > SAME then
+        guesses[z] = { z = z, ped = z.ped, head = head, chest = false, hit = Bodies.hit_at(z.ped, { x = x, y = y, z = height }), at = Game.now }
+    end
+end)
+
+Events.on("tick", function()
+    if not (cfg.limbs or cfg.guts or cfg.hole) or cfg.blood ~= "Gory" or #Zombies.list == 0 then
+        table.clear(guesses)
+        table.clear(was)
+        return
+    end
+    local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
+    if not Game.exists(player) then
+        return
+    end
+    if Game.call("PED::IS_PED_SHOOTING", "h->b", player) == true then
+        until_at = Game.now + AFTER
+        local cx, cy, cz, dx, dy, dz = Game.line_of_sight()
+        for z, before in was do
+            local hit = if before.ped == z.ped then on_line(before.balls) else nil
+            aimed[z] = if hit ~= nil then { ped = z.ped, hit = hit, at = Game.now } else nil
+            local hips, neck = before.hips, before.neck
+            if cx ~= nil and before.ped == z.ped and hips ~= nil and neck ~= nil and Bodies.through_belly(hips, neck, cx, cy, cz, dx, dy, dz) then
+                into_belly[z] = Game.now
+            end
+            if cx ~= nil and before.ped == z.ped and hips ~= nil and neck ~= nil and Bodies.through_chest(hips, neck, cx, cy, cz, dx, dy, dz) then
+                into_chest[z] = Game.now
+            end
+        end
+    end
+    if Game.now < until_at then
+        local last = last_place(player)
+        searched = 0
+        for _, z in table.clone(Zombies.list) do
+            local hits = if wanted(z) then look(z, last) else nil
+            if hits ~= nil then
+                -- The head is the other way round: what kills is decided by the line you look along, so that says it.
+                local guess = guesses[z]
+                local head = guess ~= nil and guess.head
+                guesses[z] = nil
+                told[z] = Game.now
+                Events.fire("landed", z, if head then {} else hits, head)
+            end
+        end
+    end
+    remember()
+    for z, guess in guesses do
+        guess.chest = guess.chest or right_through(z)
+        if Game.now - guess.at >= WAIT then
+            guesses[z] = nil
+            if guess.ped == z.ped and Game.exists(z.ped) then
+                Events.fire("landed", z, if guess.head then {} elseif guess.chest then { CHEST } else { guess.hit }, guess.head)
+            end
+        end
+    end
+end)
+
+local function forget(z: any)
+    guesses[z], aimed[z], told[z], was[z], into_belly[z] = nil, nil, nil, nil, nil
+    into_chest[z] = nil
+end
+Events.on("died", forget)
+Events.on("removed", forget)
+Events.on("started", function()
+    lines = 0
+end)
+Events.on("ended", function()
+    table.clear(guesses)
+    table.clear(aimed)
+    table.clear(into_belly)
+    table.clear(into_chest)
+    table.clear(told)
+    table.clear(was)
+end)
+
+return Landed
+end
+
+parts["core/objects"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Puts the game's own objects in the world and takes them away again.
+
+local Game = require("@/core/game")
+local Host = require("@/host")
+
+local FIND_FOR = 5.0 -- seconds to wait for one to appear
+local NEAR = 2.0 -- metres from where it was put, unless `find` is told otherwise
+
+type Object = { model: string, x: number, y: number, z: number, handle: string?, since: number }
+
+local Objects = {}
+
+-- The game does not hand over what it makes, so it has to be looked for.
+function Objects.find(object: Object, within: number?): string?
+    for _, mission in { true, false } do
+        local handle = Game.call("OBJECT::GET_CLOSEST_OBJECT_OF_TYPE", "v3,f32,u64,u64,b->h", object.x, object.y, object.z, within or NEAR, Host.model_hash(object.model), 0, mission)
+        if Game.exists(handle) then
+            return handle
+        end
+    end
+    return nil
+end
+
+function Objects.create(model: string, x: number, y: number, z: number): Object
+    Game.call("VISE::_CREATE_OBJECT", "u64,v3,b->i32", Host.model_hash(model), x, y, z, false)
+    return { model = model, x = x, y = y, z = z, handle = nil, since = Game.now }
+end
+
+-- Every frame until it has a handle: stands it on the ground once it has appeared.
+function Objects.settle(object: Object)
+    if object.handle == nil and Game.now - object.since < FIND_FOR then
+        object.handle = Objects.find(object)
+        if object.handle ~= nil then
+            Game.call("ENTITY::PLACE_ENTITY_ON_GROUND_PROPERLY", "h,b->b", object.handle, false)
+        end
+    end
+end
+
+function Objects.remove(object: Object)
+    -- One that took so long that it was never found is looked for once more.
+    local handle = object.handle or Objects.find(object)
+    if handle ~= nil and Game.exists(handle) then
+        local out = buffer.create(16)
+        buffer.writestring(out, 0, handle, 16)
+        Game.gone[handle] = true -- two of the same close together can share the one that was found
+        Game.call("OBJECT::DELETE_OBJECT", "buf->", out)
+    end
+end
+
+-- Every frame until it has a handle, for something as tall as a machine: it stands straight, turned to `heading`, however
+-- the ground slopes, and nothing knocks it over.
+function Objects.settle_upright(object: Object, heading: number)
+    if object.handle ~= nil then
+        return
+    end
+    Objects.settle(object)
+    if object.handle ~= nil then
+        Game.call("ENTITY::SET_ENTITY_ROTATION", "h,v3,i32,b->", object.handle, 0, 0, heading, 2, true)
+        Game.call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", object.handle, true)
+    end
+end
+
+return Objects
+end
+
 parts["core/outbreak"] = function()
 -- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
 --
@@ -201,7 +2043,7 @@ local function start(player: string, name: string?)
     started_at = Game.now
     next_note = Game.now + NOTE_EVERY
     save = Host.save_number()
-    Host.log(string.format("started: %s, version %d", mode.name, require("@/version").number))
+    Host.log(string.format("started: %s, version %d%s", mode.name, require("@/version").number, require("@/version").letter))
     Host.log(Settings.summary())
     Events.fire("starting")
     run("start", player)
@@ -399,6 +2241,18 @@ local LOST_AFTER = 1.0 -- seconds without a sign of the settings, after which th
 local ACTIONS = { "ATTACK", "ATTACK2", "AIM", "MELEE_ATTACK", "MELEE_ATTACK_LIGHT", "MELEE_ATTACK_HEAVY", "MELEE_BLOCK", "SELECT_WEAPON", "TOGGLE_HOLSTER", "RELOAD", "JUMP", "SPRINT", "ENTER", "COVER", "PHONE", "DUCK", "CONTEXT", "VEH_ATTACK", "VEH_AIM", "VEH_ACCELERATE", "VEH_BRAKE", "VEH_MOVE_LR", "VEH_MOVE_UD", "VEH_EXIT", "VEH_HORN", "LOOK_BEHIND" }
 local MOUSE_ACTIONS = { "ATTACK", "ATTACK2", "AIM", "MELEE_ATTACK", "MELEE_ATTACK_LIGHT", "MELEE_ATTACK_HEAVY", "VEH_ATTACK", "VEH_AIM", "NEXT_WEAPON", "PREV_WEAPON" }
 local FIGHTS = { "ATTACK", "ATTACK2", "RELOAD", "MELEE_ATTACK", "MELEE_ATTACK_LIGHT", "MELEE_ATTACK_HEAVY", "MELEE_BLOCK", "MELEE_GRAPPLE", "MELEE_GRAPPLE_ATTACK", "MELEE_COUNTER" }
+local ON_THE_PHONE = { "CELLPHONE_UP", "CELLPHONE_DOWN", "CELLPHONE_LEFT", "CELLPHONE_RIGHT", "CELLPHONE_SELECT", "CELLPHONE_CANCEL", "CELLPHONE_OPTION", "CELLPHONE_EXTRA_OPTION", "OPEN_PHONE" }
+-- What VISE's UI kit switches off while a menu is open, and what it reads itself: menus, wheels, radio, HUD. Some have no name.
+local REST = {
+    0x4CF871D0, 0x0F39B3D4, 0x972F8D1E, 0xE8342FF2, 0x580C4473, 0xF1301666, 0xAC4BD4F1, 0xD9D0E1C0, 0x8FFC75D6, 0xCEFD9220,
+    0x07CE1E61, 0xF84FA74F, 0xB2F377E8, 0xE30CD707, 0xDE794E3E, 0xDB096B85, 0x06052D11, 0x7DCA9C75, 0xB73BCA77, 0xF19BE385,
+    0x9469BE68, 0xCEE12B50, 0xD0842EDF, 0xF78D7337, 0x7F8D09B8, 0x9959A6F0, 0xF8982F00, 0xF63A17F9, 0x26A18F47, 0x09A92B8B,
+    0xF6BB7378, 0x424BD2D2, 0xFEFAB9B4, 0x63A0D258, 0x65D24C98, 0x22E0F7E7, 0x9785CE13, 0x889A626F, 0x4D8FB4C1, 0xFDA83190,
+    0x911CB09E, 0x0DC15ADD, 0x6319DB71, 0x4403F97F, 0xB1DA5574, 0x05CA7C52, 0xAD7FCC5B, 0x1AF81D9E, 0xA65EBAB4, 0x65F9EC5B,
+    0x82A9B758, 0xDEB34313, 0x43DBF61F, 0x37933367, 0xC7B5340A, 0x308588E6, 0x22A3B800, 0x156F7119, 0xFBD7B3E6, 0xA4DB0458,
+    0x6DB8C62F, 0xD596CFB0, 0x771D6E13, 0x7C0162C0, 0xCBD5B26E, 0xE624C062, 0xE885EF16, 0x110AD1D2, 0x91E9231C, 0x17BEC168,
+}
+local STANDS, STANDS_EVERY = 600, 0.4 -- milliseconds that you are told to stand still, and seconds until the next time
 local LOOKS = { "LOOK_LR", "LOOK_UD" }
 
 Settings.switch({ tab = "Display", key = "menu_pauses", label = "Game waits in this menu", help = "Off lets you watch what a change does.", default = true })
@@ -422,6 +2276,7 @@ local function block(actions: { string })
 end
 
 local shop_has, shop_at = false, 0.0 -- the shop took your hands, and when it was last seen open
+local stands_at = 0.0
 
 local function hands_back()
     if shop_has then
@@ -449,12 +2304,34 @@ function Pause.shopping(open: boolean, may_fight: boolean)
         shop_has = true
         Game.call("PLAYER::SET_PLAYER_CONTROL", "i32,i32,i32->", 0, 0, 0)
     end
+    -- One key still threw a punch. Whoever is told to stand still throws none.
+    if shop_has and shop_at >= stands_at then
+        stands_at = shop_at + STANDS_EVERY
+        Game.call("TASK::TASK_STAND_STILL", "h,i32->", Game.call("PLAYER::PLAYER_PED_ID", "->h"), STANDS)
+    end
 end
 
--- Every frame in photo mode: the keys that fly the camera do not walk you about.
+-- Every frame in photo mode: the keys that fly the camera do not walk you about or pull out the phone and call somebody.
 function Pause.stand_still()
     block({ "MOVE_LR", "MOVE_UD" })
     block(ACTIONS)
+    block(ON_THE_PHONE)
+    for _, number in REST do
+        Game.call("PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, number, true)
+    end
+end
+
+-- Holding the arrow up pulls out the phone, also when its control is blocked on every pad. What stops that is to have the
+-- game wait until the key is let go: every frame while something of ours is open that reads the key, and until it is up.
+local PHONE = Host.hash("INPUT_PHONE")
+local kept = false
+
+-- Every frame, with whether one of our screens is open.
+function Pause.no_phone(open: boolean)
+    kept = open or (kept and (Host.key_held("UP") or Host.button_held("DPAD_UP")))
+    if kept then
+        Game.call("PAD::_DEBOUNCE_CONTROL_ACTION", "i32,u32->", 0, PHONE)
+    end
 end
 
 function Pause.on(): boolean
@@ -549,7 +2426,7 @@ parts["core/pickups"] = function()
 local Events = require("@/core/events")
 local Game = require("@/core/game")
 local Host = require("@/host")
-local Objects = require("@/core/joined")("core/objects")
+local Objects = require("@/core/joined_2")("core/objects")
 local Puffs = require("@/core/joined_screens")("ui/puffs")
 
 local REACH = 2.0 -- metres
@@ -665,7 +2542,7 @@ parts["core/planks"] = function()
 
 local Game = require("@/core/game")
 local Host = require("@/host")
-local Objects = require("@/core/joined")("core/objects")
+local Objects = require("@/core/joined_2")("core/objects")
 local Settings = require("@/core/settings")
 
 local MODELS = { "prop_am_wood_plank_01a", "prop_am_wood_plank_01b", "prop_am_wood_plank_ky35_01a", "prop_am_wood_plank_ky35_02a", "prop_am_ld_mission_plank_01a", "prop_am_wood_plank_ky35_01b" }
@@ -1995,6 +3872,8 @@ local LINE_UP = 1.3 -- metres above the ground
 local GOOD = 4 -- the most points a place can get
 local AROUND = { 0, 25, 50, 80 } -- metres
 
+local CITY = 1 -- of what a line can hit: only what the city is made of
+
 local function on_road(x: number, y: number, z: number): boolean
     return Game.call("PATH::IS_POINT_ON_ROAD", "v3->b", x, y, z) == true
 end
@@ -2008,6 +3887,19 @@ local function blocked(ax: number, ay: number, bx: number, by: number, z: number
     end
     local hit, at, normal, entity = buffer.create(16), buffer.create(16), buffer.create(16), buffer.create(16)
     return Game.call("SHAPETEST::GET_SHAPE_TEST_RESULT", "i32,buf,buf,buf,buf,b->u32", test, hit, at, normal, entity, false) == 2 and buffer.readi32(hit, 0) ~= 0
+end
+
+-- How many metres it is open this way before something of the city stands in it, up to `most`. Cars and people don't count.
+function Spots.open_for(x: number, y: number, z: number, dx: number, dy: number, most: number): number
+    local test = Game.call("SHAPETEST::START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE", "v3,v3,i32,h,i32->i32", x, y, z, x + dx * most, y + dy * most, z, CITY, Game.NOBODY, 7)
+    if type(test) ~= "number" or test == 0 then
+        return most
+    end
+    local hit, at, normal, entity = buffer.create(16), buffer.create(16), buffer.create(16), buffer.create(16)
+    if Game.call("SHAPETEST::GET_SHAPE_TEST_RESULT", "i32,buf,buf,buf,buf,b->u32", test, hit, at, normal, entity, false) ~= 2 or buffer.readi32(hit, 0) == 0 then
+        return most
+    end
+    return math.min(most, Game.distance(x, y, z, buffer.readf32(at, 0), buffer.readf32(at, 4), z))
 end
 
 -- Whether you can see and walk from one place to another, both on the same level.

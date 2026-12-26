@@ -455,7 +455,7 @@ for _, entry in own do
         table.insert(options, entry.name)
     end
 end
-Settings.choice({ tab = "Play", key = "preset", label = "Difficulty", help = "Sets how hard every mode is. Change anything by hand and it says Custom. Save your own under Presets.", default = MIDDLE, options = options })
+Settings.choice({ tab = "Play", key = "preset", label = "Difficulty", help = "Changes the game: how hard every mode is. Change something by hand and it says Custom.", default = MIDDLE, options = options })
 
 Settings.info({ tab = TAB, key = "preset_now", label = "In use", text = Presets.current })
 Settings.action({ tab = TAB, key = "preset_save", label = "Save as my own", help = "Keeps how hard everything is set now, for all modes. Keys, looks and twists are not part of it.", run = save_mine })

@@ -1,6 +1,6 @@
 -- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
 --
--- Add-ons that only show or offer something in one file, because VISE takes 256 files at most.
+-- The smaller add-ons in one file, because VISE takes 256 files at most.
 
 local parts: { [string]: () -> any } = {}
 local made: { [string]: any } = {}
@@ -17,8 +17,9 @@ local LINES = {
     { "Made by", Makers },
     { "Discord", "discord.gg/hfgmspRxZB", "Tell us what broke and what you want next. Type it in your browser." },
     { "TikTok", "tiktok.com/@gtomod", "Our clips. Type it in your browser." },
-    { "Version", require("@/version").number .. " (alpha 1.2)" },
+    { "Version", require("@/version").number .. require("@/version").letter .. " (alpha 1.3)" },
     { "Zombie sounds", "khaosm0nst3r", "The growls, screams, bites and the heartbeat." },
+    { "Nights and gunshots", "khaosm0nst3r", "Zombies that are worse after dark, and that come to your shots." },
 }
 
 for i, line in LINES do
@@ -228,6 +229,422 @@ end
 return true
 end
 
+parts["addons/fog"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Add-on: Vice Breeze fog. Now and then it rolls in for some minutes. You see less, and its bad air keeps the oxygen away
+-- from the zombies: they last longer, and more of their victims turn, until it clears. There is a twist with it all the time.
+--
+-- There are two kinds. Subtle fog is the game's own foggy weather with a touch of purple. It hides what is a few hundred
+-- metres off, and less at night. Heavy fog has rings of smoke round you on top, so that you hear them before you see them.
+-- They don't see you from further off either.
+--
+-- Tried in the real game and dropped: the game's timecycle has no fog values that VISE can hold (24 names), a gray wall
+-- drawn over the picture looks painted on, and the smoke of a plane's engine can't be seen.
+
+local Events = require("@/core/events")
+local Game = require("@/core/game")
+local Host = require("@/host")
+local Notices = require("@/ui/notices")
+local Outbreak = require("@/core/joined_2")("core/outbreak")
+local Rules = require("@/core/rules")
+local Settings = require("@/core/settings")
+local Spots = require("@/core/joined_2")("core/spots")
+local Stage = require("@/ui/stage")
+
+local TAB = "Nights"
+local WEATHER = "fog" -- one of the game's
+local ROLLS_IN = 20.0 -- seconds, and as long to clear
+local GONE_IN = 5.0 -- when the game is over
+local HOLD_EVERY = 10.0 -- story scripts may change it
+local PURPLE = { 158, 107, 199 }
+local OFF, SUBTLE, HEAVY, BOTH = "Off", "Subtle", "Heavy", "Both, by chance"
+local HEAVY_ONE_IN = 3 -- with both
+local SMOKE_GRENADE = 13 -- an explosion that only smokes, as Viv's: it has the right color by day, by night and in every light
+local PLACES = 14 -- round you
+local OUTER = 1.8 -- every third one goes up this much further out, behind the gaps
+-- From the seat of a car you look one way, and smoke gets into a car that stands in it. So it goes up ahead of the car, further
+-- out than on foot: across the street while it stands, beside its way and some far down it while it drives. A cloud needs some
+-- seconds to grow, so it goes up well before you are there, and there are twice as many, because they stand further apart.
+local SPEED_OVER = 0.3 -- seconds that your speed is measured over
+local SLOW = 3.0 -- metres a second. Slower than that a car stands
+local CAR_CLOUDS = 2 -- times as many as on foot
+local CAR_SIDE, CAR_WIDE = 0.8, 11.0 -- radians to each side of the way that smoke stands in, and metres beside it while driving
+local ASIDE = { 0, 0.8, 1.5 } -- radians further to the side, when a house is in the way
+local EYES = 0.9 -- metres above the seat that it looks for one
+local CAR_LANE = 8.0 -- metres beside the way that stay free while driving
+local CAR_GROWS, CAR_FURTHEST = 4.0, 120.0 -- seconds of the way that new smoke is ahead at least, and metres at most
+local LIVES, TOO_CLOSE = 30.0, 13.0 -- a cloud of ours, seconds at most; and metres from a car that it goes at
+local CLOUD = 8.0 -- metres round the middle of a cloud that are cleared with it; more would take the ones behind it too
+local AHEAD, FURTHEST = 2.0, 30.0 -- seconds of your way that the rings are ahead of you, and metres at most
+local STEP_EVERY = 0.25 -- seconds between two steps of the weather
+local EXPOSURE = "postfx_exposure" -- one of the game's timecycle values. Less of it is a darker picture
+local DARKEST = 2.5 -- of it, at 10
+local WHERE_EVERY = 1.0 -- seconds between two looks at where you are
+
+Settings.choice({ tab = TAB, key = "fog", label = "Vice Breeze fog", help = "Rolls in now and then, and its bad air protects them. In heavy fog you barely see ahead of you.", default = BOTH, options = { BOTH, SUBTLE, HEAVY, OFF } })
+Settings.number({ tab = TAB, key = "fog_every", label = "Fog comes about every", help = "Never at the same time twice.", unit = " min", default = 15, min = 3, max = 60, step = 1, presets = { 5, 10, 15, 30, 60 } })
+Settings.number({ tab = TAB, key = "fog_lasts", label = "Fog stays for", help = "Then it clears by itself.", unit = " min", default = 4, min = 1, max = 20, step = 1, presets = { 2, 4, 6, 10, 20 } })
+Settings.number({ tab = TAB, key = "fog_life", label = "Lifetime in fog", help = "How long they last in it. 100 is the same as in clean air.", unit = "%", default = 175, min = 100, max = 500, step = 25, presets = { 100, 150, 175, 200, 300 } })
+Settings.number({ tab = TAB, key = "fog_spread", label = "Chance to turn in fog", help = "For their victims. 100 is the same as in clean air.", unit = "%", default = 150, min = 100, max = 500, step = 25, presets = { 100, 150, 200, 300 } })
+Settings.number({ tab = TAB, key = "fog_haze", label = "Purple in the fog", help = "How much of it there is. 0 leaves only the game's own fog.", unit = "%", default = 3, was = 10, min = 0, max = 30, step = 1, presets = { 0, 3, 6, 10, 20 } })
+
+Settings.number({ tab = TAB, key = "fog_clouds", label = "Smoke in heavy fog", help = "So many clouds go up round you in ten seconds. 0 leaves only the game's own fog.", default = 30, min = 0, max = 40, step = 5, presets = { 0, 10, 20, 30, 40 } })
+Settings.number({ tab = TAB, key = "fog_ring", label = "Smoke starts at", help = "How far from you. Closer means that you see less.", unit = " m", default = 10, min = 6, max = 40, step = 2, presets = { 6, 10, 14, 18, 24 } })
+Settings.number({ tab = TAB, key = "fog_car", label = "Smoke starts at, in a car", help = "How far ahead of a car. Closer than 16 m it can get inside.", unit = " m", default = 20, min = 14, max = 40, step = 2, presets = { 16, 20, 24, 30 } })
+Settings.number({ tab = TAB, key = "fog_road", label = "Smoke on the road ahead", help = "How much of it is on your way while you drive. The rest is beside it.", unit = "%", default = 40, min = 0, max = 100, step = 10, presets = { 0, 20, 40, 60, 100 } })
+Settings.number({ tab = TAB, key = "fog_dark", label = "Darker in heavy fog", help = "By day, against the glare of the sun. 0 leaves the light as it is.", default = 0, min = 0, max = 10, step = 1, presets = { 0, 2, 4, 6, 10 } })
+Settings.number({ tab = TAB, key = "fog_sight", label = "Their sight in heavy fog", help = "They don't notice anyone further off than this. A shot still draws them.", unit = " m", default = 20, min = 5, max = 80, step = 5, presets = { 10, 20, 30, 45 } })
+
+local cfg = Settings.values
+local kit = Host.screens
+
+local always = false -- the twist
+local thick = 0.0 -- how far it has rolled in, from 0 to 1
+local clears_at: number? = nil -- there is fog until then
+local comes_in: number? = nil -- seconds of play until the next one, also over several games
+local before: number? = nil -- the weather it came out of; nil while we have not touched it
+local arrived = false
+local next_step = 0.0
+local kind = SUBTLE -- of the fog that is here
+local indoors, day = false, false
+local darker = 0.0 -- what is taken off the light now
+local next_where = 0.0
+
+local next_cloud, place = 0.0, 0
+local last_x, last_y, last_at = 0.0, 0.0, 0.0 -- where you were
+local clouds: { { x: number, y: number, z: number, at: number } } = {} -- ours, the oldest first
+local swept = false
+local go_x, go_y = 0.0, 0.0 -- your speed
+
+local Fog = {}
+
+function Fog.is_here(): boolean
+    return always or clears_at ~= nil
+end
+
+-- What a zombie's lifetime and the chance that its victims turn are multiplied by.
+function Fog.life(): number
+    return 1 + (cfg.fog_life / 100 - 1) * thick
+end
+
+function Fog.spread(): number
+    return 1 + (cfg.fog_spread / 100 - 1) * thick
+end
+
+local function comes_later()
+    comes_in = cfg.fog_every * 60 * (0.6 + math.random() * 0.8)
+end
+
+-- Of a kind, or of the one that is picked.
+function Fog.come(of: string?)
+    local new = of or cfg.fog
+    if new ~= SUBTLE and new ~= HEAVY then
+        new = if math.random(HEAVY_ONE_IN) == 1 then HEAVY else SUBTLE
+    end
+    if not Fog.is_here() or new ~= kind then
+        Notices.say(if new == HEAVY then "Heavy Vice Breeze fog. Listen for them" else "Vice Breeze fog rolls in. The bad air protects them")
+        Host.log("fog: rolls in, " .. string.lower(new))
+    end
+    kind, next_step, swept = new, 0.0, false
+    clears_at = Game.now + cfg.fog_lasts * 60
+    comes_in = nil
+end
+
+function Fog.clear()
+    if clears_at ~= nil then
+        clears_at = nil
+        if not always then
+            Notices.say("The fog clears. The air gets to them again")
+            Host.log("fog: clears")
+        end
+    end
+    comes_later()
+end
+
+local function give_back()
+    if before ~= nil then
+        before = nil
+        if not cfg.mut_storm then
+            Game.call("MISC::CLEAR_OVERRIDE_WEATHER", "->")
+            Game.call("MISC::CLEAR_WEATHER_TYPE_PERSIST", "->")
+            Game.call("MISC::_SET_WEATHER_TYPE_FROZEN", "b->", false)
+        end
+    end
+end
+
+local function say_weather(when: string)
+    local was, comes = Game.call("MISC::GET_PREV_WEATHER_TYPE_HASH_NAME", "->u32"), Game.call("MISC::GET_NEXT_WEATHER_TYPE_HASH_NAME", "->u32")
+    Host.log(string.format("fog: weather %s: 0x%08X, then 0x%08X", when, was or 0, comes or 0))
+end
+
+-- Some of it on the way, and all of it once it is there. The game's own slow change did not work.
+local function set_weather()
+    if thick == 0 or cfg.mut_storm then
+        give_back()
+        return
+    elseif Game.now < next_step then
+        return
+    end
+    local fog = Host.hash(WEATHER)
+    if before == nil then
+        say_weather("before")
+        local now = Game.call("MISC::GET_NEXT_WEATHER_TYPE_HASH_NAME", "->u32")
+        before = if type(now) == "number" and now ~= 0 then now else fog
+        arrived = false
+    end
+    next_step = Game.now + (if thick < 1 then STEP_EVERY else HOLD_EVERY)
+    if thick < 1 then
+        arrived = false
+        Game.call("MISC::SET_CURR_WEATHER_STATE", "u32,u32,f32,b->", before, fog, thick, true)
+    else
+        Game.call("MISC::SET_CURR_WEATHER_STATE", "u32,u32,f32,b->", fog, fog, 0.0, true)
+        if not arrived then
+            arrived = true
+            say_weather("in the fog")
+        end
+    end
+end
+
+local function look_where()
+    if Game.now < next_where then
+        return
+    end
+    next_where = Game.now + WHERE_EVERY
+    day = Game.call("CLOCK::_IS_NIGHT_TIME", "->b") ~= true
+    local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
+    local interior = if Game.exists(player) then Game.call("INTERIOR::GET_INTERIOR_FROM_ENTITY", "h->i32", player) else nil
+    indoors = type(interior) == "number" and interior ~= 0 and Game.call("INTERIOR::IS_VALID_INTERIOR", "i32->b", interior) == true
+end
+
+-- A car that stands at a house has smoke where the street is open, to its sides, instead of behind the house. Radians to the
+-- side and metres, or nil when it is shut in.
+local function in_sight(x: number, y: number, z: number, fx: number, fy: number, to: number, far: number): (number?, number)
+    local best, room = nil, TOO_CLOSE + 1
+    for _, more in ASIDE do
+        local turn = to + (if to < 0 then -more else more)
+        local open = Spots.open_for(x, y, z + EYES, fx * math.cos(turn) + fy * math.sin(turn), fy * math.cos(turn) - fx * math.sin(turn), far + CLOUD / 2) - CLOUD / 2
+        if open >= far then
+            return turn, far
+        elseif open > room then
+            best, room = turn, open
+        end
+    end
+    return best, room
+end
+
+-- Where the next one goes up for somebody in a car.
+local function ahead_of_a_car(player: string, x: number, y: number, z: number, speed: number): (number?, number)
+    local heading = Game.call("ENTITY::GET_ENTITY_HEADING", "h->f32", player) or 0.0
+    local fx, fy = -math.sin(heading), math.cos(heading)
+    local spread = (place * 5 % PLACES) / (PLACES - 1) * 2 - 1 -- from -1 to 1, not one beside the other
+    local ahead, side
+    if speed < SLOW then
+        local far = cfg.fog_car * (1 + place % 3 * 0.3)
+        local turn, away = in_sight(x, y, z, fx, fy, spread * CAR_SIDE, far)
+        if turn == nil then
+            return nil, 0.0
+        end
+        ahead, side = math.cos(turn) * away, math.sin(turn) * away
+    elseif place * 3 % 10 < cfg.fog_road / 10 then
+        ahead, side = math.min(cfg.fog_car + 10 + speed * CAR_GROWS, CAR_FURTHEST) + place % 3 * 10, spread * CAR_LANE
+    else
+        ahead = math.min(cfg.fog_car + speed * CAR_GROWS, CAR_FURTHEST) - place % 3 * 10
+        side = (if spread < 0 then -CAR_LANE else CAR_LANE) + spread * CAR_WIDE
+    end
+    return x + fx * ahead + fy * side, y + fy * ahead - fx * side
+end
+
+-- A car gets to smoke that was far ahead of it a moment ago. That goes at once, so that none comes in.
+local function sweep(player: string, speed: number)
+    local x, y, z = Game.position(player)
+    if x == nil then
+        return
+    end
+    local near, gone = math.max(TOO_CLOSE, speed), 0
+    if speed >= SLOW then
+        near = math.min(near, FURTHEST)
+        x, y = x + go_x / speed * near / 2, y + go_y / speed * near / 2 -- a circle ahead of it, over its lane
+        near /= 2
+    end
+    for i = #clouds, 1, -1 do
+        local c = clouds[i]
+        if Game.distance(x, y, z, c.x, c.y, c.z) < near then
+            Game.call("GRAPHICS::REMOVE_PARTICLE_FX_IN_RANGE", "v3,f32->", c.x, c.y, c.z, CLOUD)
+            table.remove(clouds, i)
+            gone += 1
+        end
+    end
+    if gone > 0 and not swept then
+        swept = true
+        Host.log(string.format("fog: the car is at smoke, %d clouds are taken away", gone))
+    end
+end
+
+local function blow_smoke()
+    if thick < 0.3 or kind ~= HEAVY or cfg.fog_clouds == 0 or not Fog.is_here() or Game.now < next_cloud then
+        return
+    end
+    local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
+    local rides = Game.in_vehicle(player)
+    next_cloud = Game.now + 10 / cfg.fog_clouds / (if rides then CAR_CLOUDS else 1)
+    if indoors or not Game.exists(player) then
+        return
+    end
+    local x, y, z = Game.position(player)
+    if x == nil then
+        return
+    end
+    local since = Game.now - last_at
+    if since >= SPEED_OVER or since < 0 then
+        if since > 0 and since < 3 then
+            go_x, go_y = (x - last_x) / since, (y - last_y) / since
+        else
+            go_x, go_y = 0, 0
+        end
+        last_x, last_y, last_at = x, y, Game.now
+    end
+    local way = math.sqrt(go_x ^ 2 + go_y ^ 2) * AHEAD
+    local share = if way > FURTHEST then FURTHEST / way else 1
+    place += 1
+    local turn = place * 5 / PLACES * math.pi * 2 -- not one beside the other
+    local far = cfg.fog_ring * (if place % 3 == 0 then OUTER else 1)
+    local cx, cy = x + go_x * AHEAD * share + math.cos(turn) * far, y + go_y * AHEAD * share + math.sin(turn) * far
+    if rides then
+        local speed = math.sqrt(go_x ^ 2 + go_y ^ 2)
+        sweep(player, speed)
+        local ax, ay = ahead_of_a_car(player, x, y, z, speed)
+        if ax == nil then
+            return
+        end
+        cx, cy = ax, ay
+        local floor = Spots.under(cx, cy, z + 4) -- the street may go up or down on the way there
+        if floor ~= nil and math.abs(floor - z) < 8 then
+            z = floor + 0.3
+        end
+    end
+    Game.call("FIRE::ADD_EXPLOSION", "v3,i32,f32,b,b,f32->", cx, cy, z - 0.8, SMOKE_GRENADE, 0.0, false, false, 0.0)
+    table.insert(clouds, { x = cx, y = cy, z = z - 0.8, at = Game.now })
+    while clouds[1] ~= nil and Game.now - clouds[1].at > LIVES do
+        table.remove(clouds, 1)
+    end
+end
+
+-- The game's own value is kept, less some.
+local function dim(dt: number)
+    local wanted = if kind == HEAVY and day and not indoors then cfg.fog_dark / 10 * DARKEST * thick else 0
+    local step = dt * DARKEST / 5
+    local new = darker + math.clamp(wanted - darker, -step, step)
+    if new == darker and new == 0 then
+        return
+    end
+    darker = new
+    if darker == 0 then
+        Game.call("VISE::_CLEAR_TIMECYCLE_VAR_OVERRIDE", "u32->b", Host.hash(EXPOSURE))
+        return
+    end
+    local own = Game.call("VISE::_GET_TIMECYCLE_VAR", "u32->f32", Host.hash(EXPOSURE))
+    if type(own) == "number" and own == own then
+        Game.call("VISE::_SET_TIMECYCLE_VAR_OVERRIDE", "u32,f32->b", Host.hash(EXPOSURE), own - darker)
+    end
+end
+
+local function gone_at_once()
+    thick, clears_at = 0.0, nil
+    give_back()
+    if darker ~= 0 then
+        darker = 0
+        Game.call("VISE::_CLEAR_TIMECYCLE_VAR_OVERRIDE", "u32->b", Host.hash(EXPOSURE))
+    end
+end
+
+Events.on("tick", function(dt)
+    if Outbreak.phase == "off" then
+        clears_at = nil
+    elseif clears_at ~= nil then
+        if Game.now >= clears_at then
+            Fog.clear()
+        end
+    elseif cfg.fog ~= OFF and not always then
+        if comes_in == nil then
+            comes_later()
+        end
+        comes_in = comes_in :: number - dt
+        if comes_in :: number <= 0 then
+            Fog.come()
+        end
+    end
+    local was = thick
+    thick = math.clamp(thick + (if Fog.is_here() then dt else -dt) / (if Outbreak.phase == "off" then GONE_IN else ROLLS_IN), 0, 1)
+    if was == 1 and thick < 1 then
+        next_step = 0 -- it does not wait for the next time it is held
+    end
+    if thick > 0 or was > 0 then
+        set_weather()
+        look_where()
+        blow_smoke()
+    end
+    if thick > 0 or darker > 0 then
+        dim(dt)
+    end
+end)
+
+-- They see no further in it than you.
+Rules.also("notice_range", function(value)
+    return if kind == HEAVY and thick > 0.5 and type(value) == "number" then math.min(value, cfg.fog_sight) else value
+end)
+
+if kit ~= nil then
+    Stage.hud(function()
+        if thick > 0 and cfg.fog_haze > 0 then
+            kit.draw.rect(0, 0, kit.draw.width(), 1080, { PURPLE[1], PURPLE[2], PURPLE[3], cfg.fog_haze / 100 * thick })
+        end
+    end)
+end
+
+Settings.on_change("fog_every", function()
+    comes_in = nil
+end)
+Settings.on_change("fog", function(now)
+    if now == OFF and clears_at ~= nil then
+        Fog.clear()
+    end
+end)
+
+Events.on("unload", gone_at_once)
+
+Settings.action({
+    tab = "Testing",
+    key = "test_fog",
+    label = "Subtle, heavy or no fog",
+    help = "While a game runs: subtle first, then heavy, then it clears. Each takes 20 seconds.",
+    run = function()
+        if Outbreak.phase == "off" then
+            Notices.say("Start a game first")
+        elseif clears_at == nil then
+            Fog.come(SUBTLE)
+        elseif kind == SUBTLE then
+            Fog.come(HEAVY)
+        else
+            Fog.clear()
+        end
+    end,
+    closes = true,
+})
+
+-- For mutators.luau.
+Fog.twist = {
+    start = function()
+        always, kind, next_step = true, HEAVY, 0.0
+    end,
+    stop = function()
+        always = false
+    end,
+}
+
+return Fog
+end
+
 parts["addons/god_mode_note"] = function()
 -- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
 --
@@ -321,6 +738,11 @@ local LOOK_EVERY = 0.5
 local LEAVES = 10.0 -- metres further out before a home is left, so that it does not flicker
 local FADE = 0.7 -- seconds to black; it stays so for a moment and comes back as fast
 local BLACK = 0.5
+local NEIGHBORS = 300.0 -- metres around a home where the game may keep your weapons away
+local TRIGGERS = { "INPUT_ATTACK", "INPUT_ATTACK2", "INPUT_AIM", "INPUT_SELECT_WEAPON", "INPUT_MELEE_ATTACK_LIGHT", "INPUT_MELEE_ATTACK_HEAVY" }
+local TOLD_EVERY = 10.0 -- seconds between two lines in the log about it
+local TIP_FIRST, TIP_EVERY, TIPS = 90.0, 600.0, 3 -- seconds with nothing going on, and how often in all
+local BEEN = "been_other"
 local TRAVEL = FADE * 2 + BLACK
 -- Where they live, by day or by night. The places of their doors, a few metres off at most.
 local HOMES = {
@@ -336,6 +758,9 @@ Settings.number({ tab = "Free Roam", key = "home_reach", label = "How close to h
 Settings.switch({ tab = "Free Roam", key = "home_mark", label = "Closest home on the map", help = "While you are in the other Vice City.", default = true })
 Settings.switch({ tab = "Free Roam", key = "home_fade", label = "Fade to black", help = "On the way to the other Vice City and back.", default = true })
 
+Settings.switch({ tab = "Free Roam", key = "home_weapons", label = "Weapons at home", help = "The game may lock them around your homes. This gives them back while a game runs.", default = true })
+Settings.switch({ tab = "Free Roam", key = "home_tips", label = "Tip on that city", help = "How to get there, until you have been there once.", default = true })
+
 local cfg = Settings.values
 local kit = Host.screens
 local marks = Host.new_map_marks()
@@ -349,6 +774,9 @@ local marked: Place?, mark = nil :: Place?, nil :: number?
 local next_look = 0.0
 local travels: number? = nil -- seconds since you set off
 local arrive: (() -> ())? = nil
+local neighbors = false
+local next_told, next_unlock = 0.0, 0.0
+local idle, tips = 0.0, 0
 
 function Home.is_other(): boolean
     local roam = Outbreak.called(MODE)
@@ -375,6 +803,7 @@ function Home.go()
         end
         Host.log("home: off to the other Vice City")
         roam.to_other = true
+        Host.save(BEEN, true)
         Outbreak.play(MODE)
     end)
 end
@@ -407,8 +836,8 @@ end
 
 local function look()
     local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
-    if not cfg.home_door or not Game.exists(player) then
-        at = nil
+    if not Game.exists(player) then
+        at, neighbors = nil, false
         unmark()
         return
     end
@@ -417,6 +846,12 @@ local function look()
         return
     end
     local home, away = closest(x, y)
+    neighbors = away <= NEIGHBORS
+    if not cfg.home_door then
+        at = nil
+        unmark()
+        return
+    end
     local was = at
     at = if away <= cfg.home_reach + (if was == home then LEAVES else 0) then home else nil
     local other = Home.is_other()
@@ -433,6 +868,47 @@ local function look()
         unmark()
         marked = home
         mark = marks:add_coord_blip(home.x, home.y, z, { color = Host.MARK_WHITE, scale = 1.1 })
+    end
+end
+
+-- The game can take your weapons away around a home. While zombies are about, that is no place to be without one.
+local function unlock()
+    if not cfg.home_weapons or not neighbors or Outbreak.phase == "off" then
+        return
+    end
+    for _, control in TRIGGERS do -- for this frame only, so every frame
+        Game.call("PAD::ENABLE_CONTROL_ACTION", "i32,u32->", 0, Host.hash(control))
+    end
+    if Game.now < next_unlock then
+        return
+    end
+    next_unlock = Game.now + LOOK_EVERY
+    local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
+    if not Game.exists(player) then
+        return
+    end
+    local locked = Game.call("WEAPON::_IS_WEAPON_SELECTION_DISABLED_FOR_PED", "h,i32->b", player, 0) == true
+    if locked then
+        Game.call("WEAPON::_ENABLE_WEAPON_SELECTION_FOR_PED", "h,b->", player, true)
+    end
+    if Game.now >= next_told and (locked or Host.key_held("MOUSE1")) then
+        next_told = Game.now + TOLD_EVERY
+        local shoots = Game.call("PED::IS_PED_SHOOTING", "h->b", player) == true
+        Host.log(string.format("home: near one, weapon 0x%08X, %s, %s", Game.call("WEAPON::GET_SELECTED_PED_WEAPON", "h->u32", player) or 0, if locked then "locked, giving it back" else "not locked", if shoots then "shooting" else "not shooting"))
+    end
+end
+
+-- Easy to miss: so it is said now and then, until you have been there.
+local function tip(dt: number)
+    if not cfg.home_tips or not cfg.home_door or tips >= TIPS or Outbreak.phase ~= "off" or Host.load(BEEN) == true then
+        return
+    end
+    idle += dt
+    if idle >= (if tips == 0 then TIP_FIRST else TIP_EVERY) then
+        idle = 0
+        tips += 1
+        local key = UseKey.name()
+        Notices.say(if cfg.phone_app then string.format("There is a Vice City that the zombies took: the GTO app on your phone, or %s at home", key) else string.format("There is a Vice City that the zombies took: press %s at any home of yours", key))
     end
 end
 
@@ -478,6 +954,8 @@ Events.on("tick", function(dt)
         next_look = Game.now + LOOK_EVERY
         look()
     end
+    unlock()
+    tip(dt)
     -- Another mode may have a use for the same key.
     if at ~= nil and (Outbreak.phase == "off" or Home.is_other()) and UseKey.pressed() then
         ask()
@@ -667,7 +1145,7 @@ local function draw()
         draw.text("Grand Theft Oxygen", x + LEFT, y + 66, { size = 34, face = "heavy", color = Look.INK })
     end
     local outbreak, settings = keys()
-    draw.text(string.format("Alpha 1.2, version %d", require("@/version").number), x + LEFT, y + 109, { size = 23, face = "bold", color = Look.INK })
+    draw.text(string.format("Alpha 1.3, version %d%s", require("@/version").number, require("@/version").letter), x + LEFT, y + 109, { size = 23, face = "bold", color = Look.INK })
     draw.text("(by " .. Makers .. ")", x + LEFT, y + 137, { size = 17, face = "bold", color = Look.INK })
     draw.text(outbreak, x + LEFT, y + 169, { size = 24, face = "heavy", color = Look.INK })
     draw.text(settings, x + SECOND, y + 169, { size = 24, face = "heavy", color = Look.INK })
@@ -848,6 +1326,200 @@ Events.on("tick", function()
 end)
 end
 
+parts["addons/nights"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Add-on: after dark the zombies are faster, notice you from further off, and more of them run. At sunrise they calm down
+-- again. An idea by khaosm0nst3r.
+
+local Events = require("@/core/events")
+local Game = require("@/core/game")
+local Host = require("@/host")
+local Notices = require("@/ui/notices")
+local Outbreak = require("@/core/joined_2")("core/outbreak")
+local Rules = require("@/core/rules")
+local Settings = require("@/core/settings")
+local Zombies = require("@/core/zombies")
+
+local TAB = "Nights"
+local CHECK_EVERY = 1.0 -- seconds
+local SUNRISE, SUNSET = 6.0, 20.0 -- when the game does not say
+local DUSK = 0.5 -- hours: how long after sunset it is dark, and before sunrise it no longer is
+local NOT_AT_ONCE = 12.0 -- seconds: when a game starts there are other words on the screen
+
+Settings.switch({ tab = TAB, key = "nights", label = "Dangerous nights", help = "After dark they are faster, notice you from further off, and more of them run.", default = true })
+Settings.number({ tab = TAB, key = "night_speed", label = "Speed at night", help = "100 is the same as by day.", unit = "%", default = 120, min = 100, max = 200, step = 5, presets = { 100, 110, 120, 140, 160 } })
+Settings.number({ tab = TAB, key = "night_notice", label = "Sight at night", help = "How far off they notice people. 100 is the same as by day.", unit = "%", default = 150, min = 100, max = 300, step = 10, presets = { 100, 150, 200, 300 } })
+Settings.number({ tab = TAB, key = "night_runners", label = "Runners at night", help = "How many of those that have not evolved run as fast as they can.", unit = "%", default = 35, min = 0, max = 100, step = 5, presets = { 0, 20, 35, 50, 100 } })
+
+local cfg = Settings.values
+local dark = false
+local next_check = 0.0
+local say_at: number? = nil
+local quiet_until = 0.0
+
+local Nights = {}
+
+local function hour_of(native: string, otherwise: number): number
+    local hour = Game.call(native, "->f32")
+    return if type(hour) == "number" and hour > 0 and hour < 24 then hour else otherwise
+end
+
+local function is_dark(): boolean
+    local hours, minutes = Game.call("CLOCK::GET_CLOCK_HOURS", "->i32"), Game.call("CLOCK::GET_CLOCK_MINUTES", "->i32")
+    if type(hours) ~= "number" then
+        return false
+    end
+    local now = hours + (if type(minutes) == "number" then minutes else 0) / 60
+    return now >= hour_of("CLOCK::_GET_SUNSET_TIME", SUNSET) + DUSK or now < hour_of("CLOCK::_GET_SUNRISE_TIME", SUNRISE) - DUSK
+end
+
+function Nights.is_on(): boolean
+    return dark
+end
+
+local function at_night(key: string): (any) -> any
+    return function(value)
+        return if dark and type(value) == "number" then value * cfg[key] / 100 else value
+    end
+end
+Rules.also("speed_percent", at_night("night_speed"))
+Rules.also("notice_range", at_night("night_notice"))
+
+local function pick_runners()
+    local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
+    for _, z in Zombies.everyone() do
+        local runs = false
+        if dark and not z.evolved and not z.lame and not z.boss and z.ped ~= player then
+            z.legs = z.legs or math.random()
+            runs = z.legs * 100 < cfg.night_runners
+        end
+        if runs ~= (z.runs == true) then
+            z.runs = runs
+            z.staggers = false -- it gets the walk that goes with it
+        end
+    end
+end
+
+Events.on("tick", function()
+    if Outbreak.phase == "off" then
+        dark, say_at = false, nil
+        return
+    elseif Game.now < next_check then
+        return
+    end
+    next_check = Game.now + CHECK_EVERY
+    local now = cfg.nights and is_dark()
+    if now ~= dark then
+        dark = now
+        Host.log(if now then "nights: it is dark, they are more dangerous now" else "nights: they calm down")
+        if now then
+            say_at = quiet_until
+        else
+            say_at = nil
+            if cfg.nights then
+                Notices.say("The sun is up. They calm down")
+            end
+        end
+    end
+    if say_at ~= nil and Game.now >= say_at then
+        say_at = nil
+        Notices.say("It is dark. They are faster now, and more of them run")
+    end
+    pick_runners()
+end)
+
+Events.on("starting", function()
+    quiet_until = Game.now + NOT_AT_ONCE
+end)
+
+Settings.action({
+    tab = "Testing",
+    key = "test_night",
+    label = "Night or day",
+    help = "Sets the clock to 11 at night, or to 2 in the afternoon.",
+    run = function()
+        Game.call("CLOCK::SET_CLOCK_TIME", "i32,i32,i32,b->", if is_dark() then 14 else 23, 0, 0, false)
+    end,
+    closes = true,
+})
+
+return Nights
+end
+
+parts["addons/noise"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Add-on: every shot you fire draws the zombies around you. Blades, bats and fists are quiet. An idea by khaosm0nst3r.
+-- Where all of them come for you anyway, as in Rounds, it makes no difference.
+
+local Events = require("@/core/events")
+local Game = require("@/core/game")
+local Hits = require("@/core/hits")
+local Host = require("@/host")
+local Notices = require("@/ui/notices")
+local Outbreak = require("@/core/joined_2")("core/outbreak")
+local Rules = require("@/core/rules")
+local Settings = require("@/core/settings")
+local Zombies = require("@/core/zombies")
+
+local TAB = "Nights"
+local AGAIN_EVERY = 0.5 -- seconds; one burst is one noise
+local LOG_EVERY = 5.0
+
+Settings.switch({ tab = TAB, key = "noise", label = "Gunshots draw them", help = "Whoever hears a shot of yours comes for you. Blades, bats and fists are quiet.", default = true })
+Settings.number({ tab = TAB, key = "noise_range", label = "They hear shots within", help = "How far a shot can be heard.", unit = " m", default = 70, min = 10, max = 200, step = 10, presets = { 30, 50, 70, 100, 150, 200 } })
+Settings.number({ tab = TAB, key = "noise_seconds", label = "They keep coming for", help = "Counted from your last shot.", unit = " s", default = 15, min = 5, max = 60, step = 5, presets = { 5, 10, 15, 30, 60 } })
+Settings.switch({ tab = TAB, key = "noise_silencer", label = "Silencers keep it quiet", help = "With one on your gun nobody hears it.", default = true })
+
+local cfg = Rules.values
+local next_noise, next_log = 0.0, 0.0
+local told = false
+
+local function is_loud(player: string): boolean
+    local weapon = Hits.weapon(player)
+    if weapon == 0 then
+        return Game.in_vehicle(player) -- out of a vehicle the game does not always say with what
+    end
+    for _, quiet in { "WEAPON::IS_WEAPON_MELEE_WEAPON", "WEAPON::_IS_WEAPON_THROWABLE", "WEAPON::_IS_WEAPON_SILENT" } do
+        if Game.call(quiet, "u32->b", weapon) == true then
+            return false
+        end
+    end
+    return not cfg.noise_silencer or Game.call("WEAPON::_IS_PED_CURRENT_WEAPON_SILENCED", "h->b", player) ~= true
+end
+
+Events.on("tick", function()
+    if Outbreak.phase == "off" or not cfg.noise or cfg.hunt_you or Game.now < next_noise or #Zombies.list == 0 then
+        return
+    end
+    local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
+    if not Game.exists(player) or Zombies.is_zombie(player) or Game.call("PED::IS_PED_SHOOTING", "h->b", player) ~= true then
+        return
+    end
+    next_noise = Game.now + AGAIN_EVERY
+    local x, y, z = Game.position(player)
+    if x == nil or not is_loud(player) then
+        return
+    end
+    local heard = Zombies.lure(x, y, z, player, cfg.noise_range, cfg.noise_seconds)
+    if heard > 0 and Game.now >= next_log then
+        next_log = Game.now + LOG_EVERY
+        Host.log(string.format("noise: %d of them heard your shot", heard))
+    end
+    if heard > 0 and not told then
+        told = true
+        Notices.say("They heard that. Blades, bats and fists are quiet")
+    end
+end)
+
+Events.on("starting", function()
+    told = false
+end)
+
+return true
+end
+
 parts["addons/phone"] = function()
 -- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
 --
@@ -877,6 +1549,7 @@ local DEAF = 1.0 -- seconds after our list has closed; what you pressed in it ma
 
 Settings.switch({ tab = "Keys", key = "phone_app", label = "App on the phone", help = "Pick a mode and start it from your phone.", default = true })
 Settings.switch({ tab = "Keys", key = "phone_screen", label = "The app is on the phone's screen", help = "Off: a list opens beside it once you put the phone away.", default = true })
+Settings.switch({ tab = "Keys", key = "phone_real", label = "The app looks like the phone's own", help = "Off: it is drawn over the glass.", default = true })
 
 local cfg = Settings.values
 
@@ -1061,6 +1734,7 @@ local ICONS, REMINDERS, NAME, KEYS = 1, 2, 4, 8 -- what comes off the home scree
 local ASK_EVERY, ASKS = 3.0, 5 -- seconds between questions to the plugin
 local AGAIN_EVERY = 0.5 -- seconds; the phone may bring a reminder back while our page is up
 local ANSWERS_WITHIN = 1.5
+local PICK_AFTER = 1.0 -- seconds after the page is gone. By then the plugin has had the phone highlight our app again, not its first one
 local DROP_AFTER, DROP_TRIES = 1.0, 10 -- seconds after the page is gone, and how often to try
 
 local Page = {}
@@ -1072,6 +1746,7 @@ local up: string? = nil -- the picture that is on
 local next_show, waits_since = 0.0, nil :: number?
 local failed = false
 local drop_at, drops = math.huge, 0
+local pick_at = math.huge
 
 local function tell(what: string)
     Host.tell_plugin(TELL, what)
@@ -1097,6 +1772,8 @@ Host.on_plugin(SAYS, function(text: string)
         Host.log("phone page: the plugin does not fit this game. The app is drawn over the glass instead")
     elseif string.sub(text, 1, 6) == "shown " then
         waits_since = nil
+    elseif string.sub(text, 1, 5) == "pick " then
+        Host.log("phone page: " .. text)
     elseif string.sub(text, 1, 3) == "no " and up ~= nil then
         fail("the phone would not take it (" .. text .. ")")
         if text == "no error" then
@@ -1142,7 +1819,7 @@ function Page.show(name: string, line: number): boolean
         end
         pictures[file] = key
     end
-    up, failed, drop_at = key, false, math.huge
+    up, failed, drop_at, pick_at = key, false, math.huge, math.huge
     send(key)
     return true
 end
@@ -1157,6 +1834,7 @@ function Page.hide()
         up, waits_since = nil, nil
         tell("back")
         drop_at, drops = Game.now + DROP_AFTER, 0
+        pick_at = Game.now + PICK_AFTER
     end
 end
 
@@ -1165,6 +1843,10 @@ function Page.tick()
     if not ready and asks < ASKS and Game.now >= next_ask then
         asks, next_ask = asks + 1, Game.now + ASK_EVERY
         tell("hello")
+    end
+    if Game.now >= pick_at then
+        pick_at = math.huge
+        tell("pick") -- how it went, for the log
     end
     if up ~= nil and not failed then
         if waits_since ~= nil and Game.now - waits_since > ANSWERS_WITHIN then
@@ -1228,8 +1910,6 @@ local LOST = 0.6 -- seconds without seeing the phone, and the app closes
 type Row = { name: string, run: () -> () }
 type Point = { x: number, y: number }
 type Glass = { tl: Point, tr: Point, bl: Point, br: Point }
-
-Settings.switch({ tab = "Keys", key = "phone_real", label = "The phone shows it itself", help = "Off: it is drawn over the glass.", default = true })
 
 local cfg = Settings.values
 local kit = Host.screens

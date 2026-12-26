@@ -9,6 +9,9 @@
 return {
     { name = "Kill limit", load = function() return require("@/addons/kill_limit") end },
     { name = "Stale air", load = function() return require("@/addons/stale_air") end },
+    { name = "Nights", load = function() return require("@/core/joined_extras")("addons/nights") end },
+    { name = "Noise", load = function() return require("@/core/joined_extras")("addons/noise") end },
+    { name = "Fog", load = function() return require("@/core/joined_extras")("addons/fog") end },
     { name = "Windows", load = function() return require("@/addons/windows") end },
     { name = "Silly heads", load = function() return require("@/addons/silly_heads") end },
     { name = "Sick skin", load = function() return require("@/addons/sick_skin") end },

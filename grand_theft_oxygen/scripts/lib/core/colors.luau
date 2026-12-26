@@ -38,7 +38,7 @@ local Colors = {}
 Colors.list = {} :: { Color }
 
 Settings.choice({ tab = "Play", key = "marks", label = "How they stand out", help = "Things on their heads, skin colors, or both. Gruesome ones always have rotten skin instead.", default = PROPS, options = { PROPS, SKIN, BOTH } })
-Settings.number({ tab = TAB, key = "color_power", label = "How different they are", help = "0 makes the colors only a look. Colors are switched on with How they stand out, above.", unit = "%", default = 100, min = 0, max = 200, step = 25, presets = { 0, 50, 100, 150, 200 } })
+Settings.number({ tab = TAB, key = "color_power", label = "How different they are", help = "0 makes the colors only a look. Colors are switched on under Looks, How they stand out.", unit = "%", default = 100, min = 0, max = 200, step = 25, presets = { 0, 50, 100, 150, 200 } })
 
 Settings.choice({ tab = TAB, key = "color_look", label = "How strong they look", help = "Bright like a comic, or subtle like a bruise. By the Look: Cartoony is bright, Base is subtle.", default = FOLLOW, options = { FOLLOW, SUBTLE, BRIGHT } })
 
