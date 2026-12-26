@@ -42,20 +42,25 @@ Settings.action({
 Settings.choice({ tab = "Photo", key = "photo_frame", label = "Frame", help = "Goofy: a postcard and an ad. Realistic: wide screen and a body camera. You can also change it while you look around.", default = FRAMES[1], options = FRAMES })
 Settings.number({ tab = "Photo", key = "photo_speed", label = "Camera speed", help = "", unit = " m/s", default = 4, min = 1, max = 20, step = 1, presets = { 2, 4, 8, 16 } })
 -- F5 to F10 belong to the runners (F7 turns on their own first-person view), and Insert opens the VISE Menu.
-Settings.choice({ tab = "Keys", key = "photo_key", label = "Photo mode", help = "Opens and closes it.", default = "DELETE", options = { "DELETE", "PAGEDOWN", "F3", "NUMPAD0", "NUMPAD5" } })
+-- Delete was ours until version 89, and is the menu key of Enhanced Gore. F3 is one of Kerosene. Who opens our panel with
+-- Page Down keeps that. VISE's menu pages with it, and we can't tell when that menu is open: so it takes a longer press.
+Settings.choice({ tab = "Keys", key = "photo_key", label = "Photo mode", help = "Hold it for a moment to open, and press it to close.", default = if Host.load("panel_key") == "PAGEDOWN" then "NUMPAD0" else "PAGEDOWN", was = "DELETE", options = { "PAGEDOWN", "DELETE", "F3", "NUMPAD0", "NUMPAD5" } })
 
 local cfg = Settings.values
 local kit = Host.screens
 
-local Photo = {}
+-- Seconds that its key is held to open it, and after that in which it does not close it: that is still the same press.
+local Photo = { hold = 0.4, rests = 0.3 }
 
 local camera: number? = nil
 local you = ""
 local x, y, z = 0.0, 0.0, 0.0
 local home_x, home_y, home_z = 0.0, 0.0, 0.0
 local pitch, heading, view = 0.0, 0.0, 50.0
-local last, opened, again_at = 0.0, 0.0, 0.0
+local last, opened, again_at, since = 0.0, 0.0, 0.0, 0.0
 local hints = true
+local held_since: number? = nil -- nil: not held, or it has done its work
+local let_go = true
 
 function Photo.on(): boolean
     return camera ~= nil
@@ -94,7 +99,7 @@ local function open(by_key: boolean)
     camera = made
     x, y, z, pitch, heading = cx, cy, cz, rx, rz
     home_x, home_y, home_z = px, py, pz
-    last, opened, again_at, hints = now, now, now, true
+    last, opened, again_at, since, hints = now, now, now, now, true
     Game.call("CAMERA::SET_CAM_ACTIVE", "i32,b->", made, true)
     Game.call("CAMERA::RENDER_SCRIPT_CAMS", "b,b,i32,b,b,i32->", true, false, 0, true, false, 0)
     Game.call("PLAYER::SET_PLAYER_CONTROL", "i32,i32,i32->", 0, 0, 0)
@@ -130,8 +135,9 @@ local function push(back: string, forward: string, stick: string?): number
 end
 
 local function fly(step: number)
-    heading -= push("LEFT", "RIGHT", "RX") * TURN * step
-    pitch = math.clamp(pitch + push("DOWN", "UP", "RY") * TURN * step, -STEEPEST, STEEPEST)
+    -- Not the arrows, which also move about on the phone.
+    heading -= push("J", "L", "RX") * TURN * step
+    pitch = math.clamp(pitch + push("K", "I", "RY") * TURN * step, -STEEPEST, STEEPEST)
     view = math.clamp(view - math.clamp(push("X", "Z") + Host.stick("RT") - Host.stick("LT"), -1, 1) * ZOOM * step, TIGHTEST, WIDEST)
     local ahead, aside = push("S", "W", "LY"), push("A", "D", "LX")
     local up = math.clamp(push("Q", "E") + (if Host.button_held("RB") then 1 else 0) - (if Host.button_held("LB") then 1 else 0), -1, 1)
@@ -147,7 +153,16 @@ end
 
 -- Every frame while it is off: the button and the key.
 function Photo.listen()
-    local by_key = Host.key_pressed(cfg.photo_key)
+    local by_key = false
+    if not Host.key_held(cfg.photo_key) then
+        held_since, let_go = nil, true
+    elseif let_go then
+        local now = Host.seconds() or 0
+        held_since = held_since or now
+        if now - held_since :: number >= Photo.hold then
+            by_key, let_go, held_since = true, false, nil
+        end
+    end
     if want or by_key then
         want = false
         open(by_key)
@@ -159,8 +174,13 @@ function Photo.tick()
     local now = Host.seconds() or last
     local step = math.clamp(now - last, 0, 0.1)
     last = now
-    if Host.key_pressed(cfg.photo_key) or Host.key_pressed("BACKSPACE") or Host.button_pressed("B") or not Game.exists(you) or Game.dead(you) or Game.call("CAMERA::DOES_CAM_EXIST", "i32->b", camera) ~= true then
+    local by_key = Host.key_pressed(cfg.photo_key) and let_go and now - since >= Photo.rests
+    if not Host.key_held(cfg.photo_key) then
+        let_go = true
+    end
+    if by_key or Host.key_pressed("BACKSPACE") or Host.button_pressed("B") or not Game.exists(you) or Game.dead(you) or Game.call("CAMERA::DOES_CAM_EXIST", "i32->b", camera) ~= true then
         close()
+        let_go = not by_key -- a key that is still down does not open it again
         return
     end
     if now >= again_at then
@@ -234,7 +254,7 @@ if kit ~= nil then
         if hints and last - opened < HINTS_FOR then
             local middle = kit.draw.width() / 2
             kit.draw.rect(middle - 560, 60, 1120, 84, Look.INK)
-            words("WASD and Q E move, arrows look, Z X zoom, Shift is faster", middle, 68, 26, Look.CREAM, "center", "bold")
+            words("WASD and Q E move, I J K L look, Z X zoom, Shift is faster", middle, 68, 26, Look.CREAM, "center", "bold")
             words("F frame,  H hides this,  " .. cfg.photo_key .. " leaves", middle, 104, 26, Look.YELLOW, "center", "bold")
         end
     end)

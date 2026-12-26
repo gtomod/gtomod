@@ -2,12 +2,12 @@
 
 # Grand Theft Oxygen
 
-A zombie outbreak mod for VODKA or LarpCity, where the air is the cure. Made by The GTO Team.
+A zombie outbreak mod for VODKA, Vodka Continued or LarpCity, where the air is the cure. Made by The GTO Team.
 
 A bad batch of Vice Breeze canned air turned people into zombies. Every breath is killing them, but the ones
 that last long enough evolve. Eleven modes, seven evolved zombies and one very suspicious brand of canned air.
 
-**[Download alpha 1.2](https://github.com/gtomod/gtomod/archive/refs/heads/download.zip)** · [Release notes](RELEASE-NOTES.md) · [Patch notes](PATCH-NOTES.md) · [Bugs and ideas](https://github.com/gtomod/gtomod/issues) · [Discord](https://discord.gg/hfgmspRxZB) · [TikTok](https://www.tiktok.com/@gtomod) · [Terms](LICENSE)
+**[Download alpha 1.3](https://github.com/gtomod/gtomod/archive/refs/heads/download.zip)** · [Release notes](RELEASE-NOTES.md) · [Patch notes](PATCH-NOTES.md) · [Bugs and ideas](https://github.com/gtomod/gtomod/issues) · [Discord](https://discord.gg/hfgmspRxZB) · [TikTok](https://www.tiktok.com/@gtomod) · [Terms](LICENSE)
 
 ![Our seven evolved zombies: Overtime Otis, Vacuum Viv, Gator Gus, Taxi Terry, Barbecue Barry, Whistle Wendy and Snorkel Sid](docs/images/zombies.png)
 
@@ -18,26 +18,21 @@ that last long enough evolve. Eleven modes, seven evolved zombies and one very s
 **This is an alpha.** Outbreak and Rounds have been played the most. The other modes have mostly had one or two short test
 runs in the real game. Expect bugs, and make a manual save before you play.
 
-## New in alpha 1.2
+## New in alpha 1.3
 
-- **The GTO app on your phone.** Take out the in-game phone, pick a mode and go
-- **The other Vice City.** Step out of one of five homes into the same city, where the zombies are winning
-- **Torn bellies.** Shoot a zombie in the belly often enough and it tears open, guts, rib and all. Off until you switch it on, with its own Guts tab in the settings
-- **New zombie sounds**, made by khaosm0nst3r: growls, screeches, screams, a new chomp and your own heartbeat. You can turn them down or off
-- **Police radio, your way.** Choose how often it talks: Rarely, Now and then, Normal or Often
-- **A better Vice Breeze machine.** Guns go straight into your hands, and cans stand beside it
+- **Rated by the GTO.** Five levels of gore in one go, from Rated Cute to Rated WTF
+- **A shotgun hole right through the chest.** The zombie stops, looks down at it and falls. Off until you switch it on
+- **Blades, blasts and fast cars** take limbs off, if you have switched that on. A machete or a big knife takes the head, as often as you like, and what comes off can stay on the ground
+- **Dangerous nights.** After dark, zombies are faster, see further, and more of them run
+- **Gunshots draw them.** Shoot, and whoever hears it comes for you. Blades, bats and silencers stay quiet
+- **Vice Breeze fog.** A light fog or thick smoke rolls in now and then, and its bad air keeps zombies alive. Subtle, heavy, both or off
+- **Vodka Continued.** The installer finds it now, so there is one download for everybody
 
-The phone app and the other Vice City were players' ideas. Everything else is in the [release notes](RELEASE-NOTES.md).
-
-## Test version for Vodka Continued
-
-**[Download alpha 1.2vc](https://github.com/gtomod/gtomod/archive/refs/heads/alpha-1.2vc.zip)** if you play on Vodka Continued. It's the same mod as alpha 1.2, with an
-installer that finds `vodka-continued.exe`. **We haven't run it on Vodka Continued ourselves yet**, so make a manual save first, and
-[tell us](https://github.com/gtomod/gtomod/issues) if it works or what breaks. On VODKA or LarpCity, take the normal download below.
+Dangerous nights and the gunshots were khaosm0nst3r's ideas, and the fog was EliParker's. Everything else is in the [release notes](RELEASE-NOTES.md).
 
 ## Install
 
-You need to use VODKA or LarpCity. [VISE](https://github.com/letilav0/VISE) by letilav0, which runs the mod, comes with the
+You need to use VODKA, Vodka Continued or LarpCity. [VISE](https://github.com/letilav0/VISE) by letilav0, which runs the mod, comes with the
 download. If you already have version 0.9.5 or newer, yours stays. Keep about 4 GB free.
 
 1. [Download the zip](https://github.com/gtomod/gtomod/archive/refs/heads/download.zip) (about 280 MB). Right-click it, choose **Extract All**, and open the new folder.
@@ -64,11 +59,12 @@ countdown and type M for only the mod. Evolved zombies then wear costumes made o
 **If Windows or your antivirus stops a file:** the programs that make the characters aren't signed. The mod works without them, so
 you don't have to switch any protection off.
 
-**The three small program files:** they are in the mod's `plugins` folder. `gto-profile.asi` stops the game from counting zombies in
+**The four small program files:** they are in the mod's `plugins` folder. `gto-profile.asi` stops the game from counting zombies in
 the Criminal Profile of Jason and Lucia. You can switch it off with **Profile stays as it is** in the police settings. `gto-limbs.asi`
 lets arms and legs come off zombies you shoot, and does nothing until you switch that on. `gto-phone.asi` makes room on the phone's
-screen while our app is open, and puts your icons and wallpaper back afterwards. They open no files and don't use the
-internet. They aren't signed, so a virus scanner may question them. You can close the game and delete any of them. The rest of
+screen while our app is open, and puts your icons and wallpaper back afterwards. `gto-bodies.asi` lets a limb that came off lie on
+the ground and wounds go into the body, and does nothing until you switch one of those on. It keeps one letter in a small file,
+`%LOCALAPPDATA%\GrandTheftOxygen\depth.txt`. The others open no files, and none of them uses the internet. They aren't signed, so a virus scanner may question them. You can close the game and delete any of them. The rest of
 the mod works without them.
 
 **About VISE:** if yours is missing or older than 0.9.5, its own installer puts version 0.9.8 in. It is the official release, unchanged. It
@@ -94,7 +90,7 @@ brings a trainer of its own, the VISE Menu, which opens with **Insert**.
 | **Last Bus Out** | Pick up survivors. One of them may be infected |
 
 There is also a cartoony, a down-to-earth and a gruesome look, six zombie colors that each behave differently, five difficulty presets,
-fifteen twists, a daily challenge, unlocks and photo mode. You can change or switch off almost everything.
+sixteen twists, a daily challenge, unlocks and photo mode. You can change or switch off almost everything.
 
 **[See the full feature list](FEATURES.md)**, with what each part does and what has been seen working in the real game.
 
@@ -106,7 +102,7 @@ fifteen twists, a daily challenge, unlocks and photo mode. You can change or swi
 | **END** | Opens and closes the settings |
 | **E** / **T** | Bite, and use your power, when you are the zombie |
 | **Z** | Puts up boards in Safehouse, opens the passenger list in Last Bus Out, uses what you keep in Rounds, takes you to the other Vice City at a home |
-| **DELETE** | Photo mode |
+| **PAGE DOWN** | Photo mode, when you hold it for a moment |
 
 You can change all of them under Options, Keys. On a controller, hold LB and press D-pad down for the settings, and mash Circle (B on Xbox) to shove a zombie off.
 
@@ -114,7 +110,7 @@ You can change all of them under Options, Keys. On a controller, hold LB and pre
 
 - The first install takes about ten minutes, because the characters and skins are made on your PC.
 - After a game update, the characters stop working until you run **Install or update** again.
-- An update of VODKA or LarpCity can empty the `scripts` folder next to `vodka.exe` or `larp.exe`. Your settings and best scores are in
+- An update of VODKA, Vodka Continued or LarpCity can empty the `scripts` folder next to `vodka.exe` or `larp.exe`. Your settings and best scores are in
   it, so copy that folder to a safe place first.
 - If you can't move after a grab, open VISE's own menu with **Insert** and choose Self, Animation Player, **Stop Animation**.
 - The torn bellies need our characters. If you installed only the mod, they stay off.

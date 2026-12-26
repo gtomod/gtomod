@@ -4,6 +4,7 @@
 -- "Indoors" is whatever the game itself counts as an interior.
 
 local Events = require("@/core/events")
+local Fog = require("@/core/joined_extras")("addons/fog")
 local Game = require("@/core/game")
 local Rules = require("@/core/rules")
 local Settings = require("@/core/settings")
@@ -28,10 +29,11 @@ Events.on("tick", function()
         return
     end
     next_check = Game.now + CHECK_EVERY
+    local fog_life, fog_spread = Fog.life(), Fog.spread()
     for _, z in Zombies.everyone() do
         local stale = cfg.stale_air and Game.exists(z.ped) and indoors(z.ped)
-        z.air_use = if stale then 100 / cfg.stale_life else 1
-        z.spread = (if stale then cfg.stale_spread / 100 else 1) * (if z.traits ~= nil then z.traits.spread else 1)
+        z.air_use = 1 / (if stale then math.max(cfg.stale_life / 100, fog_life) else fog_life) -- fog comes in too, but it does not add up
+        z.spread = (if stale then math.max(cfg.stale_spread / 100, fog_spread) else fog_spread) * (if z.traits ~= nil then z.traits.spread else 1)
     end
 end)
 

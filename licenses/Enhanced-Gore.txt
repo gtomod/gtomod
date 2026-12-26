@@ -1,4 +1,6 @@
-The way limbs come off (native/gto-limbs.c) follows Enhanced Gore 1.2 by HowardTW,
+The way limbs come off (native/gto-limbs.c) and how only a limb of somebody is drawn, so that
+it can lie on the ground (native/gto-pieces.c), and how a body gives way at a wound (native/gto-depth.c,
+depth_container.h, depth_programs.h and scripts/lib/core/hollows.luau) follow Enhanced Gore 1.2 by HowardTW,
 https://github.com/ChuangHoward902/gta6-enhanced-gore. It is a changed Kerosene, and its author puts the
 changes under Kerosene's licence, which is this one:
 

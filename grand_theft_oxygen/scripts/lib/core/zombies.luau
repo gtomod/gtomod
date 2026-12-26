@@ -117,6 +117,8 @@ export type Zombie = {
     worth: number, -- points for killing it, on top of the usual
     boss: boolean, -- a mode's special one: bullets hurt it, the air does not, and it never gives up
     staggers: boolean, -- it has its drunken walk
+    legs: number?, -- from 0 to 1, for who runs at night; see addons/nights.luau
+    runs: boolean?, -- it does, as fast as it can
     lame: boolean?, -- it has lost a leg and stays down, see addons/limbs.luau
     headproof: boolean?, -- the last shot in the head does not kill it
     headless: boolean?,
@@ -255,9 +257,11 @@ end
 -- how many heard it.
 function Zombies.call(caller: Zombie, target: string, metres: number, seconds: number): number
     local x, y, height = Game.position(caller.ped)
-    if x == nil then
-        return 0
-    end
+    return if x ~= nil then Zombies.lure(x, y, height, target, metres, seconds, caller) else 0
+end
+
+-- The same for a noise at a spot.
+function Zombies.lure(x: number, y: number, height: number, target: string, metres: number, seconds: number, caller: Zombie?): number
     local heard = 0
     for _, z in Zombies.list do
         if z ~= caller and Game.exists(z.ped) then
@@ -943,7 +947,7 @@ function Zombies.infect_near(player: string, count: number, within: number?): nu
     local near: { { ped: string, d: number } } = {}
     for _, ped in people do
         local x, y, z = nil, 0.0, 0.0
-        if not is_zombie[ped] and Game.exists(ped) then
+        if not is_zombie[ped] and Game.exists(ped) and not Game.dead(ped) then
             x, y, z = Game.position(ped)
         end
         if x ~= nil then
@@ -1171,7 +1175,7 @@ end
 
 -- How it goes up to someone, as the game counts it: 1 is a walk, 2 a run and 3 a sprint.
 local function gait(z: Zombie): number
-    return if not z.gruesome then 2.0 elseif z.evolved then 3.0 else 1.0
+    return if z.runs then 3.0 elseif not z.gruesome then 2.0 elseif z.evolved then 3.0 else 1.0
 end
 
 -- Runs a zombie right up to someone without the game's own fighting, so that it grabs and never
@@ -1652,7 +1656,7 @@ function Zombies.tick(step: number)
         if Game.exists(z.ped) then
             if not z.staggers and not z.hidden and Game.now >= z.still_until then
                 z.staggers = true
-                local drunk = if z.gruesome then (if z.evolved then 0 else 1) elseif z.evolved then 0.4 else 0.9
+                local drunk = if z.runs then 0.2 elseif z.gruesome then (if z.evolved then 0 else 1) elseif z.evolved then 0.4 else 0.9
                 Game.call("PED::_SET_PED_DRUNKNESS", "h,b,f32->", z.ped, drunk > 0, drunk)
             end
             local air_left = math.clamp(1.0 - z.breathed / Zombies.lifespan(z), 0.0, 1.0)
@@ -1664,7 +1668,7 @@ function Zombies.tick(step: number)
             end
             rate *= z.speed * cfg.speed_percent / 100 * (if z.evolved then EVOLVED_SPEED else 1)
             if z.gruesome then
-                rate *= (if z.evolved then cfg.runner_speed else cfg.shamble_speed) / 100
+                rate *= (if z.evolved or z.runs then cfg.runner_speed else cfg.shamble_speed) / 100
             end
             -- The game forgets this every frame.
             Game.call("PED::SET_PED_MOVE_RATE_OVERRIDE", "h,f32->", z.ped, rate)

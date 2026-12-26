@@ -72,6 +72,7 @@ return {
 
     { key = "night_shift", name = "Night shift", set = "Realistic", help = "It stays night until it is over.", load = function() return require("@/mutators/night_shift") end },
     { key = "storm", name = "Thunderstorm", set = "Realistic", help = "Heavy rain, lightning and poor sight.", load = function() return require("@/mutators/storm") end },
+    { key = "fog", name = "Heavy fog", set = "Realistic", help = "You barely see ahead of you, all the way through. They last longer in it.", load = function() return require("@/core/joined_extras")("addons/fog").twist end },
     { key = "runners", name = "Runners", set = "Realistic", help = "They sprint, and notice you from further off.", rules = { speed_percent = times(1.35), notice_range = times(1.5) } },
     { key = "hardy", name = "Hard to kill", set = "Realistic", help = "Twice the health.", rules = { health_percent = times(2) } },
     {

@@ -629,12 +629,63 @@ function Host.give_weapon(ped: string, weapon: number): boolean
     return ok and taken == 1
 end
 
--- Makes someone's head this many times its size for a moment, so it has to be called again and again. False
--- when this VISE cannot, and why.
--- Poses want the first half of the handle, as a number written out.
-local function pose_id(ped: string): string
-    local handle = buffer.fromstring(ped)
-    return string.format("0x%08X%08X", buffer.readu32(handle, 4), buffer.readu32(handle, 0))
+-- Our own plugin (native/gto-leans.c) bends bodies without VISE's poses, which VISE refuses as soon as another mod has got to the
+-- game's pose before it. It is asked the first time that somebody should bend.
+local LEANS, LEANS_SAYS = "gto.leans", "gto.leans.says"
+local KINDS = { back = 0, neck = 1, aside = 2, jaw = 3, size = 4 }
+local WAITS = 100 -- times asked without an answer until there is no such plugin
+local leans: string? = nil
+local waited = 0
+
+Host.on_plugin(LEANS_SAYS, function(text: string)
+    if text ~= leans then
+        Host.log("bodies: our plugin says " .. text)
+    end
+    leans = text
+end)
+
+-- The back or the neck forward, the neck to the right ("aside") or the jaw open by so many degrees, or the head so many times its
+-- size, for a moment. True when it was done, nil while nobody knows yet whether it can be, and false when it can't.
+local function lean(ped: string, what: string, much: number, ms: number): boolean?
+    if leans == nil then
+        leans = "asked"
+        Host.tell_plugin(LEANS, "hello")
+    end
+    if leans == "ready 1" then
+        local hex = string.gsub(ped, ".", function(c)
+            return string.format("%02x", string.byte(c))
+        end)
+        Host.tell_plugin(LEANS, string.format("set %s %d %d %d", hex, KINDS[what], math.round(much * 100), ms))
+        return true
+    elseif leans == "asked" and waited < WAITS then
+        waited += 1
+        return nil
+    end
+    return false
+end
+
+-- The same, with VISE when our plugin can't.
+function Host.lean(ped: string, what: string, much: number, ms: number, with_vise: () -> (boolean, string?)): (boolean, string?)
+    local done = lean(ped, what, much, ms)
+    if done == true then
+        return true, nil
+    end
+    local fine, problem = with_vise()
+    return fine or done == nil, if done == nil then nil else problem
+end
+
+-- Holds a bone of somebody for a moment, as VISE's pose.set. 0.9.8 finds bones by their names only with the whole handle. Older ones
+-- know nothing but its first half, as a number written out.
+local function set_pose(ped: string, bone: string, how: any): (boolean, string?, boolean?)
+    local ok, done, why = pcall(vise.anim.pose.set, ped, bone, how)
+    if not ok then
+        local handle = buffer.fromstring(ped)
+        ok, done, why = pcall(vise.anim.pose.set, string.format("0x%08X%08X", buffer.readu32(handle, 4), buffer.readu32(handle, 0)), bone, how)
+    end
+    if ok and done == true then
+        return true, nil
+    end
+    return false, tostring(if ok then why else done), not ok -- the last: it never will, whoever it is
 end
 
 -- Turns a bone this many degrees around its own axes, on top of what it is doing, for a moment. A body has one such
@@ -649,8 +700,23 @@ function Host.bend(ped: string, bone: string, x: number, y: number, z: number, m
     end
     local half = math.rad(turn) / 2
     local part = math.sin(half) / turn
-    local ok, done = pcall(vise.anim.pose.set, pose_id(ped), bone, { rot = { x = x * part, y = y * part, z = z * part, w = math.cos(half) }, additive = true, ttl = ms })
-    return ok and done == true, if ok then nil else tostring(done)
+    local fine, why, never = set_pose(ped, bone, { rot = { x = x * part, y = y * part, z = z * part, w = math.cos(half) }, additive = true, ttl = ms })
+    return fine, if never then why else nil
+end
+
+-- The same for a turn about any line of its own, and for several bones. Angles in radians.
+function Host.bend_about(ped: string, bones: { [string]: { line: { number }, angle: number } }, ms: number): (boolean, string?)
+    if vise.anim == nil or vise.anim.pose == nil then
+        return false, "this VISE has no poses"
+    end
+    for bone, turn in bones do
+        local s = math.sin(turn.angle / 2)
+        local fine, why = set_pose(ped, bone, { rot = { x = turn.line[1] * s, y = turn.line[2] * s, z = turn.line[3] * s, w = math.cos(turn.angle / 2) }, additive = true, ttl = ms })
+        if not fine then
+            return false, bone .. ": " .. tostring(why)
+        end
+    end
+    return true, nil
 end
 
 -- The game's own movements, by the name of their file and of the clip in it. True once the file is loaded; ask again
@@ -694,12 +760,15 @@ function Host.stop_clip(ped: string, file: string, clip: string, blend: number)
     pcall(vise.anim.stop, ped, file, clip, blend)
 end
 
+-- Makes someone's head this many times its size for a moment, so it has to be called again and again. False
+-- when this VISE cannot, and why.
 function Host.swell_head(ped: string, size: number, ms: number): (boolean, string?)
-    if vise.anim == nil or vise.anim.pose == nil then
-        return false, "this VISE has no poses"
-    end
-    local ok, done, problem = pcall(vise.anim.pose.set, pose_id(ped), "skel_head", { scale = size, ttl = ms })
-    return ok and done == true, if ok then problem else tostring(done)
+    return Host.lean(ped, "size", size, ms, function()
+        if vise.anim == nil or vise.anim.pose == nil then
+            return false, "this VISE has no poses"
+        end
+        return set_pose(ped, "skel_head", { scale = size, ttl = ms })
+    end)
 end
 
 -- Sound ------------------------------------------------------------------------------------------

@@ -14,6 +14,7 @@ local Zombies = require("@/core/zombies")
 local LOOK_EVERY = 0.5
 local AGAIN_AFTER = 3.0 -- seconds to get going before the next try
 local TRIES = 3
+local STANDS = 15.0 -- seconds on its feet until a fall is over: down again before that, and the tries go on where they were
 local LIFT = 0.6 -- metres, from the second try on: it may be stuck in something
 
 Settings.number({ tab = "Zombies", key = "get_up", label = "Fallen ones get up within", help = "One that stays down longer is put on its feet. 0 leaves them.", unit = " s", default = 6, min = 0, max = 30, step = 1, presets = { 0, 4, 6, 10, 20 } })
@@ -23,7 +24,7 @@ Settings.switch({ tab = "Zombies", key = "wounds_no_stop", label = "Wounds don't
 local YOURS_FOR = 10.0 -- seconds before it went down: whoever hurt it then has killed it, when it never gets up again
 local ALL = 10000 -- harm that is meant to kill
 
-type Fall = { since: number, tries: number, next_at: number, yours: boolean? }
+type Fall = { since: number, tries: number, next_at: number, yours: boolean?, up_at: number? }
 
 local cfg = Rules.values
 local falls: { [any]: Fall } = {}
@@ -65,11 +66,23 @@ Events.on("tick", function()
         return
     end
     for _, z in Zombies.list do
-        if Zombies.is_lying(z) or z.hidden or z.lame or not Game.exists(z.ped) or Game.dead(z.ped) or Game.now < z.busy_until or not is_down(z.ped) then
+        if Zombies.is_lying(z) or z.hidden or z.lame or not Game.exists(z.ped) or Game.dead(z.ped) then
             falls[z] = nil
             continue
         end
         local fall = falls[z]
+        if Game.now < z.busy_until or not is_down(z.ped) then
+            if fall ~= nil then
+                fall.up_at = fall.up_at or Game.now
+                if fall.tries == 0 or Game.now - (fall.up_at :: number) >= STANDS then
+                    falls[z] = nil
+                end
+            end
+            continue
+        end
+        if fall ~= nil and fall.up_at ~= nil then
+            fall.since, fall.next_at, fall.yours, fall.up_at = Game.now, 0.0, nil, nil
+        end
         if fall == nil then
             falls[z] = { since = Game.now, tries = 0, next_at = 0.0, yours = nil }
         elseif cfg.get_up > 0 and Game.now - fall.since >= cfg.get_up and Game.now >= fall.next_at and fall.tries < TRIES then
@@ -80,7 +93,7 @@ end)
 
 Zombies.add_rule(function(z)
     local fall = falls[z]
-    if fall == nil or cfg.get_up <= 0 or z.boss or fall.tries < TRIES or Game.now < fall.next_at then
+    if fall == nil or cfg.get_up <= 0 or z.boss or fall.up_at ~= nil or fall.tries < TRIES or Game.now < fall.next_at or Game.now - fall.since < cfg.get_up then
         return nil
     elseif fall.yours == nil and Hits.lately(z, Game.now - fall.since + YOURS_FOR) then -- it went down because of you
         fall.yours, fall.next_at = true, Game.now + 1

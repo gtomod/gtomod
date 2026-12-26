@@ -2,24 +2,87 @@
 
 Newest first.
 
-## Alpha 1.2vc, a test for Vodka Continued
+## Alpha 1.3
 
-The same mod as alpha 1.2, with an installer that finds `vodka-continued.exe`. We haven't run it on Vodka Continued ourselves yet, so make a manual save first. [Download it here](https://github.com/gtomod/gtomod/archive/refs/heads/alpha-1.2vc.zip). On VODKA or LarpCity, stay with alpha 1.2.
+Nights are dangerous now, something is in the fog, and a shotgun can blow a hole right through a zombie. **Make a manual save before you update.** Your settings and scores stay.
 
-If you try it, tell us:
+When it starts, the game says "Alpha 1.3, version 91v".
 
-- Does the game start, and does the text at the start say "Alpha 1.2, version 89"?
-- Do our own characters show up?
-- Do the GTO app on the phone and limbs that come off work?
-- Do your wanted stars stay away when you only kill zombies?
+### New
 
-If something goes wrong, run **Collect the logs** and [report it](https://github.com/gtomod/gtomod/issues/new/choose). **Remove** takes everything out again.
+- **Rated by the GTO.** Pick how gory it gets, in one go. It's on the Play page, under Difficulty. New players start at Rated Ouch. If you update, your own settings stay:
+  - **Rated Cute:** cartoony, no blood
+  - **Rated Ouch:** a little blood
+  - **Rated Yikes:** full blood, and limbs and heads come off
+  - **Rated Gross:** pieces stay on the ground, and bellies tear open
+  - **Rated WTF:** everything, with the shotgun hole and the beheading. It needs one restart of the game, and the screen says so
+- **A hole through the chest.** Shoot a zombie in the chest with a shotgun, up close. It throws its arms up, looks down at the hole and falls. Near it you see daylight through the hole, and from further off it is a deep red wound. Off until you switch on **Shotguns blow holes** and **Wounds go into the body** under Looks, Torn bellies and chest holes and restart the game
+- **Heads chopped off** with a machete, a cleaver or a big knife, once **Limbs come off** is on. Under Looks, Losing limbs and heads, you set how often, up to every time: machetes start at 25%, big knives at 10%, and only on a zombie that is nearly dead
+- **Dangerous nights**, an idea by khaosm0nst3r. After dark, zombies are faster, notice you from further off, and more of them run
+- **Gunshots draw zombies**, also by khaosm0nst3r. Whoever hears your shot comes for you. Blades, bats, fists and silencers stay quiet
+- **Vice Breeze fog**, an idea by EliParker. Now and then it rolls in for a few minutes: a light one, or thick smoke in which nobody sees far. Its bad air keeps zombies alive longer. Pick subtle, heavy, both or off. There is a twist for it, too
+- **Machetes, explosions and fast cars take limbs off**, and blades and explosions tear bellies. Only if you have switched those on
+- **Limbs stay on the ground**, and heads keep their face and hair. Off until you switch on **They stay on the ground** under Looks, Losing limbs and heads
+- **Wounds that go into the body.** Off until you switch on **Wounds go into the body** under Looks, Torn bellies and chest holes and restart the game
+- **Vodka Continued.** The installer finds it now, so there is only one download
+
+You can change or switch off each of these in the settings.
+
+### Better
+
+- **A tidier menu.** What makes the game harder is under Difficulty, and what you see is under Looks. Your settings and your own presets stay as they are
+- Photo mode is on **Page Down**: hold the key for a moment. It moved because Delete opens another mod's menu. You look around with I, J, K and L now
+- A tip tells you how to get to the other Vice City, until you have been there
+
+### Fixed
+
+- Tab and Q opened a page of all mods, so you couldn't reach your items. Found by khaosm0nst3r. If you want that page, switch on **List of all mods** under Options, Keys
+- In the other Vice City, no zombies came near you if you stayed at the house
+- With something to pick up beside Bob, F didn't open his shop
+- With VISE 0.9.8, big heads and leaning runners did nothing
+- After the GTO app closes, the phone's selection was on another app
+- Holding the up arrow in our settings, in photo mode or at Bob's shop took out the phone
+
+### Not seen in the real game yet
+
+This version ran for 6 minutes in the real game on VODKA. The test version it is made from, with only small fixes since, ran for an hour and a quarter in Outbreak, Rounds and Swarm. Neither crashed or showed an error. We haven't seen these yet, so tell us how they go:
+
+- The tip on how to get to the other Vice City
+- Weapons near Jason's house. A tester couldn't use one there. They work for us, and this version should help
+- A controller, in the GTO app or anywhere else in this version
+- The hole through the chest on a woman in a dress
+- Three of the five homes: the Bayside apartment, Pegassi Residences and the Watson Bay safehouse
+- Picking up a dropped gun
+- Bob's ammo and the Refill can
+- The whole slow fall of Leonida, in one sitting
+- This version on LarpCity and Vodka Continued
+
+### Known issues
+
+- The first install takes about ten minutes, because the characters and skins are made on your PC.
+- The characters stop working after a game update until you run **Install or update** again.
+- A virus scanner may question the four small program files in the mod's `plugins` folder. They keep zombies out of the Criminal Profile, let limbs come off, let them lie on the ground, let wounds go into the body, and make room for our app on the phone. You can delete them, and the rest of the mod still works.
+- Before you update VODKA, Vodka Continued or LarpCity, copy the `scripts` folder next to its .exe to a safe place. An update can empty it, and your settings and best scores are in it.
+- Outbreak and Rounds have been played the most. The other modes have mostly had one or two short test runs.
+- Difficulty numbers are early guesses. Tell us what is too easy or too hard.
+- A small purple face can show up when you hurt a zombie. The score of your criminal profile is put back right away.
+- The Clean-Up Crew van starts in the road.
+- In Escort, Dr. Gale Force can't get into a car that is wedged against something. Get out and he carries on.
+- Breath and mist can be drawn over people standing in front of them.
+- You can see power-up cans through walls.
+- A zombie that grabs you while you crouch hardly bends down.
+- In Last Bus Out, most people stand in the aisle, because mods can only use one passenger seat.
+- Colored and rotten zombies copy the face of one man or one woman, so they look alike.
+- Backspace goes back in our menu, but another mod may react to it too. Q and END work as well.
+- Small yellow hearts can show up on some props. Our mod doesn't draw them; another mod may.
+- Wounds that go into the body start only after you restart the game.
+- You can carry two long guns, so a third one from the Vice Breeze machine takes the place of another.
+- The torn bellies need our characters. After a game update, run **Install or update** again to get them back.
+- On Lucia, the game's own bite sometimes doesn't start. Our own bite takes its place.
 
 ## Alpha 1.2
 
-There is an app for zombies now, and another Vice City where they are winning. **Make a manual save before you update.** Your settings and scores stay.
-
-When it starts, the game says "Alpha 1.2, version 89".
+An app for zombies, and another Vice City where they are winning. You can still [download it](https://github.com/gtomod/gtomod/releases/tag/v1.2.0-alpha).
 
 ### New
 
@@ -39,41 +102,6 @@ When it starts, the game says "Alpha 1.2, version 89".
 
 - Bob could stand on top of a fence
 - Standing beside the bodies after a game could bring a police star
-
-### Not seen in the real game yet
-
-This version ran for 8 minutes in the real game, and the test versions before it for about an hour and three quarters, in Outbreak, Rounds and Free Roam. None of them crashed. We haven't seen these yet, so tell us how they go:
-
-- The GTO app with a controller
-- Three of the five homes: the Bayside apartment, Pegassi Residences and the Watson Bay safehouse
-- Picking up a dropped gun
-- Bob's ammo and the Refill can
-- The whole slow fall of Leonida, in one sitting
-- The other eight modes on this version. All of them have been played in earlier ones
-- This version on LarpCity
-
-### Known issues
-
-- The first install takes about ten minutes, because the characters and skins are made on your PC.
-- The characters stop working after a game update until you run **Install or update** again.
-- A virus scanner may question `gto-profile.asi`, `gto-limbs.asi` and `gto-phone.asi`, three small program files. The first keeps zombies out of the Criminal Profile, the second lets limbs come off, the third makes room for our app on the phone. You can delete them, and the rest of the mod still works.
-- Before you update VODKA or LarpCity, copy the `scripts` folder next to `vodka.exe` or `larp.exe` to a safe place. An update can empty it, and your settings and best scores are in it.
-- Outbreak and Rounds have been played the most. The other modes have mostly had one or two short test runs.
-- Difficulty numbers are early guesses. Tell us what is too easy or too hard.
-- A small purple face can show up when you hurt a zombie. The score of your criminal profile is put back right away.
-- The Clean-Up Crew van starts in the road.
-- In Escort, Dr. Gale Force can't get into a car that is wedged against something. Get out and he carries on.
-- Breath and mist can be drawn over people standing in front of them.
-- You can see power-up cans through walls.
-- A zombie that grabs you while you crouch hardly bends down.
-- In Last Bus Out, most people stand in the aisle, because mods can only use one passenger seat.
-- Colored and rotten zombies copy the face of one man or one woman, so they look alike.
-- Backspace goes back in our menu, but another mod may react to it too. Q and END work as well.
-- Small yellow hearts can show up on some props. Our mod doesn't draw them; another mod may.
-- You can carry two long guns, so a third one from the Vice Breeze machine takes the place of another.
-- After you close the GTO app, the phone's selection is on the first app instead of ours.
-- The torn bellies need our characters. After a game update, run **Install or update** again to get them back.
-- On Lucia, the game's own bite sometimes doesn't start. Our own bite takes its place.
 
 ## Alpha 1.1
 

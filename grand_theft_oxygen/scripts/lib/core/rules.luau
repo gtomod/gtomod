@@ -21,6 +21,7 @@ local changed: { [string]: any } = {}
 local forced: { [string]: any } = {}
 local twists: { { [string]: (any) -> any } } = {}
 local listeners: { () -> () } = {}
+local more: { [string]: (any) -> any } = {}
 
 Rules.values = setmetatable({}, {
     __index = function(_, key)
@@ -35,6 +36,9 @@ Rules.values = setmetatable({}, {
             if twist[key] ~= nil then
                 value = twist[key](value)
             end
+        end
+        if more[key] ~= nil then
+            value = more[key](value)
         end
         return value
     end,
@@ -57,6 +61,15 @@ end
 function Rules.twist(list: { { [string]: (any) -> any } })
     twists = list
     tell()
+end
+
+-- One more change to a value, on top of the mutators and for good. An add-on that has its own reasons uses this, such as
+-- the night; its function returns the value as it is when it has none.
+function Rules.also(key: string, fn: (any) -> any)
+    local first = more[key]
+    more[key] = if first ~= nil then function(value)
+        return fn(first(value))
+    end else fn
 end
 
 -- Holds these, whatever the settings, the mode and the mutators say, until it gets an empty table. For test runs.

@@ -4,6 +4,7 @@
 
 local Events = require("@/core/events")
 local Game = require("@/core/game")
+local Grab = require("@/core/grab")
 local Host = require("@/host")
 local Notices = require("@/ui/notices")
 local Zombies = require("@/core/zombies")
@@ -44,7 +45,7 @@ return {
         next_at = Game.now + EVERY
         for _, z in Zombies.everyone() do
             if Game.exists(z.ped) then
-                local done, problem = Host.swell_head(z.ped, SIZE, LASTS_MS)
+                local done, problem = Host.swell_head(z.ped, if Grab.in_your_eyes(z.ped) then 1 else SIZE, LASTS_MS)
                 if done then
                     failed = -math.huge
                 else

@@ -29,6 +29,7 @@ local Grab = require("@/core/grab")
 local Outbreak = require("@/core/joined_2")("core/outbreak")
 local Pause = require("@/core/joined_2")("core/pause")
 local Photo = require("@/core/photo")
+local Gore = require("@/core/joined")("core/gore")
 local Presets = require("@/core/presets")
 local Settings = require("@/core/settings")
 local Shop = require("@/core/joined_screens")("ui/shop")
@@ -44,7 +45,7 @@ local View = require("@/core/joined_2")("core/view")
 
 local FIGHT_NEAR = 6.0 -- metres; with a zombie this close you can hit out while the shop is open
 
-Host.log(string.format("Grand Theft Oxygen version %d, VISE %s", require("@/version").number, Host.vise_version()))
+Host.log(string.format("Grand Theft Oxygen version %d%s, VISE %s", require("@/version").number, require("@/version").letter, Host.vise_version()))
 
 local ok, addons = pcall(require, "@/addons")
 if not ok or type(addons) ~= "table" then
@@ -61,6 +62,7 @@ end
 Outbreak.load_modes()
 Trial.build()
 Presets.build()
+Gore.build()
 Menu.build()
 Panel.build()
 
@@ -71,6 +73,9 @@ Host.every_frame("menu", function(dt: number)
     Settings.tick(dt)
     Host.flush()
     Moves.watch()
+    if Host.game_ready() then
+        Pause.no_phone(Panel.is_open() or Photo.on() or Shop.is_open())
+    end
     if Photo.on() then -- the world stands still, and so does our clock
         Pause.shopping(false, false)
         if Host.game_ready() then

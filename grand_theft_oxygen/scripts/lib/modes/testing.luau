@@ -255,7 +255,7 @@ Settings.action({
     tab = TAB,
     key = "test_grabs",
     label = "Show the grabs",
-    help = "Five pairs, each with its own way to grab. Say which you like, then pick it under Zombies.",
+    help = "Five pairs, each with its own way to grab. Say which you like, then pick it under Difficulty, Grabs.",
     run = ask(function()
         want_grabs = true
     end),
@@ -353,6 +353,12 @@ end
 local function height_at(x: number, y: number, z: number): number
     local ground = Spots.under(x, y, z + 1.5)
     return if ground ~= nil and math.abs(ground - z) < 4 then ground + 1 else z
+end
+
+function Events.on_trouble()
+    if Settings.values.testing_tools then
+        Notices.say("Something in the mod failed. Look for PROBLEM in vise.log")
+    end
 end
 
 local page = 1 -- which eight of a long line-up come next

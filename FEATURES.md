@@ -41,13 +41,21 @@ The germ behind the outbreak can't stand oxygen.
 | 🟢 | **Swarm** | They rush you and never stop: eight at once, then more, faster and tougher ones every minute. Guns you use are filled up every minute, and some kills leave a power-up can. 🟢 | Last as long as you can. Medals at 3, 5 and 10 minutes. |
 | 🟢 | **Free Roam** | The air doesn't kill these zombies. Every bite claims land, and it spreads by itself where you aren't. Go there and kill eight of them to clear a place. The land stays between games. 🟢 | Clear all of it. If they hold 3% of Leonida, you lose. You can switch winning and losing off and just roam. Then all of Leonida falls, in about 90 minutes if you let it. 🟡 |
 
+## Nights, gunshots and fog
+
+All of it is under **Nights, gunshots and fog** on the Difficulty page. How thick the fog looks is under Looks, and you can switch each part off.
+
+- **Dangerous nights.** After dark, zombies are 20% faster and notice you from half as far again, and about a third of the ordinary ones run flat out. An idea by khaosm0nst3r. 🟢
+- **Gunshots draw them.** Zombies within 70 meters of your shot come for you for 15 seconds. Blades, bats, fists and silencers stay quiet. Also khaosm0nst3r's. 🟢
+- **Vice Breeze fog**, an idea by EliParker. About every 15 minutes it rolls in for 4. Subtle fog is the game's own with a touch of purple. Heavy fog adds thick smoke, and nobody sees far in it, zombies included. They last longer in it and turn more people. Pick subtle, heavy, both by chance, or off. 🟢
+
 ## The GTO app on your phone
 
 Take out the in-game phone and open **GTO**, on foot or in a car. Pick a mode with the arrows and press Space to start it. While a game is on, you can end it there. **All settings** opens the full menu once the phone is away, and Backspace goes back. 🟢 It hasn't been tried with a controller yet. 🟡
 
 ## The other Vice City
 
-At one of five homes, press **Z** to step into another Vice City. They are the same streets, but it is night and the zombies already hold about 40% of the land. Nobody wins there: clear as much as you like, and leave through any home. What they hold stays between visits. 🟢 The homes are Jason's house and the motel in Port Gellhorn, which we have been to 🟢, and the Bayside apartment, Pegassi Residences and the Watson Bay safehouse 🟡.
+At one of five homes, press **Z** to step into another Vice City. They are the same streets, but it is night and the zombies already hold about 40% of the land. Nobody wins there: clear as much as you like, and leave through any home. What they hold stays between visits. The first zombies find you about 12 seconds after you arrive. 🟢 🟢 The homes are Jason's house and the motel in Port Gellhorn, which we have been to 🟢, and the Bayside apartment, Pegassi Residences and the Watson Bay safehouse 🟡.
 
 ## Zombies that evolve
 
@@ -76,11 +84,19 @@ Seven kinds, each with a power it warns you about first. All seven have been see
 
 ## Blood
 
-Pick **None**, **Cartoony**, **Normal** (default), **Realistic** or **Gory** on the Play page. In Gory, ordinary people's heads can burst, unless you switch that off. **Blood spray**, under Options, sets what flies from a hit in Realistic and Gory: Big, Small or None. All but Cartoony use the game's own blood. 🟡
+Pick **None**, **Cartoony**, **Normal** (default), **Realistic** or **Gory** under Looks, Style, blood and costumes. In Gory, ordinary people's heads can burst, unless you switch that off. **Blood spray**, in the same place, sets what flies from a hit in Realistic and Gory: Big, Small or None. All but Cartoony use the game's own blood. 🟡
 
-**Losing limbs:** arms and legs come off zombies where you aim. One without an arm keeps coming, and one without a leg goes down and doesn't last long. Heads can come off too, and then the zombie keeps coming, but it can only hit you. It's all off until you switch on **Limbs come off** under Zombies, Losing limbs, and it needs the Gruesome look and Blood on Gory. Never from children, bosses or our own characters. 🟢
+**Rated by the GTO**, on the Play page under Difficulty, sets how gory it gets in one go. New players start at Rated Ouch, and an update leaves your own settings alone. From Rated Yikes on, zombies evolve into runners instead of the ones with special powers, as they do in the Gruesome look. 🟢
 
-**Torn bellies:** shoot a zombie in the belly a few times and it tears open, guts and all, sometimes with a rib sticking out. Some fall apart when they die, and leave their guts on the ground. It's all off until you switch on **Bellies tear open** under Guts, and it needs the Gruesome look, Blood on Gory and our own characters. You can set how many shots it takes, whether it kills them and how long everything lies there. 🟢
+- **Rated Cute:** cartoony, no blood
+- **Rated Ouch:** a little blood
+- **Rated Yikes:** full blood, and limbs and heads come off
+- **Rated Gross:** pieces stay on the ground, and bellies tear open
+- **Rated WTF:** everything, with the shotgun hole and the beheading. It needs one restart of the game
+
+**Losing limbs:** arms and legs come off zombies where you aim. One without an arm keeps coming, and one without a leg goes down and doesn't last long. Heads can come off too, and then the zombie keeps coming, but it can only hit you. It's all off until you switch on **Limbs come off** under Looks, Losing limbs and heads, and it needs the Gruesome look and Blood on Gory. Never from children, bosses or our own characters. 🟢 Machetes, explosions and fast cars take them off, too. 🟢 Machetes, cleavers and big knives (combat, hunting, bushcraft, survival and chef's) chop off heads as well, and you set how often, up to every time. 🟢 **They stay on the ground** lets what comes off fly away and lie there in the zombie's own clothes, and a head keeps its face and hair. It starts off. 🟢
+
+**Torn bellies:** shoot a zombie in the belly a few times and it tears open, guts and all, sometimes with a rib sticking out. Some fall apart when they die, and leave their guts on the ground. It's all off until you switch on **Bellies tear open** under Looks, Torn bellies and chest holes, and it needs the Gruesome look, Blood on Gory and our own characters. You can set how many shots it takes, whether it kills them and how long everything lies there. 🟢 Blades and explosions tear them as well 🟢, and **Wounds go into the body** makes the body itself give way. That one starts off and needs a restart of the game. 🟢 With it on, **Shotguns blow holes** lets a shotgun up close blow a hole right through the chest. The zombie throws its arms up, looks down at it and falls. Up close you see daylight through it, and from further off a deep red wound. 🟢
 
 ## Sounds
 
@@ -94,7 +110,7 @@ Each has its own loudness.
 
 ## Six zombie colors
 
-Switch them on under **How they stand out** on the Zombies page. Each color behaves differently. All six skin colors have been seen in the game. 🟢
+Switch them on under **How they stand out** on the Looks page. Each color behaves differently. All six skin colors have been seen in the game. 🟢
 
 | Color | What to expect |
 |---|---|
@@ -168,10 +184,10 @@ You can save up to eight presets of your own and share them with friends as a sh
 
 ## Twists and the daily challenge
 
-Add any of 15 twists to a game. Highly contagious has been played with. 🟢 The others are built and in the game. 🟡
+Add any of 16 twists to a game. Highly contagious has been played with. 🟢 The others are built and in the game. 🟡
 
 - **Goofy:** Big heads, Moon gravity, Everyone is (a zombie you pick), One-hit kills, Slapstick, Too much coffee, Party poppers
-- **Realistic:** Night shift, Thunderstorm, Runners, Hard to kill, Aim for the head, Highly contagious, No warning, Short supplies
+- **Realistic:** Night shift, Thunderstorm, Runners, Hard to kill, Aim for the head, Highly contagious, No warning, Short supplies, Heavy fog
 
 🟡 The **daily challenge** is one mode with one goofy and one realistic twist, the same for everyone in the world. You get a score card to screenshot, and a streak to keep. A new one starts at midnight UTC.
 
@@ -180,11 +196,11 @@ Add any of 15 twists to a game. Highly contagious has been played with. 🟢 The
 - **24 unlocks** from winning modes and beating scores. Twenty-one are things to wear, such as a Pet Alligator, a Flamingo Float and Patient Zero's Can. Bob and Dr. Gale Force can come along as friends, and Patient Zero can join the zombies others evolve into. Unlocking the first hat has been seen in the game; the rest hasn't. 🟡
 - **Scorecards** while you play and at the end of every mode, with your best scores. 🟢
 - **Full health** at the start of every mode, unless you switch that off under Options. 🟢
-- **Photo mode** on Delete: time nearly stops and you fly the camera. Frames: Postcard, Vice Breeze ad, Wide screen and Body camera. 🟢
+- **Photo mode** on Page Down, held for a moment. Look around with I, J, K and L: time nearly stops and you fly the camera. Frames: Postcard, Vice Breeze ad, Wide screen and Body camera. 🟢
 
 ## Settings and testing
 
-- **Our own settings screen** on END. Four simple pages, and time nearly stops while you are in it. 🟢 There is a mouse pointer too. 🟢 It hasn't been checked on LarpCity yet. 🟡
+- **Our own settings screen** on END. Six simple pages, and time nearly stops while you are in it. 🟢 There is a mouse pointer too. 🟢 It hasn't been checked on LarpCity yet. 🟡
 - **Testing tools** you switch on under Options: a mode that puts any character in front of you, in any look, with any power. 🟢
 - **A guided test** that sets things up, asks whether they work and writes a report. 🟢
 - **An installer** that adds or updates the mod and collects the logs for a bug report. 🟢 It can also take you back to an older version, and put your settings and scores back if an update of VODKA or LarpCity removed them. 🟡
@@ -198,7 +214,7 @@ Add any of 15 twists to a game. Highly contagious has been played with. 🟢 The
 | **END** | Opens and closes the settings |
 | **E** / **T** | Bite, and use your power, when you are the zombie |
 | **Z** | Puts up boards in Safehouse, opens the passenger list in Last Bus Out, uses what you keep in Rounds, takes you to the other Vice City at a home |
-| **DELETE** | Photo mode |
+| **PAGE DOWN** | Photo mode, when you hold it for a moment |
 
 You can change all of them under Options, Keys. On a controller, hold LB and press D-pad down for the settings, and mash Circle (B on Xbox) to shove a zombie off.
 

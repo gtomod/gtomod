@@ -85,7 +85,7 @@ return {
     { group = "Free Roam", mode = "Free Roam", stage = "Lose it", ask = "Is there a big scorecard that says City lost?" },
 
     { group = "Extras", ask = "Press End. Does the settings screen open and close, and can you change something?" },
-    { group = "Extras", ask = "Press DELETE. Can you fly and turn the camera, and get back with DELETE?" },
+    { group = "Extras", ask = "Hold PAGE DOWN. Can you fly and turn the camera, and get back with PAGE DOWN?" },
     { group = "Extras", mode = "Outbreak", stage = "Zombies around you", ask = "Open Extras, Goofy twists and switch on Big heads. Do the zombies get big heads?" },
     { group = "Extras", ask = "Does Extras, Daily challenge show a challenge for today?" },
     { group = "Extras", ask = "Did the game run smoothly during all of this?" },

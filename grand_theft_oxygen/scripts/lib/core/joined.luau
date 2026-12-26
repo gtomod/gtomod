@@ -140,6 +140,370 @@ end)
 return BigForm
 end
 
+parts["core/bleeds"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Blood and flesh that fly out of a wound. For guts.luau in the add-ons and core/holes.luau.
+--
+-- The effects and their file, by name, as Enhanced Gore by HowardTW plays them (MIT). At its own size the largest piece of
+-- FLESH is as long as a hand. BLOOD paints the clothes around it red, but only when it is played on a bone.
+
+local Game = require("@/core/game")
+local Host = require("@/host")
+
+local FILE = "core_blood"
+
+local Bleeds = { FLESH = "blood_dismemberment_limb", BLOOD = "blood_dismemberment_head" }
+local asked: { [string]: boolean } = {} -- by whom
+
+-- Asked for early, or the first wound would have nothing to show.
+function Bleeds.ask(who: string)
+    if next(asked) == nil then
+        Game.call("STREAMING::REQUEST_NAMED_PTFX_ASSET", "u32->", Host.hash(FILE))
+    end
+    asked[who] = true
+end
+
+function Bleeds.let_go(who: string)
+    if asked[who] then
+        asked[who] = nil
+        if next(asked) == nil then
+            Game.call("STREAMING::REMOVE_NAMED_PTFX_ASSET", "u32->", Host.hash(FILE))
+        end
+    end
+end
+
+function Bleeds.ready(): boolean
+    return Game.call("STREAMING::HAS_NAMED_PTFX_ASSET_LOADED", "u32->b", Host.hash(FILE)) == true
+end
+
+-- At a place in the world, flying the way that `yaw` (radians from the first axis) and `pitch` say.
+function Bleeds.at(effect: string, x: number, y: number, z: number, pitch: number, yaw: number, size: number)
+    Game.call("GRAPHICS::USE_PARTICLE_FX_ASSET", "u32->", Host.hash(FILE))
+    Game.call("GRAPHICS::_TRIGGER_PARTICLE_FX_NON_LOOPED_AT_COORD", "u32,v3,v3,f32,b,b,b,b,i32->i32", Host.hash(effect), x, y, z, 0.0, pitch, yaw, size, false, false, false, false, 0)
+end
+
+-- On the bone that a worn wound turns with, so that the clothes round it get red: `ahead` metres from the middle of the
+-- wound the way it faces, and flying that way, or with `back` the other way.
+-- The effect goes along its own first axis, which has to be the way the wound faces, the second axis of it as its bone has
+-- them. Of the two ways to turn it so, the one is taken that is further from pointing straight up, where the game's three
+-- angles say nothing.
+function Bleeds.on_bone(ped: string, prop: any, sizes: { [string]: number }, ahead: number, back: boolean)
+    local off, axes = prop.off_b, prop.loc
+    if type(off) ~= "table" or type(axes) ~= "table" or type(prop.bone) ~= "number" then
+        return
+    end
+    local way = if back then -1 else 1
+    local at, m = {}, {}
+    for row = 1, 3 do
+        at[row] = off[row] + axes[row][2] * ahead * way
+        m[row] = { axes[row][1] * way, axes[row][2] * way, axes[row][3] }
+    end
+    local second, third = 3, 1 -- columns
+    local sign = 1
+    if math.abs(m[3][3]) > math.abs(m[3][1]) then
+        second, third, sign = 1, 3, -1
+    end
+    local pitch = math.asin(math.clamp(sign * m[3][second], -1, 1))
+    local roll, yaw = math.atan2(-m[3][2], m[3][third]), math.atan2(-sign * m[1][second], sign * m[2][second])
+    for effect, size in sizes do
+        Game.call("GRAPHICS::USE_PARTICLE_FX_ASSET", "u32->", Host.hash(FILE))
+        Game.call("GRAPHICS::_START_PARTICLE_FX_NON_LOOPED_ON_ENTITY_BONE", "u32,h,i32,v3,v3,f32,b,b,b,b,i32->i32", Host.hash(effect), ped, prop.bone, at[1], at[2], at[3], pitch, roll, yaw, size, false, false, false, false, 0)
+    end
+end
+
+return Bleeds
+end
+
+parts["core/blows"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- What tears a body besides bullets: blades, explosions and fast vehicles. For limbs.luau and guts.luau in the add-ons.
+--
+-- Fires "blow" with the zombie and { how, force, heavy, dx, dy }: how is "blade", "blast" or "car", heavy is a blade that
+-- goes through an arm, neck says that it goes through a neck too: "chops" is a machete or a
+-- cleaver, "cuts" one of the big knives, and force is 1 for what is just enough, more for more. dx and dy say which way it goes, where that
+-- is known.
+
+local Events = require("@/core/events")
+local Game = require("@/core/game")
+local Hits = require("@/core/hits")
+local Host = require("@/host")
+local Rules = require("@/core/rules")
+local Zombies = require("@/core/zombies")
+
+type Blow = { how: string, force: number, heavy: boolean, neck: string?, dx: number?, dy: number? }
+
+local MACHETE, CLEAVER = 0xED6E6008, 0xD5B28DE0
+local BLADES = {
+    [MACHETE] = true,
+    [CLEAVER] = true,
+    [0x8D6185FC] = true, -- bushcraft knife
+    [0x98E79C22] = true, -- chef's knife
+    [0x4969611C] = true, -- combat knife
+    [0xEC26DA4A] = true, -- diving knife
+    [0xBB98E9A9] = true, -- everyday knife
+    [0x1F1A340C] = true, -- fillet knife
+    [0x6B992EEE] = true, -- hunting knife
+    [0xA17B7528] = true, -- survival knife
+    [0x3DEF9F33] = true, -- switchblade
+    [0x8A545EC9] = true, -- vegetable knife
+}
+local NECK = { -- the game has no sword
+    [MACHETE] = "chops",
+    [CLEAVER] = "chops",
+    [0x8D6185FC] = "cuts", -- bushcraft knife
+    [0x98E79C22] = "cuts", -- chef's knife
+    [0x4969611C] = "cuts", -- combat knife
+    [0x6B992EEE] = "cuts", -- hunting knife
+    [0xA17B7528] = "cuts", -- survival knife
+}
+local CUT_EVERY = 0.3 -- seconds: one swing is one cut
+local REACH, REACH_DOWN = 3.0, 1.5 -- metres to one that stands, and to one that lies there dead
+local CAN_BE_CUT = 60 -- seconds after its death
+local MOST_DEAD = 20
+
+local BLAST_REACH, BLAST_HARM = 7.0, 40 -- metres from it, and the health it costs one that lives through it to be torn
+local ANY_KIND, SMOKE_GRENADE, LAST_KIND = -1, 13, 63 -- smoke hurts nobody, and heavy fog and Viv are made of it
+
+local MPH = 2.23694 -- of a metre a second
+local BEFORE = 0.5 -- seconds: a hit slows a vehicle down, so what counts is how fast it was just before
+local BESIDE = 6.0 -- metres from the middle of a vehicle to one it hits; a bus is long
+local THROWN = 0.35 -- seconds in which one that somebody else's vehicle hits is thrown about as fast as that was
+local TOUCHED = 0.5 -- seconds: how long ago the vehicle was against one that a vehicle hit before
+local ONCE = 1.0 -- seconds: one blast or one vehicle counts once
+
+local cfg = Rules.values
+local cut_at: { [string]: number } = {}
+local blown_at: { [string]: number } = {}
+local rammed_at: { [string]: number } = {}
+local known: { [string]: number } = {} -- hit by a vehicle before, and when yours was last against it
+local flies: { [string]: { z: any, till: number } } = {}
+local dead: { { z: any, ped: string, at: number } } = {}
+local speeds: { { at: number, speed: number } } = {}
+local vehicle: string? = nil
+local swinging = false
+
+local function wanted(): boolean
+    return (cfg.limbs or cfg.guts) and cfg.blood == "Gory"
+end
+
+local function player_ped(): string
+    return Game.call("PLAYER::PLAYER_PED_ID", "->h")
+end
+
+local function away(ped: string, from: string): number
+    local x, y, z = Game.position(ped)
+    local fx, fy, fz = Game.position(from)
+    return if x ~= nil and fx ~= nil then Game.distance(x, y, z, fx, fy, fz) else math.huge
+end
+
+local function blow(z: any, how: string, force: number, heavy: boolean, dx: number?, dy: number?, weapon: number?)
+    Host.log(string.format("blow: %s, force %.1f%s%s", how, force, if weapon ~= nil then string.format(", weapon 0x%08X", weapon) else "", if heavy then ", heavy" else ""))
+    Events.fire("blow", z, { how = how, force = force, heavy = heavy, neck = if how == "blade" and weapon ~= nil then NECK[weapon] else nil, dx = dx, dy = dy })
+end
+
+-- Blades ----------------------------------------------------------------------------------------------
+
+local function cut(z: any, weapon: number)
+    if BLADES[weapon] and Game.now - (cut_at[z.ped] or -math.huge) >= CUT_EVERY then
+        cut_at[z.ped] = Game.now
+        blow(z, "blade", 1, weapon == MACHETE or weapon == CLEAVER, nil, nil, weapon)
+    end
+end
+
+Events.on("hit", function(z, _, weapon)
+    local player = player_ped()
+    if wanted() and BLADES[weapon] and not Game.in_vehicle(player) and away(z.ped, player) < REACH then
+        cut(z, weapon)
+    end
+end)
+
+-- One that lies there dead loses no health to a blade, so there it is the swing that counts.
+local function cut_the_dead(player: string)
+    for i = #dead, 1, -1 do
+        if Game.now - dead[i].at > CAN_BE_CUT or not Game.exists(dead[i].ped) then
+            table.remove(dead, i)
+        end
+    end
+    local weapon = if #dead > 0 then Hits.weapon(player) else 0
+    local now = BLADES[weapon] == true and Game.call("PED::IS_PED_PERFORMING_MELEE_ACTION", "h,i32,u32->b", player, 0, 0) == true
+    if now and not swinging then
+        local best, near = nil, REACH_DOWN
+        for _, one in dead do
+            local far = away(one.ped, player)
+            if far < near then
+                best, near = one, far
+            end
+        end
+        if best ~= nil and best.z.ped == best.ped then
+            cut(best.z, weapon)
+        end
+    end
+    swinging = now
+end
+
+-- Explosions ------------------------------------------------------------------------------------------
+
+-- The game can only say whether there is one of a kind, or of any. So with smoke about, it is asked for all the others.
+local function is_blast_near(x: number, y: number, height: number): boolean
+    local function is_there(kind: number): boolean
+        return Game.call("FIRE::IS_EXPLOSION_IN_SPHERE", "i32,v3,f32->b", kind, x, y, height, BLAST_REACH) == true
+    end
+    if not is_there(ANY_KIND) then
+        return false
+    elseif not is_there(SMOKE_GRENADE) then
+        return true
+    end
+    for kind = 0, LAST_KIND do
+        if kind ~= SMOKE_GRENADE and is_there(kind) then
+            return true
+        end
+    end
+    return false
+end
+
+local function blast(z: any, lost: number, dies: boolean): boolean
+    if Game.now - (blown_at[z.ped] or -math.huge) < ONCE then
+        return true
+    elseif not dies and lost < BLAST_HARM then
+        return false
+    end
+    local x, y, height = Game.position(z.ped)
+    if x == nil or not is_blast_near(x, y, height) then
+        return false
+    end
+    blown_at[z.ped] = Game.now
+    blow(z, "blast", if dies then 2 else 1, true)
+    return true
+end
+
+-- Vehicles --------------------------------------------------------------------------------------------
+
+local function watch_vehicle(player: string)
+    local now = if Game.in_vehicle(player) then Game.call("PED::GET_VEHICLE_PED_IS_USING", "h,b->h", player, false) else nil
+    if now ~= vehicle then
+        vehicle = now
+        table.clear(speeds)
+    end
+    while speeds[1] ~= nil and Game.now - speeds[1].at > BEFORE do
+        table.remove(speeds, 1)
+    end
+    local speed = if now ~= nil and Game.exists(now) then Game.call("ENTITY::GET_ENTITY_SPEED", "h->f32", now) else nil
+    if type(speed) == "number" then
+        table.insert(speeds, { at = Game.now, speed = speed })
+    end
+end
+
+local function rammed(z: any, by: string, speed: number): boolean
+    local force = speed * MPH / math.max(1, cfg.limb_car_speed)
+    if force < 1 then
+        return false
+    end
+    rammed_at[z.ped] = Game.now
+    flies[z.ped] = nil
+    local vx, vy = Game.call("ENTITY::GET_ENTITY_VELOCITY", "h,i32->v3", by, -1)
+    local long = if type(vx) == "number" and type(vy) == "number" then math.sqrt(vx * vx + vy * vy) else 0
+    if long > 1 then
+        blow(z, "car", force, true, vx / long, vy / long)
+    else
+        blow(z, "car", force, true)
+    end
+    return true
+end
+
+-- The game never forgets that a vehicle hit somebody. So after the first time, one only counts as hit again when your
+-- vehicle was really against it, or a shot while you drive past would tear it.
+local function hit_by_vehicle(z: any)
+    if Game.now - (rammed_at[z.ped] or -math.huge) < ONCE or Game.call("ENTITY::HAS_ENTITY_BEEN_DAMAGED_BY_ANY_VEHICLE", "h->b", z.ped) ~= true then
+        return
+    end
+    local touched = known[z.ped]
+    if touched ~= nil and Game.now - touched > TOUCHED then
+        return
+    end
+    known[z.ped] = touched or -math.huge
+    if vehicle ~= nil and Game.exists(vehicle) and away(z.ped, vehicle) < BESIDE then
+        local top = 0.0
+        for _, was in speeds do
+            top = math.max(top, was.speed)
+        end
+        if rammed(z, vehicle, top) then
+            return
+        end
+    end
+    flies[z.ped] = { z = z, till = Game.now + THROWN } -- somebody else's: seen by how it is thrown
+end
+
+local function watch_the_known()
+    for ped in known do
+        if not Game.exists(ped) then
+            known[ped] = nil
+        elseif vehicle ~= nil and Game.exists(vehicle) and away(ped, vehicle) < BESIDE and Game.call("ENTITY::IS_ENTITY_TOUCHING_ENTITY", "h,h->b", ped, vehicle) == true then
+            known[ped] = Game.now
+        end
+    end
+end
+
+local function watch_the_thrown()
+    for ped, one in flies do
+        local speed = if Game.exists(ped) then Game.call("ENTITY::GET_ENTITY_SPEED", "h->f32", ped) else nil
+        if Game.now > one.till or one.z.ped ~= ped or type(speed) ~= "number" then
+            flies[ped] = nil
+        else
+            rammed(one.z, ped, speed)
+        end
+    end
+end
+
+-------------------------------------------------------------------------------------------------------
+
+Events.on("lost_health", function(z, lost)
+    if wanted() and z.gruesome and not blast(z, lost, false) then
+        hit_by_vehicle(z)
+    end
+end)
+
+Events.on("died", function(z)
+    if not wanted() or not z.gruesome or not Game.exists(z.ped) then
+        return
+    end
+    local player = player_ped()
+    if not blast(z, 0, true) then
+        hit_by_vehicle(z)
+        if Hits.lately(z, CUT_EVERY) and not Game.in_vehicle(player) and away(z.ped, player) < REACH then
+            cut(z, Hits.weapon(player)) -- the one that killed it
+        end
+    end
+    if #dead >= MOST_DEAD then
+        table.remove(dead, 1)
+    end
+    table.insert(dead, { z = z, ped = z.ped, at = Game.now })
+end)
+
+Events.on("tick", function()
+    if not wanted() or (#Zombies.list == 0 and #dead == 0) then
+        return
+    end
+    local player = player_ped()
+    if Game.exists(player) then
+        watch_vehicle(player)
+        watch_the_known()
+        watch_the_thrown()
+        cut_the_dead(player)
+    end
+end)
+
+Events.on("ended", function()
+    for _, list in { cut_at, blown_at, rammed_at, known, flies, dead, speeds } :: { any } do
+        table.clear(list)
+    end
+    vehicle, swinging = nil, false
+end)
+
+return true
+end
+
 parts["core/body_parts"] = function()
 -- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
 --
@@ -148,12 +512,14 @@ parts["core/body_parts"] = function()
 -- Never a child: the game's few are left out by name, and so is everybody whose legs are not measured to be as long as
 -- those of a grown person. There is no setting for that.
 
+local Bones = require("@/core/joined")("core/bones")
 local Game = require("@/core/game")
 local Hits = require("@/core/hits")
 local Host = require("@/host")
 local Kinds = require("@/core/kinds")
 
 local BELLY, WIDEST = { -0.12, 0.5 }, 0.32 -- parts of the way from the hips to the neck, and metres from that line
+local CHEST_FROM, CHEST_TO, CHEST_WIDE = 0.35, 1.1, 0.17 -- on the way from the hips to the neck, and metres from the middle
 local THROUGH, ACROSS = 0.3, 0.15 -- how far up the middle of the belly goes, and metres from it that a line may pass by
 local BALL = 0.8 -- how much of its thickness a ball in a limb has
 local TRUNK, TRUNK_FROM = 0.17, 0.25 -- metres for a ball in the body, and how far up from the hips to the neck they begin
@@ -169,6 +535,7 @@ for i, side in { "L", "R" } do
 end
 local HIPS, NECK = "SKEL_Pelvis", "SKEL_Neck1"
 local SHORTEST = 0.2 -- metres from the one to the other
+local LONGEST = 2.0 -- metres: no part of a body is longer, wherever its bones may be for a moment
 local CHEST = 0.20 -- half as thick as a body: a hit nearer to its middle than to an arm is not one in the arm
 
 local CHILDREN = { "cs_tomas_baby", "cs_tomas_toddler", "cs_tomas_kid", "cs_tomas_cousin_00", "cs_tomas_cousin_01", "cs_tomas_cousin_02", "cs_kat_baby", "cs_rafanavarro" }
@@ -182,7 +549,7 @@ local HEAVY = { [Host.signed_hash("GROUP_SHOTGUN")] = 2, [Host.signed_hash("GROU
 
 type Spot = { x: number, y: number, z: number }
 
-type Hit = { limb: Limb?, piece: number, belly: boolean }
+type Hit = { limb: Limb?, piece: number, belly: boolean, within: Spot?, chest: boolean? } -- within: where in the body, when the game says so; chest: right through it
 type Ball = { x: number, y: number, z: number, radius: number, limb: Limb?, piece: number, belly: boolean }
 
 local Bodies = { LIMBS = LIMBS }
@@ -192,6 +559,11 @@ local grown: { [string]: boolean } = {}
 
 local function model_of(ped: string): string
     return string.upper(tostring(Game.call("ENTITY::GET_ENTITY_MODEL", "h->u64", ped)))
+end
+
+-- The game has said "no number" for a bone once, and that spoils whatever is worked out from it.
+local function is_place(v: any): boolean
+    return type(v) == "number" and v == v and math.abs(v) < 1e6
 end
 
 local function spot_of(ped: string, model: string, bone: string): Spot?
@@ -208,11 +580,27 @@ local function spot_of(ped: string, model: string, bone: string): Spot?
         return nil
     end
     local x, y, z = Game.call("ENTITY::GET_WORLD_POSITION_OF_ENTITY_BONE", "h,i32->v3", ped, known[bone])
-    if type(x) ~= "number" or type(y) ~= "number" or type(z) ~= "number" or (x == 0 and y == 0 and z == 0) then
+    if not is_place(x) or not is_place(y) or not is_place(z) or (x == 0 and y == 0 and z == 0) then
         return nil
     end
     return { x = x, y = y, z = z }
 end
+
+-- Where a bone is now. Looked up again each time, because other clothes can give a body more bones.
+function Bodies.bone(ped: string, bone: string): Spot?
+    local number = Game.call("ENTITY::GET_ENTITY_BONE_INDEX_BY_NAME", "h,i32->i32", ped, Host.signed_hash(bone))
+    if type(number) ~= "number" or number < 0 then
+        return nil
+    end
+    local x, y, z = Game.call("ENTITY::GET_WORLD_POSITION_OF_ENTITY_BONE", "h,i32->v3", ped, number)
+    if not is_place(x) or not is_place(y) or not is_place(z) or (x == 0 and y == 0 and z == 0) then
+        return nil
+    end
+    return { x = x, y = y, z = z }
+end
+
+-- The ways to read how a bone is turned.
+Bodies.turns = Bones.turns
 
 local function apart(a: Spot, b: Spot): number
     return Game.distance(a.x, a.y, a.z, b.x, b.y, b.z)
@@ -226,10 +614,10 @@ local function is_grown(ped: string, model: string): boolean
     if grown[model] == nil then
         local leg = LIMBS[2].bones
         local hip, knee, ankle = spot_of(ped, model, leg[1]), spot_of(ped, model, leg[2]), spot_of(ped, model, leg[3])
-        if hip == nil or knee == nil or ankle == nil then
-            return false
+        local long = if hip ~= nil and knee ~= nil and ankle ~= nil then apart(hip, knee) + apart(knee, ankle) else LONGEST
+        if long >= LONGEST then
+            return false -- asked again the next time
         end
-        local long = apart(hip, knee) + apart(knee, ankle)
         grown[model] = long >= GROWN
         Host.log(string.format("limbs: legs of %s are %.2f m, %s", model, long, if grown[model] then "grown" else "not grown, so nothing comes off"))
     end
@@ -288,7 +676,7 @@ end
 function Bodies.trunk(ped: string): (Spot?, Spot?)
     local model = model_of(ped)
     local hips, neck = spot_of(ped, model, HIPS), spot_of(ped, model, NECK)
-    if hips == nil or neck == nil then
+    if hips == nil or neck == nil or apart(hips, neck) > LONGEST then
         return nil, nil
     end
     return hips, neck
@@ -300,7 +688,7 @@ end
 function Bodies.frame(ped: string): any?
     bones[model_of(ped)] = nil
     local hips, neck = Bodies.trunk(ped)
-    if hips == nil or neck == nil or apart(hips, neck) < SHORTEST then
+    if hips == nil or neck == nil or apart(hips, neck) < SHORTEST or apart(hips, neck) > LONGEST then
         return nil
     end
     local function unit(x: number, y: number, z: number): (number, number, number)
@@ -321,6 +709,20 @@ function Bodies.frame(ped: string): any?
     local fx, fy, fz = unit(uy * rz - uz * ry, uz * rx - ux * rz, ux * ry - uy * rx)
     rx, ry, rz = fy * uz - fz * uy, fz * ux - fx * uz, fx * uy - fy * ux
     return { o = { hips.x, hips.y, hips.z }, m = { { rx, fx, ux }, { ry, fy, uy }, { rz, fz, uz } } }
+end
+
+-- Where a spot in the world is in a body, by its bones: so far to its own right, ahead and up from the hips.
+function Bodies.within(ped: string, spot: Spot): Spot?
+    local frame = Bodies.frame(ped)
+    if frame == nil then
+        return nil
+    end
+    local o, m = frame.o, frame.m
+    local dx, dy, dz = spot.x - o[1], spot.y - o[2], spot.z - o[3]
+    local function along(axis: number): number
+        return dx * m[1][axis] + dy * m[2][axis] + dz * m[3][axis]
+    end
+    return { x = along(1), y = along(2), z = along(3) }
 end
 
 -- Whether a spot is in the belly: how far up it is on the way from the hips to the neck.
@@ -347,12 +749,29 @@ function Bodies.through_belly(hips: Spot, neck: Spot, x: number, y: number, z: n
     return false
 end
 
+-- The same for the chest: the line passes the body there, and nowhere closer to its middle than there.
+function Bodies.through_chest(hips: Spot, neck: Spot, x: number, y: number, z: number, dx: number, dy: number, dz: number): boolean
+    local nearest, at = CHEST_WIDE, nil
+    for part = -0.1, 1.3, 0.05 do
+        local bx, by, bz = hips.x + (neck.x - hips.x) * part, hips.y + (neck.y - hips.y) * part, hips.z + (neck.z - hips.z) * part
+        local along = (bx - x) * dx + (by - y) * dy + (bz - z) * dz
+        local off = Game.distance(x + dx * along, y + dy * along, z + dz * along, bx, by, bz)
+        if along > 0 and off < nearest then
+            nearest, at = off, part
+        end
+    end
+    return at ~= nil and at >= CHEST_FROM and at <= CHEST_TO
+end
+
 -- Balls that fill the arms, the legs and, last, the body, to ask the game which of them a bullet landed in. A little thinner
 -- than the parts are taken to be elsewhere, so that a pellet in the chest is not one in the arm beside it.
 function Bodies.balls(ped: string): { Ball }
     local model = model_of(ped)
     local balls: { Ball } = {}
     local function row(limb: Limb?, piece: number, a: Spot, b: Spot, from: number, to: number, radius: number)
+        if apart(a, b) > LONGEST then
+            return
+        end
         local steps = math.max(1, math.ceil(apart(a, b) * (to - from) / radius))
         for i = 1, steps do
             local part = from + (to - from) * (i - 0.5) / steps
@@ -390,6 +809,84 @@ end
 return Bodies
 end
 
+parts["core/bones"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- How a bone of somebody is turned, and tipping them over at one. It needs no other part of the mod, so that every part can use it.
+
+local Game = require("@/core/game")
+local Host = require("@/host")
+
+local Bones = {}
+
+-- How a bone is turned in the world: its own three axes. The game gives three angles, in one of two ways, and nobody knows
+-- in which order they are meant, so all of them are here by name and whoever asks finds out which one fits.
+local ORDERS = { yxz = { 2, 1, 3 }, xyz = { 1, 2, 3 }, zyx = { 3, 2, 1 } }
+
+local function axes_of(order: { number }, angles: { number }): { { number } }
+    local axes = { { 1.0, 0.0, 0.0 }, { 0.0, 1.0, 0.0 }, { 0.0, 0.0, 1.0 } }
+    for _, line in order do
+        local c, s = math.cos(angles[line]), math.sin(angles[line])
+        local one, two = line % 3 + 1, (line + 1) % 3 + 1
+        for _, axis in axes do
+            axis[one], axis[two] = axis[one] * c - axis[two] * s, axis[one] * s + axis[two] * c
+        end
+    end
+    return axes
+end
+
+local function add_turns(out: { [string]: { { number } } }, way: string, x: any, y: any, z: any)
+    if type(x) ~= "number" or type(y) ~= "number" or type(z) ~= "number" or x ~= x or y ~= y or z ~= z then
+        return
+    end
+    if math.max(math.abs(x), math.abs(y), math.abs(z)) > 6.4 then
+        x, y, z = math.rad(x), math.rad(y), math.rad(z)
+    end
+    for name, order in ORDERS do
+        out[way .. name] = axes_of(order, { x, y, z })
+    end
+end
+
+-- How the game says a bone is turned: its three axes in the world, by the ways to read its answer. "now xyz" is the right one,
+-- as the arms of people show.
+function Bones.turns(ped: string, bone: string): { [string]: { { number } } }
+    local out = {}
+    local number = Game.call("ENTITY::GET_ENTITY_BONE_INDEX_BY_NAME", "h,i32->i32", ped, Host.signed_hash(bone))
+    if type(number) == "number" and number >= 0 then
+        add_turns(out, "now ", Game.call("ENTITY::_GET_WORLD_ROTATION_OF_ENTITY_BONE", "h,i32,i32->v3", ped, number, 2))
+        add_turns(out, "drawn ", Game.call("ENTITY::_GET_LAST_DRAWN_ROTATION_OF_ENTITY_BONE", "h,i32,b,i32->v3", ped, number, false, 2))
+    end
+    return out
+end
+
+-- With VISE. Tips somebody forward at a bone by so many degrees, or back below 0, for a moment. Which way a bone's own axes point is not taken
+-- on trust: it turns about the line from the body's left to its right, as the bone has it now. False with a reason when it failed.
+local function tip(ped: string, bone: string, degrees: number, ms: number): (boolean, string?)
+    local axes = Bones.turns(ped, bone)["now xyz"]
+    local heading = Game.call("ENTITY::GET_ENTITY_HEADING", "h->f32", ped)
+    if axes == nil or type(heading) ~= "number" then
+        return false, "no answer how a bone is turned"
+    elseif math.abs(degrees) < 0.01 then
+        return true, nil
+    end
+    local x, y = -math.cos(heading), -math.sin(heading)
+    local line = {}
+    for i, axis in axes do
+        line[i] = axis[1] * x + axis[2] * y
+    end
+    return Host.bend_about(ped, { [string.lower(bone)] = { line = line, angle = math.rad(degrees) } }, ms)
+end
+
+-- Leans somebody's back forward by so many degrees, or back below 0, for a moment. False with a reason when it failed.
+function Bones.lean(ped: string, degrees: number, ms: number): (boolean, string?)
+    return Host.lean(ped, "back", degrees, ms, function()
+        return tip(ped, "skel_spine3", degrees, ms)
+    end)
+end
+
+return Bones
+end
+
 parts["core/breeze"] = function()
 -- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
 --
@@ -404,7 +901,7 @@ local Gear = require("@/core/joined")("core/gear")
 local Host = require("@/host")
 local Look = require("@/core/joined_screens")("ui/look")
 local Notices = require("@/ui/notices")
-local Objects = require("@/core/joined")("core/objects")
+local Objects = require("@/core/joined_2")("core/objects")
 local Pantry = require("@/core/joined_2")("core/pantry")
 local Pocket = require("@/core/joined_2")("core/pocket")
 local Puffs = require("@/core/joined_screens")("ui/puffs")
@@ -1469,6 +1966,8 @@ local Spots = require("@/core/joined_2")("core/spots")
 local AWAY = 14.0 -- metres from you when he turns up
 local LEFT_BEHIND = 90.0 -- he packs up and follows when you are this far off
 local REACH = 3.5 -- metres to talk to him
+local BESIDE = 3.0 -- metres: here the key alone opens the shop, for something to pick up can hide his button
+local KEY, BUTTON = "F", "Y"
 local TRY_EVERY = 5.0
 local FACE_EVERY = 2.0
 local FEET = 1.0 -- metres from the middle of a body down to them
@@ -1549,6 +2048,14 @@ local function distance(player: string): number
     return if x == nil or bx == nil then math.huge else Game.distance(x, y, z, bx, by, bz)
 end
 
+-- The game shows one button at a time, and a dropped weapon beside him takes his away.
+local function key_beside(player: string): boolean
+    if not Host.key_pressed(KEY) and not Host.button_pressed(BUTTON) then
+        return false
+    end
+    return not Shop.is_open() and not (Host.screens ~= nil and Host.screens.busy()) and not Game.in_vehicle(player) and distance(player) < BESIDE
+end
+
 -- Opens the shop when you are close enough.
 local function talk(player: string)
     if distance(player) > REACH then
@@ -1622,7 +2129,7 @@ function Dealer.tick(step: number)
             return
         end
     end
-    if talking or (prompt ~= nil and Host.prompt_pressed(prompt)) then
+    if talking or (prompt ~= nil and Host.prompt_pressed(prompt)) or key_beside(player) then
         talk(player)
     end
     if Game.now < next_face then
@@ -1966,6 +2473,1016 @@ end
 return Drops
 end
 
+parts["core/fallen"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- What comes off a zombie flies away and lies on the ground, in the zombie's own clothes. For addons/limbs.luau.
+--
+-- By itself the game only hides an arm it takes off. So a stand-in is made below the street, of the same character and in
+-- the same clothes and skin, frozen and touching nothing, and of this one only the arm is drawn. The plugin does that
+-- (plugins/gto-bodies.asi, source in native/gto-pieces.c). Then the stand-in is moved so that the arm is where the zombie's was, flies
+-- along a computed way and ends flat on the ground. Making and dressing somebody takes the game a moment, so it starts
+-- with the first hit on an arm or a leg.
+--
+-- Until the plugin has said that nothing of a stand-in is drawn, it is invisible: nobody ever sees a whole one.
+--
+-- After an idea and with the findings of Enhanced Gore 1.2 by HowardTW (MIT).
+
+local Bodies = require("@/core/joined")("core/body_parts")
+local Events = require("@/core/events")
+local Game = require("@/core/game")
+local Host = require("@/host")
+local Rules = require("@/core/rules")
+local Settings = require("@/core/settings")
+local Skins = require("@/core/skins")
+local Spots = require("@/core/joined_2")("core/spots")
+
+local TELL, SAYS = "gto.pieces", "gto.pieces.says"
+local BELOW, ASIDE, NEAR = 10.0, 4.0, 1.5 -- metres: where stand-ins are made, how far from each other, and where they are looked for
+local COMES_WITHIN_MS, DRESSED_WITHIN = 4000, 3.0
+local SETTLES = 0.12 -- seconds from the clothes to when they are on
+local LATE = 1.5 -- seconds: what isn't ready by then doesn't fall any more
+local KEPT = 8.0 -- seconds a stand-in waits for somebody who was hit
+local READY_MOST = 3 -- who wait at once
+local FAR = 90.0 -- metres
+local FALLS = 9.81
+local EDGE, DEEPEST, LOST_AFTER = 1.5, 60.0, 3.0 -- metres down from where it was, metres, seconds
+local SINKS = 0.008 -- metres: it lies a little in the ground
+local EFFECT_FILE, BLEEDS, PAINTS = "core_blood", "blood_dismemberment_limb", "blood_dismemberment_head"
+local PAINT_SIZE = 0.5
+local LOGGED = 150
+local AIR_AFTER, AIR_WIDE = 1.2, 0.5 -- seconds and metres: blood that is left in the air where something came off
+local ASIDE_LEAST, ASIDE_MOST, HEAD_LEAST = math.rad(50), math.rad(85), 1.3 -- a head goes to the side, or it lands at the neck of the body
+local SETTLED = 0.6 -- seconds
+local WATCHED = 5.0 -- seconds after which the log says how much a stand-in moved its head
+local UNIT = 20000 -- of the numbers that the plugin says
+local SHOWN_FOR, SHOWN_AT, SHOWN_TURNS = 40, 1.1, 0.35 -- seconds, metres in front of you, radians a second
+
+Settings.switch({ tab = "Limbs", key = "limb_stay", label = "They stay on the ground", help = "What comes off flies away and lies there, in the zombie's own clothes.", default = false })
+Settings.number({ tab = "Limbs", key = "limb_stay_most", label = "Most on the ground", help = "The oldest goes first.", unit = "", default = 8, min = 1, max = 20, step = 1, presets = { 4, 8, 12, 20 } })
+Settings.number({ tab = "Limbs", key = "limb_stay_for", label = "They lie there for", help = "Then they vanish.", unit = " s", default = 60, min = 10, max = 600, step = 10, presets = { 30, 60, 120, 300 } })
+Settings.number({ tab = "Limbs", key = "limb_fly", label = "How far they fly", help = "About so many metres. Hands further, legs and heads less.", unit = " m", default = 3, min = 0, max = 10, step = 1, presets = { 1, 3, 5, 8 } })
+
+-- What a stand-in doesn't put on, by the names of the slots. All of it but the part is drawn without a size, at the cut, but
+-- loose clothes hang by the game's own cloth and would lie there as a whole jacket. Hats fly off by themselves.
+-- The numbers are slots without a name: belts and what hangs on them, helmets, towels, bracelets, glasses, wigs, anklets.
+local OFTEN: { string | number } = { "dress", "hats", "helmets", "vests", "gilets", "armortorso", "suspenders", "neckwear", "necklaces", "badges", "pins", "aprons", "backpacks", "handbags", "dufflebags", "slings", "bagstraps", "parachutes", "holstersshoulder", "beltbuckles", "wings", "lights", "wraps", "skirts", "tags", "costume", 0xCB9390D3, 0x62835DE4, 0x723DF010, 0x25584DB6, 0x206F73E8, 0x0BEFAAF4, 0x5AE6B7F8, 0x565051D5, 0x93D8D754 }
+local LOWER: { string | number } = { "pants", "shorts", "shoes", "boots", "socks", "armorleg", "holstersleg", "undies", 0xC612EE21, 0x800AAB53 }
+local ON_HEAD: { string | number } = { "masks", "goggles", "shades", "headphones", "haircaps", "hairaccessories", "bandanas", 0xAA762282, 0xB0BE5649, 0x5438003C, 0x50FA3613 }
+local UPPER: { string | number } = { "shirts", "tshirts", "tanktops", "sweatshirts", "hoodies", "jackets", "coats", "patches", "armorarm", "holstersarm", "gloves", "bras", 0x192E2C0B, 0x96B79275 }
+local LEAVES_OUT: { [string]: { { string | number } } } = { arm = { OFTEN, LOWER, ON_HEAD }, leg = { OFTEN, UPPER, ON_HEAD }, head = { OFTEN, UPPER, LOWER } }
+local ALSO = { "", "alt", "proxy" } -- each of those slots is there three times
+
+-- All three of a slot, as the game wants them. One that is a number has no others.
+local function slots_of(word: string | number): { number }
+    if type(word) == "number" then
+        return { word }
+    end
+    local out = {}
+    for i, start in ALSO do
+        out[i] = Host.hash(start .. word)
+    end
+    return out
+end
+-- A head and an arm take only what is known to be theirs: a chain that nobody knows would hang in the air beside them.
+-- The two numbers are the skin of hands and legs, which have no name that the game knows.
+local BODY: { string | number } = { "skin", "heads", "head", "eyes", "hair", "teeth", "beards", "facialhair", "eyebrows", "eyelashes", "makeup", "basetops", "basebottoms", "bodyuppers", "bodylowers", 0x3817131D, 0x44925BFD }
+local TAKES: { [string]: { { string | number } } } = { head = { ON_HEAD, { "piercings" } }, arm = { UPPER, { "rings", "bracelets", "watches" } } }
+
+type Vec = { number }
+type Axes = { Vec } -- where something's own right, ahead and up point
+type Shape = { points: { Vec }, thick: { number }, middle: Vec, long: Vec, up: Vec }
+type Way = { from: Vec, speed: Vec, ends: number, turned: Axes, about: Vec, angle: number, wall: boolean, lost: boolean } -- lost: there is no ground where it goes
+type Shift = { text: string, axes: Axes, by: Vec } -- how the game has turned and moved a head since it came off, in the space of its stand-in
+type StandIn = {
+    z: any,
+    of: string, -- the zombie's handle
+    model: string,
+    ped: string?,
+    state: string, -- "comes", "hides", "naked" till it is known what for, "dresses", "settles", "waits", "shows", "flies", "lies"
+    since: number,
+    collection: number?,
+    look: any,
+    puts_on: { string },
+    kind: string?, -- dressed for "arm", "leg" or "head", nil: not known yet
+    wanted: number, -- when somebody last thought it may be needed
+    part: number?,
+    gone: number?,
+    lost_at: number,
+    from: Vec?, -- where the middle of the part was, and which way it pointed and went
+    points: Vec?,
+    goes: Vec?,
+    shape: Shape?,
+    way: Way?,
+    bounced: boolean,
+    spot: Vec?, -- where the stand-in itself was put last, and how it was turned
+    axes: Axes?,
+    floor: number?, -- under one that lies
+    strayed: number, -- metres that a head was off at most, because its stand-in stood differently
+    base: Shape?, -- a head as it came off
+    shift: Shift?, -- how it sits on its stand-in now, and what the plugin was told last that it stands for
+    told: string?,
+    bled: Vec?, -- where blood is still in the air
+    sway: { spot: Vec, turned: Axes, far: number, angle: number, since: number }?,
+    long: Vec?, -- which way a head lies in the world, and its upper side
+    up: Vec?,
+}
+
+local cfg = Rules.values
+local spawner = Host.new_spawner()
+local all: { StandIn } = {} -- the oldest first
+local leaving: { { ped: string, frames: number } } = {}
+local ready, asked = false, false
+local lines, place = 0, 0
+local worn: { [string]: { collection: number, at: number } } = {} -- what somebody wore before the head went
+local shown: { s: any, since: number }? = nil -- a head that testers look at
+local strange: { [string]: boolean } = {} -- things the log has named already
+local GONE_BEFORE_NOT = 99
+
+local Fallen = {}
+
+local function note(text: string)
+    lines += 1
+    if lines <= LOGGED then
+        Host.log("limbs: " .. text)
+    end
+end
+
+-- Sums ------------------------------------------------------------------------------------------------
+
+local function add(a: Vec, b: Vec, times: number?): Vec
+    local t = times or 1
+    return { a[1] + b[1] * t, a[2] + b[2] * t, a[3] + b[3] * t }
+end
+
+local function dot(a: Vec, b: Vec): number
+    return a[1] * b[1] + a[2] * b[2] + a[3] * b[3]
+end
+
+local function cross(a: Vec, b: Vec): Vec
+    return { a[2] * b[3] - a[3] * b[2], a[3] * b[1] - a[1] * b[3], a[1] * b[2] - a[2] * b[1] }
+end
+
+local function length(a: Vec): number
+    return math.sqrt(dot(a, a))
+end
+
+local function unit(a: Vec, otherwise: Vec): Vec
+    local long = length(a)
+    return if long > 1e-4 then { a[1] / long, a[2] / long, a[3] / long } else otherwise
+end
+
+local function turn(v: Vec, about: Vec, angle: number): Vec
+    local c, s = math.cos(angle), math.sin(angle)
+    return add(add({ v[1] * c, v[2] * c, v[3] * c }, cross(about, v), s), about, dot(about, v) * (1 - c))
+end
+
+local function turned(axes: Axes, about: Vec, angle: number): Axes
+    return { turn(axes[1], about, angle), turn(axes[2], about, angle), turn(axes[3], about, angle) }
+end
+
+local function out_of(axes: Axes, v: Vec): Vec -- from its own space into the world
+    return add(add(add({ 0, 0, 0 }, axes[1], v[1]), axes[2], v[2]), axes[3], v[3])
+end
+
+-- The one turn that takes the first into the second.
+local function between(a: Axes, b: Axes): (Vec, number)
+    local v, same = { 0.0, 0.0, 0.0 }, -1.0
+    for i = 1, 3 do
+        v = add(v, cross(a[i], b[i]))
+        same += dot(a[i], b[i])
+    end
+    local s = length(v) / 2
+    if s > 1e-3 then
+        return unit(v, { 0, 0, 1 }), math.atan2(s, same / 2)
+    elseif same > 0 then
+        return { 0, 0, 1 }, 0
+    end
+    local best: Vec = { 0, 0, 0 } -- half round: the line that stays where it is
+    for i = 1, 3 do
+        local line = add(a[i], b[i])
+        if length(line) > length(best) then
+            best = line
+        end
+    end
+    return unit(best, { 0, 0, 1 }), math.pi
+end
+
+-- The game's three angles, turned about its axes in its order 2.
+local function angles(axes: Axes): (number, number, number)
+    if math.abs(axes[2][3]) > 0.9999 then -- standing on end: turning about two of them is the same then
+        return math.asin(math.clamp(axes[2][3], -1, 1)), 0, math.atan2(axes[1][2], axes[1][1])
+    end
+    return math.asin(math.clamp(axes[2][3], -1, 1)), math.atan2(-axes[1][3], axes[3][3]), math.atan2(-axes[2][1], axes[2][2])
+end
+
+-- The part of a stand-in that is drawn, in its own space: along its bones, how thick it is there, where its weight is,
+-- which way it is long, and which of its sides ends up on top.
+local HEAD_TOP = 0.2
+local function shape_of(part: number, bones: { Vec }, ended: boolean): Shape? -- ended: nothing is on the last bone any more
+    local points, thick = {}, {}
+    local up: Vec
+    if part <= 1 then
+        points = { bones[1], bones[2], add(bones[2], { 0, 0.02, HEAD_TOP }) }
+        thick = { 0.055, 0.08, 0.07 }
+        up = { if math.random() < 0.5 then 1 else -1, 0, 0 } -- on one of its ears
+    else
+        local leg = part >= 9
+        for i, bone in bones do
+            points[i] = bone
+        end
+        local last = points[#points]
+        local before = if #points > 1 then points[#points - 1] else nil
+        local on = if before ~= nil then unit(add(last, before, -1), { 0, 0, -1 }) else { 0, 0, -1 }
+        if not ended then
+            points[#points + 1] = if leg then add(add(last, { 0, 0.16, 0 }), { 0, 0, -0.06 }) else add(last, on, 0.17)
+        end
+        local from, to = if leg then 0.085 else 0.055, if leg then 0.045 else 0.025
+        for i = 1, #points do
+            thick[i] = if #points == 2 then to + 0.01 else from + (to - from) * (i - 1) / (#points - 1)
+        end
+        up = { 0, 0, 0 }
+    end
+    local middle, weight = { 0.0, 0.0, 0.0 }, 0.0
+    for i = 1, #points - 1 do
+        local r = (thick[i] + thick[i + 1]) / 2
+        local w = length(add(points[i + 1], points[i], -1)) * r * r
+        middle = add(add(middle, points[i], w / 2), points[i + 1], w / 2)
+        weight += w
+    end
+    if weight < 1e-7 then
+        return nil
+    end
+    middle = { middle[1] / weight, middle[2] / weight, middle[3] / weight }
+    local long = unit(add(points[#points], points[1], -1), { 0, 0, -1 })
+    if length(up) < 0.5 then
+        local bend: Vec = { 0, 0, 0 } -- an elbow or a knee lies flat too
+        for _, p in points do
+            local off = add(p, points[1], -1)
+            off = add(off, long, -dot(off, long))
+            if length(off) > length(bend) then
+                bend = off
+            end
+        end
+        up = if length(bend) > 0.025 then cross(long, bend) else cross(long, { 0, 1, 0 })
+    end
+    up = unit(add(up, long, -dot(up, long)), unit(cross(long, { 0, 1, 0 }), { 1, 0, 0 }))
+    return { points = points, thick = thick, middle = middle, long = long, up = up }
+end
+
+-- How somebody has to be turned for this part of him to point and to face these ways.
+local function turned_to(shape: Shape, to_long: Vec, to_up: Vec): Axes
+    local to_side, side = cross(to_long, to_up), cross(shape.long, shape.up)
+    local axes: Axes = {}
+    for i = 1, 3 do
+        axes[i] = add(add(add({ 0, 0, 0 }, to_long, shape.long[i]), to_up, shape.up[i]), to_side, side[i])
+    end
+    return axes
+end
+
+-- How it lies in the end: its long way along the ground, that way or as it pointed, whichever side of it is nearer on
+-- top. Also how high its middle is then.
+local function flat(shape: Shape, now: Axes, along: Vec): (Axes, number)
+    local top = if out_of(now, shape.up)[3] >= 0 then 1 else -1
+    local to_long = unit({ along[1], along[2], 0 }, { 1, 0, 0 })
+    local to_up = { 0, 0, top }
+    local axes = turned_to(shape, to_long, to_up)
+    local low = math.huge
+    for i, p in shape.points do
+        low = math.min(low, out_of(axes, add(p, shape.middle, -1))[3] - shape.thick[i])
+    end
+    return axes, math.max(0, -low - SINKS)
+end
+
+local function at(way: Way, t: number): Vec
+    return { way.from[1] + way.speed[1] * t, way.from[2] + way.speed[2] * t, way.from[3] + way.speed[3] * t - FALLS / 2 * t * t }
+end
+
+local function turned_at(way: Way, t: number): Axes
+    return turned(way.turned, way.about, way.angle * math.min(1, t / way.ends))
+end
+
+local function lands_after(height: number, up: number): number -- seconds, from so far above where it ends
+    return (up + math.sqrt(math.max(0, up * up + 2 * FALLS * height))) / FALLS
+end
+
+-- How much of the way between two points is free: 1 all of it.
+local function free(a: Vec, b: Vec, not_this: string): number
+    local test = Game.call("SHAPETEST::START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE", "v3,v3,i32,h,i32->i32", a[1], a[2], a[3], b[1], b[2], b[3], 1, not_this, 7)
+    if type(test) ~= "number" or test == 0 then
+        return 1
+    end
+    local hit, where, normal, entity = buffer.create(16), buffer.create(16), buffer.create(16), buffer.create(16)
+    if Game.call("SHAPETEST::GET_SHAPE_TEST_RESULT", "i32,buf,buf,buf,buf,b->u32", test, hit, where, normal, entity, false) ~= 2 or buffer.readi32(hit, 0) == 0 then
+        return 1
+    end
+    local far = length(add({ buffer.readf32(where, 0), buffer.readf32(where, 4), buffer.readf32(where, 8) }, a, -1))
+    return math.clamp(far / math.max(0.01, length(add(b, a, -1))), 0, 1)
+end
+
+-- Its way from where it is now, that fast, to where it lies. Nil when there is no ground.
+local function plan(s: StandIn, from: Vec, now: Axes, speed: Vec, along: Vec, round: boolean): Way?
+    local shape = s.shape :: Shape
+    local floor = Spots.under(from[1], from[2], from[3] + 0.4)
+    if floor == nil or from[3] - floor > 8 then
+        return nil
+    end
+    local ends, lift = flat(shape, now, along)
+    local start = { from[1], from[2], math.max(from[3], floor + lift + 0.02) }
+    local t = lands_after(start[3] - floor - lift, speed[3])
+    local flown = { speed[1] * t, speed[2] * t, 0 }
+    local far, reach = length(flown), length(add(shape.points[#shape.points], shape.points[1], -1)) / 2
+    local wall = false
+    if far > 0.05 then
+        local whole = far + reach
+        local open = free(start, add(start, flown, whole / far), s.ped :: string)
+        if open < 1 then -- it stops before the wall and comes down there
+            local part = math.clamp((open * whole - reach) / far, 0.02, 1)
+            speed = { speed[1] * part, speed[2] * part, speed[3] }
+            flown = { flown[1] * part, flown[2] * part, 0 }
+            wall = true
+        end
+    end
+    -- The ground there may be higher or lower. Over an edge it goes on as fast as it was and falls all the way.
+    local there = Spots.under(start[1] + flown[1], start[2] + flown[2], start[3] + 0.4)
+    local lost = there == nil or start[3] - there > DEEPEST
+    if lost then
+        t = LOST_AFTER
+    elseif start[3] - (there :: number) > EDGE then
+        for _ = 1, 2 do
+            t = lands_after(start[3] - (there :: number) - lift, speed[3])
+            there = Spots.under(start[1] + speed[1] * t, start[2] + speed[2] * t, (there :: number) + 2) or there
+        end
+        t = lands_after(math.max(0, start[3] - (there :: number) - lift), speed[3])
+    else
+        local again = lands_after(math.max(0, start[3] - (there :: number) - lift), speed[3])
+        if again > 0.02 then
+            speed = { flown[1] / again, flown[2] / again, speed[3] }
+            t = again
+        end
+    end
+    local about, angle = between(now, ends)
+    if round and t > 0.55 then
+        angle += 2 * math.pi
+    end
+    return { from = start, speed = speed, ends = math.max(0.03, t), turned = now, about = about, angle = angle, wall = wall, lost = lost }
+end
+Fallen.sums = { turn = turn, shape_of = shape_of, flat = flat, between = between, turned = turned, out_of = out_of, angles = angles, lands_after = lands_after } -- for the checks
+
+-- Stand-ins -------------------------------------------------------------------------------------------
+
+local function in_hex(ped: string): string
+    return (string.gsub(ped, ".", function(c)
+        return string.format("%02x", string.byte(c))
+    end))
+end
+
+local function to_state(s: StandIn, state: string)
+    s.state, s.since = state, Game.now
+end
+
+local function let_go_of_clothes(s: StandIn)
+    if s.collection ~= nil then
+        Skins.release(s.collection)
+        s.collection, s.look = nil, nil
+    end
+end
+
+-- The game still draws somebody for a moment after it was told to delete them. So first nothing of them is.
+local function remove(s: StandIn)
+    let_go_of_clothes(s)
+    local i = table.find(all, s)
+    if i ~= nil then
+        table.remove(all, i)
+    end
+    s.state = "gone"
+    local ped = s.ped
+    if ped ~= nil and Game.exists(ped) then
+        Game.call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", ped, false)
+        Host.tell_plugin(TELL, "none " .. in_hex(ped))
+        table.insert(leaving, { ped = ped, frames = 0 })
+    end
+end
+
+local function send_away()
+    for i = #leaving, 1, -1 do
+        local one = leaving[i]
+        one.frames += 1
+        if one.frames >= 3 then
+            table.remove(leaving, i)
+            Host.tell_plugin(TELL, "drop " .. in_hex(one.ped))
+            spawner:untrack(one.ped)
+            Game.delete_ped(one.ped)
+        end
+    end
+end
+
+local function can_be(): boolean
+    return ready and cfg.limb_stay
+end
+
+local function make(z: any): StandIn?
+    local x, y, height = Game.position(z.ped)
+    local model = Game.call("ENTITY::GET_ENTITY_MODEL", "h->u64", z.ped)
+    if x == nil or model == nil then
+        return nil
+    end
+    place = place % 16 + 1
+    local s: StandIn = { z = z, of = z.ped, model = tostring(model), ped = nil, state = "comes", since = Game.now, collection = nil, look = nil, puts_on = {}, kind = nil, wanted = Game.now, part = nil, gone = nil, lost_at = 0, from = nil, points = nil, goes = nil, shape = nil, way = nil, bounced = false, spot = nil, axes = nil, floor = nil, strayed = 0, base = nil, shift = nil, told = nil, bled = nil, sway = nil, long = nil, up = nil }
+    table.insert(all, s)
+    local px, py = x + ((place - 1) % 4) * ASIDE, y + ((place - 1) // 4) * ASIDE
+    spawner:spawn_async({ model = s.model, x = px, y = py, z = height - BELOW, snap_ground = false, search_radius = NEAR, behavior = "none", timeout_ms = COMES_WITHIN_MS }, function(ped: string?, problem: string?)
+        if ped == nil then
+            note("no stand-in: " .. tostring(problem))
+            remove(s)
+            return
+        end
+        Game.call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", ped, false)
+        Game.call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", ped, true, true) -- nobody of ours takes it for a person
+        Game.call("PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", ped, true)
+        Game.call("ENTITY::SET_ENTITY_INVINCIBLE", "h,b->", ped, true)
+        Game.call("ENTITY::SET_ENTITY_COLLISION", "h,b,b,b->", ped, false, false, false)
+        Game.call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", ped, true)
+        Game.call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", ped, px, py, height - BELOW, false, false, false, -1.0)
+        Game.call("ENTITY::SET_ENTITY_ROTATION", "h,v3,i32,b->", ped, 0.0, 0.0, 0.0, 2, true)
+        s.ped = ped
+        if s.state == "gone" then -- it took too long
+            Host.tell_plugin(TELL, "none " .. in_hex(ped))
+            table.insert(leaving, { ped = ped, frames = 0 })
+            return
+        end
+        to_state(s, "hides")
+        Host.tell_plugin(TELL, "none " .. in_hex(ped))
+    end)
+    return s
+end
+
+local function of(z: any): StandIn?
+    for _, s in all do
+        if s.of == z.ped and s.part == nil then
+            return s
+        end
+    end
+    return nil
+end
+
+-- What it is for is known now. One that is dressed for something else puts on other things.
+local function dress_for(s: StandIn, kind: string)
+    if s.kind == kind then
+        return
+    end
+    s.kind = kind
+    if s.state ~= "comes" and s.state ~= "hides" and s.state ~= "naked" then
+        let_go_of_clothes(s)
+        to_state(s, "naked")
+        Host.tell_plugin(TELL, "none " .. in_hex(s.ped :: string))
+    end
+end
+
+-- With a head the game takes everything that belongs to it out of what somebody wears, the face, the hair and all. So this
+-- has to be copied before, or the stand-in has no head either.
+function Fallen.remember(z: any)
+    if not can_be() or not Game.exists(z.ped) then
+        return
+    end
+    local before = worn[z.ped]
+    if before ~= nil then
+        Skins.release(before.collection)
+        worn[z.ped] = nil
+    end
+    local collection = Skins.copy_of(z.ped)
+    if collection ~= nil then
+        worn[z.ped] = { collection = collection, at = Game.now }
+    end
+end
+
+-- One of the zombie's kind, for when the next hit takes something off. `kind`: "arm", "leg" or "head", when it is known what
+-- was hit: then it also puts on what the zombie wears.
+function Fallen.prepare(z: any, kind: string?)
+    if not can_be() then
+        return
+    end
+    local s = of(z)
+    if s == nil then
+        local waiting, longest = 0, nil
+        for _, other in all do
+            if other.part == nil then
+                waiting += 1
+                longest = if longest == nil or other.wanted < longest.wanted then other else longest
+            end
+        end
+        if waiting >= READY_MOST then
+            remove(longest :: StandIn)
+        end
+        s = make(z)
+    end
+    if s ~= nil then
+        s.wanted = Game.now
+        if kind ~= nil then
+            dress_for(s, kind)
+        end
+    end
+end
+
+-- A head falls with its neck, whether the zombie lost that too or not: the skin of a face hangs on bones of both, and
+-- without the neck the face would be drawn into the cut.
+local HEAD_AND_NECK = 1
+local BONES: { [number]: { string } } = { [HEAD_AND_NECK] = { "SKEL_Neck1", "SKEL_Head" } }
+for _, limb in Bodies.LIMBS do
+    for piece = 1, 3 do
+        BONES[limb.first + 3 - piece] = table.move(limb.bones, piece, 3, 1, {})
+    end
+end
+
+-- Where the bones of a part are in the world. `gone`: from that part on it was off before.
+local function bones_at(ped: string, part: number, gone: number?): { Vec }?
+    local names = BONES[part]
+    if names == nil then
+        return nil
+    end
+    local out = {}
+    for i, name in names do
+        if gone ~= nil and part - (i - 1) < gone then
+            break -- it ends at the bone where the lost part began
+        end
+        local spot = Bodies.bone(ped, name)
+        if spot == nil then
+            return nil
+        end
+        out[i] = { spot.x, spot.y, spot.z }
+    end
+    return out
+end
+
+-- Called when the game has taken a part off. (gx, gy): the way it goes. `gone`: the part of the same limb that was off before.
+function Fallen.fall(z: any, part: number, gx: number, gy: number, gone: number?)
+    if not can_be() then
+        return
+    end
+    if part <= HEAD_AND_NECK then
+        part, gone = HEAD_AND_NECK, nil
+    end
+    local bones = bones_at(z.ped, part, gone)
+    if bones == nil then
+        return
+    end
+    local on = 0
+    for _, s in all do
+        on += if s.part ~= nil then 1 else 0
+    end
+    for _, s in table.clone(all) do
+        if on >= cfg.limb_stay_most and s.part ~= nil then
+            remove(s)
+            on -= 1
+        end
+    end
+    local s = of(z) or make(z)
+    if s == nil then
+        return
+    end
+    local first, last = bones[1], bones[#bones]
+    s.part, s.gone, s.lost_at = part, gone, Game.now
+    s.from = if part <= HEAD_AND_NECK then add(last, { 0, 0, 0.05 }) else { (first[1] + last[1]) / 2, (first[2] + last[2]) / 2, (first[3] + last[3]) / 2 }
+    s.points = if part <= 1 then { 0, 0, 1 } else unit(add(last, first, -1), { 0, 0, -1 })
+    s.goes = unit({ gx, gy, 0 }, { 1, 0, 0 })
+    dress_for(s, if part <= 1 then "head" elseif part >= 9 then "leg" else "arm")
+end
+
+local function move(s: StandIn, middle: Vec, axes: Axes)
+    local spot = add(middle, out_of(axes, (s.shape :: Shape).middle), -1)
+    local pitch, roll, yaw = angles(axes)
+    s.spot, s.axes = spot, axes
+    Game.call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", s.ped, spot[1], spot[2], spot[3], false, false, false, -1.0)
+    Game.call("ENTITY::SET_ENTITY_ROTATION", "h,v3,i32,b->", s.ped, pitch, roll, yaw, 2, true)
+    if s.shift ~= nil and s.told ~= s.shift.text then
+        s.told = s.shift.text
+        Host.tell_plugin(TELL, string.format("as %s %s", in_hex(s.ped :: string), s.told :: string))
+    end
+end
+
+-- A head has to go with its stand-in, for the hair does. The stand-in goes on breathing, nodding and looking about, and it
+-- does not stand under the street as it does above it. So the plugin says in every frame where the game has the head now, the
+-- stand-in is put the other way by as much, and the plugin draws the head for just that. Then nothing of it moves.
+local function shift_of(text: string): Shift?
+    local n = {}
+    for word in string.gmatch(text, "%-?%d+") do
+        table.insert(n, (tonumber(word) :: number) / UNIT)
+    end
+    if #n ~= 7 then
+        return nil
+    end
+    local x, y, z, w = n[1], n[2], n[3], n[4]
+    local axes = {
+        { 1 - 2 * (y * y + z * z), 2 * (x * y + z * w), 2 * (x * z - y * w) },
+        { 2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w) },
+        { 2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y) },
+    }
+    return { text = text, axes = axes, by = { n[5], n[6], n[7] } }
+end
+
+local function find_head(s: StandIn)
+    local base, shift = s.base, s.shift
+    if base == nil or shift == nil or shift.text == s.told then
+        return
+    end
+    local function moved(v: Vec): Vec
+        return add(out_of(shift.axes, v), shift.by)
+    end
+    local points = {}
+    for i, p in base.points do
+        points[i] = moved(p)
+    end
+    s.shape = { points = points, thick = base.thick, middle = moved(base.middle), long = out_of(shift.axes, base.long), up = out_of(shift.axes, base.up) }
+end
+
+-- How much there was to take back, for the log.
+local function watch(s: StandIn)
+    local shift = s.shift
+    if shift == nil or s.state ~= "lies" or shown ~= nil or Game.now - s.since < SETTLED then
+        return
+    end
+    local sway, spot = s.sway, (s.shape :: Shape).middle
+    if sway == nil then
+        s.sway = { spot = spot, turned = shift.axes, far = 0, angle = 0, since = Game.now }
+    elseif sway.since ~= math.huge then
+        local _, angle = between(sway.turned, shift.axes)
+        sway.far, sway.angle = math.max(sway.far, length(add(spot, sway.spot, -1))), math.max(sway.angle, angle)
+        if Game.now - sway.since >= WATCHED then
+            note(string.format("the head on the ground: in %.0f s its stand-in moved it by %.1f mm and turned it by %.1f degrees, and that was taken back", WATCHED, sway.far * 1000, math.deg(sway.angle)))
+            sway.since = math.huge
+        end
+    end
+end
+
+local function bleed(s: StandIn, middle: Vec, axes: Axes, size: number)
+    if Game.call("STREAMING::HAS_NAMED_PTFX_ASSET_LOADED", "u32->b", Host.hash(EFFECT_FILE)) ~= true then
+        return
+    end
+    local shape = s.shape :: Shape
+    local cut = add(middle, out_of(axes, add(shape.points[1], shape.middle, -1)))
+    local out = out_of(axes, shape.long)
+    Game.call("GRAPHICS::USE_PARTICLE_FX_ASSET", "u32->", Host.hash(EFFECT_FILE))
+    Game.call("GRAPHICS::_TRIGGER_PARTICLE_FX_NON_LOOPED_AT_COORD", "u32,v3,v3,f32,b,b,b,b,i32->i32", Host.hash(BLEEDS), cut[1], cut[2], cut[3], 0.0, math.asin(math.clamp(out[3], -1, 1)), math.atan2(-out[2], -out[1]), size, false, false, false, false, 0)
+end
+
+-- Blood on the skin and the clothes round the cut. The game paints them only for an effect that is on a bone.
+local function paint(ped: string, part: number)
+    local bone = Game.call("ENTITY::GET_ENTITY_BONE_INDEX_BY_NAME", "h,i32->i32", ped, Host.signed_hash(BONES[part][1]))
+    if type(bone) ~= "number" or bone < 0 or Game.call("STREAMING::HAS_NAMED_PTFX_ASSET_LOADED", "u32->b", Host.hash(EFFECT_FILE)) ~= true then
+        return
+    end
+    Game.call("GRAPHICS::USE_PARTICLE_FX_ASSET", "u32->", Host.hash(EFFECT_FILE))
+    Game.call("GRAPHICS::_START_PARTICLE_FX_NON_LOOPED_ON_ENTITY_BONE", "u32,h,i32,v3,v3,f32,b,b,b,b,i32->i32", Host.hash(PAINTS), ped, bone, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, PAINT_SIZE, false, false, false, false, 0)
+end
+
+-- It is dressed and only the part is drawn: from here on it is the zombie's.
+local function set_off(s: StandIn): boolean
+    local ped, part = s.ped :: string, s.part :: number
+    local bones = bones_at(ped, part, s.gone)
+    local x, y, z = Game.position(ped)
+    if bones == nil or x == nil then
+        return false
+    end
+    for i, bone in bones do
+        bones[i] = add(bone, { x, y, z }, -1)
+    end
+    local shape = shape_of(part, bones, s.gone ~= nil)
+    if shape == nil then
+        return false
+    end
+    s.shape = shape
+    if part == HEAD_AND_NECK then
+        s.base = shape
+    end
+    -- Turned from how the stand-in has it to how the zombie had it.
+    local straight = { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } }
+    local points = s.points :: Vec
+    local about = cross(shape.long, points)
+    local now = turned(straight, unit(about, { 1, 0, 0 }), math.atan2(length(about), dot(shape.long, points)))
+    local goes = s.goes :: Vec
+    if part <= 1 and cfg.limb_fly > 0 then
+        goes = turn(goes, { 0, 0, 1 }, (ASIDE_LEAST + (ASIDE_MOST - ASIDE_LEAST) * math.random()) * (if math.random() < 0.5 then 1 else -1))
+    end
+    local side = (math.random() - 0.5) * 0.3
+    local far = cfg.limb_fly * (0.65 + 0.7 * math.random()) * (if part <= 1 then 0.7 elseif part >= 9 then 0.9 elseif part % 3 == 0 then 1.2 else 1)
+    if part <= 1 and cfg.limb_fly > 0 then
+        far = math.max(far, HEAD_LEAST)
+    end
+    local up = if cfg.limb_fly == 0 then 0 else 1.6 + 1.1 * math.random()
+    local from = s.from :: Vec
+    local floor = Spots.under(from[1], from[2], from[3] + 0.4)
+    local fast = math.min(10, far / math.max(0.2, lands_after(math.max(0, from[3] - (floor or from[3])), up)))
+    local speed = { (goes[1] - goes[2] * side) * fast, (goes[2] + goes[1] * side) * fast, up }
+    local lies = turn({ goes[1], goes[2], 0 }, { 0, 0, 1 }, (math.random() - 0.5) * 2.4)
+    local way = plan(s, from, now, speed, lies, math.random() < 0.6)
+    if way == nil then
+        return false
+    end
+    s.way = way
+    to_state(s, "flies")
+    move(s, way.from, now)
+    bleed(s, way.from, now, 0.25)
+    s.bled = way.from
+    paint(ped, part)
+    note(string.format("part %d falls, %.0f ms after it came off, %.1f m in %.1f s%s", part, (Game.now - s.lost_at) * 1000, length({ way.speed[1] * way.ends, way.speed[2] * way.ends, 0 }), way.ends, if way.wall then ", a wall is there" else ""))
+    return true
+end
+
+Host.on_plugin(SAYS, function(text: string)
+    local fits = string.match(text, "^ready (%d)$")
+    if fits ~= nil then
+        ready = fits == "1"
+        Host.log(if ready then "limbs: what comes off can stay on the ground" else "limbs: what comes off cannot stay on the ground in this game")
+        return
+    end
+    local whose, goes = string.match(text, "^head (%x+) ([%d%- ]+)$")
+    for _, s in if whose ~= nil then all else {} do
+        if s.ped ~= nil and s.base ~= nil and in_hex(s.ped) == whose then
+            s.shift = shift_of(goes) or s.shift
+        end
+    end
+    local what, hex, rest = string.match(text, "^(%a+) (%x+) (%w+)$")
+    if what == nil then
+        return
+    end
+    for _, s in all do
+        if s.ped == nil or in_hex(s.ped) ~= hex then
+            continue
+        end
+        if what == "no" then
+            note("a stand-in is of no use: " .. rest .. (if s.part ~= nil then ", part " .. s.part else ""))
+            remove(s)
+        elseif what == "none" and s.state == "hides" then
+            Game.call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", s.ped, true) -- from here on it is there for the game, and nothing of it is drawn
+            to_state(s, "naked")
+        elseif what == "only" and s.state == "shows" and not set_off(s) then
+            remove(s)
+        end
+        return
+    end
+end)
+
+-- Every frame -----------------------------------------------------------------------------------------
+
+-- The zombie's own things, skin and wounds of the skin too, less what doesn't belong to that limb.
+local function dress(s: StandIn): boolean
+    local before = if s.kind == "head" then worn[s.of] else nil
+    if before ~= nil then
+        worn[s.of] = nil -- it belongs to the stand-in now
+    end
+    local collection = if before ~= nil then before.collection elseif Game.exists(s.of) then Skins.copy_of(s.of) else nil
+    if collection == nil then
+        return false
+    end
+    s.collection = collection
+    for _, words in LEAVES_OUT[s.kind :: string] do
+        for _, word in words do
+            for _, slot in slots_of(word) do
+                Game.call("MISC::_REMOVE_OUTFIT_COLLECTION_ITEMS_WITH_TAG", "i32,u32->b", collection, slot)
+            end
+        end
+    end
+    local takes = TAKES[s.kind :: string]
+    if takes ~= nil then
+        local words = table.clone(BODY)
+        for _, list in takes do
+            for _, word in list do
+                for _, slot in slots_of(word) do
+                    table.insert(words, slot)
+                end
+            end
+        end
+        local out, stay = Skins.keep_only(collection, words)
+        for i = #out, 1, -1 do
+            if strange[out[i]] then
+                table.remove(out, i)
+            else
+                strange[out[i]] = true
+            end
+        end
+        if #out > 0 then
+            note("a stand-in leaves out what nobody knows of a " .. s.kind .. ": " .. table.concat(out, " ") .. ", and keeps " .. stay .. " small pieces")
+        end
+    end
+    s.puts_on = Skins.worn_things(collection)
+    if Game.call("VISE::_LOAD_OUTFIT_COLLECTION", "i32->b", collection) ~= true then
+        note("a stand-in cannot be dressed, " .. #s.puts_on .. " things")
+        return false
+    end
+    to_state(s, "dresses")
+    return true
+end
+
+-- A head flat on the ground, by where it is on its stand-in now.
+local function lay(s: StandIn, spot: Vec)
+    local floor, before = s.floor, s.axes
+    if floor ~= nil and before ~= nil then
+        local shape = s.shape :: Shape
+        local axes, lift = flat(shape, before, out_of(before, shape.long))
+        s.from = { spot[1], spot[2], floor + lift }
+        s.long, s.up = out_of(axes, shape.long), out_of(axes, shape.up)
+        move(s, s.from :: Vec, axes)
+    end
+end
+
+-- Keeps it exactly there.
+local function keep_still(s: StandIn)
+    watch(s)
+    find_head(s)
+    if s.from ~= nil and s.long ~= nil and s.up ~= nil then
+        move(s, s.from, turned_to(s.shape :: Shape, s.long, s.up))
+    end
+end
+
+-- In front of a tester's eyes, turning slowly, so that all sides of it can be seen.
+local function show(s: StandIn)
+    local one = shown :: any
+    local x, y, z, dx, dy = Game.line_of_sight()
+    local t = Game.now - one.since
+    if x == nil or t > SHOWN_FOR then
+        shown = nil
+        keep_still(s) -- back on the ground
+        return
+    end
+    local px, py, pz = Game.position(Game.call("PLAYER::PLAYER_PED_ID", "->h"))
+    if px == nil then
+        return
+    end
+    find_head(s)
+    local far = math.max(0.1, math.sqrt(dx * dx + dy * dy))
+    dx, dy = dx / far, dy / far
+    local turn_by = math.atan2(dx, -dy) + t * SHOWN_TURNS
+    local ahead = { -math.sin(turn_by), math.cos(turn_by), 0 }
+    move(s, { px + dx * SHOWN_AT, py + dy * SHOWN_AT, pz + 0.6 }, { { ahead[2], -ahead[1], 0 }, ahead, { 0, 0, 1 } })
+end
+
+local function fly(s: StandIn, dt: number)
+    local way = s.way :: Way
+    local t = Game.now - s.since
+    find_head(s)
+    if t < way.ends then
+        move(s, at(way, t), turned_at(way, t))
+        return
+    end
+    if way.lost then
+        note("part " .. (s.part :: number) .. " fell where there is no ground")
+        remove(s)
+        return
+    end
+    local spot, axes = at(way, way.ends), turned_at(way, way.ends)
+    move(s, spot, axes)
+    local fast = length({ way.speed[1], way.speed[2], 0 })
+    if not s.bounced and not way.wall and fast > 1.2 then -- it comes up again a little, and further on
+        s.bounced = true
+        local again = plan(s, spot, axes, { way.speed[1] * 0.3, way.speed[2] * 0.3, 0.9 }, out_of(axes, (s.shape :: Shape).long), false)
+        if again ~= nil then
+            s.way = again
+            to_state(s, "flies")
+            return
+        end
+    end
+    to_state(s, "lies")
+    if s.part == HEAD_AND_NECK then
+        s.floor = Spots.under(spot[1], spot[2], spot[3] + 0.3)
+        note(string.format("the head lies, its middle %s above the ground, %s", if s.floor ~= nil then string.format("%.2f m", spot[3] - s.floor) else "nobody knows how far", if s.shift ~= nil then "and it is kept still" else "and the plugin does not say where the game has it"))
+        lay(s, spot)
+    end
+    bleed(s, spot, axes, 0.15)
+    Game.call("GRAPHICS::_ADD_BLOOD_POOL_AT_COORDS_WITH_PARAMS", "v3,f32,f32,f32,b,f32,b->", spot[1], spot[2], spot[3], 0.18, 0.18, 0.0, true, 1.0, false)
+end
+
+-- False when it has to go.
+local function go_on(s: StandIn, dt: number): boolean
+    local waited = Game.now - s.since
+    if s.bled ~= nil and Game.now - s.lost_at >= AIR_AFTER then
+        Game.call("GRAPHICS::REMOVE_PARTICLE_FX_IN_RANGE", "v3,f32->", s.bled[1], s.bled[2], s.bled[3], AIR_WIDE)
+        s.bled = nil
+    end
+    if s.part ~= nil and s.way == nil and Game.now - s.lost_at > LATE then
+        note("part " .. s.part .. " does not fall, its stand-in was not ready in time: it still " .. s.state)
+        return false
+    elseif s.state == "comes" then
+        return true -- the spawner says when it does not come
+    elseif s.ped == nil or not Game.exists(s.ped) then
+        if s.part ~= nil then
+            note("part " .. s.part .. " is gone: the game has taken it")
+        end
+        return false
+    elseif s.state == "hides" then
+        return waited < 1
+    elseif s.state == "naked" then
+        if s.kind == nil then
+            return Game.now - s.wanted < KEPT and Game.exists(s.of)
+        end
+        return dress(s)
+    elseif s.state == "dresses" then
+        s.look = s.look or Game.call("MISC::_GET_APPEARANCE_OF_OUTFIT_COLLECTION", "i32->h", s.collection)
+        if Game.valid(s.look) and Game.call("MISC::_HAS_OUTFIT_REQUEST_LOADED", "h->b", s.look) == true then
+            Game.call("INVENTORY::_APPLY_INVENTORY_ITEM_TO_PED", "h,h,b->b", s.ped, s.look, false)
+            let_go_of_clothes(s)
+            to_state(s, "settles")
+        end
+        return waited < DRESSED_WITHIN
+    elseif s.state == "settles" then
+        if waited >= SETTLES then
+            for _, id in Skins.worn_ids(s.ped) do -- for the log: what it had on before and did not take off
+                if table.find(s.puts_on, id) == nil and not strange[id] then
+                    strange[id] = true
+                    note("a stand-in still wears " .. id)
+                end
+            end
+            to_state(s, "waits")
+        end
+    elseif s.state == "waits" then
+        if s.part ~= nil then
+            to_state(s, "shows")
+            Host.tell_plugin(TELL, string.format("only %s %d %d", in_hex(s.ped), s.part, s.gone or GONE_BEFORE_NOT))
+        elseif Game.now - s.wanted > KEPT or not Game.exists(s.of) then
+            return false
+        end
+    elseif s.state == "shows" then
+        return waited < 1
+    elseif s.state == "flies" then
+        fly(s, dt)
+    elseif s.state == "lies" then
+        local x, y, z = Game.position(s.ped)
+        local px, py, pz = Game.position(Game.call("PLAYER::PLAYER_PED_ID", "->h"))
+        if waited >= cfg.limb_stay_for then
+            return false
+        elseif x == nil or (px ~= nil and Game.distance(x, y, z, px, py, pz) >= FAR) then
+            note(string.format("part %d is taken away after %.0f s, you are too far off", s.part :: number, waited))
+            return false
+        elseif shown ~= nil and shown.s == s then
+            show(s)
+        elseif s.floor ~= nil then
+            keep_still(s)
+        end
+    end
+    return true
+end
+
+Events.on("tick", function(dt)
+    if not asked and (cfg.limb_stay or cfg.testing_tools) and Game.exists(Game.call("PLAYER::PLAYER_PED_ID", "->h")) then
+        asked = true
+        Host.tell_plugin(TELL, "hello")
+        Game.call("STREAMING::REQUEST_NAMED_PTFX_ASSET", "u32->", Host.hash(EFFECT_FILE))
+    end
+    spawner:tick(dt)
+    send_away()
+    for ped, before in worn do
+        if Game.now - before.at > LATE * 2 then -- its stand-in was dressed already
+            Skins.release(before.collection)
+            worn[ped] = nil
+        end
+    end
+    for _, s in table.clone(all) do
+        if s.state ~= "gone" and (not can_be() or not go_on(s, dt)) then
+            remove(s)
+        end
+    end
+end)
+
+Events.on("started", function()
+    lines = 0
+end)
+Host.on_unload(function()
+    for _, s in all do
+        if s.ped ~= nil and Game.exists(s.ped) then
+            Game.call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", s.ped, false)
+        end
+    end
+    spawner:cleanup("delete")
+end)
+
+Settings.action({
+    tab = "Testing",
+    key = "head_show",
+    label = "Show a head up close",
+    help = "One that lies on the ground, in front of you for 40 seconds, turning.",
+    run = function()
+        for i = #all, 1, -1 do
+            if all[i].part == HEAD_AND_NECK and all[i].state == "lies" then
+                shown = { s = all[i], since = Game.now }
+                all[i].since = Game.now -- or it may go meanwhile
+                return
+            end
+        end
+        Host.log("limbs: no head lies there")
+    end,
+})
+
+-- For the checks and the log of a test: how many are in which state.
+function Fallen.count(): { [string]: number }
+    local out: { [string]: number } = {}
+    for _, s in all do
+        out[s.state] = (out[s.state] or 0) + 1
+    end
+    return out
+end
+
+return Fallen
+end
+
 parts["core/fear"] = function()
 -- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
 --
@@ -2196,7 +3713,7 @@ local Events = require("@/core/events")
 local Game = require("@/core/game")
 local Hits = require("@/core/hits")
 local Look = require("@/core/joined_screens")("ui/look")
-local Objects = require("@/core/joined")("core/objects")
+local Objects = require("@/core/joined_2")("core/objects")
 local Puffs = require("@/core/joined_screens")("ui/puffs")
 local Zombies = require("@/core/zombies")
 
@@ -2891,6 +4408,200 @@ end)
 return Goal
 end
 
+parts["core/gore"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- One choice for how bloody it looks: five levels, from next to none to all there is. A level sets the settings below and nothing
+-- else, so it changes no difficulty and no mode. Change one of them by hand and it says Custom.
+--
+-- To call a level something else, change its name here. To let the levels set one more thing, add its key with five values.
+
+local Host = require("@/host")
+local Notices = require("@/ui/notices")
+local Settings = require("@/core/settings")
+
+local NAMES = { "Rated Cute", "Rated Ouch", "Rated Yikes", "Rated Gross", "Rated WTF" }
+local ABOUT = {
+    "Cartoony, next to no blood.",
+    "Cartoony, a little blood.",
+    "Gruesome, a lot of blood. Limbs come off.",
+    "Limbs stay on the ground, and bellies tear open.",
+    "The bloodiest. Shotguns blow holes.",
+}
+local VALUES: { { any } } = { -- the second level is what the settings have by themselves
+    { "look", "Cartoony", "Cartoony", "Gruesome", "Gruesome", "Gruesome" },
+    { "blood", "None", "Normal", "Gory", "Gory", "Gory" }, -- limbs and bellies need Gruesome and Gory
+    { "heads_burst", false, true, true, true, true },
+    { "limbs", false, false, true, true, true },
+    { "limb_most", 2, 2, 2, 2, 4 },
+    { "limb_behead", 25, 25, 25, 25, 50 }, -- only with the limbs above
+    { "limb_behead_knife", 10, 10, 10, 10, 25 },
+    { "limb_stay", false, false, false, true, true },
+    { "guts", false, false, false, true, true },
+    { "gut_fallen", 15, 15, 15, 15, 50 },
+    { "gut_depth", false, false, false, false, true },
+    { "hole", false, false, false, false, true }, -- needs the line above
+}
+local NEEDS_RESTART = "gut_depth" -- counts from the next start of the game
+local CUSTOM = "Custom"
+local MOST_WORDS = 400
+
+local Gore = {}
+
+local items: { { item: Settings.Item, values: { any } } } = {}
+local mine: { any }? = nil -- what you had set by hand, to go back to
+local applying = false
+local deep_at_start = false
+
+Settings.choice({ tab = "Play", key = "gore", label = "Rated by the GTO", help = "The look, not how hard it is.", default = NAMES[2], options = { CUSTOM, table.unpack(NAMES) } })
+Settings.info({ tab = "Play", key = "gore_has", label = "It means", text = function(): string
+    local at = table.find(NAMES, Settings.values.gore)
+    return if at ~= nil then ABOUT[at] else "As you have set it yourself."
+end })
+
+-- The level that all of these settings are at now.
+local function level_now(): string
+    for level, name in NAMES do
+        local same = true
+        for _, one in items do
+            same = same and Settings.picked(one.item.key) == one.values[level]
+        end
+        if same then
+            return name
+        end
+    end
+    return CUSTOM
+end
+
+local function use(values: { any })
+    applying = true
+    for i, one in items do
+        if values[i] ~= nil and Settings.fits(one.item, values[i]) and Settings.picked(one.item.key) ~= values[i] then
+            Settings.set(one.item.key, values[i])
+        end
+    end
+    applying = false
+end
+
+local function picked(): { any }
+    local values = {}
+    for i, one in items do
+        values[i] = Settings.picked(one.item.key)
+    end
+    return values
+end
+
+-- "look=Base;limbs=false", by key, so that a later version may cover more.
+local function remember()
+    mine = picked()
+    local parts = {}
+    for i, one in items do
+        table.insert(parts, one.item.key .. "=" .. tostring((mine :: { any })[i]))
+    end
+    Host.save("gore_mine", table.concat(parts, ";"))
+end
+
+local function recall(text: any)
+    if type(text) ~= "string" or #text > MOST_WORDS then
+        return
+    end
+    local found: { [string]: string } = {}
+    for key, value in string.gmatch(text, "([%w_]+)=([^;]*)") do
+        found[key] = value
+    end
+    local values: { any } = {}
+    for i, one in items do
+        local word: any = found[one.item.key]
+        if one.item.kind == "number" then
+            word = tonumber(word)
+        elseif one.item.kind == "switch" then
+            word = if word == "true" then true elseif word == "false" then false else nil
+        end
+        values[i] = if Settings.fits(one.item, word) then word else Settings.picked(one.item.key)
+    end
+    mine = values
+end
+
+local shown = CUSTOM
+
+local function show(name: string)
+    shown = name
+    if Settings.picked("gore") ~= name then
+        applying = true
+        Settings.set("gore", name)
+        applying = false
+    end
+end
+
+local function pick(name: string)
+    if applying or name == shown then
+        return
+    end
+    if shown == CUSTOM then
+        remember()
+    end
+    local level = table.find(NAMES, name)
+    if level == nil then
+        if mine ~= nil then
+            use(mine)
+        end
+        shown = CUSTOM
+        return
+    end
+    local values = {}
+    for i, one in items do
+        values[i] = one.values[level]
+    end
+    shown = name
+    use(values)
+    Host.log("rated by the GTO: " .. name)
+    if Settings.picked(NEEDS_RESTART) == true and not deep_at_start then
+        Notices.say("Wounds go into the body after you restart the game")
+    end
+end
+
+-- From 1 to 5 and its last word, such as "Yikes", or nil when it is set by hand.
+function Gore.level(): (number?, string)
+    local name: string = Settings.values.gore
+    return table.find(NAMES, name), (string.gsub(name, "^%a+ ", ""))
+end
+
+-- Call once, after everything has registered its settings.
+function Gore.build()
+    for _, line in VALUES do
+        local item = Settings.item(line[1])
+        if item == nil then
+            Host.problem("gore.luau has '" .. tostring(line[1]) .. "', which is not a setting")
+        else
+            table.insert(items, { item = item, values = { line[2], line[3], line[4], line[5], line[6] } })
+        end
+    end
+    deep_at_start = Settings.picked(NEEDS_RESTART) == true
+    recall(Host.load("gore_mine"))
+    for _, one in items do
+        Settings.on_change(one.item.key, function()
+            if not applying then
+                show(level_now())
+            end
+        end)
+    end
+    -- An update can add to a level, and whoever picked it gets that too. Everybody else keeps what they have.
+    local level = table.find(NAMES, Settings.picked("gore"))
+    if level ~= nil and Host.load("gore") == NAMES[level] and level_now() ~= NAMES[level] then
+        local values = {}
+        for i, one in items do
+            values[i] = one.values[level]
+        end
+        use(values)
+    end
+    shown = Settings.picked("gore")
+    show(level_now())
+    Settings.on_change("gore", pick)
+end
+
+return Gore
+end
+
 parts["core/history"] = function()
 -- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
 --
@@ -3017,404 +4728,6 @@ function Hold.words(h: Hold): string
 end
 
 return Hold
-end
-
-parts["core/landed"] = function()
--- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
---
--- Where your bullets really landed on a zombie. For limbs.luau and guts.luau in the add-ons, which need the exact spot.
---
--- What bullets.luau goes by is the line you look along. That is right when you aim, but not from the hip at somebody a
--- step away, nor for a shotgun, whose pellets spread and throw the body before anybody can look. The game itself keeps
--- the places for one frame, so it is asked for them. Where it does not say, the line you look along still counts.
---
--- Fires "landed" with the zombie and what was hit, or with nothing hit and true for the head by that line. What was hit
--- is worked out right away, because a body moves on until the event comes.
-
-local Bodies = require("@/core/joined")("core/body_parts")
-local Events = require("@/core/events")
-local Game = require("@/core/game")
-local Host = require("@/host")
-local Rules = require("@/core/rules")
-local Zombies = require("@/core/zombies")
-
-local AFTER = 0.3 -- seconds from the shot in which a bullet lands
-local WAIT = 0.1 -- and in which the game's word is waited for
-local SAME = 0.15 -- the line you look along says nothing new this soon after the game's word
-local NEAR = 1.4 -- metres from the middle of a body to a spot on it
-local LOGGED = 40
-local WIDER = 1.8 -- how much thicker a part is taken to be when a bullet landed on somebody but in none of them
-local LINE_WIDER = 1.3 -- the same for the line you look along
-local WATCHED, BESIDE, FURTHEST = 2, 1.0, 60 -- how many you look at, and metres from the line you look along, and along it
-local BODY: Hit = { limb = nil, piece = 0, belly = false }
-local BELLY: Hit = { limb = nil, piece = 0, belly = true }
-local SEARCHED = 2 -- bodies in one frame that are gone over piece by piece; for the others the line you look along counts
-
-type Spot = Bodies.Spot
-type Hit = Bodies.Hit
-type Ball = Bodies.Ball
-type Limb = Bodies.Limb
-type Aimed = { ped: string, hit: Hit, at: number }
-type Was = { ped: string, balls: { Ball }, hips: Spot?, neck: Spot? }
-type Guess = { z: any, ped: string, head: boolean, hit: Hit, at: number }
-
-local cfg = Rules.values
-local guesses: { [any]: Guess } = {} -- by zombie
-local aimed: { [any]: Aimed } = {} -- what the line you look along went through in your last shot
-local into_belly: { [any]: number } = {} -- when that line last went through the belly, behind an arm too
-local told: { [any]: number } = {} -- when the game last said something about it
-local until_at = -math.huge
-local lines = 0
-local searched = 0 -- in this frame
-local was: { [any]: Was } = {} -- where the parts of those you look at were in the frame before
-local place = buffer.create(16)
-
-local function note(text: string)
-    lines += 1
-    if lines <= LOGGED then
-        Host.log("landed: " .. text)
-    end
-end
-
--- Where your last bullet landed, on whatever that was. The game says so in the frame in which it does.
-local function last_place(player: string): Spot?
-    buffer.fill(place, 0, 0)
-    if Game.call("WEAPON::GET_PED_LAST_WEAPON_IMPACT_COORD", "h,buf->b", player, place) ~= true then
-        return nil
-    end
-    local x, y, z = buffer.readf32(place, 0), buffer.readf32(place, 4), buffer.readf32(place, 8)
-    return if x == 0 and y == 0 and z == 0 then nil else { x = x, y = y, z = z }
-end
-
-local function in_ball(x: number, y: number, z: number, radius: number): boolean
-    return Game.call("MISC::HAS_BULLET_IMPACTED_IN_AREA", "v3,f32,b,b->b", x, y, z, radius, true, false) == true
-end
-
--- Which of these balls a bullet landed in.
-local function touched(balls: { Ball }, wider: number): { Ball }
-    local list = {}
-    for _, ball in balls do
-        if in_ball(ball.x, ball.y, ball.z, if ball.limb ~= nil then ball.radius * wider else ball.radius) then
-            table.insert(list, ball)
-        end
-    end
-    return list
-end
-
--- What a bullet hit that landed in the body and in no arm or leg.
-local function in_body(list: { Ball }): Hit
-    for _, ball in list do
-        if ball.belly then
-            return BELLY
-        end
-    end
-    return BODY
-end
-
--- Of what was touched, the one part that was touched most. Nothing when one landed in the body itself.
-local function most_touched(list: { Ball }): Hit?
-    local times: { [Limb]: number } = {}
-    local best: Ball? = nil
-    for _, ball in list do
-        local limb = ball.limb
-        if limb == nil then
-            return nil
-        end
-        times[limb] = (times[limb] or 0) + 1
-        if best == nil or times[limb] > times[best.limb :: Limb] then
-            best = ball
-        end
-    end
-    return if best ~= nil then { limb = best.limb, piece = best.piece, belly = false } else nil
-end
-
--- What the line you look along went through, by where the parts were just before the shot: a shotgun throws a body in the
--- same moment. Nothing when it passes by.
-local function on_line(balls: { Ball }): Hit?
-    local cx, cy, cz, dx, dy, dz = Game.line_of_sight()
-    if cx == nil then
-        return nil
-    end
-    local best: Ball?, nearest = nil, LINE_WIDER
-    for _, ball in balls do
-        local along = (ball.x - cx) * dx + (ball.y - cy) * dy + (ball.z - cz) * dz
-        local off = Game.distance(cx + dx * along, cy + dy * along, cz + dz * along, ball.x, ball.y, ball.z) / ball.radius
-        if along > 0 and off < nearest then
-            best, nearest = ball, off
-        end
-    end
-    return if best ~= nil then { limb = best.limb, piece = best.piece, belly = best.belly } else nil
-end
-
--- What bullets hit that landed on this one, when the game does not say where the last one did. That is what you aimed at.
--- When you aimed at nothing, the game is asked piece by piece. It is not exact: a shot in an ankle came back as one in the
--- body too.
-local function search(z: any, bullets: number): ({ Hit }, string)
-    local line = aimed[z]
-    if line ~= nil and line.ped == z.ped and Game.now - line.at < WAIT then
-        return { line.hit }, "by the line you look along"
-    end
-    local hits: { Hit } = {}
-    local found: { [Limb]: boolean } = {}
-    local now = touched(Bodies.balls(z.ped), 1)
-    local trunk = false
-    for _, ball in now do
-        local limb = ball.limb
-        if limb == nil then
-            trunk = true
-        elseif not found[limb] then
-            local hit = Bodies.hit_at(z.ped, ball)
-            if hit.limb ~= nil then
-                found[hit.limb] = true
-                table.insert(hits, hit)
-                if bullets <= 1 then
-                    break -- one bullet hits one thing
-                end
-            end
-        end
-    end
-    if #hits > 0 then
-        return hits, "by its parts"
-    elseif trunk then
-        return { in_body(now) }, "by its parts"
-    end
-    local before = was[z]
-    local hit = nil
-    if before ~= nil and before.ped == z.ped then
-        local then_ = touched(before.balls, 1)
-        hit = most_touched(then_)
-        if hit ~= nil then
-            return { hit }, "by where its parts were"
-        elseif #then_ > 0 then
-            return { in_body(then_) }, "by where its parts were"
-        end
-    end
-    hit = most_touched(touched(if before ~= nil then before.balls else Bodies.balls(z.ped), WIDER))
-    return { hit or BODY }, if hit ~= nil then "close by" else "nowhere in it"
-end
-
--- What has landed on this one in this frame.
-local function look(z: any, last: Spot?): { Hit }?
-    local count = Game.call("MISC::_GET_NUMBER_OF_BULLETS_IMPACTED_ENTITY", "h,b,b->i32", z.ped, true, false)
-    local bullets = if type(count) == "number" then count else 0
-    local hits: { Hit } = {}
-    local how = "last place known"
-    if last ~= nil then
-        local x, y, height = Game.position(z.ped)
-        if x ~= nil and Game.distance(x, y, height, last.x, last.y, last.z) < NEAR then
-            local hit = Bodies.hit_at(z.ped, last)
-            if bullets > 0 or hit.limb ~= nil or hit.belly then
-                table.insert(hits, hit)
-            end
-        end
-    end
-    if bullets == 0 and #hits == 0 then
-        return nil
-    elseif bullets > 1 or #hits == 0 then -- a shotgun, or the last bullet went elsewhere: ask piece by piece
-        if searched >= SEARCHED then
-            return if #hits > 0 then hits else nil
-        end
-        searched += 1
-        local more, by = search(z, bullets)
-        how = if #hits > 0 then how .. " and " .. by else by
-        for _, hit in more do
-            table.insert(hits, hit)
-        end
-    end
-    if cfg.guts and Game.now - (into_belly[z] or -math.huge) < WAIT then
-        local there = false
-        for _, hit in hits do
-            there = there or hit.belly
-        end
-        if not there then
-            table.insert(hits, BELLY)
-        end
-    end
-    local names = {}
-    for _, hit in hits do
-        table.insert(names, if hit.limb ~= nil then hit.limb.name .. " " .. hit.piece elseif hit.belly then "belly" else "body")
-    end
-    note(string.format("%d on one, %s: %s", bullets, how, table.concat(names, ", ")))
-    return hits
-end
-
-local function wanted(z: any): boolean
-    return z.gruesome and Game.exists(z.ped) and Bodies.may_break(z)
-end
-
--- Remembers where the parts of those are that you look at: the nearest two around the middle of the screen.
-local function remember()
-    local cx, cy, cz, dx, dy, dz = Game.line_of_sight()
-    local near: { { z: any, along: number } } = {}
-    if cx ~= nil then
-        for _, z in Zombies.list do
-            local x, y, height = nil, 0.0, 0.0
-            if z.gruesome and Game.exists(z.ped) then
-                x, y, height = Game.position(z.ped)
-            end
-            if x ~= nil then
-                local along = (x - cx) * dx + (y - cy) * dy + (height - cz) * dz
-                if along > 0 and along < FURTHEST and Game.distance(cx + dx * along, cy + dy * along, cz + dz * along, x, y, height) < BESIDE + along * 0.02 then
-                    table.insert(near, { z = z, along = along })
-                end
-            end
-        end
-    end
-    table.sort(near, function(a, b)
-        return a.along < b.along
-    end)
-    table.clear(was)
-    for i = 1, math.min(WATCHED, #near) do
-        local z = near[i].z
-        if Bodies.may_break(z) then
-            local hips, neck = Bodies.trunk(z.ped)
-            was[z] = { ped = z.ped, balls = Bodies.balls(z.ped), hips = hips, neck = neck }
-        end
-    end
-end
-
-Events.on("struck", function(z, head, x, y, height)
-    if not (cfg.limbs or cfg.guts) or not wanted(z) then
-        return
-    end
-    if guesses[z] == nil and Game.now - (told[z] or -math.huge) > SAME then
-        guesses[z] = { z = z, ped = z.ped, head = head, hit = Bodies.hit_at(z.ped, { x = x, y = y, z = height }), at = Game.now }
-    end
-end)
-
-Events.on("tick", function()
-    if not (cfg.limbs or cfg.guts) or cfg.blood ~= "Gory" or #Zombies.list == 0 then
-        table.clear(guesses)
-        table.clear(was)
-        return
-    end
-    local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
-    if not Game.exists(player) then
-        return
-    end
-    if Game.call("PED::IS_PED_SHOOTING", "h->b", player) == true then
-        until_at = Game.now + AFTER
-        local cx, cy, cz, dx, dy, dz = Game.line_of_sight()
-        for z, before in was do
-            local hit = if before.ped == z.ped then on_line(before.balls) else nil
-            aimed[z] = if hit ~= nil then { ped = z.ped, hit = hit, at = Game.now } else nil
-            local hips, neck = before.hips, before.neck
-            if cx ~= nil and before.ped == z.ped and hips ~= nil and neck ~= nil and Bodies.through_belly(hips, neck, cx, cy, cz, dx, dy, dz) then
-                into_belly[z] = Game.now
-            end
-        end
-    end
-    if Game.now < until_at then
-        local last = last_place(player)
-        searched = 0
-        for _, z in table.clone(Zombies.list) do
-            local hits = if wanted(z) then look(z, last) else nil
-            if hits ~= nil then
-                -- The head is the other way round: what kills is decided by the line you look along, so that says it.
-                local guess = guesses[z]
-                local head = guess ~= nil and guess.head
-                guesses[z] = nil
-                told[z] = Game.now
-                Events.fire("landed", z, if head then {} else hits, head)
-            end
-        end
-    end
-    remember()
-    for z, guess in guesses do
-        if Game.now - guess.at >= WAIT then
-            guesses[z] = nil
-            if guess.ped == z.ped and Game.exists(z.ped) then
-                Events.fire("landed", z, if guess.head then {} else { guess.hit }, guess.head)
-            end
-        end
-    end
-end)
-
-local function forget(z: any)
-    guesses[z], aimed[z], told[z], was[z], into_belly[z] = nil, nil, nil, nil, nil
-end
-Events.on("died", forget)
-Events.on("removed", forget)
-Events.on("started", function()
-    lines = 0
-end)
-Events.on("ended", function()
-    table.clear(guesses)
-    table.clear(aimed)
-    table.clear(into_belly)
-    table.clear(told)
-    table.clear(was)
-end)
-
-return true
-end
-
-parts["core/objects"] = function()
--- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
---
--- Puts the game's own objects in the world and takes them away again.
-
-local Game = require("@/core/game")
-local Host = require("@/host")
-
-local FIND_FOR = 5.0 -- seconds to wait for one to appear
-local NEAR = 2.0 -- metres from where it was put, unless `find` is told otherwise
-
-type Object = { model: string, x: number, y: number, z: number, handle: string?, since: number }
-
-local Objects = {}
-
--- The game does not hand over what it makes, so it has to be looked for.
-function Objects.find(object: Object, within: number?): string?
-    for _, mission in { true, false } do
-        local handle = Game.call("OBJECT::GET_CLOSEST_OBJECT_OF_TYPE", "v3,f32,u64,u64,b->h", object.x, object.y, object.z, within or NEAR, Host.model_hash(object.model), 0, mission)
-        if Game.exists(handle) then
-            return handle
-        end
-    end
-    return nil
-end
-
-function Objects.create(model: string, x: number, y: number, z: number): Object
-    Game.call("VISE::_CREATE_OBJECT", "u64,v3,b->i32", Host.model_hash(model), x, y, z, false)
-    return { model = model, x = x, y = y, z = z, handle = nil, since = Game.now }
-end
-
--- Every frame until it has a handle: stands it on the ground once it has appeared.
-function Objects.settle(object: Object)
-    if object.handle == nil and Game.now - object.since < FIND_FOR then
-        object.handle = Objects.find(object)
-        if object.handle ~= nil then
-            Game.call("ENTITY::PLACE_ENTITY_ON_GROUND_PROPERLY", "h,b->b", object.handle, false)
-        end
-    end
-end
-
-function Objects.remove(object: Object)
-    -- One that took so long that it was never found is looked for once more.
-    local handle = object.handle or Objects.find(object)
-    if handle ~= nil and Game.exists(handle) then
-        local out = buffer.create(16)
-        buffer.writestring(out, 0, handle, 16)
-        Game.gone[handle] = true -- two of the same close together can share the one that was found
-        Game.call("OBJECT::DELETE_OBJECT", "buf->", out)
-    end
-end
-
--- Every frame until it has a handle, for something as tall as a machine: it stands straight, turned to `heading`, however
--- the ground slopes, and nothing knocks it over.
-function Objects.settle_upright(object: Object, heading: number)
-    if object.handle ~= nil then
-        return
-    end
-    Objects.settle(object)
-    if object.handle ~= nil then
-        Game.call("ENTITY::SET_ENTITY_ROTATION", "h,v3,i32,b->", object.handle, 0, 0, heading, 2, true)
-        Game.call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", object.handle, true)
-    end
-end
-
-return Objects
 end
 
 return function(name: string): any

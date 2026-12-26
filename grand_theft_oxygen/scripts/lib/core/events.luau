@@ -10,6 +10,11 @@ local handlers: { [string]: { (...any) -> () } } = {}
 local from: { [any]: string } = {} -- the file and line each one is in
 local strikes: { [any]: number } = {}
 
+local FAILS, RESTS = 4, 5 -- times until it is dropped, and seconds in between
+local failed: { [any]: number } = {}
+local rests: { [any]: number } = {} -- until when
+local clock = 0.0
+
 local running: { name: string, fn: any }? = nil
 
 function Events.on(name: string, fn: (...any) -> ())
@@ -21,6 +26,9 @@ function Events.on(name: string, fn: (...any) -> ())
     from[fn] = string.match(tostring(where), "lib/(.-%.luau:%d+)") or tostring(where)
 end
 
+-- Set by modes/testing.luau, which says it on the screen while the testing tools are on.
+function Events.on_trouble() end
+
 local function drop(name: string, fn: any)
     local list = handlers[name]
     local at = table.find(list, fn)
@@ -29,20 +37,38 @@ local function drop(name: string, fn: any)
     end
 end
 
--- A handler that fails is logged and dropped, so one broken add-on cannot stop the mod.
+-- A handler that fails is logged and rests for a while, so one broken add-on cannot stop the mod. What went wrong is often over
+-- then, such as a body whose bones the game had lost. One that fails again and again is dropped.
 function Events.fire(name: string, ...: any)
     local list = handlers[name]
     if list == nil then
         return
     end
+    if name == "tick" then
+        clock += (...) or 0
+    end
     for _, fn in table.clone(list) do
+        if rests[fn] ~= nil then
+            if clock < rests[fn] then
+                continue
+            end
+            rests[fn] = nil
+            Host.log(string.format("%s is tried again on '%s'", from[fn] or "an add-on", name))
+        end
         local outer = running
         running = { name = name, fn = fn }
         local ok, problem = pcall(fn, ...)
         if not ok then
             -- When it took too many steps, the next line already fails as well, and `running` still says who it was.
-            Host.problem(string.format("%s failed on '%s' and was dropped: %s", from[fn] or "an add-on", name, tostring(problem)))
-            drop(name, fn)
+            failed[fn] = (failed[fn] or 0) + 1
+            local over = failed[fn] >= FAILS
+            Host.problem(string.format("%s failed on '%s' and %s: %s", from[fn] or "an add-on", name, if over then "was dropped" else string.format("rests for %d seconds", RESTS), tostring(problem)))
+            if over then
+                drop(name, fn)
+            else
+                rests[fn] = clock + RESTS
+            end
+            Events.on_trouble()
         end
         running = outer
     end

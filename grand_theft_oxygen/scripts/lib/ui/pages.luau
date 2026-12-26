@@ -16,31 +16,60 @@ export type Row = {
     count: number?,
 }
 type Group = { tab: string, label: string, help: string }
-type Page = { name: string, groups: { Group }, tools: boolean? }
+type Page = { name: string, about: string?, groups: { Group }, tools: boolean? } -- `about` stands above its groups
 
-local PLAY = { "toggle", "mode", "preset", "look", "blood" } -- keys; the picked mode's own settings come after them
+local PLAY = { "toggle", "mode", "preset", "gore" } -- keys; the picked mode's own settings come after them
 -- What a line says on top of its help.
-local ALSO = { toggle = "status", look = "look_has" }
+local ALSO = { toggle = "status", look = "look_has", gore = "gore_has" }
 -- Modes whose settings go by another name.
 local TAB_OF_MODE = { ["Play as the zombie"] = "Your zombie", ["Scavenger hunt"] = "Hunt" }
-local ELSEWHERE = { marks = "Colors" } -- registered for Play, but shown with the colors
+-- Settings that are shown in another group than the one they name, in this order and before that group's own. So what only
+-- changes the look is never among what makes it harder, whichever file it is in.
+local MOVED: { [string]: { string } } = {
+    Zombies = { "color_power" },
+    Style = { "look", "blood", "real_hits", "blood_spray", "heads_burst", "sick_skin", "show_breath", "silly_heads", "silly_backs", "costumes", "sculpted_runners", "runner_lean" },
+    Colors = { "marks" },
+    ["Fog looks"] = { "fog_clouds", "fog_ring", "fog_car", "fog_road", "fog_dark", "fog_haze" },
+    Sounds = { "sound_volume", "zombie_voices", "voices_volume", "breathing", "scream_kinds", "bite_volume", "heart_volume", "heart_below" },
+    Radio = { "radio_text", "radio_voice", "radio_volume", "radio_often" },
+    Map = { "show_blips", "zombie_marks", "show_area", "show_ring", "map_colors", "circle_color", "show_finder" },
+}
 local TESTING = "Testing" -- the mode, and its page
 
 local PAGES: { Page } = {
     { name = "Play", groups = {} },
     {
-        name = "Zombies",
+        name = "Difficulty",
+        about = "Changes the game: how hard it is",
         groups = {
             { tab = "Zombies", label = "Speed, health and bites", help = "How fast and tough they are, how they bite, and what bullets do to them." },
             { tab = "Grabs", label = "Grabs", help = "How they get hold of you and of others, for how long, and how you break free." },
             { tab = "Air", label = "Air and evolving", help = "How long they last in our air, and when they evolve." },
-            { tab = "Victims", label = "Their victims", help = "How many of the people they catch turn, and how many zombies there can be." },
-            { tab = "Bodies", label = "Bodies", help = "How many can lie about, and who comes to take them away." },
-            { tab = "Limbs", label = "Losing limbs", help = "Arms, legs and heads that come off when you shoot them. Off to begin with." },
-            { tab = "Guts", label = "Torn bellies", help = "Bellies that tear open when you shoot them, and guts on the ground. Off to begin with." },
+            { tab = "Victims", label = "Victims and how many", help = "How many of the people they catch turn, and how many zombies there can be." },
             { tab = "Powers", label = "Special powers", help = "What evolved zombies can do." },
+            { tab = "Nights", label = "Nights, gunshots and fog", help = "What darkness, noise and Vice Breeze fog do to them. How thick the fog looks is under Looks." },
+            { tab = "Police", label = "Police", help = "Who comes to help, and when they come for you." },
+        },
+    },
+    {
+        name = "Looks",
+        about = "Changes what you see",
+        groups = {
+            { tab = "Style", label = "Style, blood and costumes", help = "Cartoony or gruesome, how much blood, and what they wear." },
             { tab = "Colors", label = "How they stand out", help = "Things on their heads or skin colors, and what each color means." },
-            { tab = "Police", label = "Police and radio", help = "Who comes to help, and when they come for you." },
+            { tab = "Limbs", label = "Losing limbs and heads", help = "Shots, blades, explosions and cars take them off. It also counts in the fight: without a leg they go down." },
+            { tab = "Guts", label = "Torn bellies and chest holes", help = "Shots, blades and explosions open them up. It also counts in the fight: how it goes on is set here." },
+            { tab = "Fog looks", label = "How the fog looks", help = "How thick and dark it is. When it comes is under Difficulty." },
+            { tab = "Bodies", label = "Bodies on the ground", help = "How many can lie about, and who comes to take them away." },
+        },
+    },
+    {
+        name = "Sound and screen",
+        groups = {
+            { tab = "Sounds", label = "Voices and sounds", help = "What you hear from them and from yourself, and how loud." },
+            { tab = "Radio", label = "Police radio", help = "What it says, with which voice, and how often." },
+            { tab = "Map", label = "Marks on the map", help = "Zombies, the outbreak, and the arrow to the nearest one." },
+            { tab = "Display", label = "On the screen", help = "Scorecards, health bars and messages." },
         },
     },
     {
@@ -58,7 +87,6 @@ local PAGES: { Page } = {
     {
         name = "Options",
         groups = {
-            { tab = "Display", label = "Sound and screen", help = "What you see and hear." },
             { tab = "Keys", label = "Keys", help = "Which key does what." },
             { tab = "Presets", label = "My own presets", help = "Save how you like it, and share it with a code." },
             { tab = "About", label = "About", help = "Who made this, and where to find us." },
@@ -73,6 +101,13 @@ local PAGES: { Page } = {
         },
     },
 }
+
+local extras = PAGES[1] -- where a new add-on's settings go
+for _, page in PAGES do
+    if page.name == "Extras" then
+        extras = page
+    end
+end
 
 local Pages = {}
 
@@ -93,15 +128,28 @@ function Pages.build()
     for _, name in Pages.modes(true) do
         placed[TAB_OF_MODE[name] or name] = true
     end
+    local moved: { [string]: string } = {}
+    for tab, keys in MOVED do
+        by_tab[tab] = {}
+        for _, key in keys do
+            local item = Settings.item(key)
+            if item ~= nil then
+                moved[key] = tab
+                table.insert(by_tab[tab], item)
+            end
+        end
+    end
     for _, item in Settings.items do
-        local tab = ELSEWHERE[item.key] or item.tab
+        local tab = item.tab
         if by_tab[tab] == nil then
             by_tab[tab] = {}
         end
-        table.insert(by_tab[tab], if ELSEWHERE[item.key] ~= nil then 1 else #by_tab[tab] + 1, item)
+        if moved[item.key] == nil then
+            table.insert(by_tab[tab], item)
+        end
         if not placed[tab] then
             placed[tab] = true
-            table.insert(PAGES[3].groups, { tab = tab, label = tab, help = "" })
+            table.insert(extras.groups, { tab = tab, label = tab, help = "" })
         end
     end
 end
@@ -176,6 +224,9 @@ function Pages.rows(name: string): { Row }
     end
     for _, page in PAGES do
         if page.name == name then
+            if page.about ~= nil then
+                table.insert(list, { kind = "heading", label = page.about, help = "" })
+            end
             for _, group in page.groups do
                 local count = 0
                 for _, item in by_tab[group.tab] or {} do

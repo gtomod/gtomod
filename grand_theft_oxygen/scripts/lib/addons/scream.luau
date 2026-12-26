@@ -2,6 +2,7 @@
 --
 -- Add-on: a runner of the Gruesome look that spots someone stops, looks at them and screams. Then it sprints, bent forward.
 
+local Bones = require("@/core/joined")("core/bones")
 local Events = require("@/core/events")
 local Game = require("@/core/game")
 local Heads = require("@/core/heads")
@@ -24,7 +25,6 @@ local NEAR, FAR = 3.0, 60.0 -- metres: as loud as it gets, and not to be heard a
 local TURNS = 5.0 -- radians a second
 local MIX, NEW, FIRST = "Both", "khaosm0nst3r's", "The first ones"
 local JAW, JAW_OPENS = "fb_jaw", 22 -- degrees
-local SPINE = "skel_spine3"
 local LEANS_IN = 0.6 -- seconds until it is bent all the way
 local BEND_EVERY = 0.1
 local BEND_LASTS_MS = 400
@@ -114,12 +114,14 @@ local function look_at(z: Zombies.Zombie, target: string, step: number)
     end
 end
 
--- The jaw turns around its own x and a spine around its own y; both of those point sideways.
-local function bend(ped: string, bone: string, x: number, y: number)
+-- The jaw turns around its own x, which points sideways.
+local function open_jaw(ped: string)
     if no_bend then
         return
     end
-    local fine, problem = Host.bend(ped, bone, x, y, 0, BEND_LASTS_MS)
+    local fine, problem = Host.lean(ped, "jaw", JAW_OPENS, BEND_LASTS_MS, function()
+        return Host.bend(ped, JAW, JAW_OPENS, 0, 0, BEND_LASTS_MS)
+    end)
     if not fine and problem ~= nil then
         no_bend = true
         Host.log("runners cannot bend here: " .. problem)
@@ -144,14 +146,14 @@ Events.on("tick", function(step)
             look_at(z, r.target, step)
             r.runs_from = 0
             if bends then
-                bend(z.ped, JAW, JAW_OPENS, 0)
+                open_jaw(z.ped)
             end
         elseif z.target ~= nil and Game.now >= z.still_until and not Zombies.is_grabbing(z) and cfg.runner_lean > 0 then
             if r.runs_from == 0 then
                 r.runs_from = Game.now
             end
             if bends then
-                bend(z.ped, SPINE, 0, cfg.runner_lean * math.min(1, (Game.now - r.runs_from) / LEANS_IN))
+                Bones.lean(z.ped, cfg.runner_lean * math.min(1, (Game.now - r.runs_from) / LEANS_IN), BEND_LASTS_MS)
             end
         else
             r.runs_from = 0
