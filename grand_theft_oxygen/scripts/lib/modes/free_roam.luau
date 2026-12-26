@@ -5,24 +5,29 @@
 -- there around you, so when you come to zombie land, zombies are waiting in it. Kill enough of them and that piece is clean.
 -- All of it clean wins. When they hold too much of Leonida, they win. With `roam_stakes` off, nobody does: it can go on until
 -- all of Leonida is theirs, and the city falls with it. See roam/city.luau and roam/haven.luau.
+--
+-- The other Vice City is the same without a winner, but much of it is theirs when you arrive, it stays dark, and its land is
+-- kept apart. You get there from a home, see addons/home.luau, or from the phone.
 
 local Events = require("@/core/events")
-local City = require("@/roam/city")
+local City = require("@/core/joined_modes")("roam/city")
 local Game = require("@/core/game")
-local Goal = require("@/core/joined")("goal")
-local Haven = require("@/roam/haven")
+local Goal = require("@/core/joined")("core/goal")
+local Haven = require("@/core/joined_modes")("roam/haven")
 local Host = require("@/host")
 local Land = require("@/core/land")
-local Look = require("@/ui/look")
+local Look = require("@/core/joined_screens")("ui/look")
+local Night = require("@/mutators/night_shift")
 local Notices = require("@/ui/notices")
-local Outbreak = require("@/core/joined")("outbreak")
-local Score = require("@/core/joined")("score")
+local Outbreak = require("@/core/joined_2")("core/outbreak")
+local Score = require("@/core/joined_2")("core/score")
 local Settings = require("@/core/settings")
-local Wave = require("@/core/joined")("wave")
+local Wave = require("@/core/joined_2")("core/wave")
 local Zombies = require("@/core/zombies")
 
 local TAB = "Free Roam"
 local KEY, KEY_FREE = "roam_land", "roam_land_free" -- where the land is saved, with win and lose and without
+local KEY_OTHER = "roam_land_other" -- and that of the other Vice City
 local LOOK_EVERY = 0.5
 local SEEDS = 3 -- places that are theirs when a new one starts
 local SEED_AWAY = 350.0 -- metres
@@ -34,6 +39,9 @@ local AGAIN_AFTER = 45.0 -- seconds of a clean city before they are back, once y
 local SAYS_EVERY = 20.0
 local WARN_AT = 0.75 -- of what they may hold
 local TRIES = 2 -- to take a piece of land in one look, while the city falls
+local FILL_WIDE, FILL_FAR = 900.0, 9000.0 -- metres: one piece of land there when you arrive, and how far they go
+local FILL_TRIES = 400
+local FILL_FREE = 1200.0 -- metres around where you arrive that are left alone
 local OWED_MOST = 40.0 -- squares it may be behind
 local FALLEN = 97 -- percent of Leonida that count as all of it; from there on nowhere is left out
 local TELLS_EVERY = 1.0
@@ -62,10 +70,20 @@ number("roam_haven", "Survivors are called at", "How much they hold when the rad
 number("roam_haven_for", "That place is safe for", "Then it falls, and there is another.", " min", 5, 1, 60, 1, { 2, 5, 10, 20 })
 number("roam_marks", "How many on the map", "Circles of zombie land, the closest ones. 0 is none.", "", 40, 0, 100, 10, { 0, 20, 40, 100 })
 
+number("other_held", "Theirs in the other city", "How much of the other Vice City is zombie land when you first get there.", "%", 40, 0, 95, 5, { 0, 20, 40, 60, 80 })
+Settings.switch({ tab = TAB, key = "other_dark", label = "Night in the other city", help = "It stays night in the other Vice City until you go home.", default = true })
+
 local cfg = Settings.values
 local marks = Host.new_map_marks()
 local rules: { [string]: any } = {}
 local Mode: any = { rules = rules, finder = true }
+Mode.to_other = false -- the next start is in the other Vice City
+Mode.other = false -- you are there
+
+-- Whether somebody can win.
+local function stakes(): boolean
+    return cfg.roam_stakes and not Mode.other
+end
 
 local cleared = 0 -- pieces of land
 local kills_here = 0
@@ -82,15 +100,17 @@ local fallen = false -- it was said that all of it is theirs
 local owed = 0.0 -- squares that should have fallen by now
 local thought_at, next_tell = 0.0, 0.0
 local floods = 0
+local filling = 0 -- pieces of land still to be tried, before you have arrived
+local dark = false
 local shown = false -- a test run looks at the falling city, whatever the settings are
 
 -- How far the city has fallen, from 0 to 1.
 local function level(): number
-    return if (shown or not cfg.roam_stakes) and cfg.roam_empties then Land.share() / 100 else 0
+    return if (shown or not stakes()) and cfg.roam_empties then Land.share() / 100 else 0
 end
 
 local function calls(): boolean
-    return (shown or not cfg.roam_stakes) and cfg.roam_haven > 0 and Land.share() >= cfg.roam_haven
+    return (shown or not stakes()) and cfg.roam_haven > 0 and Land.share() >= cfg.roam_haven
 end
 
 local way: Land.Way = {
@@ -126,10 +146,12 @@ local function unmark()
 end
 
 function Mode.goal(): string?
-    return if cfg.roam_stakes then string.format("Clear all zombie land before they hold %d%% of Leonida", cfg.roam_lose) else nil
+    return if stakes() then string.format("Clear all zombie land before they hold %d%% of Leonida", cfg.roam_lose) else nil
 end
 
 function Mode.start(player: string)
+    Mode.other, Mode.to_other = Mode.to_other, false
+    filling = 0
     cleared, kills_here, inside, began, warned = 0, 0, false, false, false
     clean_since, cleaning = nil, nil
     table.clear(clean_places)
@@ -138,7 +160,7 @@ function Mode.start(player: string)
     fallen, owed, thought_at, next_tell, shown, floods = false, 0, Game.now, 0, false, 0
     set_rules()
     way.keep = cfg.roam_keep
-    way.key = if cfg.roam_stakes then KEY else KEY_FREE
+    way.key = if Mode.other then KEY_OTHER elseif stakes() then KEY else KEY_FREE
     if way.key == KEY_FREE and Host.load(KEY_FREE) == nil then -- from before the two were apart
         local old = Host.load(KEY)
         if type(old) == "string" then
@@ -148,7 +170,13 @@ function Mode.start(player: string)
     unmark()
     Wave.reset()
     Land.start(Score.practice, way)
-    if Land.circles() == 0 then
+    dark = Mode.other and cfg.other_dark
+    if dark then
+        Night.start()
+    end
+    if Mode.other then
+        Notices.say("This is the other Vice City. Here the zombies are winning")
+    elseif Land.circles() == 0 then
         Notices.say("The air is good for them today. Stop them before they spread")
     else
         Notices.say("The zombies still hold land from last time. It is on your map")
@@ -161,8 +189,10 @@ local function seed(player: string)
     if x == nil then
         return
     end
-    Zombies.infect_near(player, cfg.roam_first)
-    Land.claim(x, y)
+    if not Mode.other then -- there, you get a moment to look around
+        Zombies.infect_near(player, cfg.roam_first)
+        Land.claim(x, y)
+    end
     local turn = math.random() * math.pi * 2
     for i = 1, SEEDS - 1 do
         for try = 0, 5 do
@@ -175,6 +205,21 @@ local function seed(player: string)
         end
     end
     Host.log(string.format("roam: a new outbreak, %d places", Land.circles()))
+end
+
+-- Pieces all over, so that much of the other city is theirs from the start. A few at a time, for they cost time to count.
+local function fill(player: string)
+    filling -= 1
+    local x, y = Game.position(player)
+    if x == nil or Land.share() >= cfg.other_held then
+        filling = 0
+        return
+    end
+    local turn, away = math.random() * math.pi * 2, FILL_FAR * math.sqrt(math.random())
+    local fx, fy = -3000 + math.cos(turn) * away, math.sin(turn) * away
+    if (fx - x) ^ 2 + (fy - y) ^ 2 > FILL_FREE ^ 2 and Land.district(fx, fy) ~= nil then
+        Land.flood(fx, fy, FILL_WIDE)
+    end
 end
 
 local function take_the_win()
@@ -307,13 +352,14 @@ function Mode.thought(player: string)
         began = true
         if Land.circles() == 0 then
             seed(player)
+            filling = if Mode.other then FILL_TRIES else 0
         end
     end
     if Game.now >= next_look then
         next_look = Game.now + LOOK_EVERY
         look(player)
     end
-    if not cfg.roam_stakes and cfg.roam_full > 0 then
+    if not stakes() and cfg.roam_full > 0 then
         fall(player)
     elseif cfg.roam_spread > 0 and Game.now >= next_spread then
         local x, y = Game.position(player)
@@ -330,7 +376,7 @@ function Mode.thought(player: string)
         if clean_since == nil then
             clean_since = Game.now
             Notices.say("Every piece of land is clean again")
-            if cfg.roam_stakes and not Goal.won then
+            if stakes() and not Goal.won then
                 Goal.win("won_roam", "Leonida is clean again", take_the_win)
                 Wave.reset()
                 Zombies.clear() -- those still about drop, so that nobody bites you while you pick
@@ -343,7 +389,7 @@ function Mode.thought(player: string)
         return
     end
     clean_since = nil
-    if cfg.roam_stakes and not shown then
+    if stakes() and not shown then
         local share = Land.share()
         if share >= cfg.roam_lose then
             lost()
@@ -359,6 +405,11 @@ function Mode.thought(player: string)
 end
 
 function Mode.stop()
+    if dark then
+        dark = false
+        Night.stop()
+    end
+    Mode.other, filling = false, 0
     City.stop()
     Haven.stop()
     Events.fire("city", 0, 0, false)
@@ -383,9 +434,9 @@ function Mode.card(): any
     end
     local held = Land.words(Land.share())
     return {
-        title = "Free Roam",
+        title = if Mode.other then "The other city" else "Free Roam",
         stats = {
-            { "Zombie land", if cfg.roam_stakes and not Goal.won then string.format("%s of %d%%", held, cfg.roam_lose) else held },
+            { "Zombie land", if stakes() and not Goal.won then string.format("%s of %d%%", held, cfg.roam_lose) else held },
             if name ~= nil then { name, Land.words(percent), if percent == 0 then Look.GOOD_ON_CARD else nil } else { "Cleared", cleared },
             if Haven.place ~= nil and x ~= nil and Haven.place.reached == nil then { Haven.place.name, string.format("%d m", Game.distance(x, y, 0, Haven.place.x, Haven.place.y, 0)) } elseif inside then { "Kills to clear it", math.max(0, cfg.roam_clear - kills_here) } elseif where ~= nil then { "Closest", string.format("%d m", math.max(0, where.away)) } else { "Closest", "None" },
             { "Kills", Score.kills },
@@ -452,6 +503,12 @@ Events.on("tick", function()
         if Game.exists(player) then
             Land.tick(player)
             City.tick(player)
+            if dark then
+                Night.tick()
+            end
+            if filling > 0 then
+                fill(player)
+            end
             if cleaning ~= nil then
                 go_on_cleaning()
             end
@@ -481,6 +538,7 @@ Settings.action({
         sure_until = -1.0
         Host.save(KEY, "")
         Host.save(KEY_FREE, "")
+        Host.save(KEY_OTHER, "")
         if running() then
             Land.lose_all()
             unmark()

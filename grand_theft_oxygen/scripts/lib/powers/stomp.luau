@@ -3,10 +3,10 @@
 -- Patient Zero, once he is big: one foot down, and everybody around it goes flying. The bigger he is, the further
 -- it reaches.
 
-local Look = require("@/ui/look")
-local Puffs = require("@/ui/puffs")
+local Look = require("@/core/joined_screens")("ui/look")
+local Puffs = require("@/core/joined_screens")("ui/puffs")
 local Settings = require("@/core/settings")
-local Sounds = require("@/ui/sounds")
+local Sounds = require("@/core/joined_screens")("ui/sounds")
 
 local AROUND = 1.3 -- metres for every person he is tall
 local LEAST = 3.5

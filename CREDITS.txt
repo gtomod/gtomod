@@ -4,16 +4,17 @@ Grand Theft Oxygen is made by The GTO Team. The zombies, sounds, pictures and sc
 
 | Project | How it is used | Licence |
 | :-- | :-- | :-- |
-| [VISE](https://github.com/letilav0/VISE) by letilav0 | Runs the mod. Its official release is in our download, unchanged, with its notices in `setup/vise/licences`. The lists of places for Escort and Safehouse come from its map points. | [MIT](licenses/VISE.txt) |
+| [VISE](https://github.com/letilav0/VISE) by letilav0 | Runs the mod. Its official release is in our download, unchanged, with its notices in `setup/vise/licences`. The lists of places for Escort, Safehouse and the homes come from its map points. Our phone app and the tools that make the open wounds use its code. | [MIT](licenses/VISE.txt) |
 | [VicePeds](https://github.com/FrosttysBots/VicePeds) by FrosttysBots | The programs and scripts that make our characters and skins from your own game, some of them changed by us. In our download. | [MIT](licenses/VicePeds.txt) |
 | [vicerpf](https://github.com/0x000NULL/vicerpf) by Ethan Aldrich, and the projects inside it | Reads the game's archives and loads the characters, changed by VicePeds and by us. In our download. | MIT, see the [notices](licenses/THIRD-PARTY-NOTICES.txt) |
 | [Python](https://www.python.org) and [Pillow](https://python-pillow.org) | Run the character setup. In our download. | [PSF License](licenses/Python.txt), [MIT-CMU](licenses/Pillow.txt) |
 | Landmarks data from [GTADB.org](https://map.gtadb.org) and contributors | Places and districts for the land in Play as the zombie and Free Roam. We turned them into a grid of 100 m squares and joined a few small districts to their neighbors. | [CC BY 4.0](licenses/GTADB.txt) |
 | Fair Profile, by the Fair Profile authors | Found the spot in the game where our `plugins/gto-profile.asi` works | [MIT](licenses/Fair-Profile.txt) |
 | [Enhanced Gore](https://github.com/ChuangHoward902/gta6-enhanced-gore) by HowardTW, based on [Kerosene](https://github.com/ACDevkit/Kerosene) | Found how the game takes a limb off, which our `plugins/gto-limbs.asi` asks it to do | [MIT](licenses/Enhanced-Gore.txt) |
+| Zombie sounds by khaosm0nst3r | The growls, screams, bites and the heartbeat, made by one of our testers. We trimmed them and evened out the loudness. | Made for this mod |
 | [Bowlby One](https://fonts.google.com/specimen/Bowlby+One) | Lettering in the logo and on the settings screen. The font itself isn't included. | SIL Open Font License 1.1 |
 | [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) | The voices on the police radio. The program isn't included. | Apache 2.0 |
 
-Thank you to letilav0 for VISE, to FrosttysBots and Ethan Aldrich for VicePeds and vicerpf, and to everyone who tests the mod and tells us what breaks.
+Thank you to letilav0 for VISE, to FrosttysBots and Ethan Aldrich for VicePeds and vicerpf, to khaosm0nst3r for the sounds, and to everyone who tests the mod and tells us what breaks.
 
 This is an unofficial fan project.

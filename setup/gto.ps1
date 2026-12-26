@@ -370,6 +370,7 @@ function Save-Logs {
             'skin-colors.txt'        = Join-Path $Notes 'skin-colors.txt'
             'worn-clothes.txt'       = Join-Path $Notes 'worn-clothes.txt'
             'player-skins.txt'       = Join-Path $Notes 'player-skins.txt'
+            'wounds.txt'             = Join-Path $Notes 'wounds.txt'
             'vise-install.txt'       = Join-Path $Notes 'vise-install.txt'
             'vise-before-remove.log' = Join-Path $Notes 'vise-before-remove.log'
             'settings.json'          = At $runner 'scripts' '.data' "$Id.json"

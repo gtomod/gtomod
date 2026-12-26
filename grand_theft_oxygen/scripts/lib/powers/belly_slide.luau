@@ -3,8 +3,8 @@
 -- Snorkel Sid: throws himself on his belly and slides along on his own puddle, bowling people over.
 
 local Game = require("@/core/game")
-local Look = require("@/ui/look")
-local Puffs = require("@/ui/puffs")
+local Look = require("@/core/joined_screens")("ui/look")
+local Puffs = require("@/core/joined_screens")("ui/puffs")
 
 local SPEED = 10.0 -- metres a second at the start
 local SLOWS = 3.0 -- metres a second, every second

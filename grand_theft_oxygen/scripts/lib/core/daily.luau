@@ -7,8 +7,8 @@ local Events = require("@/core/events")
 local Host = require("@/host")
 local Mutators = require("@/core/mutators")
 local Notices = require("@/ui/notices")
-local Outbreak = require("@/core/joined")("outbreak")
-local Score = require("@/core/joined")("score")
+local Outbreak = require("@/core/joined_2")("core/outbreak")
+local Score = require("@/core/joined_2")("core/score")
 local Settings = require("@/core/settings")
 
 local TAB = "Daily"

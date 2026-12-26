@@ -6,6 +6,7 @@
 # It finds the right folder and checks what is in it. The work itself is done by parts that also run by themselves:
 #   setup\gto.ps1                          the mod: versions, settings, logs
 #   setup\characters\add_characters.py     the characters and skins, made on this computer from the player's own game
+#   setup\wounds\build_guts.py            the open wounds, made on this computer in the same way
 #   setup\vise (not in every download)     VISE's own release and installer, for whoever has no VISE yet
 # The mod goes first and stays in when the characters don't work out.
 param([string]$What = 'install', [string]$Folder = '', [switch]$Yes, [switch]$ModOnly)
@@ -14,19 +15,20 @@ $ErrorActionPreference = 'Stop'
 $Id = 'grand_theft_oxygen'
 $Games = 'vodka', 'larp', 'larpcity'
 $OldestVise = [version]'0.9.5'
+function At([string]$Base) { $p = $Base; foreach ($part in $args) { $p = Join-Path $p $part }; $p }
 $Here = Split-Path -Parent $PSScriptRoot
 $Notes = Join-Path $env:LOCALAPPDATA 'GrandTheftOxygen'
 $Remembered = Join-Path $Notes 'runner.txt'      # gto.ps1 uses this one too
 $OnlyMod = Join-Path $Notes 'only-the-mod.txt'   # the folder where somebody chose to go without the characters
 $Added = Join-Path $Notes 'characters.json'      # what add_characters.py put where
 $Characters = Join-Path $PSScriptRoot 'characters'
+$Wounds = At $PSScriptRoot 'wounds' 'build_guts.py'
 $ViseFolder = Join-Path $PSScriptRoot 'vise'
 $ViseLink = 'github.com/letilav0/VISE/releases/latest'
 $Python = Join-Path $Characters ('python\python.exe'.Replace('\', [IO.Path]::DirectorySeparatorChar))
 
 function Say([string]$Text = '', [string]$Color = 'Gray') { Write-Host "  $Text" -ForegroundColor $Color }
 function Stop-Here([string]$Text) { throw [System.InvalidOperationException]::new($Text) }
-function At([string]$Base) { $p = $Base; foreach ($part in $args) { $p = Join-Path $p $part }; $p }
 function Note([string]$Text) {
     try {
         New-Item -ItemType Directory -Force -Path $Notes | Out-Null
@@ -84,13 +86,13 @@ function Get-ViseVersion([string]$Runner) {
 function Get-Added([string]$Runner) {
     if (-not (Test-Path -LiteralPath $Added)) { return }
     try { $note = ConvertFrom-Json ([IO.File]::ReadAllText($Added)) } catch { return }
-    if ($note.runner -eq $Runner) { return @{ Name = $note.runner; Files = @($note.files); Mods = (Join-Path $Runner 'mods') } }
+    if ($note.runner -eq $Runner) { return @{ Name = $note.runner; Files = @($note.files); Mods = (Join-Path $Runner 'mods'); Game = $note.game } }
     if ($note.runners) {
         foreach ($p in $note.runners.PSObject.Properties) {
             if ($p.Name -eq $Runner) {
                 $mods = $p.Value.mods
                 if (-not $mods) { $mods = Join-Path $Runner 'mods' }
-                return @{ Name = $p.Name; Files = @($p.Value.files); Mods = $mods }
+                return @{ Name = $p.Name; Files = @($p.Value.files); Mods = $mods; Game = $p.Value.game }
             }
         }
     }
@@ -276,6 +278,37 @@ function Start-CharacterPart([string]$Runner, [string[]]$Order) {
     if ($it) { $Runner = $it.Name }      # spelled as it was the first time, so that it knows its own files again
     $global:LASTEXITCODE = 1
     & $Python -X utf8 (Join-Path $Characters 'add_characters.py') @Order --runner $Runner
+}
+
+# --- The open wounds ----------------------------------------------------------------------------------------
+
+# build_guts.py makes three models from a small object of the player's own game and lists them in this file.
+function Test-Wounds([string]$Runner) { Test-Path -LiteralPath (At $Runner 'mods' 'gto_guts_files.txt') }
+
+# Nothing else depends on them, so a problem here is only told. What it says goes to wounds.txt in the notes.
+# Returns nothing when all went well.
+function Start-WoundPart([string]$Runner, [string]$Order) {
+    $work = At $Notes 'wounds'
+    $log = Join-Path $Notes 'wounds.txt'
+    try {
+        if (-not (Test-Path -LiteralPath $Python)) { return "$(Split-Path -Leaf $Python) is missing from the download." }
+        [IO.Directory]::CreateDirectory($work) | Out-Null
+        if ($Order -eq 'remove') { $said = 'remove', $Runner }
+        else {
+            $it = Get-Added $Runner
+            if (-not $it -or -not $it.Game) { return 'They need the folder of your game, which the characters part finds.' }
+            $said = 'update', $it.Game, $Characters, $Runner, $work
+        }
+        # What a program says as an error would stop a script here, so for this one call it may not.
+        $ErrorActionPreference = 'Continue'
+        $global:LASTEXITCODE = 1
+        $lines = @(& $Python -X utf8 $Wounds @said 2>&1 | ForEach-Object { "$_" })
+        $code = $LASTEXITCODE
+        $ErrorActionPreference = 'Stop'
+        [IO.File]::WriteAllText($log, ($lines -join "`r`n"))
+        Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+        if ($code -ne 0) { return "The reason is in $log" }
+    } catch { return $_.Exception.Message }
 }
 
 # The loader files that VicePeds and other mods bring too. add_characters.py puts newer ones over them, so those of
@@ -598,6 +631,14 @@ function Install-All {
         }
     }
 
+    $whyWounds = $null
+    $hasWounds = Test-Path -LiteralPath $Wounds
+    if ($hasWounds -and $withCharacters) {
+        Say
+        Say 'The open wounds are made from your own game too. This takes seconds.'
+        $whyWounds = Start-WoundPart $runner 'update'
+    }
+
     $count = Get-CharacterCount $runner
     $all = @(Get-ChildItem -LiteralPath (Join-Path $Characters 'characters') -Filter '*.glb' -ErrorAction SilentlyContinue).Count
     Say
@@ -614,6 +655,13 @@ function Install-All {
         Say '             New characters, skins and clothes were left out, as you asked. Start this again and let it count down to add them.'
     }
     else { Say 'Characters:  left out, as you asked. To add them, start this again and press a key while it counts down.' }
+    if ($whyWounds -and (Test-Wounds $runner)) { Say "Wounds:      the ones from before stay, new ones could not be made. $whyWounds" 'Yellow' }
+    elseif ($whyWounds) {
+        Say "Wounds:      not in. $whyWounds" 'Yellow'
+        Say '             Everything else works without them.'
+    }
+    elseif ($hasWounds -and (Test-Wounds $runner)) { Say 'Wounds:      in. They are off until you turn them on in our settings.' 'Green' }
+    elseif ($hasWounds) { Say 'Wounds:      left out, they come with the characters' }
     if (-not $vise) {
         Say 'VISE:        MISSING. Install it in the folder below, or the mod does nothing.' 'Yellow'
         Say "             Get it only from its official page: $ViseLink" 'Yellow'
@@ -626,10 +674,10 @@ function Install-All {
     if ($whyVise) { $script:Result = 2 }
     Say "Folder:      $runner"
     Say '----------------------------------------------------------------'
-    if ($why) { Say 'You can start this again at any time. It only does what is still missing.' }
+    if ($why -or $whyWounds) { Say 'You can start this again at any time. It only does what is still missing.' }
     if ($vise) { Say 'Start the game as usual. In story mode, press END for our settings.' }
-    Note "$new into ${runner}: mod in; characters asked $withCharacters, in $count of $all$(if ($why) { ", problem: $why" }); VISE $(if (-not $vise) { 'missing' } elseif ($viseVersion) { $viseVersion } else { 'there' })$(if ($whyVise) { ", problem: $whyVise" } elseif ($addVise) { ', put in now' })"
-    if ($why) { $script:Result = 2 }
+    Note "$new into ${runner}: mod in; characters asked $withCharacters, in $count of $all$(if ($why) { ", problem: $why" }); wounds $(Test-Wounds $runner)$(if ($whyWounds) { ", problem: $whyWounds" }); VISE $(if (-not $vise) { 'missing' } elseif ($viseVersion) { $viseVersion } else { 'there' })$(if ($whyVise) { ", problem: $whyVise" } elseif ($addVise) { ', put in now' })"
+    if ($why -or $whyWounds) { $script:Result = 2 }
 }
 
 # --- Remove -------------------------------------------------------------------------------------------------
@@ -657,7 +705,8 @@ function Remove-All {
     $count = Get-CharacterCount $runner
     Say
     Say "Game folder: $runner" 'White'
-    if (-not $hasMod -and -not $count -and -not (Test-OurVise $runner)) { Stop-Here 'Nothing of ours is in that folder.' }
+    $hadWounds = Test-Wounds $runner
+    if (-not $hasMod -and -not $count -and -not $hadWounds -and -not (Test-OurVise $runner)) { Stop-Here 'Nothing of ours is in that folder.' }
 
     $pick = '1'
     if (-not $Yes) {
@@ -688,12 +737,18 @@ function Remove-All {
             if (-not $bad -and $pick -ne '3') { Restore-OtherLoader $runner; Clear-LoaderNotes $before.Mods }
         } catch { $bad = $true; Say $_.Exception.Message 'Yellow' }
     }
+    $badWounds = $null
+    if ($pick -eq '1' -and $hadWounds) {       # before VISE, which stays when something else still needs it
+        $badWounds = Start-WoundPart $runner 'remove'
+        if (-not $badWounds) { Say 'The open wounds are out of the game.' }
+    }
     if ($pick -eq '1' -and $hasMod) { Remove-Mod $runner }
     $badVise = $false
     if ($pick -eq '1') { $badVise = Remove-Vise $runner }
 
     Say
     if ($bad) { Say 'The characters or skins did not come out as they should. The reason is above.' 'Yellow'; $script:Result = 2 }
+    if ($badWounds) { Say "The open wounds did not come out. $badWounds" 'Yellow'; $script:Result = 2 }
     if ($pick -eq '1') {
         if ($hasMod) { Say 'The mod is out of the game.' 'Green' }
         Say 'Your settings and scores are kept. "Install or update" brings everything back, and "Switch version" only the mod.'
@@ -703,7 +758,7 @@ function Remove-All {
         Say "  $Notes   (finished characters, kept to save time)"
     } elseif (-not $bad) { Say 'Done. The mod is still in.' 'Green' }
     if ($badVise) { $script:Result = 2 }
-    Note "took out ($pick) from $runner$(if ($bad) { ', with a problem' })"
+    Note "took out ($pick) from $runner$(if ($bad -or $badWounds) { ', with a problem' })"
 }
 
 # ------------------------------------------------------------------------------------------------------------

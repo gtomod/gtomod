@@ -5,13 +5,13 @@
 local Events = require("@/core/events")
 local Game = require("@/core/game")
 local Host = require("@/host")
-local Look = require("@/ui/look")
-local Outbreak = require("@/core/joined")("outbreak")
+local Look = require("@/core/joined_screens")("ui/look")
+local Outbreak = require("@/core/joined_2")("core/outbreak")
 local Rules = require("@/core/rules")
 local Settings = require("@/core/settings")
-local Shots = require("@/core/joined")("shots")
+local Shots = require("@/core/joined_2")("core/shots")
 local Stage = require("@/ui/stage")
-local Wear = require("@/core/joined")("wear")
+local Wear = require("@/core/joined_2")("core/wear")
 local Zombies = require("@/core/zombies")
 
 local OFF, HURT, ALWAYS = "Off", "Once hurt", "Always"

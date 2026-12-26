@@ -8,9 +8,9 @@
 local Events = require("@/core/events")
 local Game = require("@/core/game")
 local Host = require("@/host")
-local Look = require("@/ui/look")
+local Look = require("@/core/joined_screens")("ui/look")
 local Settings = require("@/core/settings")
-local Survivors = require("@/core/joined")("survivor_lines")
+local Survivors = require("@/core/joined_2")("core/survivor_lines")
 local Stage = require("@/ui/stage")
 
 local REST = 14.0 -- seconds between lines at least
@@ -68,6 +68,9 @@ Settings.switch({ tab = "Police", key = "radio_text", label = "Police radio", he
 Settings.switch({ tab = "Police", key = "radio_voice", label = "Radio voice", help = "Says the lines out loud. Needs the police radio on.", default = true })
 Settings.number({ tab = "Police", key = "radio_volume", label = "Radio volume", help = "Of the voice.", unit = "%", default = 60, min = 10, max = 200, step = 10, presets = { 30, 60, 100, 150 } })
 
+local OFTEN: { [string]: number } = { ["Rarely"] = 4.0, ["Now and then"] = 2.0, ["Normal"] = 1.0, ["Often"] = 0.6 } -- times REST and QUIET
+Settings.choice({ tab = "Police", key = "radio_often", label = "How often the radio talks", help = "In every mode. When a city falls in Free Roam, it talks less and less by itself.", default = "Normal", options = { "Rarely", "Now and then", "Normal", "Often" } })
+
 local cfg = Settings.values
 local called = false -- the police know nothing until somebody has died
 local waiting: { [string]: number } = {}
@@ -83,7 +86,8 @@ local survivors = false -- nobody but them is left to talk to
 local place = ""
 
 -- Longer and longer, the more of the city is gone.
-local function pause(usual: number): number
+local function pause(seconds: number): number
+    local usual = seconds * (OFTEN[cfg.radio_often] or 1)
     return usual + math.max(0, slowest - usual) * fallen
 end
 

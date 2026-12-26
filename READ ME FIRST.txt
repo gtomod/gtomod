@@ -1,5 +1,5 @@
-GRAND THEFT OXYGEN alpha 1.1, a zombie mod for GTA VI story mode
-Made by The GTO Team. The windows and the logs call it version 82.
+GRAND THEFT OXYGEN alpha 1.2, a zombie mod for GTA VI story mode
+Made by The GTO Team. The windows and the logs call it version 89.
 Official page: https://github.com/gtomod/gtomod
 Downloaded it somewhere else? Please get it from the official page instead.
 
@@ -49,14 +49,17 @@ GOOD TO KNOW
   where to get VISE.
 - To load the characters, it adds two small loader files to "mods". One of them turns off the game's check
   that its archives are unchanged.
-- Don't share the finished .character and .skin files. They contain parts of the game.
+- The open wounds of the torn bellies are made on your PC in the same way. They come with the characters and are
+  off until you turn them on in the settings.
+- Don't share the finished .character, .skin, .zdr and .ztyp files. They contain parts of the game.
 - Windows may ask if you want to run these files, because they came from the internet. The .cmd and .ps1
   files are plain text: open them in Notepad to see what they do. The programs in setup\characters aren't
   signed, so Windows or your antivirus may stop them. The mod works without them, so you don't have to
   switch any protection off.
-- The mod's "plugins" folder holds two small program files of ours. gto-profile.asi stops the game from
+- The mod's "plugins" folder holds three small program files of ours. gto-profile.asi stops the game from
   counting zombies in the Criminal Profile. gto-limbs.asi lets arms and legs come off zombies you shoot, and
-  does nothing until you switch that on. They open no files and don't use the internet. If your virus scanner
+  does nothing until you switch that on. gto-phone.asi makes room on the phone's screen while our app is open,
+  and puts everything back afterwards. They open no files and don't use the internet. If your virus scanner
   minds one, close the game and delete it. The rest of the mod works without it.
 - For offline story mode only.
 

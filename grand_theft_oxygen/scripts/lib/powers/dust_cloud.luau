@@ -3,8 +3,8 @@
 -- Vacuum Viv: empties the bag. For a few seconds the zombies inside the cloud use up no air.
 
 local Game = require("@/core/game")
-local Look = require("@/ui/look")
-local Puffs = require("@/ui/puffs")
+local Look = require("@/core/joined_screens")("ui/look")
+local Puffs = require("@/core/joined_screens")("ui/puffs")
 local Zombies = require("@/core/zombies")
 
 local ACROSS = 5.0 -- metres from its middle to its edge

@@ -3,8 +3,8 @@
 -- Barbecue Barry: a short burst of fire out of his mouth. Rain puts it out.
 
 local Game = require("@/core/game")
-local Look = require("@/ui/look")
-local Puffs = require("@/ui/puffs")
+local Look = require("@/core/joined_screens")("ui/look")
+local Puffs = require("@/core/joined_screens")("ui/puffs")
 local Rules = require("@/core/rules")
 
 local REACH = 7.0

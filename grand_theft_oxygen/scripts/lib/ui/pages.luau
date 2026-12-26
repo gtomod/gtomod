@@ -37,6 +37,7 @@ local PAGES: { Page } = {
             { tab = "Victims", label = "Their victims", help = "How many of the people they catch turn, and how many zombies there can be." },
             { tab = "Bodies", label = "Bodies", help = "How many can lie about, and who comes to take them away." },
             { tab = "Limbs", label = "Losing limbs", help = "Arms, legs and heads that come off when you shoot them. Off to begin with." },
+            { tab = "Guts", label = "Torn bellies", help = "Bellies that tear open when you shoot them, and guts on the ground. Off to begin with." },
             { tab = "Powers", label = "Special powers", help = "What evolved zombies can do." },
             { tab = "Colors", label = "How they stand out", help = "Things on their heads or skin colors, and what each color means." },
             { tab = "Police", label = "Police and radio", help = "Who comes to help, and when they come for you." },

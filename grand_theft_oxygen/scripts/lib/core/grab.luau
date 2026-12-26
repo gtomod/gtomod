@@ -18,7 +18,7 @@ local Moves = require("@/core/moves")
 local Notices = require("@/ui/notices")
 local Rules = require("@/core/rules")
 local Settings = require("@/core/settings")
-local Throws = require("@/core/joined")("throws")
+local Throws = require("@/core/joined_2")("core/throws")
 
 local BITE_LASTS = 2.0 -- seconds for one bite, the lunge included
 local TEETH_AT = 1.0 -- when in that time the teeth land

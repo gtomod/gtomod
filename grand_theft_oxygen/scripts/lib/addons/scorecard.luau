@@ -5,12 +5,12 @@
 
 local Daily = require("@/core/daily")
 local Events = require("@/core/events")
-local Fit = require("@/ui/fit")
+local Fit = require("@/core/joined_screens")("ui/fit")
 local Game = require("@/core/game")
 local Host = require("@/host")
-local Look = require("@/ui/look")
+local Look = require("@/core/joined_screens")("ui/look")
 local Makers = require("@/makers")
-local Outbreak = require("@/core/joined")("outbreak")
+local Outbreak = require("@/core/joined_2")("core/outbreak")
 local Settings = require("@/core/settings")
 local Stage = require("@/ui/stage")
 
@@ -159,14 +159,21 @@ Events.on("draw", function()
 end)
 
 if kit ~= nil then
+    local last = 0.0
     Stage.hud(function()
+        local since = Game.now - last
+        last = Game.now
         if kit.busy() then
             return
         end
         if Outbreak.phase == "active" then
-            if cfg.show_hud and Outbreak.mode ~= nil then
+            if cfg.show_hud and Outbreak.mode ~= nil and not Host.phone_is_out() then -- the phone's keys are named there
                 draw_small(Outbreak.mode.card())
             end
+            return
+        end
+        if Host.phone_is_out() then -- the card waits until it is put away
+            result_at += since
             return
         end
         local age = Game.now - result_at

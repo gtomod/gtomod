@@ -3,8 +3,8 @@
 -- Taxi Terry: honks, then charges in a straight line and knocks over whatever is in the way.
 
 local Game = require("@/core/game")
-local Look = require("@/ui/look")
-local Puffs = require("@/ui/puffs")
+local Look = require("@/core/joined_screens")("ui/look")
+local Puffs = require("@/core/joined_screens")("ui/puffs")
 
 local SPEED = 9.0 -- metres a second
 local WIDTH = 1.4 -- metres

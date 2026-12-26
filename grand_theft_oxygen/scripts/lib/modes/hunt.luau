@@ -5,22 +5,22 @@
 --
 -- hunt/clues.luau has the kinds of clue, and patient_zero.luau the zombie at the end.
 
-local BigForm = require("@/core/joined")("big_form")
-local Clues = require("@/hunt/clues")
+local BigForm = require("@/core/joined")("core/big_form")
+local Clues = require("@/core/joined_modes")("hunt/clues")
 local Events = require("@/core/events")
 local Game = require("@/core/game")
 local Hits = require("@/core/hits")
 local Host = require("@/host")
 local Kinds = require("@/core/kinds")
-local Look = require("@/ui/look")
+local Look = require("@/core/joined_screens")("ui/look")
 local Notices = require("@/ui/notices")
-local Outbreak = require("@/core/joined")("outbreak")
+local Outbreak = require("@/core/joined_2")("core/outbreak")
 local PatientZero = require("@/patient_zero")
-local Score = require("@/core/joined")("score")
+local Score = require("@/core/joined_2")("core/score")
 local Settings = require("@/core/settings")
-local Spots = require("@/core/joined")("spots")
+local Spots = require("@/core/joined_2")("core/spots")
 local Stage = require("@/ui/stage")
-local Travel = require("@/core/joined")("travel")
+local Travel = require("@/core/joined_2")("core/travel")
 local Zombies = require("@/core/zombies")
 
 local SEARCH_FOR = 30.0 -- seconds to look for someone to infect before giving up
