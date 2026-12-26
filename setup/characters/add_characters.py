@@ -36,7 +36,7 @@ HOME = os.path.join(os.environ.get("LOCALAPPDATA") or HERE, "GrandTheftOxygen")
 MADE = os.path.join(HOME, "characters")  # finished files, kept so that a second run is quick
 NOTE = os.path.join(HOME, "characters.json")
 QUIET = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-RUNNERS = ("vodka.exe", "larp.exe", "larpcity.exe")
+RUNNERS = ("vodka.exe", "vodka-continued.exe", "larp.exe", "larpcity.exe")
 GAME_EXE = "game_scarlett_master.exe"
 OURS = (".character", ".skin", ".luau")  # what is always taken out again
 RECIPE = 1  # raise when the way characters are built changes, so that all are made again
@@ -117,8 +117,9 @@ def write_note(runner, what):
     write_json(NOTE, {"last": runner, "game": (what or {}).get("game") or note.get("game"), "runners": runners})
 
 
-def launchers():
-    """Every folder that VODKA's launcher or Americas Launcher has in its settings."""
+def launchers(runner=None):
+    """Every folder that VODKA's launcher or Americas Launcher has in its settings. Vodka Continued uses VODKA's file, or
+    in its portable mode one in RUNNER."""
     out = []
 
     def look(what):
@@ -131,13 +132,15 @@ def launchers():
     for base in ("APPDATA", "LOCALAPPDATA"):
         for rel in (r"app.skuza.vodka\launcher-config.json", r"AmericasLauncher\config.json"):
             look(read_json(os.path.join(os.environ.get(base, ""), rel)))
+    if runner:
+        look(read_json(os.path.join(runner, "launcher-config.json")))
     return out
 
 
 def usual():
     """Where VODKA is installed, and where Americas Launcher builds it."""
     local = os.environ.get("LOCALAPPDATA", "")
-    return [os.path.join(local, "vodka"), *glob.glob(os.path.join(local, "AmericasLauncher", "sources", "*", "target", "release"))]
+    return [os.path.join(local, "vodka"), os.path.join(local, "Vodka Continued"), *glob.glob(os.path.join(local, "AmericasLauncher", "sources", "*", "target", "release"))]
 
 
 def above():
@@ -197,7 +200,7 @@ def built(runner):
 def choose(runners):
     """Which of several the player means."""
     runners = sorted(runners, key=built, reverse=True)
-    print("\nThere is more than one VODKA or LarpCity on this computer:\n")
+    print("\nThere is more than one VODKA, Vodka Continued or LarpCity on this computer:\n")
     for n, r in enumerate(runners, 1):
         ours = "   (has our characters)" if note_for(r).get("files") else ""
         print(f"  {n}. {r}\n     from {time.strftime('%Y-%m-%d %H:%M', time.localtime(built(r)))}{ours}")
@@ -216,7 +219,8 @@ def choose(runners):
 
 def find_runner(given, only_ours=False):
     """The runner's folder. This asks when it could be more than one. ONLY_OURS looks where our characters are first."""
-    question = "Where is your VODKA or LarpCity folder, the one with vodka.exe or larp.exe in it?", "vodka.exe or larp.exe isn't in that folder."
+    question = ("Where is your VODKA, Vodka Continued or LarpCity folder, the one with vodka.exe, vodka-continued.exe or larp.exe in it?",
+                "None of vodka.exe, vodka-continued.exe and larp.exe is in that folder.")
     if given:
         return find(given, [], runner_in, *question)
     note = read_json(NOTE)
@@ -233,7 +237,7 @@ def find_runner(given, only_ours=False):
 
 
 def find_game(given, runner):
-    return find(given, [read_json(NOTE).get("game"), *launchers(), runner, os.path.join(runner, "game")], is_game,
+    return find(given, [read_json(NOTE).get("game"), *launchers(runner), runner, os.path.join(runner, "game")], is_game,
                 f"Where is your copy of the game, the folder with {GAME_EXE} in it?", f"{GAME_EXE} and packs.rpf aren't in that folder.")
 
 
@@ -528,7 +532,7 @@ def add(a):
     elif player:
         who = [n for n in ("Lucia", "Jason") if any(f.endswith(f" {n.lower()}.skin") for f in player)]
         print(f"The dead skin for {' and '.join(who)} is in." + ("" if len(who) == 2 else " The other one could not be made, player-skins.txt says why."))
-    if not os.path.isfile(os.path.join(runner, "vodka.exe")):
+    if any(os.path.isfile(os.path.join(runner, r)) for r in ("larp.exe", "larpcity.exe")):
         print("If the characters are missing, close the game normally and start it again: after a crash LarpCity starts once\nin Safe Mode, without mods.")
     if failed:
         print(f"{len(failed)} could not be made. The details are in {os.path.join(HOME, 'error.txt')}")

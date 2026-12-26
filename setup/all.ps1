@@ -13,7 +13,7 @@ param([string]$What = 'install', [string]$Folder = '', [switch]$Yes, [switch]$Mo
 
 $ErrorActionPreference = 'Stop'
 $Id = 'grand_theft_oxygen'
-$Games = 'vodka', 'larp', 'larpcity'
+$Games = 'vodka', 'vodka-continued', 'larp', 'larpcity'
 $OldestVise = [version]'0.9.5'
 function At([string]$Base) { $p = $Base; foreach ($part in $args) { $p = Join-Path $p $part }; $p }
 $Here = Split-Path -Parent $PSScriptRoot
@@ -82,6 +82,24 @@ function Get-ViseVersion([string]$Runner) {
     } catch { }
 }
 
+# One setting from vise.ini, or nothing.
+function Get-ViseSetting([string]$Runner, [string]$Name) {
+    try {
+        $found = [regex]::Match([IO.File]::ReadAllText((Join-Path $Runner 'vise.ini')), "(?im)^[ \t]*$Name[ \t]*=[ \t]*([^;#\r\n]*)")
+        if ($found.Success) { return $found.Groups[1].Value.Trim() }
+    } catch { }
+}
+
+# Whether that VISE can run scripts. Vodka Continued's "Quit Game" puts in a small VISE without that part.
+function Test-ViseScripts([string]$Runner) {
+    $plugins = Get-ViseSetting $Runner 'plugins_dir'
+    if (-not $plugins) { $plugins = 'plugins' }
+    [bool]@(Get-ChildItem -LiteralPath (Join-Path $Runner $plugins) -Recurse -Filter 'vise-luau.asi*' -ErrorAction SilentlyContinue).Count
+}
+
+# Whether it is told to draw nothing over the game, to keep frame generation. "Quit Game" sets that too.
+function Test-ViseHidden([string]$Runner) { (Test-Vise $Runner) -and (Get-ViseSetting $Runner 'frame_gen_compat') -eq 'safe' }
+
 # What add_characters.py noted for this folder: the name it knows the folder by, its files and its mods folder.
 function Get-Added([string]$Runner) {
     if (-not (Test-Path -LiteralPath $Added)) { return }
@@ -127,7 +145,7 @@ function Get-Inside([string]$Path, [string]$Like = '.') {
     Get-ChildItem -LiteralPath $Path -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match $Like } | ForEach-Object { $_.FullName }
 }
 
-# Every folder in the settings of VODKA's launcher and Americas Launcher.
+# Every folder in the settings of VODKA's launcher (Vodka Continued uses the same file) and Americas Launcher.
 function Get-LauncherFolders {
     foreach ($base in $env:APPDATA, $env:LOCALAPPDATA) {
         if (-not $base) { continue }
@@ -193,10 +211,10 @@ function Select-Runner([switch]$Clear) {
     $script:Asked = $false
     if ($Folder) {
         $runner = Get-Runner $Folder
-        if (-not $runner) { Stop-Here "There is no vodka.exe or larp.exe in $Folder" }
+        if (-not $runner) { Stop-Here "There is no vodka.exe, vodka-continued.exe or larp.exe in $Folder" }
         return $runner
     }
-    Say 'Looking for VODKA and LarpCity on this computer...'
+    Say 'Looking for VODKA, Vodka Continued and LarpCity on this computer...'
     $before = $null
     if (Test-Path -LiteralPath $Remembered) { $before = Get-Runner ([IO.File]::ReadAllText($Remembered)) }
     $found = @(Find-Runners $before)
@@ -214,7 +232,7 @@ function Select-Runner([switch]$Clear) {
     if ($found.Count -eq 1) { $usual = 1 }
     Say
     if ($found.Count -eq 0) {
-        Say "I couldn't find VODKA or LarpCity. I need the folder with vodka.exe or larp.exe in it." 'White'
+        Say "I couldn't find VODKA, Vodka Continued or LarpCity. I need the folder with vodka.exe, vodka-continued.exe or larp.exe in it." 'White'
         $ask = '  Drag that folder in here and press Enter'
     } else {
         if ($found.Count -eq 1) { Say 'I found this one:' 'White' } else { Say 'I found more than one. Which one do you play with?' 'White' }
@@ -242,7 +260,7 @@ function Select-Runner([switch]$Clear) {
             $runner = Get-Runner $answer
             if ($runner) { return $runner }
         }
-        Say 'There is no vodka.exe or larp.exe there.' 'Yellow'
+        Say 'There is no vodka.exe, vodka-continued.exe or larp.exe there.' 'Yellow'
     }
 }
 
@@ -543,6 +561,7 @@ function Install-All {
         $viseVersion = Get-ViseVersion $runner
         $tooOld = $viseVersion -and $viseVersion -lt $OldestVise
         $addVise = $included -and (-not $vise -or $tooOld)
+        $small = $vise -and -not $addVise -and -not (Test-ViseScripts $runner)
         Say
         Say "Game folder: $runner" 'White'
         Say "It is a $(Show-Runner $runner)."
@@ -555,6 +574,10 @@ function Install-All {
         } elseif ($tooOld) {
             Say
             Say "VISE is version $viseVersion. The mod needs $OldestVise or newer, so update VISE too." 'Yellow'
+        } elseif ($small) {
+            Say
+            Say 'The VISE in that folder is a small one that cannot run mods like this one. Vodka Continued puts it in for its "Quit Game" option.' 'Yellow'
+            Say 'You can go on now and put the full VISE over it afterwards. The end of this says how.' 'Yellow'
         }
         $now = Get-Version (At $runner 'packages' $Id)
         $older = Test-Newer $now $new
@@ -565,7 +588,7 @@ function Install-All {
         }
         if ($Yes) { break }
         Say
-        if (($vise -or $addVise) -and -not $older -and -not $script:Asked) {
+        if ((($vise -and -not $small) -or $addVise) -and -not $older -and -not $script:Asked) {
             if ($withCharacters) { Say 'The mod, our characters and the skins go in there. The first time takes about ten minutes, longer on a slow PC.' }
             else { Say 'Only the mod goes in there, as you chose last time.' }
             if (-not (Test-Interrupted 8)) { break }
@@ -668,15 +691,22 @@ function Install-All {
     } elseif ($viseVersion -and $viseVersion -lt $OldestVise) {
         Say "VISE:        update it, $viseVersion is too old" 'Yellow'
         Say "             Get it only from its official page: $ViseLink" 'Yellow'
+    } elseif ($small) {
+        Say 'VISE:        INCOMPLETE. This small one cannot run the mod. Install the full one over it, in the folder below.' 'Yellow'
+        Say "             Get it only from its official page: $ViseLink" 'Yellow'
     } elseif ($addVise -and -not $whyVise) { Say "VISE:        in, version $viseVersion, by letilav0" 'Green' }
     elseif ($whyVise) { Say "VISE:        something went wrong with it. $whyVise" 'Yellow' }
     else { Say 'VISE:        there' 'Green' }
+    if (Test-ViseHidden $runner) {
+        Say '             It is set to draw nothing over the game, so our menus and signs stay hidden. To see them, open vise.ini' 'Yellow'
+        Say '             in the folder below with Notepad and change "frame_gen_compat = safe" to auto. Frame generation may go off then.' 'Yellow'
+    }
     if ($whyVise) { $script:Result = 2 }
     Say "Folder:      $runner"
     Say '----------------------------------------------------------------'
     if ($why -or $whyWounds) { Say 'You can start this again at any time. It only does what is still missing.' }
-    if ($vise) { Say 'Start the game as usual. In story mode, press END for our settings.' }
-    Note "$new into ${runner}: mod in; characters asked $withCharacters, in $count of $all$(if ($why) { ", problem: $why" }); wounds $(Test-Wounds $runner)$(if ($whyWounds) { ", problem: $whyWounds" }); VISE $(if (-not $vise) { 'missing' } elseif ($viseVersion) { $viseVersion } else { 'there' })$(if ($whyVise) { ", problem: $whyVise" } elseif ($addVise) { ', put in now' })"
+    if ($vise -and -not $small) { Say 'Start the game as usual. In story mode, press END for our settings.' }
+    Note "$new into ${runner}: mod in; characters asked $withCharacters, in $count of $all$(if ($why) { ", problem: $why" }); wounds $(Test-Wounds $runner)$(if ($whyWounds) { ", problem: $whyWounds" }); VISE $(if (-not $vise) { 'missing' } elseif ($small) { 'without scripts' } elseif ($viseVersion) { $viseVersion } else { 'there' })$(if ($whyVise) { ", problem: $whyVise" } elseif ($addVise) { ', put in now' })"
     if ($why -or $whyWounds) { $script:Result = 2 }
 }
 

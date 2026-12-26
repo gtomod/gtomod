@@ -1,0 +1,41 @@
+GRAND THEFT OXYGEN ALPHA 1.2VC, A TEST FOR VODKA CONTINUED
+
+The mod is the same as alpha 1.2. Only the installer changed, so that it finds Vodka Continued.
+Nobody on our team has played it on Vodka Continued yet. Something may not work, so please read this first.
+
+BEFORE YOU START
+1. Back up your saves. In Vodka Continued's launcher, Settings, Launcher, Folders shows where they are.
+   Vodka Continued may use the same saves as the VODKA you had before.
+2. If you already play with VODKA, keep it, and keep Vodka Continued in a separate folder.
+3. Start the game once from its launcher without our mod, and see that it runs. Then close it.
+
+INSTALL
+1. Extract this whole zip. Double-click "Install or update".
+2. Check the "Game folder" line. It has to be the Vodka Continued folder. If it isn't, press any key
+   before the countdown ends and pick the right one, or drag vodka-continued.exe into the window.
+3. The first time takes about ten minutes, because the characters are made on your PC.
+4. Read the end of it. If it says something about VISE, do that first.
+5. Start the game from Vodka Continued's launcher. In story mode, press END for our settings.
+
+THE "QUIT GAME" OPTION
+Vodka Continued can put a "Quit Game" entry in the pause menu. That brings a small VISE that can't run mods,
+and it hides our menus. If you switched it on, our installer tells you and says how to fix it.
+
+WHAT TO CHECK
+1. Does the game start, and does END open our settings?
+2. Characters: play Outbreak for ten minutes. Do you see our own zombies, or only people in costumes?
+3. Limbs and wounds: on the Play page set Look to Gruesome and Blood to Gory. Under Zombies, switch on
+   "Limbs come off" (Losing limbs) and "Bellies tear open" (Guts). Shoot arms, legs and bellies.
+4. Phone: take out the phone and open GTO. Does our page fill the phone's screen? Does the phone look normal afterwards?
+5. Criminal profile: kill some zombies. Does the small purple face stay away?
+6. Frame generation: if you use it, does it still work with the mod in?
+
+TELL US
+Write to us on Discord, or report a bug at https://github.com/gtomod/gtomod/issues
+Tell us your Vodka Continued version, your graphics card, and what worked and what didn't.
+"Collect the logs" puts a GTO-logs zip on your desktop. Run it before you start the game again and add it to
+your report. Anyone can see what you post on GitHub, including the logs.
+
+GO BACK
+Close the game, start "Remove" and choose 1. That takes out the mod, the characters and the VISE that came with
+it. Your other VODKA isn't touched, as long as you picked the Vodka Continued folder.

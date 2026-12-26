@@ -1,10 +1,10 @@
 """Builds our three models (torn belly, torn belly with ribs, guts on the ground) from a small camera of the player's own
 game and puts them where VISE looks for models. The game must be closed.
 
-    python build_guts.py add <game folder> <characters-setup folder> <folder with vodka.exe or larp.exe> <folder for the report>
+    python build_guts.py add <game folder> <characters-setup folder> <folder with vodka.exe, vodka-continued.exe or larp.exe> <folder for the report>
     python build_guts.py update <the same four folders>
     python build_guts.py try <the same four folders>
-    python build_guts.py remove <folder with vodka.exe>
+    python build_guts.py remove <folder with the same program>
 
 `add` only reads the game. It writes nothing until all three are built, and only files named gto_*. `try`
 builds them and throws them away again, so the game may run meanwhile. `remove` takes away exactly
@@ -24,7 +24,7 @@ MODELS = {"belly": "gto_torn_belly", "rib": "gto_torn_belly_rib", "pile": "gto_g
 SEEN_FROM = [5.0, 12.0, 30.0, 9998.0]  # metres up to which each of the four levels of detail is drawn
 TINT = 0x2C8D7182  # the palette that this camera multiplies its colours with
 LIST = "gto_guts_files.txt"
-RUNNERS = ("vodka.exe", "larp.exe", "larpcity.exe")
+RUNNERS = ("vodka.exe", "vodka-continued.exe", "larp.exe", "larpcity.exe")
 # Whose palette each one gets: the camera's own, as VISE does it, or that of the colour chart, which makes grays violet.
 PALETTE = {"belly": "own", "rib": "own", "pile": "own"}
 
@@ -111,7 +111,7 @@ def add(folder, setup, runner, out, keep=True, over=False):
         print(text); report.write(text + "\n"); report.flush()
 
     if not any(os.path.isfile(os.path.join(runner, r)) for r in RUNNERS):
-        sys.exit(f"no vodka.exe or larp.exe in {runner}")
+        sys.exit(f"no vodka.exe, vodka-continued.exe or larp.exe in {runner}")
     if not over and os.path.exists(os.path.join(runner, "mods", LIST)):
         sys.exit("they are there already: remove them first")
     runner_state(runner, say)

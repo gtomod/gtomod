@@ -3,7 +3,7 @@
 #
 #   gto.ps1 install|switch|logs [folder] [-Yes]
 #
-# It only touches these, all in the folder with vodka.exe or larp.exe:
+# It only touches these, all in the folder with vodka.exe, vodka-continued.exe or larp.exe:
 #   packages\grand_theft_oxygen   the mod
 #   gto-versions                  the versions you had before, and copies of your settings
 # Settings, scores and test answers are in scripts\.data and stay where they are. If they are gone, the newest copy goes back.
@@ -12,7 +12,7 @@ param([string]$What = 'install', [string]$Folder = '', [switch]$Yes)
 $ErrorActionPreference = 'Stop'
 $Id = 'grand_theft_oxygen'
 $Characters = 30 # how many the characters setup makes
-$Games = 'vodka', 'larp', 'larpcity'
+$Games = 'vodka', 'vodka-continued', 'larp', 'larpcity'
 $Here = Split-Path -Parent $PSScriptRoot
 $Notes = Join-Path $env:LOCALAPPDATA 'GrandTheftOxygen'
 $Remembered = Join-Path $Notes 'runner.txt'
@@ -72,7 +72,7 @@ function Find-Runners {
     $places = @()
     $up = $Here
     for ($i = 0; $i -lt 4 -and $up; $i++) { $places += $up; $up = Split-Path -Parent $up }
-    foreach ($name in 'vodka', 'larp', 'larpcity') { $places += Join-Path $env:LOCALAPPDATA $name }
+    foreach ($name in 'vodka', 'Vodka Continued', 'larp', 'larpcity') { $places += Join-Path $env:LOCALAPPDATA $name }
     $sources = At $env:LOCALAPPDATA 'AmericasLauncher' 'sources'
     if (Test-Path -LiteralPath $sources) {
         $places += @(Get-ChildItem -LiteralPath $sources -Directory | ForEach-Object { $_.FullName; Get-ChildItem -LiteralPath $_.FullName -Directory -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName } })
@@ -93,7 +93,7 @@ function Show-Runner([string]$Runner) {
 function Select-Runner {
     if ($Folder) {
         $runner = Get-Runner $Folder
-        if (-not $runner) { Stop-Here "There is no vodka.exe or larp.exe in $Folder" }
+        if (-not $runner) { Stop-Here "There is no vodka.exe, vodka-continued.exe or larp.exe in $Folder" }
     } else {
         $runner = $null
         if (Test-Path -LiteralPath $Remembered) { $runner = Get-Runner ([IO.File]::ReadAllText($Remembered)) }
@@ -111,7 +111,7 @@ function Select-Runner {
                     for ($i = 0; $i -lt $found.Count; $i++) { Say "$($i + 1)  $(Show-Runner $found[$i])" }
                     $ask = '  Type its number, or drag another folder in here, and press Enter'
                 } else {
-                    Say 'I need the folder with vodka.exe or larp.exe in it.' 'White'
+                    Say 'I need the folder with vodka.exe, vodka-continued.exe or larp.exe in it.' 'White'
                     $ask = '  Drag that folder in here and press Enter'
                 }
                 $answer = "$(Read-Host $ask)".Trim()
