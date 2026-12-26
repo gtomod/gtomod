@@ -4,9 +4,9 @@
 
 local Events = require("@/core/events")
 local Game = require("@/core/game")
-local Look = require("@/ui/look")
-local Puffs = require("@/ui/puffs")
-local Sounds = require("@/ui/sounds")
+local Look = require("@/core/joined_screens")("ui/look")
+local Puffs = require("@/core/joined_screens")("ui/puffs")
+local Sounds = require("@/core/joined_screens")("ui/sounds")
 
 local COLORS = { Look.YELLOW, Look.RED, Look.TEAL, Look.BLUE, Look.BREATH_DEEP }
 local PIECES = 14

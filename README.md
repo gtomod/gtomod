@@ -7,7 +7,7 @@ A zombie outbreak mod for VODKA or LarpCity, where the air is the cure. Made by 
 A bad batch of Vice Breeze canned air turned people into zombies. Every breath is killing them, but the ones
 that last long enough evolve. Eleven modes, seven evolved zombies and one very suspicious brand of canned air.
 
-**[Download alpha 1.1](https://github.com/gtomod/gtomod/archive/refs/heads/download.zip)** · [Release notes](RELEASE-NOTES.md) · [Patch notes](PATCH-NOTES.md) · [Bugs and ideas](https://github.com/gtomod/gtomod/issues) · [Discord](https://discord.gg/hfgmspRxZB) · [TikTok](https://www.tiktok.com/@gtomod) · [Terms](LICENSE)
+**[Download alpha 1.2](https://github.com/gtomod/gtomod/archive/refs/heads/download.zip)** · [Release notes](RELEASE-NOTES.md) · [Patch notes](PATCH-NOTES.md) · [Bugs and ideas](https://github.com/gtomod/gtomod/issues) · [Discord](https://discord.gg/hfgmspRxZB) · [TikTok](https://www.tiktok.com/@gtomod) · [Terms](LICENSE)
 
 ![Our seven evolved zombies: Overtime Otis, Vacuum Viv, Gator Gus, Taxi Terry, Barbecue Barry, Whistle Wendy and Snorkel Sid](docs/images/zombies.png)
 
@@ -18,32 +18,23 @@ that last long enough evolve. Eleven modes, seven evolved zombies and one very s
 **This is an alpha.** Outbreak and Rounds have been played the most. The other modes have mostly had one or two short test
 runs in the real game. Expect bugs, and make a manual save before you play.
 
-## Coming in alpha 1.2
+## New in alpha 1.2
 
-We are working on this one. It isn't in the download yet, and it can still change before it comes out.
-
+- **The GTO app on your phone.** Take out the in-game phone, pick a mode and go
+- **The other Vice City.** Step out of one of five homes into the same city, where the zombies are winning
 - **Torn bellies.** Shoot a zombie in the belly often enough and it tears open, guts, rib and all. Off until you switch it on, with its own Guts tab in the settings
-- **New zombie sounds**, made by khaosm0nst3r. You can turn them down or off
-  - Growls from the men and screeches from the women when they get close
-  - Screams from the runners before they charge
-  - A new chomp when they bite
-  - Your own heartbeat when your health gets low. It speeds up as things get worse
-- **Police radio, your way.** Choose how often it talks in every mode: Rarely, Now and then, Normal or Often
-- **A better Vice Breeze machine.** Guns go straight into your hands, and cans land where you can see them
+- **New zombie sounds**, made by khaosm0nst3r: growls, screeches, screams, a new chomp and your own heartbeat. You can turn them down or off
+- **Police radio, your way.** Choose how often it talks: Rarely, Now and then, Normal or Often
+- **A better Vice Breeze machine.** Guns go straight into your hands, and cans stand beside it
 
-**Also working on, from players' suggestions.** We don't know yet if the game lets a mod do these:
-
-- Starting the mod from the in-game phone: pick a mode and go
-- Stepping out of your safehouse into another Vice City, one full of zombies
-
-What is new in alpha 1.1, the one you can download now, is in the [release notes](RELEASE-NOTES.md).
+The phone app and the other Vice City were players' ideas. Everything else is in the [release notes](RELEASE-NOTES.md).
 
 ## Install
 
 You need to use VODKA or LarpCity. [VISE](https://github.com/letilav0/VISE) by letilav0, which runs the mod, comes with the
 download. If you already have version 0.9.5 or newer, yours stays. Keep about 4 GB free.
 
-1. [Download the zip](https://github.com/gtomod/gtomod/archive/refs/heads/download.zip) (about 270 MB). Right-click it, choose **Extract All**, and open the new folder.
+1. [Download the zip](https://github.com/gtomod/gtomod/archive/refs/heads/download.zip) (about 280 MB). Right-click it, choose **Extract All**, and open the new folder.
 2. Close the game.
 3. Double-click **Install or update**. It finds your game folder, counts down from 8 and starts. If it can't be sure which
    folder to use, it asks.
@@ -62,15 +53,16 @@ update, run **Install or update** once more.
 folder. One of them turns off the game's check that its archives are unchanged. To play without them, press a key during the
 countdown and type M for only the mod. Evolved zombies then wear costumes made of things that are already in the game.
 
-**Please don't share** the finished `.character` and `.skin` files from your `mods` folder. 
+**Please don't share** the finished `.character`, `.skin`, `.zdr` and `.ztyp` files from your `mods` folder. They contain parts of the game. 
 
 **If Windows or your antivirus stops a file:** the programs that make the characters aren't signed. The mod works without them, so
 you don't have to switch any protection off.
 
-**The two small program files:** they are in the mod's `plugins` folder. `gto-profile.asi` stops the game from counting zombies in
+**The three small program files:** they are in the mod's `plugins` folder. `gto-profile.asi` stops the game from counting zombies in
 the Criminal Profile of Jason and Lucia. You can switch it off with **Profile stays as it is** in the police settings. `gto-limbs.asi`
-lets arms and legs come off zombies you shoot, and does nothing until you switch that on. They open no files and don't use the
-internet. They aren't signed, so a virus scanner may question them. You can close the game and delete one or both. The rest of
+lets arms and legs come off zombies you shoot, and does nothing until you switch that on. `gto-phone.asi` makes room on the phone's
+screen while our app is open, and puts your icons and wallpaper back afterwards. They open no files and don't use the
+internet. They aren't signed, so a virus scanner may question them. You can close the game and delete any of them. The rest of
 the mod works without them.
 
 **About VISE:** if yours is missing or older than 0.9.5, its own installer puts version 0.9.8 in. It is the official release, unchanged. It
@@ -87,7 +79,7 @@ brings a trainer of its own, the VISE Menu, which opens with **Insert**.
 | **Rounds** | Waves from all sides, each one tougher. Kills earn points for Bob the Dealer's shop and the Vice Breeze machine. Clear round 10 to win |
 | **Play as the zombie** | You are the one running out of air. Bite people to keep going, evolve, and own 75% of a district |
 | **Swarm** | They rush you and never stop. Last as long as you can |
-| **Free Roam** | The air doesn't kill these. Win Leonida back place by place, or switch winning and losing off and watch the whole city fall |
+| **Free Roam** | The air doesn't kill these. Win Leonida back place by place, or switch winning and losing off and watch the whole city fall. The other Vice City works like this, too |
 | **Scavenger hunt** | Follow five clues to Patient Zero |
 | **Last Breath** | The whole city has bad air. Run between pockets of fresh air |
 | **Escort** | Help Dr. Gale Force make a cure, then choose how to use it |
@@ -107,7 +99,7 @@ fifteen twists, a daily challenge, unlocks and photo mode. You can change or swi
 | **HOME** | Starts and ends the mode you picked |
 | **END** | Opens and closes the settings |
 | **E** / **T** | Bite, and use your power, when you are the zombie |
-| **Z** | Puts up boards in Safehouse, opens the passenger list in Last Bus Out, uses what you keep in Rounds |
+| **Z** | Puts up boards in Safehouse, opens the passenger list in Last Bus Out, uses what you keep in Rounds, takes you to the other Vice City at a home |
 | **DELETE** | Photo mode |
 
 You can change all of them under Options, Keys. On a controller, hold LB and press D-pad down for the settings, and mash Circle (B on Xbox) to shove a zombie off.
@@ -119,6 +111,8 @@ You can change all of them under Options, Keys. On a controller, hold LB and pre
 - An update of VODKA or LarpCity can empty the `scripts` folder next to `vodka.exe` or `larp.exe`. Your settings and best scores are in
   it, so copy that folder to a safe place first.
 - If you can't move after a grab, open VISE's own menu with **Insert** and choose Self, Animation Player, **Stop Animation**.
+- The torn bellies need our characters. If you installed only the mod, they stay off.
+- The GTO app on the phone hasn't been tried with a controller yet.
 - Difficulty numbers are early guesses. Tell us what is too easy or too hard.
 - The mouse in our settings hasn't been checked on LarpCity yet.
 

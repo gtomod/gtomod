@@ -2,29 +2,69 @@
 
 Newest first.
 
-## Coming in alpha 1.2
+## Alpha 1.2
 
-We are working on this one. It isn't in the download yet, and it can still change before it comes out.
+There is an app for zombies now, and another Vice City where they are winning. **Make a manual save before you update.** Your settings and scores stay.
 
-- **Torn bellies.** Shoot a zombie in the belly often enough and it tears open, guts, rib and all. Off until you switch it on, with its own Guts tab in the settings
-- **New zombie sounds**, made by khaosm0nst3r. You can turn them down or off
-  - Growls from the men and screeches from the women when they get close
-  - Screams from the runners before they charge
-  - A new chomp when they bite
-  - Your own heartbeat when your health gets low. It speeds up as things get worse
-- **Police radio, your way.** Choose how often it talks in every mode: Rarely, Now and then, Normal or Often
-- **A better Vice Breeze machine.** Guns go straight into your hands, and cans land where you can see them
+When it starts, the game says "Alpha 1.2, version 89".
 
-**Also working on, from players' suggestions.** We don't know yet if the game lets a mod do these:
+### New
 
-- Starting the mod from the in-game phone: pick a mode and go
-- Stepping out of your safehouse into another Vice City, one full of zombies
+- **The GTO app on your phone.** Take out the in-game phone, open GTO, pick a mode and press Space. It ends a game and opens all settings, too. This was a player's idea
+- **The other Vice City.** At one of five homes, press **Z** and step into the same city at night, where the zombies already hold much of the land. Clear as much as you like, and leave through any home. A player's idea, too
+- **Torn bellies.** Shoot a zombie in the belly a few times and it tears open, guts, now and then a rib, and all. Off until you switch on **Bellies tear open** under Guts. It needs the Gruesome look and Blood on Gory
+- **New zombie sounds**, made by khaosm0nst3r: growls and screeches when they get close, screams from the runners, a new chomp, and your own heartbeat when you are badly hurt. You can turn each one down or off
+- **How often the police radio talks:** Rarely, Now and then, Normal or Often, in every mode
+
+### Better
+
+- Guns from the Vice Breeze machine go straight into your hands
+- Cans from the machine stand beside it, for two minutes
+- The twist No warning turns off coughs, wheezes and growls again
+
+### Fixed
+
+- Bob could stand on top of a fence
+- Standing beside the bodies after a game could bring a police star
+
+### Not seen in the real game yet
+
+This version ran for 8 minutes in the real game, and the test versions before it for about an hour and three quarters, in Outbreak, Rounds and Free Roam. None of them crashed. We haven't seen these yet, so tell us how they go:
+
+- The GTO app with a controller
+- Three of the five homes: the Bayside apartment, Pegassi Residences and the Watson Bay safehouse
+- Picking up a dropped gun
+- Bob's ammo and the Refill can
+- The whole slow fall of Leonida, in one sitting
+- The other eight modes on this version. All of them have been played in earlier ones
+- This version on LarpCity
+
+### Known issues
+
+- The first install takes about ten minutes, because the characters and skins are made on your PC.
+- The characters stop working after a game update until you run **Install or update** again.
+- A virus scanner may question `gto-profile.asi`, `gto-limbs.asi` and `gto-phone.asi`, three small program files. The first keeps zombies out of the Criminal Profile, the second lets limbs come off, the third makes room for our app on the phone. You can delete them, and the rest of the mod still works.
+- Before you update VODKA or LarpCity, copy the `scripts` folder next to `vodka.exe` or `larp.exe` to a safe place. An update can empty it, and your settings and best scores are in it.
+- Outbreak and Rounds have been played the most. The other modes have mostly had one or two short test runs.
+- Difficulty numbers are early guesses. Tell us what is too easy or too hard.
+- A small purple face can show up when you hurt a zombie. The score of your criminal profile is put back right away.
+- The Clean-Up Crew van starts in the road.
+- In Escort, Dr. Gale Force can't get into a car that is wedged against something. Get out and he carries on.
+- Breath and mist can be drawn over people standing in front of them.
+- You can see power-up cans through walls.
+- A zombie that grabs you while you crouch hardly bends down.
+- In Last Bus Out, most people stand in the aisle, because mods can only use one passenger seat.
+- Colored and rotten zombies copy the face of one man or one woman, so they look alike.
+- Backspace goes back in our menu, but another mod may react to it too. Q and END work as well.
+- Small yellow hearts can show up on some props. Our mod doesn't draw them; another mod may.
+- You can carry two long guns, so a third one from the Vice Breeze machine takes the place of another.
+- After you close the GTO app, the phone's selection is on the first app instead of ours.
+- The torn bellies need our characters. After a game update, run **Install or update** again to get them back.
+- On Lucia, the game's own bite sometimes doesn't start. Our own bite takes its place.
 
 ## Alpha 1.1
 
-The city can fall for good now, and Vice Breeze has put a machine on the street. **Make a manual save before you update.** Your settings and scores stay.
-
-When it starts, the game says "Alpha 1.0, version 82". Version 82 is the right one.
+The city can fall for good, and Vice Breeze has put a machine on the street. You can still [download it](https://github.com/gtomod/gtomod/releases/tag/v1.1.0-alpha).
 
 ### New
 
@@ -41,37 +81,6 @@ You can change or switch off each of these in the settings.
 - Guns you buy from Bob came without extra ammo
 - Badly hurt zombies could lie there until they died. They get up again now, and one you put down for good counts as your kill
 - Without winning and losing, Free Roam stopped at about a quarter of the city
-
-### Not seen in the real game yet
-
-This version ran for 17 minutes in the real game, in Rounds and Free Roam, without a crash. We haven't seen these yet, so tell us how they go:
-
-- Picking up a dropped gun
-- Bob's ammo and the Refill can, which should fill your guns now
-- The whole slow fall of Leonida. We jumped ahead in our test
-- Most of the 35 safe places
-- The other nine modes on this version, and LarpCity
-
-### Known issues
-
-- The first install takes about ten minutes, because the characters and skins are made on your PC.
-- The characters stop working after a game update until you run **Install or update** again.
-- A virus scanner may question `gto-profile.asi` and `gto-limbs.asi`, two small program files. The first keeps zombies out of the Criminal Profile, the second lets limbs come off. You can delete them, and the rest of the mod still works.
-- Before you update VODKA or LarpCity, copy the `scripts` folder next to `vodka.exe` or `larp.exe` to a safe place. An update can empty it, and your settings and best scores are in it.
-- Outbreak and Rounds have been played the most. The other modes have mostly had one or two short test runs.
-- Difficulty numbers are early guesses. Tell us what is too easy or too hard.
-- A small purple face can show up when you hurt a zombie. The score of your criminal profile is put back right away.
-- The Clean-Up Crew van starts in the road.
-- In Escort, Dr. Gale Force can't get into a car that is wedged against something. Get out and he carries on.
-- Breath and mist can be drawn over people standing in front of them.
-- You can see power-up cans through walls.
-- A zombie that grabs you while you crouch hardly bends down.
-- In Last Bus Out, most people stand in the aisle, because mods can only use one passenger seat.
-- Colored and rotten zombies copy the face of one man or one woman, so they look alike.
-- Backspace goes back in our menu, but another mod may react to it too. Q and END work as well.
-- Small yellow hearts can show up on some props. Our mod doesn't draw them; another mod may.
-- A gun from the Vice Breeze machine hangs on your back until you pick it, although the text says it is in your hands. You can carry two long guns, so a third one takes the place of another.
-- A can from the Vice Breeze machine can land behind you, where it is easy to miss.
 
 ## Alpha 1.0
 

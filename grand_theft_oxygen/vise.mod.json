@@ -2,7 +2,7 @@
   "schema": "vise.mod.v1",
   "id": "grand_theft_oxygen",
   "name": "Grand Theft Oxygen",
-  "version": "1.0.0-alpha.82",
+  "version": "1.0.0-alpha.89",
   "entry": "scripts/main.luau",
-  "plugins": ["plugins/gto-profile.asi", "plugins/gto-limbs.asi"]
+  "plugins": ["plugins/gto-profile.asi", "plugins/gto-limbs.asi", "plugins/gto-phone.asi"]
 }

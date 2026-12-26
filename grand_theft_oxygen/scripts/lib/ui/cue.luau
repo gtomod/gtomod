@@ -6,7 +6,7 @@
 local Events = require("@/core/events")
 local Game = require("@/core/game")
 local Host = require("@/host")
-local Look = require("@/ui/look")
+local Look = require("@/core/joined_screens")("ui/look")
 local Settings = require("@/core/settings")
 local Stage = require("@/ui/stage")
 
@@ -33,13 +33,23 @@ function Cue.show(big: string, small: string, on_screen: boolean, voice: string?
     end
 end
 
-function Cue.clear()
+-- With words, only when those are the ones on the screen.
+function Cue.clear(big: string?)
+    if big ~= nil and big ~= title then
+        return
+    end
     until_at = -math.huge
 end
 
 if kit ~= nil then
+    local last = 0.0
     Stage.hud(function()
+        local since = Game.now - last
+        last = Game.now
         if Game.now >= until_at or kit.busy() then
+            return
+        elseif Host.phone_is_out() then -- it would lie over the phone, so it waits
+            until_at += since
             return
         end
         local middle = kit.draw.width() / 2

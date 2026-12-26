@@ -13,7 +13,7 @@ local Game = require("@/core/game")
 local Host = require("@/host")
 local Rules = require("@/core/rules")
 local Settings = require("@/core/settings")
-local Spots = require("@/core/joined")("spots")
+local Spots = require("@/core/joined_2")("core/spots")
 local Zombies = require("@/core/zombies")
 
 -- What is swapped: the slots of an outfit, in the numbers the game uses. Hands and legs have no name that it knows.

@@ -11,8 +11,8 @@ local Kinds = require("@/core/kinds")
 local Notices = require("@/ui/notices")
 local Rules = require("@/core/rules")
 local Settings = require("@/core/settings")
-local Sounds = require("@/ui/sounds")
-local Throws = require("@/core/joined")("throws")
+local Sounds = require("@/core/joined_screens")("ui/sounds")
+local Throws = require("@/core/joined_2")("core/throws")
 local Zombies = require("@/core/zombies")
 
 local FIRST_REST = 4.0 -- seconds after evolving

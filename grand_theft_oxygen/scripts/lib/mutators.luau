@@ -23,6 +23,10 @@
 
 local Kinds = require("@/core/kinds")
 
+local function silent(): string
+    return "Off"
+end
+
 local function times(by: number): (any) -> any
     return function(value)
         return (value or 1) * by
@@ -86,6 +90,6 @@ return {
         },
     },
     { key = "contagious", name = "Highly contagious", set = "Realistic", help = "Three times as many victims turn, and bites hurt you twice as much.", rules = { turn_percent = times(3), bite_damage = times(2) } },
-    { key = "no_warning", name = "No warning", set = "Realistic", help = "No marks on the map, no purple breath and no coughs. Trust nobody.", rules = { show_blips = off, show_area = off, show_ring = off, show_breath = off, coughs = off } },
+    { key = "no_warning", name = "No warning", set = "Realistic", help = "No marks on the map, no purple breath, no coughs and no voices. Trust nobody.", rules = { show_blips = off, show_area = off, show_ring = off, show_breath = off, breathing = silent, zombie_voices = silent } },
     { key = "scarce", name = "Short supplies", set = "Realistic", daily_in = { "Rounds", "Last Breath" }, help = "Bob charges half as much again. Food, water and air tanks do half as much.", rules = { prices = times(1.5), water_focus = times(0.5), food_health = times(0.5), breath_tank = times(0.5) } },
 }

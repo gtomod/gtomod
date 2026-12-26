@@ -3,8 +3,8 @@
 -- Overtime Otis: his water jug glugs, then a blast of water knocks people down.
 
 local Game = require("@/core/game")
-local Look = require("@/ui/look")
-local Puffs = require("@/ui/puffs")
+local Look = require("@/core/joined_screens")("ui/look")
+local Puffs = require("@/core/joined_screens")("ui/puffs")
 
 local REACH = 8.0
 local WIDTH = 0.75

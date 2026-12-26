@@ -4,9 +4,9 @@
 
 local Events = require("@/core/events")
 local Host = require("@/host")
-local Outbreak = require("@/core/joined")("outbreak")
+local Outbreak = require("@/core/joined_2")("core/outbreak")
 local Rules = require("@/core/rules")
-local Score = require("@/core/joined")("score")
+local Score = require("@/core/joined_2")("core/score")
 local Settings = require("@/core/settings")
 
 export type Mutator = {

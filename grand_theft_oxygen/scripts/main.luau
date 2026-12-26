@@ -22,25 +22,25 @@
 -- docs/ADDONS.md in the project explains how to add something new.
 
 local Host = require("@/host")
-local History = require("@/core/joined")("history") -- first, so that it sees every line
+local History = require("@/core/joined")("core/history") -- first, so that it sees every line
 local Events = require("@/core/events")
 local Game = require("@/core/game")
 local Grab = require("@/core/grab")
-local Outbreak = require("@/core/joined")("outbreak")
-local Pause = require("@/core/joined")("pause")
+local Outbreak = require("@/core/joined_2")("core/outbreak")
+local Pause = require("@/core/joined_2")("core/pause")
 local Photo = require("@/core/photo")
 local Presets = require("@/core/presets")
 local Settings = require("@/core/settings")
-local Shop = require("@/ui/shop")
+local Shop = require("@/core/joined_screens")("ui/shop")
 local Trial = require("@/core/trial")
 local Zombies = require("@/core/zombies")
-local Menu = require("@/ui/menu")
-local Mouse = require("@/ui/mouse")
+local Menu = require("@/core/joined_screens")("ui/menu")
+local Mouse = require("@/core/joined_screens")("ui/mouse")
 local Moves = require("@/core/moves")
 local Notices = require("@/ui/notices")
 local Panel = require("@/ui/panel")
-local Puffs = require("@/ui/puffs")
-local View = require("@/core/joined")("view")
+local Puffs = require("@/core/joined_screens")("ui/puffs")
+local View = require("@/core/joined_2")("core/view")
 
 local FIGHT_NEAR = 6.0 -- metres; with a zombie this close you can hit out while the shop is open
 

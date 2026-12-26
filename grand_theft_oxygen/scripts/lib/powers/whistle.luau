@@ -2,9 +2,9 @@
 --
 -- Whistle Wendy: blows her whistle, and every zombie that hears it runs at whoever she has her eye on.
 
-local Look = require("@/ui/look")
+local Look = require("@/core/joined_screens")("ui/look")
 local Notices = require("@/ui/notices")
-local Puffs = require("@/ui/puffs")
+local Puffs = require("@/core/joined_screens")("ui/puffs")
 local Zombies = require("@/core/zombies")
 
 local HEARD = 45.0 -- metres

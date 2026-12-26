@@ -17,12 +17,12 @@
 local Colors = require("@/core/colors")
 local Events = require("@/core/events")
 local Game = require("@/core/game")
-local Look = require("@/ui/look")
+local Look = require("@/core/joined_screens")("ui/look")
 local Rules = require("@/core/rules")
 local Settings = require("@/core/settings")
 local Skins = require("@/core/skins")
 local Zombies = require("@/core/zombies")
-local Puffs = require("@/ui/puffs")
+local Puffs = require("@/core/joined_screens")("ui/puffs")
 local YourSkin = require("@/core/your_skin")
 
 local COMES_UP = 4.0 -- seconds

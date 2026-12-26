@@ -7,8 +7,8 @@ local Events = require("@/core/events")
 local Game = require("@/core/game")
 local Grab = require("@/core/grab")
 local Host = require("@/host")
-local Outbreak = require("@/core/joined")("outbreak")
-local Shield = require("@/core/joined")("shield")
+local Outbreak = require("@/core/joined_2")("core/outbreak")
+local Shield = require("@/core/joined_2")("core/shield")
 local Zombies = require("@/core/zombies")
 
 local UNARMED = 0xA2719263

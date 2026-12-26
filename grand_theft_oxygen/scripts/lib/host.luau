@@ -261,6 +261,79 @@ function Host.save_number(): number?
     return if ok and type(number) == "number" then number else nil
 end
 
+-- The phone's home screen. The game fills it as the phone comes out, so an app shows up the next time. Returns a number
+-- to ask with, or nil and why not.
+function Host.phone_app(name: string, label: string, picture: string): (number?, string?)
+    local ui = vise.gameui
+    if type(ui) ~= "table" or type(ui.phone) ~= "table" or type(ui.picture_load) ~= "function" or type(ui.phone.app_poll) ~= "function" then
+        return nil, "this VISE has no phone"
+    end
+    local ok, key, why = pcall(ui.picture_load, picture)
+    if not ok or type(key) ~= "string" then
+        return nil, "no icon: " .. tostring(if ok then why else key)
+    end
+    local added, id, problem = pcall(ui.phone.app_add, name, label, key)
+    if not added or type(id) ~= "number" or id == 0 then
+        return nil, tostring(if added then problem else id)
+    end
+    return id, nil
+end
+
+-- A picture of ours, as the game knows it: 16 hexadecimal digits. Nil when it cannot be loaded.
+function Host.load_picture(file: string): string?
+    local ui = vise.gameui
+    if type(ui) ~= "table" or type(ui.picture_load) ~= "function" then
+        return nil
+    end
+    local ok, key = pcall(ui.picture_load, file)
+    local digits = if ok and type(key) == "string" then string.match(key, "^0x(%x+)$") else nil
+    return if digits ~= nil and #digits <= 16 then string.rep("0", 16 - #digits) .. digits else nil
+end
+
+-- True when it is gone. While the game still shows it, it stays.
+function Host.drop_picture(key: string): boolean
+    local ui = vise.gameui
+    if type(ui) ~= "table" or type(ui.picture_release) ~= "function" then
+        return false
+    end
+    local ok, gone = pcall(ui.picture_release, "0x" .. key)
+    return ok and gone == true
+end
+
+-- Asks the phone something. Nothing when this VISE has none.
+local function ask_phone(what: string, ...: any): any
+    local ui = vise.gameui
+    if type(ui) ~= "table" or type(ui.phone) ~= "table" or type(ui.phone[what]) ~= "function" then
+        return nil
+    end
+    local ok, answer = pcall(ui.phone[what], ...)
+    return if ok then answer else nil
+end
+
+function Host.remove_phone_app(id: number)
+    ask_phone("app_remove", id)
+end
+
+-- True once for every time somebody opened it.
+function Host.phone_app_opened(id: number): boolean
+    return ask_phone("app_poll", id) == id
+end
+
+-- Whether the app is the one picked on the phone's home screen right now.
+function Host.phone_app_picked(id: number): boolean
+    local state = ask_phone("screen_state")
+    return type(state) == "table" and state.home_active == true and state.focused_app_id == id
+end
+
+-- Keeps the phone's home screen from turning its pages while our app is over it.
+function Host.claim_phone(id: number, on: boolean)
+    ask_phone("overlay_set", id, on, "GTO")
+end
+
+function Host.phone_is_out(): boolean
+    return ask_phone("is_open") == true
+end
+
 -- Marks on the minimap: add_entity_blip, remove_blip, tick and cleanup.
 function Host.new_map_marks(): any
     local tracker = WorldNav.BlipTracker.new()
@@ -370,17 +443,124 @@ local function on_the_head(prop: any, bone: number, is_straight: () -> boolean)
         if #list == PEOPLE then
             local o, turned = require("body_prop")._math.middle_of(list)
             Host.save(REST .. bone, { o[1], o[2], o[3], turned[1][1], turned[1][2], turned[1][3], turned[2][1], turned[2][2], turned[2][3], turned[3][1], turned[3][2], turned[3][3] })
-            Host.log(string.format("hats: how a head sits on bone %d is known now, from %d people", bone, PEOPLE))
+            Host.log(string.format("worn: how bone %d sits in a body is known now, from %d people", bone, PEOPLE))
         end
     end
 end
 
--- With `spec.head` it goes on that bone, and `spec.is_straight` tells whether the body stands straight now.
+-- With `spec.body`, which gives the body's own place and axes in the world, it is lined up with those, whichever way the
+-- game thinks that somebody faces. Its place is measured anew each time and never kept.
+--
+-- The game does not hand over what it makes. VISE only takes an object that is within a hand's width and says that it has
+-- the model that was asked for. A model of our own may say otherwise, so here the game's own search is enough.
+local NEAR_ENOUGH, TELL_AFTER = 0.3, 1.5 -- metres and seconds
+local taken: { [string]: any } = {} -- by object: what wears it
+
+local function closest(at: any, radius: number, model: string, mission: boolean): string?
+    local ok, handle = pcall(vise.native.call, "OBJECT::GET_CLOSEST_OBJECT_OF_TYPE", "v3,f32,u64,u64,b->h", at[1], at[2], at[3], radius, model, 0, mission)
+    if not ok or type(handle) ~= "string" or not vise.native.handle_valid(handle) then
+        return nil
+    end
+    local fine, there = pcall(vise.native.call, "ENTITY::DOES_ENTITY_EXIST", "h->b", handle)
+    return if fine and there == true then handle else nil
+end
+
+-- For the log, when an object does not turn up: what the game says about it.
+local function searched(at: any, model: string): string
+    local words = {}
+    for _, radius in { 0.1, NEAR_ENOUGH, 3.0 } do
+        for _, mission in { true, false } do
+            local handle = closest(at, radius, model, mission)
+            local ok, is = pcall(vise.native.call, "ENTITY::GET_ENTITY_MODEL", "h->u64", handle or "")
+            table.insert(words, string.format("%.1f m %s: %s", radius, if mission then "ours" else "any", if handle == nil then "none" else "one of " .. tostring(ok and is)))
+        end
+    end
+    local donor = closest(at, 3.0, vise.mm3_64("prop_am_camera_action_01a"), false) -- what our models are built from
+    return "asked for " .. tostring(model) .. ", " .. table.concat(words, ", ") .. (if donor ~= nil then ", but there is one of what it was built from" else "")
+end
+
+local function on_the_body(prop: any, body: () -> any?)
+    local find, hold, told = prop.find, prop.hold, false
+    prop.find = function(self: any, at: any, radius: number, model: string?): string?
+        local handle = find(self, at, radius, model)
+        if handle ~= nil or radius > NEAR_ENOUGH then
+            return handle
+        end
+        for _, mission in { true, false } do
+            handle = closest(at, NEAR_ENOUGH, model or self.model, mission)
+            if handle ~= nil and (taken[handle] == nil or taken[handle] == self) then
+                return handle
+            end
+        end
+        if not told and self.stage == "spawning" and self.spawned_s > TELL_AFTER then
+            told = true
+            self.say("it does not turn up: " .. searched(at, model or self.model))
+        end
+        return nil
+    end
+    prop.hold = function(self: any, handle: string?)
+        if self.obj ~= nil then
+            taken[self.obj] = nil
+        end
+        if handle ~= nil then
+            taken[handle] = self
+        end
+        hold(self, handle)
+    end
+    -- It is lined up with bones, so it does not matter whether the body stands still, only that it is not thrown about.
+    prop.standing_still = function(self: any, ped: string): boolean
+        local ok, speed = self:call("ENTITY::GET_ENTITY_SPEED", "h->f32", ped)
+        return ok and type(speed) == "number" and speed < 2.5
+    end
+    local frame = prop.frame
+    prop.frame = function(self: any, entity: string): any?
+        return if entity == self.ped then body() else frame(self, entity)
+    end
+    prop.kept_place = function(): (any, any)
+        return nil, nil
+    end
+    prop.keep = function(self: any)
+        self.kept = true
+    end
+end
+
+-- For one with `spec.body` that is worn: how many metres and degrees it is from where it should be, or nil.
+function Host.worn_off(prop: any): (number?, number?)
+    if prop.stage ~= "worn" or type(prop.frame) ~= "function" or prop.obj == nil then
+        return nil, nil
+    end
+    local now, body = prop:frame(prop.obj), prop:frame(prop.ped)
+    if now == nil or body == nil then
+        return nil, nil
+    end
+    local where, axes = prop:target(body)
+    local same = 0.0
+    for row = 1, 3 do
+        for column = 1, 3 do
+            same += now.m[row][column] * axes[row][column]
+        end
+    end
+    local x, y, z = now.o[1] - where[1], now.o[2] - where[2], now.o[3] - where[3]
+    return math.sqrt(x * x + y * y + z * z), math.deg(math.acos(math.clamp((same - 1) / 2, -1, 1)))
+end
+
+-- Puts it on again from the start, on this bone.
+function Host.wear_again(prop: any, bone: number?)
+    prop.bone = bone or prop.bone
+    prop.looks, prop.look_s, prop.kept = {}, 0, false
+    if prop:pin({ 0, 0, 0 }, { 0, 0, 0 }, 2) then
+        prop.stage = "zero"
+    end
+end
+
+-- With `spec.head` it goes on that bone, which need not be the head, and `spec.is_straight` tells whether the body stands straight now.
 function Host.new_worn_prop(spec: any): any
     local prop = require("body_prop").new(spec)
     if spec.head ~= nil and type(prop.target) == "function" then
         prop.want_bone = spec.head
         on_the_head(prop, spec.head, spec.is_straight)
+    elseif spec.body ~= nil then
+        on_the_body(prop, spec.body)
     end
     local pick = prop.pick_bone
     if type(pick) == "function" then
@@ -558,6 +738,17 @@ function Host.keep_ears()
     end
 end
 
+local told: { [string]: boolean } = {}
+
+-- One line in the log for every file, the first time: whether VISE played it, and how loud.
+local function tell_first(path: string, played: boolean, volume: number)
+    local name = string.match(path, "([^/]+)$") or path
+    if not told[name] then
+        told[name] = true
+        Host.log(string.format("sound: %s %s, loudness %.2f", name, if played then "plays" else "does not play", volume))
+    end
+end
+
 -- Plays a .wav from the package's assets, the same wherever you stand. False when it could not.
 function Host.play_sound(path: string, volume: number): boolean
     local ok, id = pcall(vise.audio.play_at, path, ears.x, ears.y, ears.z, { volume = volume })
@@ -565,22 +756,31 @@ function Host.play_sound(path: string, volume: number): boolean
         still_playing(at_ears)
         table.insert(at_ears, id)
     end
+    tell_first(path, ok and id ~= nil, volume)
     return ok and id ~= nil
 end
 
--- Plays one at a place in the world: full volume up to `near` metres, nothing from `far`.
-function Host.play_at(path: string, x: number, y: number, z: number, near: number, far: number, volume: number): boolean
+-- Plays one at a place in the world: full volume up to `near` metres, nothing from `far`. Also returns what Host.move_sound
+-- needs, when it has a place.
+function Host.play_at(path: string, x: number, y: number, z: number, near: number, far: number, volume: number): (boolean, number?)
     if vise.audio.listener == nil then
         local away = math.sqrt((x - ears.x) ^ 2 + (y - ears.y) ^ 2 + (z - ears.z) ^ 2)
-        return away < far and Host.play_sound(path, volume * (1 - away / far))
+        return away < far and Host.play_sound(path, volume * (1 - away / far)), nil
     end
     table.insert(placed, 0) -- so that the ears are where you are before it starts
     Host.keep_ears()
     local ok, id = pcall(vise.audio.play_at, path, x, y, z, { near = near, far = far, volume = volume })
+    tell_first(path, ok and id ~= nil, volume)
     if ok and id ~= nil then
         table.insert(placed, id)
+        return true, id
     end
-    return ok and id ~= nil
+    return false, nil
+end
+
+-- Takes a sound from Host.play_at along to another place.
+function Host.move_sound(id: number, x: number, y: number, z: number)
+    pcall(vise.audio.move, id, x, y, z)
 end
 
 -- Saved values and keys ---------------------------------------------------------------------------

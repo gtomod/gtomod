@@ -3,7 +3,7 @@
 -- The one-line message at the top left, such as "3 infected. Run".
 
 local Host = require("@/host")
-local Look = require("@/ui/look")
+local Look = require("@/core/joined_screens")("ui/look")
 
 local Notices = {}
 

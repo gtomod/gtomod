@@ -13,6 +13,7 @@ local Zombies = require("@/core/zombies")
 -- To change the screams, change these files. The number is how long it stands still for one, in seconds.
 local FOLDER = "@/assets/sounds/runner/"
 local MEN = { { "runner_scream_man_1.wav", 1.5 }, { "runner_scream_man_2.wav", 1.8 }, { "runner_scream_man_3.wav", 1.25 } }
+local NEW_MAN, NEW_WOMAN = { "runner_scream_man_4.wav", 1.6 }, { "runner_scream_woman_4.wav", 1.8 } -- recorded by khaosm0nst3r
 local WOMEN = { { "runner_scream_woman_1.wav", 1.5 }, { "runner_scream_woman_2.wav", 1.8 }, { "runner_scream_woman_3.wav", 1.25 } }
 
 local FROM = 25.0 -- metres
@@ -21,6 +22,7 @@ local RESTS = 20.0 -- seconds before the same one screams again
 local QUIET = 1.0 -- seconds between the end of one scream and the next one of anybody
 local NEAR, FAR = 3.0, 60.0 -- metres: as loud as it gets, and not to be heard any more
 local TURNS = 5.0 -- radians a second
+local MIX, NEW, FIRST = "Both", "khaosm0nst3r's", "The first ones"
 local JAW, JAW_OPENS = "fb_jaw", 22 -- degrees
 local SPINE = "skel_spine3"
 local LEANS_IN = 0.6 -- seconds until it is bent all the way
@@ -28,6 +30,7 @@ local BEND_EVERY = 0.1
 local BEND_LASTS_MS = 400
 
 Settings.switch({ tab = "Zombies", key = "runner_scream", label = "Runners scream first", help = "They stop, look at you, scream, then charge.", default = true })
+Settings.choice({ tab = "Zombies", key = "scream_kinds", label = "Which screams", help = "The ones by khaosm0nst3r, the first ones or a mix.", default = MIX, options = { MIX, NEW, FIRST } })
 Settings.number({ tab = "Zombies", key = "runner_lean", label = "Runners bend forward", help = "While they sprint. 0 is off.", unit = "°", default = 18, min = 0, max = 40, step = 2, presets = { 0, 10, 18, 26 } })
 
 type Runner = { met: { [string]: boolean }, next: number, target: string?, until_when: number, runs_from: number }
@@ -52,8 +55,12 @@ local function runner_of(z: Zombies.Zombie): Runner
 end
 
 local function scream(z: Zombies.Zombie, r: Runner, target: string)
-    local list = if Game.call("PED::IS_PED_MALE", "h->b", z.ped) == false then WOMEN else MEN
-    local one = list[math.random(#list)]
+    local woman = Game.call("PED::IS_PED_MALE", "h->b", z.ped) == false
+    local first = if woman then WOMEN else MEN
+    local one = first[math.random(#first)]
+    if cfg.scream_kinds == NEW or cfg.scream_kinds == MIX and math.random() < 0.5 then
+        one = if woman then NEW_WOMAN else NEW_MAN
+    end
     local file, seconds = one[1] :: string, one[2] :: number
     r.target, r.until_when, r.next = target, Game.now + seconds, Game.now + RESTS
     free_at = Game.now + seconds + QUIET

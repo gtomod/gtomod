@@ -3,8 +3,8 @@
 -- Gator Gus: flops forward and sends everyone around the landing flying.
 
 local Game = require("@/core/game")
-local Look = require("@/ui/look")
-local Puffs = require("@/ui/puffs")
+local Look = require("@/core/joined_screens")("ui/look")
+local Puffs = require("@/core/joined_screens")("ui/puffs")
 
 local FORWARD = 5.0 -- metres a second
 local UP = 4.0

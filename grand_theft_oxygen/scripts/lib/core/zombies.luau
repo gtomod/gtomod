@@ -8,12 +8,12 @@ local Game = require("@/core/game")
 local Grab = require("@/core/grab")
 local Kinds = require("@/core/kinds")
 local Notices = require("@/ui/notices")
-local Ride = require("@/core/joined")("ride")
+local Ride = require("@/core/joined_2")("core/ride")
 local Rules = require("@/core/rules")
 local Settings = require("@/core/settings")
-local Shield = require("@/core/joined")("shield")
-local Shots = require("@/core/joined")("shots")
-local Sounds = require("@/ui/sounds")
+local Shield = require("@/core/joined_2")("core/shield")
+local Shots = require("@/core/joined_2")("core/shots")
+local Sounds = require("@/core/joined_screens")("ui/sounds")
 
 local LOSE_RADIUS = 220.0 -- a zombie this far from you dies, so none linger off screen; a mode can change it
 local NOT_CLOSER = 6.0 -- metres the first zombies keep from you

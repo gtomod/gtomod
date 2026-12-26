@@ -41,6 +41,14 @@ The germ behind the outbreak can't stand oxygen.
 | 🟢 | **Swarm** | They rush you and never stop: eight at once, then more, faster and tougher ones every minute. Guns you use are filled up every minute, and some kills leave a power-up can. 🟢 | Last as long as you can. Medals at 3, 5 and 10 minutes. |
 | 🟢 | **Free Roam** | The air doesn't kill these zombies. Every bite claims land, and it spreads by itself where you aren't. Go there and kill eight of them to clear a place. The land stays between games. 🟢 | Clear all of it. If they hold 3% of Leonida, you lose. You can switch winning and losing off and just roam. Then all of Leonida falls, in about 90 minutes if you let it. 🟡 |
 
+## The GTO app on your phone
+
+Take out the in-game phone and open **GTO**, on foot or in a car. Pick a mode with the arrows and press Space to start it. While a game is on, you can end it there. **All settings** opens the full menu once the phone is away, and Backspace goes back. 🟢 It hasn't been tried with a controller yet. 🟡
+
+## The other Vice City
+
+At one of five homes, press **Z** to step into another Vice City. They are the same streets, but it is night and the zombies already hold about 40% of the land. Nobody wins there: clear as much as you like, and leave through any home. What they hold stays between visits. 🟢 The homes are Jason's house and the motel in Port Gellhorn, which we have been to 🟢, and the Bayside apartment, Pegassi Residences and the Watson Bay safehouse 🟡.
+
 ## Zombies that evolve
 
 Seven kinds, each with a power it warns you about first. All seven have been seen in the game. 🟢
@@ -72,6 +80,18 @@ Pick **None**, **Cartoony**, **Normal** (default), **Realistic** or **Gory** on 
 
 **Losing limbs:** arms and legs come off zombies where you aim. One without an arm keeps coming, and one without a leg goes down and doesn't last long. Heads can come off too, and then the zombie keeps coming, but it can only hit you. It's all off until you switch on **Limbs come off** under Zombies, Losing limbs, and it needs the Gruesome look and Blood on Gory. Never from children, bosses or our own characters. 🟢
 
+**Torn bellies:** shoot a zombie in the belly a few times and it tears open, guts and all, sometimes with a rib sticking out. Some fall apart when they die, and leave their guts on the ground. It's all off until you switch on **Bellies tear open** under Guts, and it needs the Gruesome look, Blood on Gory and our own characters. You can set how many shots it takes, whether it kills them and how long everything lies there. 🟢
+
+## Sounds
+
+Most of these are by khaosm0nst3r. They play in the real game. 🟢
+
+- **Growls and screeches** from zombies near you. Set them to off, seldom or often.
+- **Screams** from runners before they charge, and a **chomp** when they bite.
+- **Your heartbeat** when your health is below 30%, faster the worse it gets.
+
+Each has its own loudness.
+
 ## Six zombie colors
 
 Switch them on under **How they stand out** on the Zombies page. Each color behaves differently. All six skin colors have been seen in the game. 🟢
@@ -97,8 +117,8 @@ In Rounds, Bob turns your points into things you need. Food and water get dearer
 
 In Rounds, a machine full of Vice Breeze is somewhere near, and on your map. Put in 950 points, wait for the rattle, and see what falls out. 🟢
 
-- **A gun** you don't have yet, each one once a game. 🟢
-- **A power-up can.** It can land behind you. 🟡
+- **A gun** you don't have yet, straight into your hands, each one once a game. 🟢
+- **A power-up can**, which stands beside the machine for two minutes. 🟢
 - **A bad can**, with two zombies in it. 🟢
 
 After four goes it is empty, and another one is on somewhere else. 🟢 You can set the price, how often you get a gun or a bad can, how many goes it has and what it looks like, or switch it off.
@@ -120,7 +140,7 @@ You can switch off each kind, and set how often they appear and how long they la
 ## The city reacts
 
 - **Police** come for the zombies, not for you. Officers can be bitten and turn. 🟢 Killing zombies is legal and leaves the criminal profile of Jason and Lucia alone. 🟡 A small program file in the mod is meant to keep the game from counting zombies in it, but a small purple face can still show up. 🟡
-- **Police radio** reports on the outbreak, as text on screen 🟢 and with two computer voices 🟡.
+- **Police radio** reports on the outbreak, as text on screen 🟢 and with two computer voices 🟡. You can set how often it talks, in every mode. 🟡
 - **The city empties** in Free Roam, with **Win and lose** switched off. The more land they hold, the fewer people and drivers are left. 🟢 Cars stand around with a door open, and you can take them. 🟢
 - **Safe places:** when half of Leonida is gone, somebody on the radio asks survivors to come to a place on your map. The air is good there for 5 minutes, and you get all your health back. 🟢 There is one in each of the 35 districts, and we have been to a few.
 - **Dropped guns:** whoever turns drops their gun. 🟢 Picking one up hasn't been checked in the real game yet. 🟡
@@ -177,7 +197,7 @@ Add any of 15 twists to a game. Highly contagious has been played with. 🟢 The
 | **HOME** | Starts and ends the mode you picked |
 | **END** | Opens and closes the settings |
 | **E** / **T** | Bite, and use your power, when you are the zombie |
-| **Z** | Puts up boards in Safehouse, opens the passenger list in Last Bus Out, uses what you keep in Rounds |
+| **Z** | Puts up boards in Safehouse, opens the passenger list in Last Bus Out, uses what you keep in Rounds, takes you to the other Vice City at a home |
 | **DELETE** | Photo mode |
 
 You can change all of them under Options, Keys. On a controller, hold LB and press D-pad down for the settings, and mash Circle (B on Xbox) to shove a zombie off.

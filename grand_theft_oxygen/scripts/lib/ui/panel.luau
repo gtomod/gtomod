@@ -6,10 +6,11 @@
 -- The card, the lettering and Otis are one picture, assets/panel.png, made from art/panel.svg. The
 -- game shows about 400 pieces a frame, shared by every mod, and each letter is one piece.
 
-local Fit = require("@/ui/fit")
+local Events = require("@/core/events")
+local Fit = require("@/core/joined_screens")("ui/fit")
 local Host = require("@/host")
-local Look = require("@/ui/look")
-local Mouse = require("@/ui/mouse")
+local Look = require("@/core/joined_screens")("ui/look")
+local Mouse = require("@/core/joined_screens")("ui/mouse")
 local Makers = require("@/makers")
 local Pages = require("@/ui/pages")
 local Settings = require("@/core/settings")
@@ -652,11 +653,21 @@ function Panel.busy(): boolean
     return UI ~= nil and UI.busy()
 end
 
+-- For add-ons, such as the app on the phone: opens the panel as soon as nothing else is on the screen.
+local asked = false
+Events.on("open_settings", function()
+    asked = true
+end)
+
 function Panel.tick(dt: number)
     if UI == nil then
         return
     end
     if Host.key_pressed(Settings.values.panel_key) then
+        UI.toggle_open(screen)
+        asked = false
+    elseif asked and not UI.busy() and not Host.phone_is_out() then -- the list it was asked for in has closed
+        asked = false
         UI.toggle_open(screen)
     end
     UI.tick(dt)

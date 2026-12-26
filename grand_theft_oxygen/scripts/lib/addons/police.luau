@@ -3,7 +3,7 @@
 -- Add-on: the police. Killing a zombie is not a crime, and when zombies kill people a few officers turn
 -- up and go for the zombies, not for you. Officers can be bitten and turn like anyone else.
 
-local Conduct = require("@/core/joined")("conduct")
+local Conduct = require("@/core/joined")("core/conduct")
 local Events = require("@/core/events")
 local Game = require("@/core/game")
 local Grab = require("@/core/grab")
@@ -11,8 +11,8 @@ local Host = require("@/host")
 local Notices = require("@/ui/notices")
 local Rules = require("@/core/rules")
 local Settings = require("@/core/settings")
-local Shots = require("@/core/joined")("shots")
-local Spots = require("@/core/joined")("spots")
+local Shots = require("@/core/joined_2")("core/shots")
+local Spots = require("@/core/joined_2")("core/spots")
 local Zombies = require("@/core/zombies")
 
 local MODELS = { "s_m_x_vc_policedispatch_00", "s_f_x_vc_policedispatch_00", "s_m_x_vb_policedispatch_00", "s_f_x_vb_policedispatch_00" }

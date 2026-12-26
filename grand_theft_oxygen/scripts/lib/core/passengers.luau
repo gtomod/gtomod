@@ -6,9 +6,9 @@
 local Events = require("@/core/events")
 local Game = require("@/core/game")
 local Host = require("@/host")
-local Ride = require("@/core/joined")("ride")
+local Ride = require("@/core/joined_2")("core/ride")
 local Settings = require("@/core/settings")
-local Spots = require("@/core/joined")("spots")
+local Spots = require("@/core/joined_2")("core/spots")
 
 local GETS_IN_WITHIN = 9.0 -- seconds to walk to the door, then they are simply in
 local AT_THE_SIDE = 1.3 -- metres from the bus that count as being there

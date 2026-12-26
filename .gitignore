@@ -3,5 +3,7 @@
 *.skin
 *.rpf
 *.ttpf
+*.zdr
+*.ztyp
 *.log
 GTO-logs-*
