@@ -2,6 +2,19 @@
 
 Newest first.
 
+## Alpha 1.2vc, a test for Vodka Continued
+
+The same mod as alpha 1.2, with an installer that finds `vodka-continued.exe`. We haven't run it on Vodka Continued ourselves yet, so make a manual save first. [Download it here](https://github.com/gtomod/gtomod/archive/refs/heads/alpha-1.2vc.zip). On VODKA or LarpCity, stay with alpha 1.2.
+
+If you try it, tell us:
+
+- Does the game start, and does the text at the start say "Alpha 1.2, version 89"?
+- Do our own characters show up?
+- Do the GTO app on the phone and limbs that come off work?
+- Do your wanted stars stay away when you only kill zombies?
+
+If something goes wrong, run **Collect the logs** and [report it](https://github.com/gtomod/gtomod/issues/new/choose). **Remove** takes everything out again.
+
 ## Alpha 1.2
 
 There is an app for zombies now, and another Vice City where they are winning. **Make a manual save before you update.** Your settings and scores stay.

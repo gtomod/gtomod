@@ -29,6 +29,12 @@ runs in the real game. Expect bugs, and make a manual save before you play.
 
 The phone app and the other Vice City were players' ideas. Everything else is in the [release notes](RELEASE-NOTES.md).
 
+## Test version for Vodka Continued
+
+**[Download alpha 1.2vc](https://github.com/gtomod/gtomod/archive/refs/heads/alpha-1.2vc.zip)** if you play on Vodka Continued. It's the same mod as alpha 1.2, with an
+installer that finds `vodka-continued.exe`. **We haven't run it on Vodka Continued ourselves yet**, so make a manual save first, and
+[tell us](https://github.com/gtomod/gtomod/issues) if it works or what breaks. On VODKA or LarpCity, take the normal download below.
+
 ## Install
 
 You need to use VODKA or LarpCity. [VISE](https://github.com/letilav0/VISE) by letilav0, which runs the mod, comes with the
