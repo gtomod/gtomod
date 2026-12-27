@@ -1,4 +1,4 @@
 -- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
 --
 -- The number of this version. The installer in the download reads it from here too. The letter is for a second build of the same one.
-return { number = 91, letter = "v" }
+return { number = 92, letter = "d" }

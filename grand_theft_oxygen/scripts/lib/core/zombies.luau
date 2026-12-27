@@ -1350,6 +1350,7 @@ local function had_one(z: Zombie, victim: string)
         local seconds = cfg.feed_seconds + (z.kills - 1) * FULLER
         z.busy_until = Game.now + seconds
         Zombies.hold(z, seconds)
+        Events.fire("feeds", z)
     end
     if not cfg.bite_panic then
         return
@@ -1375,7 +1376,7 @@ end
 local function grab(z: Zombie, target: string, player: string)
     local yours = target == player
     Grab.start(z.ped, target, yours, if yours or guarded[target] ~= nil then 1 else bites_needed(z), function()
-        Sounds.at("chomp.wav", z.ped)
+        Sounds.at("bite", z.ped)
         Events.fire("teeth", z, target)
         if yours then
             hurt_player(z, player, 0.5)
@@ -1402,7 +1403,7 @@ function Zombies.tackled(z: Zombie, player: string)
         return
     end
     Grab.start(z.ped, player, true, 1, function()
-        Sounds.at("chomp.wav", z.ped)
+        Sounds.at("bite", z.ped)
         Events.fire("teeth", z, player)
         hurt_player(z, player, 0.5)
     end, function()

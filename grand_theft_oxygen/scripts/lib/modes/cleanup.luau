@@ -459,7 +459,7 @@ local function blow(player: string, vehicle: string)
     end
     if Game.now >= next_gust and Ride.honks(player) then
         next_gust = Game.now + cfg.crew_gust
-        Sounds.at("gust.wav", vehicle)
+        Sounds.at("gust", vehicle)
         local thrown = in_front(vehicle, reach * GUST_REACH)
         for _, h in thrown do
             h.zombie.breathed += GUST_AIR

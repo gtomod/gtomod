@@ -7,7 +7,7 @@ A zombie outbreak mod for VODKA, Vodka Continued or LarpCity, where the air is t
 A bad batch of Vice Breeze canned air turned people into zombies. Every breath is killing them, but the ones
 that last long enough evolve. Eleven modes, seven evolved zombies and one very suspicious brand of canned air.
 
-**[Download alpha 1.3](https://github.com/gtomod/gtomod/archive/refs/heads/download.zip)** · [Release notes](RELEASE-NOTES.md) · [Patch notes](PATCH-NOTES.md) · [Bugs and ideas](https://github.com/gtomod/gtomod/issues) · [Discord](https://discord.gg/hfgmspRxZB) · [TikTok](https://www.tiktok.com/@gtomod) · [Terms](LICENSE)
+**[Download alpha 1.4](https://github.com/gtomod/gtomod/archive/refs/heads/download.zip)** · [Release notes](RELEASE-NOTES.md) · [Patch notes](PATCH-NOTES.md) · [Bugs and ideas](https://github.com/gtomod/gtomod/issues) · [Discord](https://discord.gg/hfgmspRxZB) · [TikTok](https://www.tiktok.com/@gtomod) · [Terms](LICENSE)
 
 ![Our seven evolved zombies: Overtime Otis, Vacuum Viv, Gator Gus, Taxi Terry, Barbecue Barry, Whistle Wendy and Snorkel Sid](docs/images/zombies.png)
 
@@ -17,6 +17,15 @@ that last long enough evolve. Eleven modes, seven evolved zombies and one very s
 
 **This is an alpha.** Outbreak and Rounds have been played the most. The other modes have mostly had one or two short test
 runs in the real game. Expect bugs, and make a manual save before you play.
+
+## New in alpha 1.4: Sound Enhanced
+
+- **Dozens of new zombie sounds.** Growls, bites, coughs, wheezes and screams, with different voices for men and women
+- **You hear where they are.** Sounds come from the zombie, and get quieter and duller with distance
+- **A horde in the distance** when several zombies are around
+- **Your choice.** Pick the new sounds, khaosm0nst3r's or a mix
+
+Everything else is as in 1.3.
 
 ## New in alpha 1.3
 
@@ -35,7 +44,7 @@ Dangerous nights and the gunshots were khaosm0nst3r's ideas, and the fog was Eli
 You need to use VODKA, Vodka Continued or LarpCity. [VISE](https://github.com/letilav0/VISE) by letilav0, which runs the mod, comes with the
 download. If you already have version 0.9.5 or newer, yours stays. Keep about 4 GB free.
 
-1. [Download the zip](https://github.com/gtomod/gtomod/archive/refs/heads/download.zip) (about 280 MB). Right-click it, choose **Extract All**, and open the new folder.
+1. [Download the zip](https://github.com/gtomod/gtomod/archive/refs/heads/download.zip) (about 290 MB). Right-click it, choose **Extract All**, and open the new folder.
 2. Close the game.
 3. Double-click **Install or update**. It finds your game folder, counts down from 8 and starts. If it can't be sure which
    folder to use, it asks.
@@ -67,7 +76,7 @@ the ground and wounds go into the body, and does nothing until you switch one of
 `%LOCALAPPDATA%\GrandTheftOxygen\depth.txt`. The others open no files, and none of them uses the internet. They aren't signed, so a virus scanner may question them. You can close the game and delete any of them. The rest of
 the mod works without them.
 
-**About VISE:** if yours is missing or older than 0.9.5, its own installer puts version 0.9.8 in. It is the official release, unchanged. It
+**About VISE:** if yours is missing or older than 0.9.5, its own installer puts version 0.9.8 in. It is the official release, unchanged. Newer versions are on [its own page](https://github.com/letilav0/VISE/releases), and you can update it yourself. Windows Defender stopped version 1.0.1 on one of our PCs, so 0.9.8 is the one we include. It
 brings a trainer of its own, the VISE Menu, which opens with **Insert**.
 
 

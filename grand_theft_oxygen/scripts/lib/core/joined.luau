@@ -71,7 +71,7 @@ function BigForm.grow(z: Zombies.Zombie, into: Kinds.Kind?)
     end
     local kind, size = BigForm.pick()
     Zombies.hold(z, STANDS)
-    Sounds.at("gust.wav", z.ped)
+    Sounds.at("gust", z.ped)
     -- He would be stuck in a roof otherwise.
     local x, y, height = Game.position(z.ped)
     if x ~= nil then
@@ -119,7 +119,7 @@ Events.on("tick", function()
         if g.cloudy and Game.now >= g.until_when then
             g.cloudy = false
             cloud(z, z.size, 12, 2.0 + z.size)
-            Sounds.at("stomp.wav", z.ped)
+            Sounds.at("stomp", z.ped)
             if z.size > 1 and Settings.values.hunt_brain > 0 then
                 Notices.say("Shoot him in the brain")
             end
@@ -1044,7 +1044,7 @@ end
 local function bad_can(m: Machine, player: string)
     word = word % #WORDS_BAD + 1
     Notices.say(WORDS_BAD[word])
-    Sounds.at("wheeze.wav", player)
+    Sounds.at("wheeze", player)
     local mine = token
     for _ = 1, 2 do
         local x, y, z = Spots.around(m.x, m.y, m.z, BAD_AWAY)
@@ -1105,7 +1105,7 @@ local function falls_out(m: Machine, player: string, give_back: () -> ())
         if got then
             given[item.weapon] = true
             Gear.hold(item.weapon)
-            Sounds.at("pop.wav", player)
+            Sounds.at("pop", player)
             Notices.say(item.name .. "! It is yours")
             return
         end
@@ -1118,7 +1118,7 @@ local function falls_out(m: Machine, player: string, give_back: () -> ())
     end
     if can ~= nil then
         Host.log("breeze: a can of " .. can)
-        Sounds.at("pop.wav", player)
+        Sounds.at("pop", player)
         Notices.say("A can of " .. can .. ", next to the machine. Walk over it")
     else
         Host.log("breeze: nothing to give, so the points go back")
@@ -1185,7 +1185,7 @@ function Breeze.tick(player: string, points: () -> number, spend: (number) -> ()
             spend(cfg.breeze_price)
             m.falls_at = Game.now + RATTLES
             forget_prompt(m)
-            Sounds.at("glug.wav", player)
+            Sounds.at("glug", player)
             Notices.say("It rattles")
         end
         return key and short <= 0 -- else it is for your pockets
@@ -2256,7 +2256,7 @@ local function use(can: Can, player: string): boolean
         worked, words = USES[can.key](player)
     end
     if worked then
-        Sounds.at("pop.wav", player)
+        Sounds.at("pop", player)
         Host.log("can taken: " .. can.name)
         Notices.say(can.name .. "! " .. words)
     elseif Game.now >= next_hint then

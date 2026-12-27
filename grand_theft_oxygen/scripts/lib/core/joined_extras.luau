@@ -17,8 +17,9 @@ local LINES = {
     { "Made by", Makers },
     { "Discord", "discord.gg/hfgmspRxZB", "Tell us what broke and what you want next. Type it in your browser." },
     { "TikTok", "tiktok.com/@gtomod", "Our clips. Type it in your browser." },
-    { "Version", require("@/version").number .. require("@/version").letter .. " (alpha 1.3)" },
-    { "Zombie sounds", "khaosm0nst3r", "The growls, screams, bites and the heartbeat." },
+    { "Version", require("@/version").number .. require("@/version").letter .. " (alpha 1.4)" },
+    { "Zombie sounds", "khaosm0nst3r", "The heartbeat, and the growls, screams and bites of their sound set." },
+    { "Feeding sound", "Colodical", "ZombieEatingSFX, freesound.org, CC BY 4.0, changed by us. All recordings: licenses/Sounds.txt." },
     { "Nights and gunshots", "khaosm0nst3r", "Zombies that are worse after dark, and that come to your shots." },
 }
 
@@ -122,7 +123,7 @@ Events.on("tick", function()
             cough_at[z] = nil
             if not z.hidden and Game.now - at < LATE then
                 next_cough = Game.now + amount.cough_rest
-                Sounds.at("cough.wav", z.ped, amount.loud)
+                Sounds.at("cough", z.ped, amount.loud)
                 break
             end
         end
@@ -131,7 +132,7 @@ Events.on("tick", function()
         local z, spent = somebody_near(amount.near)
         next_wheeze = Game.now + amount.rest - amount.sooner * spent + math.random() * amount.varies
         if z ~= nil then
-            Sounds.at(if spent > 0.6 and math.random() < 0.5 then "cough.wav" else "wheeze.wav", z.ped, amount.loud)
+            Sounds.at(if spent > 0.6 and math.random() < 0.5 then "cough" else "wheeze", z.ped, amount.loud)
         end
     end
 end)
@@ -1145,7 +1146,7 @@ local function draw()
         draw.text("Grand Theft Oxygen", x + LEFT, y + 66, { size = 34, face = "heavy", color = Look.INK })
     end
     local outbreak, settings = keys()
-    draw.text(string.format("Alpha 1.3, version %d%s", require("@/version").number, require("@/version").letter), x + LEFT, y + 109, { size = 23, face = "bold", color = Look.INK })
+    draw.text(string.format("Alpha 1.4, version %d%s", require("@/version").number, require("@/version").letter), x + LEFT, y + 109, { size = 23, face = "bold", color = Look.INK })
     draw.text("(by " .. Makers .. ")", x + LEFT, y + 137, { size = 17, face = "bold", color = Look.INK })
     draw.text(outbreak, x + LEFT, y + 169, { size = 24, face = "heavy", color = Look.INK })
     draw.text(settings, x + SECOND, y + 169, { size = 24, face = "heavy", color = Look.INK })

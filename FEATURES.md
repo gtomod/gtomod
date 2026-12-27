@@ -100,13 +100,15 @@ Pick **None**, **Cartoony**, **Normal** (default), **Realistic** or **Gory** und
 
 ## Sounds
 
-Most of these are by khaosm0nst3r. They play in the real game. 🟢
+Zombies growl, bite, cough and scream with dozens of recordings, and each sound comes from where the zombie is. 🟢
 
-- **Growls and screeches** from zombies near you. Set them to off, seldom or often.
-- **Screams** from runners before they charge, and a **chomp** when they bite.
+- **Different voices** for men and women, and each zombie keeps its own. Set growls to off, seldom or often.
+- **Screams** from runners before they charge.
+- **Bites, grabs, hits and feeding** all have their own sounds.
+- **A horde in the distance** when several zombies are around: a low murmur.
 - **Your heartbeat** when your health is below 30%, faster the worse it gets.
 
-Each has its own loudness.
+**Sound set** picks what you hear: New, khaosm0nst3r's or A mix. khaosm0nst3r's have been heard in the real game. 🟢 **Pick single sounds** sets one recording for each kind, or none. Bites, voices and the horde each have their own loudness, zombies behind a wall sound quieter, and **Zombie sounds** on the Play page turns all of it off. The police radio has its own switch.
 
 ## Six zombie colors
 

@@ -653,7 +653,7 @@ local function keep_grabbing(pair: Pair)
     end
     pair.next = Game.now + 0.1
     Grab.start(zombie.ped, ped, false, PAIR_BITES, function()
-        Sounds.at("chomp.wav", zombie.ped)
+        Sounds.at("bite", zombie.ped)
         Events.fire("teeth", zombie, ped)
     end, function()
         pair.next = Game.now + PAIR_RESTS

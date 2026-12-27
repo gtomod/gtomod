@@ -18,7 +18,7 @@ export type Row = {
 type Group = { tab: string, label: string, help: string }
 type Page = { name: string, about: string?, groups: { Group }, tools: boolean? } -- `about` stands above its groups
 
-local PLAY = { "toggle", "mode", "preset", "gore" } -- keys; the picked mode's own settings come after them
+local PLAY = { "toggle", "mode", "preset", "gore", "sounds_on" } -- keys; the picked mode's own settings come after them
 -- What a line says on top of its help.
 local ALSO = { toggle = "status", look = "look_has", gore = "gore_has" }
 -- Modes whose settings go by another name.
@@ -30,7 +30,7 @@ local MOVED: { [string]: { string } } = {
     Style = { "look", "blood", "real_hits", "blood_spray", "heads_burst", "sick_skin", "show_breath", "silly_heads", "silly_backs", "costumes", "sculpted_runners", "runner_lean" },
     Colors = { "marks" },
     ["Fog looks"] = { "fog_clouds", "fog_ring", "fog_car", "fog_road", "fog_dark", "fog_haze" },
-    Sounds = { "sound_volume", "zombie_voices", "voices_volume", "breathing", "scream_kinds", "bite_volume", "heart_volume", "heart_below" },
+    Sounds = { "sounds_on", "sound_volume", "sound_set", "zombie_voices", "voices_volume", "breathing", "bite_volume", "horde_volume", "sound_walls", "heart_volume", "heart_below" },
     Radio = { "radio_text", "radio_voice", "radio_volume", "radio_often" },
     Map = { "show_blips", "zombie_marks", "show_area", "show_ring", "map_colors", "circle_color", "show_finder" },
 }
@@ -67,6 +67,7 @@ local PAGES: { Page } = {
         name = "Sound and screen",
         groups = {
             { tab = "Sounds", label = "Voices and sounds", help = "What you hear from them and from yourself, and how loud." },
+            { tab = "Which sounds", label = "Pick single sounds", help = "One recording for bites, growls, screams and the rest, or none. You hear what you pick." },
             { tab = "Radio", label = "Police radio", help = "What it says, with which voice, and how often." },
             { tab = "Map", label = "Marks on the map", help = "Zombies, the outbreak, and the arrow to the nearest one." },
             { tab = "Display", label = "On the screen", help = "Scorecards, health bars and messages." },

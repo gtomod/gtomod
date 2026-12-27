@@ -34,7 +34,7 @@ body:
     id: version
     attributes:
       label: Mod version
-      description: The number shows on screen when the mod loads. Alpha 1.3 says version 91v.
+      description: The number shows on screen when the mod loads. Alpha 1.4 says version 92d.
       placeholder: "73"
     validations:
       required: true

@@ -1,12 +1,12 @@
 # Grand Theft Oxygen patch notes
 
-Alpha 1.3, builds 1 to 91.
+Alpha 1.4, builds 1 to 92.
 
-Grand Theft Oxygen went from one test script to eleven game modes in 91 builds. This page covers all of them, newest first.
+Grand Theft Oxygen went from one test script to eleven game modes in 92 builds. This page covers all of them, newest first.
 
-**Build 91 is the newest, and it's still an alpha. It ran for 6 minutes on VODKA, and its test version for an hour and a quarter in Outbreak, Rounds and Swarm, without a crash or an error. Build 89 ran for 8 minutes on VODKA without an error, and its test builds for about an hour and three quarters. A tester has also played 89 on Vodka Continued. Not every mode has been played to the end. Expect rough edges, and make a manual save before you play.**
+**Build 92 is the newest, and it's still an alpha. It ran for 18 minutes on VODKA, with VISE 1.0.1 and 0.9.8, without a crash or an error. It is build 91 with new sounds. Build 91 ran for 6 minutes on VODKA, and its test version for an hour and a quarter, without a crash or an error. Not every mode has been played to the end. Expect rough edges, and make a manual save before you play.**
 
-## Highlights of builds 1 to 91
+## Highlights of builds 1 to 92
 
 - **Zombies that can't stand oxygen.** Fresh air kills them, in about two minutes outdoors. Indoors the air is stale, so they last longer and turn more people.
 - **Eleven game modes.** From a single Outbreak to Rounds, a scavenger hunt, a bus full of survivors and a night in a boarded-up building. You can be the zombie, too. They are all listed below.
@@ -21,6 +21,7 @@ Grand Theft Oxygen went from one test script to eleven game modes in 91 builds. 
 - **Power-up cans.** In Rounds, a zombie you kill can leave one of five cans behind. Walk over it for a blast of clean air, one-hit kills, double points, ammo or health.
 - **The Vice Breeze machine.** In Rounds, put points into the machine that started it all. A gun, a power-up can or a bad surprise falls out.
 - **Dangerous nights and fog.** After dark zombies are faster and see further, your gunshots draw them, and now and then a fog rolls in that keeps them alive.
+- **Zombies you can hear coming.** Growls, bites, coughs and screams from dozens of recordings. They come from where the zombie is, so you can hear which way to run.
 - **The GTO app on your phone.** Take out the in-game phone, open GTO, pick a mode and go. It ends a game and opens all settings, too.
 - **The other Vice City.** Step out of one of five homes into the same city, where the zombies are winning. Come back through any home.
 - **Dr. Gale Force.** The scientist with the cure, and with opinions. Help him mix it, then pick one of three endings.
@@ -34,7 +35,7 @@ Grand Theft Oxygen went from one test script to eleven game modes in 91 builds. 
 - **A menu that stays simple.** Four pages, a mouse pointer, and time nearly stops while you are in it. Almost everything in the mod can be changed there.
 - **Easy to install.** One installer for the mod and its characters. It keeps your settings and scores when you update, and can switch back to an older version.
 
-## What's in build 91
+## What's in build 92
 
 A bad batch of Vice Breeze canned air turned people into zombies. The germ behind it can't stand oxygen, so every breath is killing them. Outdoors most drop in about two minutes. Indoors, where the air is stale, they last twice as long and turn twice as many people.
 
@@ -102,10 +103,35 @@ A bad batch of Vice Breeze canned air turned people into zombies. The germ behin
 
 ## Every build, newest first
 
-A fix is marked confirmed only once somebody has seen it work in the real game: 83 of 179 so far. The rest passed our simulated game only.
+A fix is marked confirmed only once somebody has seen it work in the real game: 84 of 180 so far. The rest passed our simulated game only.
+
+### Build 92: Sound Enhanced
+_Newest. Ran 18 minutes on VODKA, with VISE 1.0.1 and 0.9.8, without a crash or an error. If it gives you trouble, go back to 91._
+
+Dozens of new zombie sounds, and they come from where the zombie is.
+
+**New**
+
+- New growls, bites, coughs, wheezes and screams, with several of each, so they don't all sound the same.
+- Zombies have different voices, for men and women, and keep theirs.
+- Grabs, hits, deaths and feeding have sounds now.
+- With several zombies around, you hear a horde murmuring in the distance.
+- New sounds for the powers of the evolved zombies.
+- Sound set, under Sound and screen, picks what you hear: New, khaosm0nst3r's or A mix.
+- Pick single sounds: one recording for bites, growls, screams and the rest, or none. You hear what you pick.
+- You can set how loud bites and the horde are, and one switch, Zombie sounds, turns all of it off.
+
+**Changed**
+
+- Bites, coughs and powers come from where the zombie is, and get quieter and duller with distance. Before, you heard them right at your ear.
+- Zombies on the other side of a wall sound quieter. You can switch that off.
+
+**Fixed**
+
+- Opening the settings while a zombie grabs you made the selection jump to another line. _(Confirmed in game)_
 
 ### Build 91: After dark
-_Newest. Ran 6 minutes on VODKA, and its test version for an hour and a quarter in Outbreak, Rounds and Swarm, without a crash or an error. If it gives you trouble, go back to 89._
+_The way back from 92. Ran 6 minutes on VODKA, and its test version for an hour and a quarter in Outbreak, Rounds and Swarm, without a crash or an error._
 
 Nights are dangerous, gunshots draw zombies, and fog keeps them alive. Blades, blasts and fast cars take limbs off.
 
@@ -143,7 +169,7 @@ Nights are dangerous, gunshots draw zombies, and fog keeps them alive. Blades, b
 - In the neighborhood around Jason's house, you couldn't use your weapon. _(Fix in, not confirmed)_
 
 ### Build 90: Blades and blasts
-_Never handed out. Use 91._
+_Never handed out. Use 92._
 
 Everything here carried on into 91.
 
@@ -174,32 +200,32 @@ A GTO app on the in-game phone, another Vice City full of zombies, torn bellies,
 - Standing beside the bodies after a game could bring a police star. _(Fix in, not confirmed)_
 
 ### Build 88: A steady hand
-_Never handed out. Use 91._
+_Never handed out. Use 92._
 
 Everything here carried on into 89.
 
 ### Build 87: On the glass
-_Never handed out. The app on the phone had ragged edges. Use 91._
+_Never handed out. The app on the phone had ragged edges. Use 92._
 
 Everything here carried on into 89.
 
 ### Build 86: On foot
-_Never handed out. Use 91._
+_Never handed out. Use 92._
 
 Everything here carried on into 89.
 
 ### Build 85: Off the fence
-_Never handed out. The app on the phone didn't open on foot. Use 91._
+_Never handed out. The app on the phone didn't open on foot. Use 92._
 
 Everything here carried on into 89.
 
 ### Build 84: Two cities
-_Never handed out and never played. Use 91._
+_Never handed out and never played. Use 92._
 
 Everything here carried on into 89.
 
 ### Build 83: Torn bellies
-_Never handed out. Use 91._
+_Never handed out. Use 92._
 
 Everything here carried on into 89.
 
@@ -229,22 +255,22 @@ The city can fall for good, a Vice Breeze machine hands out guns and trouble, an
 - In Free Roam without winning and losing, the zombies stopped at about a quarter of Leonida. _(Fix in, not confirmed)_
 
 ### Build 81: Vice Breeze
-_Never handed out. Its machine leaned on slopes and hid its button. Use 91._
+_Never handed out. Its machine leaned on slopes and hid its button. Use 92._
 
 Everything here carried on into 82.
 
 ### Build 80: Open doors
-_Never handed out. Use 91._
+_Never handed out. Use 92._
 
 Everything here carried on into 82.
 
 ### Build 79: Fewer files
-_Never handed out. Cars left behind had closed doors. Use 91._
+_Never handed out. Cars left behind had closed doors. Use 92._
 
 Everything here carried on into 82.
 
 ### Build 78: The city falls
-_Never handed out. It didn't load. Use 91._
+_Never handed out. It didn't load. Use 92._
 
 Everything here carried on into 82.
 
@@ -286,12 +312,12 @@ No more standing frozen after a grab, and you can shoot their arms and legs off,
 - The menu said "1 outbreaks". _(Fix in, not confirmed)_
 
 ### Build 75: Never frozen
-_Never handed out. Shots at a leg mostly counted as shots in the body. Use 91._
+_Never handed out. Shots at a leg mostly counted as shots in the body. Use 92._
 
 Everything here carried on into 76.
 
 ### Build 74: Losing limbs
-_Never handed out. You could stay frozen after a grab, and shotguns took no limbs off. Use 91._
+_Never handed out. You could stay frozen after a grab, and shotguns took no limbs off. Use 92._
 
 Everything here carried on into 76.
 
@@ -312,7 +338,7 @@ A new key for boards and pocket items, and small fixes.
 - Clean-Up Crew said "Blow out 1 outbreaks". _(Confirmed in game)_
 
 ### Build 72: Small fixes
-_Never handed out. Its new key, X, also switches shoulders on VODKA. Use 91._
+_Never handed out. Its new key, X, also switches shoulders on VODKA. Use 92._
 
 Everything here carried on into 73, with another key.
 
@@ -331,17 +357,17 @@ Zombies really grab you now.
 - Blood from a bite is wiped off afterwards if you set blood to None or Cartoony.
 
 ### Build 70: More room
-_Never handed out. As the zombie you stood frozen after a bite. Use 91._
+_Never handed out. As the zombie you stood frozen after a bite. Use 92._
 
 Everything here carried on into 71.
 
 ### Build 69: Safe bite
-_Never handed out. Mashing the key brought the old grab back. Use 91._
+_Never handed out. Mashing the key brought the old grab back. Use 92._
 
 Everything here carried on into 71.
 
 ### Build 68: Real grab
-_Never handed out. Its bite could kill you outright while the settings were open. Use 91._
+_Never handed out. Its bite could kill you outright while the settings were open. Use 92._
 
 Everything here carried on into 71.
 
@@ -368,12 +394,12 @@ Krabby Karen is here to complain, and Free Roam is harder.
 - Swarm kept saying More of them now when there couldn't be any more. _(Fix in, not confirmed)_
 
 ### Build 66: Krabby Karen
-_Never handed out. Use 91._
+_Never handed out. Use 92._
 
 Everything here carried on into 67.
 
 ### Build 65: Real danger
-_Never handed out. Use 91._
+_Never handed out. Use 92._
 
 Everything here carried on into 67.
 
@@ -400,7 +426,7 @@ Two new modes, and every mode tells you how to win.
 - Loading a save during a game showed an end card, and could have counted as a win. _(Confirmed in game)_
 
 ### Build 63: Goals
-_Never handed out. You could win Free Roam with the press of a button. Use 91._
+_Never handed out. You could win Free Roam with the press of a button. Use 92._
 
 Everything here carried on into 64.
 
@@ -431,17 +457,17 @@ Lucia and Jason look like zombies when you play as one, and Rounds starts easier
 - In Last Bus Out, an old bus stayed behind for good when somebody sat in it. _(Fix in, not confirmed)_
 
 ### Build 61: Fairer start
-_Never handed out. Its refund of the hospital bill might have blocked ATMs. Use 91._
+_Never handed out. Its refund of the hospital bill might have blocked ATMs. Use 92._
 
 Everything here carried on into 62.
 
 ### Build 60: Own look back
-_Never handed out. The dead skin never went on. Use 91._
+_Never handed out. The dead skin never went on. Use 92._
 
 Everything here carried on into 62.
 
 ### Build 59: Dead skin
-_Never handed out. The dead skin never went on. Use 91._
+_Never handed out. The dead skin never went on. Use 92._
 
 Everything here carried on into 62.
 
@@ -466,7 +492,7 @@ Zombies, Bob and Dr. Gale Force are on the map now.
 - You could hit Bob while his shop was open. Now the punch key can swing at him once, but it can't hurt him. _(Fix in, not confirmed)_
 
 ### Build 57: Fair rounds
-_Never handed out. Ran 14 minutes on VODKA without a crash. Use 91._
+_Never handed out. Ran 14 minutes on VODKA without a crash. Use 92._
 
 Rounds is as hard as it was meant to be again, and the map is easier to read.
 
@@ -517,12 +543,12 @@ Your settings, scores and land stay saved, and in Rounds a zombie that grabs you
 - Build 55 didn't start when you had saved settings. _(Confirmed in game)_
 
 ### Build 55: Holds on
-_Withdrawn. It doesn't start when you have saved settings. Use 91._
+_Withdrawn. It doesn't start when you have saved settings. Use 92._
 
 Everything here carried on into 56.
 
 ### Build 54: Own the land
-_Ran 43 minutes in all nine modes on VODKA without a crash. New settings may not be saved in it. Use 91._
+_Ran 43 minutes in all nine modes on VODKA without a crash. New settings may not be saved in it. Use 92._
 
 As the zombie, you take over Leonida bite by bite. And the bugs from the first long test of 53 are fixed.
 
@@ -551,7 +577,7 @@ As the zombie, you take over Leonida bite by bite. And the bugs from the first l
 - In the new grabs, zombie and victim stood more than a meter apart and never touched. _(Confirmed in game)_
 
 ### Build 53: Wrestle
-_Ran 27 minutes in five modes on VODKA without a crash. The new grabs, the fan and the bus have bugs. Use 91._
+_Ran 27 minutes in five modes on VODKA without a crash. The new grabs, the fan and the bus have bugs. Use 92._
 
 Zombies wrestle their victims before they bite, and people are afraid of you when you are the zombie.
 
@@ -575,7 +601,7 @@ Zombies wrestle their victims before they bite, and people are afraid of you whe
 - The fan of the Clean-Up Crew van hung in the air above the roof. _(Confirmed in game)_
 
 ### Build 52: Real safehouse
-_No play test yet. Use 91._
+_No play test yet. Use 92._
 
 Safehouse gives you a house you can really walk into, and Last Breath shows only the marks you need.
 
@@ -600,7 +626,7 @@ Safehouse gives you a house you can really walk into, and Last Breath shows only
 - Bodies didn't vanish and no paramedics came, although build 48 was meant to do that. The mod now keeps track of its bodies itself. _(Confirmed in game)_
 
 ### Build 51: Take a seat
-_No play test yet. Use 91._
+_No play test yet. Use 92._
 
 People sit down on the bus, the stop tells you when it is clear, and what you buy from Bob waits until you need it.
 
@@ -626,7 +652,7 @@ People sit down on the bus, the stop tells you when it is clear, and what you bu
 - After an update of VODKA, our settings and best scores could be gone. _(Fix in, not confirmed)_
 
 ### Build 50: Safe route
-_Played on VODKA and LarpCity without a crash. The purple face can still show up. Use 91._
+_Played on VODKA and LarpCity without a crash. The purple face can still show up. Use 92._
 
 Everything from build 49, without its crash in Last Bus Out.
 
@@ -644,7 +670,7 @@ Everything from build 49, without its crash in Last Bus Out.
 - In build 49 the game crashed in Last Bus Out as soon as you got into the bus. _(Confirmed in game)_
 
 ### Build 49: People saved
-_Withdrawn. It crashes in Last Bus Out as soon as you get into the bus. Never handed out. Use 91._
+_Withdrawn. It crashes in Last Bus Out as soon as you get into the bus. Never handed out. Use 92._
 
 Zombie fights shouldn't touch your criminal profile at all, more rescues count, and Last Bus Out tells you what to do.
 
@@ -672,7 +698,7 @@ Zombie fights shouldn't touch your criminal profile at all, more rescues count, 
 - In Last Bus Out, you never saw anybody get on. Now people run to the bus first. _(Confirmed in game)_
 
 ### Build 48: Clean streets
-_Never played by itself. Its vanishing bodies and paramedics didn't work. Use 91._
+_Never played by itself. Its vanishing bodies and paramedics didn't work. Use 92._
 
 Bodies no longer pile up, and zombies keep the health they had when they fall.
 
@@ -694,7 +720,7 @@ Bodies no longer pile up, and zombies keep the health they had when they fall.
 - Zombies on the ground grabbed you and let go at once, again and again. _(Fix in, not confirmed)_
 
 ### Build 47: Quiet profile
-_Played on VODKA. No stars in one long Outbreak, and fallen zombies got up. The purple face still shows. Use 91._
+_Played on VODKA. No stars in one long Outbreak, and fallen zombies got up. The purple face still shows. Use 92._
 
 Zombie fights stay between you and the zombies: no police. Nobody stays stuck on the ground, and the police radio has new voices.
 
@@ -716,7 +742,7 @@ Zombie fights stay between you and the zombies: no police. Nobody stays stuck on
 - The health bar hung high in the air over a zombie on the ground. _(Confirmed in game)_
 
 ### Build 46: Steady menu
-_Runs on VODKA, and the view behind the menu is steady. The police can still come after you. Use 91._
+_Runs on VODKA, and the view behind the menu is steady. The police can still come after you. Use 92._
 
 A steady view behind the menu, a mouse wheel that scrolls it, and zombies that leave the police and your criminal profile out of it.
 
@@ -738,7 +764,7 @@ A steady view behind the menu, a mouse wheel that scrolls it, and zombies that l
 - Killing a zombie could bring wanted stars, in every mode. This helped, but stars still came once, so build 47 goes further. _(Fix in, not confirmed)_
 
 ### Build 45: Menu mouse on VODKA
-_Runs on VODKA, and the mouse works in the menu, but the background can shake. Use 91._
+_Runs on VODKA, and the mouse works in the menu, but the background can shake. Use 92._
 
 Another try at the mouse in our settings, now for VODKA too, and a cleaner start message.
 
@@ -757,7 +783,7 @@ Another try at the mouse in our settings, now for VODKA too, and a cleaner start
 - In the start message, the credit stuck to the version number. _(Fix in, not confirmed)_
 
 ### Build 44: Power-up cans
-_Starts on VODKA, but the mouse doesn't work in the menu. The rest has no play test yet. Use 91._
+_Starts on VODKA, but the mouse doesn't work in the menu. The rest has no play test yet. Use 92._
 
 Zombies in Rounds can leave power-up cans behind, and tough zombies have a health bar.
 
@@ -772,7 +798,7 @@ Zombies in Rounds can leave power-up cans behind, and tough zombies have a healt
 - Big Breath from Bob drops zombies two at a time instead of all at once, like the end of an Outbreak since build 42.
 
 ### Build 43: Mouse in the menu
-_Starts on VODKA, but the mouse doesn't work in the menu. Use 91._
+_Starts on VODKA, but the mouse doesn't work in the menu. Use 92._
 
 You can use the mouse in our settings.
 
@@ -790,7 +816,7 @@ You can use the mouse in our settings.
 - The camera turned while our settings were open. This didn't help on VODKA, so build 45 does it another way. _(Fix in, not confirmed)_
 
 ### Build 42: Gentle ending
-_No play test yet. Use 91._
+_No play test yet. Use 92._
 
 An Outbreak ends more gently, which should stop the crash, and zombies have another way to hold you.
 
@@ -810,7 +836,7 @@ An Outbreak ends more gently, which should stop the crash, and zombies have anot
 - The mod kept asking the game about people it had already removed, which can crash the game. _(Fix in, not confirmed)_
 
 ### Build 41: Mini-bosses
-_Withdrawn. It can crash when an Outbreak ends, like 40. Use 91._
+_Withdrawn. It can crash when an Outbreak ends, like 40. Use 92._
 
 A new look: Gruesome, with a mini-boss now and then.
 
@@ -820,7 +846,7 @@ A new look: Gruesome, with a mini-boss now and then.
 - Two settings for it on the Zombies page: Mini-bosses, for how many there are, and One of each mini-boss. With that on, the same one only comes back after it has died.
 
 ### Build 40: Hold and tackle
-_Withdrawn. It can crash when an Outbreak ends. Use 91._
+_Withdrawn. It can crash when an Outbreak ends. Use 92._
 
 Zombies that grab you hold on, some of them tackle you, and Bob has a lot more to sell.
 
@@ -842,7 +868,7 @@ Zombies that grab you hold on, some of them tackle you, and Bob has a lot more t
 - The game stood still for half a second when ten zombies evolved at once. Now they go one after the other. _(Fix in, not confirmed)_
 
 ### Build 39: Safer blood
-_Withdrawn. Its blood effect has never run in the real game and might crash it. Use 91._
+_Withdrawn. Its blood effect has never run in the real game and might crash it. Use 92._
 
 The blood effects we had guessed are gone. We suspected one of them of crashing build 38.
 
@@ -861,7 +887,7 @@ The blood effects we had guessed are gone. We suspected one of them of crashing 
 - The game's own blood went away again after two headshots. _(Fix in, not confirmed)_
 
 ### Build 38: More infected
-_Withdrawn. It crashed once, and we are not sure why. Use 91._
+_Withdrawn. It crashed once, and we are not sure why. Use 92._
 
 More people turn, and zombies last longer.
 
@@ -881,7 +907,7 @@ More people turn, and zombies last longer.
 - A headshot did not always kill, most of all on Hardcore. _(Confirmed in game)_
 
 ### Build 37: Real blood
-_Withdrawn. It has the blood effect that 38 used when it crashed. Use 91._
+_Withdrawn. It has the blood effect that 38 used when it crashed. Use 92._
 
 Blood that belongs to the game, not a picture on top of it.
 
@@ -927,7 +953,7 @@ A simpler menu, and everything that build 35 was meant to bring.
 - People reported you to the police while you only fought zombies. _(Confirmed in game)_
 
 ### Build 35: Blood and size
-_Withdrawn. It doesn't start. Use 91._
+_Withdrawn. It doesn't start. Use 92._
 
 Choose how much blood you want, in a bigger outbreak.
 
@@ -1483,12 +1509,14 @@ One file, three infected and a lot of running.
 - **20 characters:** Adds Whistle Wendy and Snorkel Sid.
 - **First 16 characters:** Otis, Viv, Gus, Terry, Barry, Bob, Patient Zero and Dr. Gale Force, each Cartoony and Realistic. One double-click builds them on your PC from your own copy of the game.
 
-## Known issues in build 91
+## Known issues in build 92
 
 - Up to build 77, guns you buy from Bob come without extra ammo. Build 82 fixes it. His ammo and the Refill can use the same fix, but we haven't seen those two work yet.
 - In build 82, a gun from the Vice Breeze machine hangs on your back until you pick it, and a can can land behind you. Build 89 fixes both. You can carry two long guns, so a third one takes the place of another.
 - Up to build 89, the phone's selection jumps to the first app after you close the GTO app. Build 91 puts that right.
 - In the neighborhood around Jason's house, a tester couldn't use a weapon on build 89. Build 91 tries to give it back to you while a mode runs, but we don't know yet whether that works.
+- If you switch off Game waits in this menu and open our settings right as you stop running in a curve, the selection can jump to another line.
+- The game can halt for a split second when something plays or shows up for the first time.
 - Wounds that go into the body only start after you restart the game.
 - The GTO app on the phone hasn't been tried with a controller yet.
 - The torn bellies need our character pack, because the open wound is made on your PC from your own game. After a game update, run the installer once more.
@@ -1503,7 +1531,7 @@ One file, three infected and a lot of running.
 - Builds 38 and 40 each crashed once, within half a minute of an Outbreak ending with many zombies still alive. Build 42 changed the ending. On build 50 an Outbreak ended with 24 zombies alive, on the same PC as the crash of 40, and the game kept running. Tell us right away if it still happens to you. Builds before 42 can still crash. Save your game before you play.
 - In Last Bus Out most people stand in the aisle, because mods can only use one passenger seat. Sitting is a try-out and starts off: in build 53 the people who sat hung in the air outside the bus.
 - The districts in Play as the zombie are our own estimate, not the game's real borders.
-- Not checked in the real game yet: much of what is new in builds 40 to 91, the blood, police uniforms (build 31), and points for a zombie that dies a moment after your shot (build 34).
+- Not checked in the real game yet: much of what is new in builds 40 to 92, the blood, police uniforms (build 31), and points for a zombie that dies a moment after your shot (build 34).
 - The mouse in our settings didn't work on VODKA in builds 43 and 44. It works on VODKA since build 45, and the background is steady since 46. We don't know yet how it does on LarpCity.
 - A small purple face can show up when you fight zombies, although the program file already keeps most of it out of your criminal profile. Build 51 closes a gap we found. Hitting a real person still shows the face, as it should.
 - The mod has four small program files: gto-profile.asi since build 50, gto-limbs.asi since build 76, gto-phone.asi since build 89 and gto-bodies.asi since build 91. The first works on VODKA and LarpCity, the others have mostly been tried on VODKA. A virus scanner may complain about them, as can happen with small new program files. You can delete them, and the rest of the mod still works.

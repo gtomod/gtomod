@@ -2823,7 +2823,7 @@ local function use(h: any): string
         if h.count <= 0 then
             table.remove(held, table.find(held, h))
         end
-        Sounds.at("pop.wav", player)
+        Sounds.at("pop", player)
     end
     Notices.say(h.item.name .. ": " .. words)
     return words
@@ -4812,6 +4812,7 @@ parts["core/view"] = function()
 
 local Events = require("@/core/events")
 local Game = require("@/core/game")
+local Grab = require("@/core/grab")
 local Host = require("@/host")
 local Settings = require("@/core/settings")
 
@@ -4819,6 +4820,8 @@ local CAMERA = Host.hash("DEFAULT_SCRIPTED_CAMERA")
 local ORDER = 2 -- of the turns; the game's own camera uses the same
 local STILL, PUT_BACK, FREE = "Still camera", "Put back", "Free"
 local SETTLES = 0.15 -- seconds in which the camera may still swing after the settings open
+local CALM = 0.4 -- seconds without a turn until the camera of somebody who is held or knocked down has come to rest
+local LONGEST = 1.5 -- seconds to wait for that at most, once you are free again
 local LEAST = 0.0003 -- radians a frame; less is not the mouse
 local FURTHEST = 0.35 -- radians the game's camera may turn behind the still one, or it hits its limits
 local SAME_FRAMES = 20 -- a stick that does not change by a hair for so long is a mouse that a runner turned into one
@@ -4840,6 +4843,9 @@ local opened, seen_at = 0.0, 0.0
 local home_pitch, home_heading, home_tilt = 0.0, 0.0, 0.0 -- where the game's camera looked, and its pitch as put back
 local last_pitch, last_heading = 0.0, 0.0
 local settled = false
+local shaken = false -- a zombie has you, you are on the ground, or nothing was pressed for long: then the game turns the camera by itself
+local shaken_at = 0.0 -- when that began or ended
+local calm_since: number? = nil -- since when it has not turned; only matters after that began or ended
 local cut = false -- it was put back in the last frame
 local cuts_work = true
 local stuck = 0
@@ -4868,6 +4874,17 @@ local function looks(): (number?, number?)
         return nil, nil
     end
     return pitch, heading
+end
+
+local function is_shaken(): boolean
+    local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
+    if not Game.exists(player) then
+        return false
+    end
+    return Grab.on_you() ~= nil
+        or Game.call("PED::IS_PED_RAGDOLL", "h->b", player) == true
+        or Game.call("TASK::IS_PED_GETTING_UP", "h->b", player) == true
+        or Game.call("CAMERA::IS_CINEMATIC_IDLE_CAM_RENDERING", "->b") == true
 end
 
 local function put_back(heading: number)
@@ -4924,6 +4941,8 @@ local function open(now: number)
     end
     on, opened, settled, cut, stuck, moved, furthest, same = true, now, false, false, 0, 0, 0, 0
     clicks, cuts_work = 0, true
+    shaken, shaken_at = is_shaken(), now
+    calm_since = if shaken then now else nil
     if way == FREE then
         return
     end
@@ -4945,7 +4964,7 @@ local function change(why: string)
     stop_filming()
     way = PUT_BACK
     deaf = true
-    settled = false
+    settled, calm_since = false, nil
     opened = seen_at
     note(why .. ", so the camera is put back every frame instead")
 end
@@ -4992,7 +5011,26 @@ function View.tick(open_now: boolean): (number, number)
     if pitch == nil or heading == nil then
         return 0, 0
     end
-    if not settled then
+    if is_shaken() ~= shaken then
+        shaken, shaken_at, settled, calm_since = not shaken, now, false, now
+    end
+    if not settled and calm_since ~= nil then
+        if math.abs(between(last_heading, heading)) + math.abs(pitch - last_pitch) >= LEAST then
+            calm_since = now
+        end
+        last_pitch, last_heading, cut = pitch, heading, false
+        if shaken and not cfg.menu_pauses then -- the game goes on, so it can swing again at any time
+            return 0, 0
+        end
+        settled = now - calm_since > CALM or (not shaken and now - shaken_at > LONGEST)
+        if settled and way == PUT_BACK then -- from here on it is kept where it came to rest
+            local tilt = Game.call("CAMERA::GET_GAMEPLAY_CAM_RELATIVE_PITCH", "->f32")
+            home_pitch, home_heading = pitch, heading
+            home_tilt = if type(tilt) == "number" and tilt == tilt then tilt else home_pitch
+            cuts_work, stuck = true, 0
+        end
+        return 0, 0
+    elseif not settled then
         settled = now - opened > SETTLES
         last_pitch, last_heading = pitch, heading
         if way == PUT_BACK then
