@@ -62,7 +62,7 @@ return {
         pale = { 240, 150, 130 },
         deep = { 225, 50, 40 },
         traits = { health = 1.3, bite = 1.2 },
-        load = function() return require("@/colors/hothead") end,
+        load = function() return require("@/core/joined_tricks")("colors/hothead") end,
     },
     {
         name = "Gray",
@@ -74,7 +74,7 @@ return {
         pale = { 205, 205, 210 },
         deep = { 130, 132, 140 },
         traits = { speed = 0.75, bite = 1.3 },
-        load = function() return require("@/colors/sleeper") end,
+        load = function() return require("@/core/joined_tricks")("colors/sleeper") end,
     },
     {
         name = "Gold",
@@ -87,6 +87,6 @@ return {
         deep = { 240, 180, 30 },
         traits = { speed = 1.35, health = 0.7 },
         worth = 500,
-        load = function() return require("@/colors/jackpot") end,
+        load = function() return require("@/core/joined_tricks")("colors/jackpot") end,
     },
 }

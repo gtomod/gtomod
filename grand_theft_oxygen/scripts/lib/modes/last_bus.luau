@@ -218,7 +218,7 @@ local function cough()
         next_cough = Game.now + COUGH_FIRST + (COUGH_LAST - COUGH_FIRST) * had
         coughs += 1
         if bad.ped ~= nil then
-            Sounds.at("cough.wav", bad.ped)
+            Sounds.at("cough", bad.ped)
         end
         Notices.say(string.format("Somebody coughed %s. %s for the passenger list", Passengers.where(bad), UseKey.name()))
     end

@@ -78,8 +78,8 @@ local bridge = Host.new_menu()
 local next_sync = 0.0
 local A_FRAME = 6 -- lines put in, or brought up to date, a frame
 -- Tabs that are only in our own screen, because VISE takes about 180 lines.
-local LEFT_OUT = { Testing = true, ["Test modes"] = true, Powers = true, Colors = true, Presets = true, Cans = true, Limbs = true, Guts = true, Nights = true }
-local LEFT_OUT_ITEMS = { phone_app = true, phone_screen = true, phone_real = true, home_door = true, home_reach = true, home_mark = true, home_fade = true, home_weapons = true, home_tips = true, mods_page = true, mut_fog = true, other_held = true, other_near = true, other_quiet = true, other_dark = true, zombie_voices = true, voices_volume = true, heart_volume = true, heart_below = true, bite_volume = true, scream_kinds = true, breeze = true, breeze_price = true, breeze_bad = true, breeze_guns = true, breeze_goes = true, breeze_look = true, radio_often = true, wounds_no_stop = true, start_healthy = true, karen = true, karen_every = true, karen_crowd = true, karen_draws = true, karen_bites = true, karen_now = true, roam_stakes = true, roam_lose = true, roam_air = true, roam_first = true, roam_zombies = true, roam_clear = true, roam_radius = true, roam_spread = true, roam_clean = true, roam_full = true, guns_drop = true, roam_empties = true, roam_drivers = true, roam_people = true, roam_cars = true, roam_radio = true, roam_haven = true, roam_haven_for = true, roam_keep = true, roam_marks = true, roam_reset = true, goal_words = true, after_win = true, round_win = true, you_win = true, swarm_first = true, swarm_more = true, swarm_every = true, swarm_speed = true, swarm_faster = true, swarm_tougher = true, swarm_ammo = true, swarm_cans = true, zombie_marks = true, god_notice = true, you_reach = true, you_real_skin = true, hospital_bill = true, grab_turns = true, map_colors = true, crowd_bites = true, hold_rest = true, round_bites = true, fan_turn = true, house_with = true, house_planks = true, land = true, land_radius = true, land_air = true, land_fades = true, land_keep = true, land_marks = true, circle_color = true, land_reset = true, you_speed = true, you_drive = true, fan_place = true, fan_up = true, fan_ahead = true, grab_style = true, moves_apart = true, wrestle_seconds = true, grab_close = true, you_skin = true, you_props = true, you_fear = true, you_freeze = true, you_fight = true, people_fear = true, house_way = true, breath_route = true, breath_marks = true, keep_bought = true, bus_sit = true, bus_sit_up = true, bus_sit_in = true, bus_sit_on = true, bus_route = true, bus_seats = true, bus_clear = true, bus_clear_range = true, bus_count = true, bus_words = true, bus_voice = true, chased_saved = true, last_few = true, bodies_go = true, bodies_stay = true, medics = true, get_up = true, profile_kept = true, can_chance = true, health_bars = true, hold_way = true, menu_mouse = true, menu_mouse_speed = true, menu_mouse_flip = true, menu_view = true, struggle_button = true, menu_wheel = true, mini_share = true, mini_unique = true, grab_holds = true, hold_seconds = true, armor_strength = true, adrenaline_seconds = true, round_start = true, price_late = true, struggle_key = true, struggle_presses = true, tackles = true, tackle_rest = true, real_hits = true, blood_spray = true, head_shots = true, head_shots_evolved = true, heads_burst = true, menu_pauses = true, gore_has = true }
+local LEFT_OUT = { Testing = true, ["Which sounds"] = true, ["Test modes"] = true, Powers = true, Colors = true, Presets = true, Cans = true, Limbs = true, Guts = true, Nights = true }
+local LEFT_OUT_ITEMS = { phone_app = true, phone_screen = true, phone_real = true, home_door = true, home_reach = true, home_mark = true, home_fade = true, home_weapons = true, home_tips = true, mods_page = true, mut_fog = true, other_held = true, other_near = true, other_quiet = true, other_dark = true, zombie_voices = true, voices_volume = true, heart_volume = true, heart_below = true, bite_volume = true, sound_set = true, sounds_on = true, horde_volume = true, sound_walls = true, breeze = true, breeze_price = true, breeze_bad = true, breeze_guns = true, breeze_goes = true, breeze_look = true, radio_often = true, wounds_no_stop = true, start_healthy = true, karen = true, karen_every = true, karen_crowd = true, karen_draws = true, karen_bites = true, karen_now = true, roam_stakes = true, roam_lose = true, roam_air = true, roam_first = true, roam_zombies = true, roam_clear = true, roam_radius = true, roam_spread = true, roam_clean = true, roam_full = true, guns_drop = true, roam_empties = true, roam_drivers = true, roam_people = true, roam_cars = true, roam_radio = true, roam_haven = true, roam_haven_for = true, roam_keep = true, roam_marks = true, roam_reset = true, goal_words = true, after_win = true, round_win = true, you_win = true, swarm_first = true, swarm_more = true, swarm_every = true, swarm_speed = true, swarm_faster = true, swarm_tougher = true, swarm_ammo = true, swarm_cans = true, zombie_marks = true, god_notice = true, you_reach = true, you_real_skin = true, hospital_bill = true, grab_turns = true, map_colors = true, crowd_bites = true, hold_rest = true, round_bites = true, fan_turn = true, house_with = true, house_planks = true, land = true, land_radius = true, land_air = true, land_fades = true, land_keep = true, land_marks = true, circle_color = true, land_reset = true, you_speed = true, you_drive = true, fan_place = true, fan_up = true, fan_ahead = true, grab_style = true, moves_apart = true, wrestle_seconds = true, grab_close = true, you_skin = true, you_props = true, you_fear = true, you_freeze = true, you_fight = true, people_fear = true, house_way = true, breath_route = true, breath_marks = true, keep_bought = true, bus_sit = true, bus_sit_up = true, bus_sit_in = true, bus_sit_on = true, bus_route = true, bus_seats = true, bus_clear = true, bus_clear_range = true, bus_count = true, bus_words = true, bus_voice = true, chased_saved = true, last_few = true, bodies_go = true, bodies_stay = true, medics = true, get_up = true, profile_kept = true, can_chance = true, health_bars = true, hold_way = true, menu_mouse = true, menu_mouse_speed = true, menu_mouse_flip = true, menu_view = true, struggle_button = true, menu_wheel = true, mini_share = true, mini_unique = true, grab_holds = true, hold_seconds = true, armor_strength = true, adrenaline_seconds = true, round_start = true, price_late = true, struggle_key = true, struggle_presses = true, tackles = true, tackle_rest = true, real_hits = true, blood_spray = true, head_shots = true, head_shots_evolved = true, heads_burst = true, menu_pauses = true, gore_has = true }
 
 local page: any = nil
 local to_add: { Settings.Item } = {}
@@ -846,40 +846,278 @@ end
 parts["ui/sounds"] = function()
 -- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
 --
--- Short sounds from assets/sounds, quieter the further off they are.
+-- Everything zombies do that can be heard, and the short sounds around them. A sound comes from whoever makes it, goes
+-- along with them, and gets quieter and duller the further off they are. Who recorded what is in licenses/Sounds.txt.
 
 local Game = require("@/core/game")
 local Host = require("@/host")
 local Settings = require("@/core/settings")
 
-local HEARD = 45.0 -- metres
+local FOLDER = "@/assets/sounds/"
+local NEAR, FAR = 3.0, 45.0 -- metres: as loud as it gets, and not to be heard any more
+local MOUTH = 0.6 -- metres above the middle of a body
+local VARIES = 0.15 -- how much quieter one can be than the last
+local WALLS = 0.4 -- how much is left of it with a wall in between
+local MOST = 16 -- of ours at once; VISE plays 32 for all mods together
+local READ_EVERY = 1.0 -- seconds between two files that are read ahead once you play
+local LOOK_AGAIN = 0.25 -- seconds between two looks at which have ended
 
-Settings.number({ tab = "Display", key = "sound_volume", label = "Sound effects", help = "Bites and special powers. 0 is off.", unit = "%", default = 80, min = 0, max = 200, step = 10, presets = { 0, 40, 80, 120, 200 } })
+local NEW, OLD, MIX = "New", "khaosm0nst3r's", "A mix"
+local TURNS, OFF = "Take turns", "Off"
 
-Settings.number({ tab = "Display", key = "bite_volume", label = "Loudness of bites", help = "On top of Sound effects. 0 is off.", unit = "%", default = 100, min = 0, max = 200, step = 10, presets = { 0, 50, 100, 150, 200 } })
+-- To change a sound, change it here. `files` are the new ones, `old` those by khaosm0nst3r. With more than one, the same
+-- never plays twice running, and with `label` you can pick one of them. `voices` says which files are one and the same
+-- voice: whoever turns gets a voice and keeps it. `old_loud` brings the old ones to the loudness of the new. `most` is how many of a kind can be heard at once, `loud` how loud it is
+-- next to a bite, `setting` a loudness of its own.
+type Kind = { files: { string }, old: { string }?, old_loud: number?, voices: { { number } }?, label: string?, most: number?, loud: number?, setting: string? }
+local KINDS: { [string]: Kind } = {
+    bite = { label = "Bites", files = { "bite_1", "bite_2", "bite_3", "bite_4", "bite_5" }, old = { "chomp" }, most = 4, setting = "bite_volume" },
+    feed = { label = "Feeding", files = { "feed_1", "feed_2", "feed_3" }, most = 2, loud = 0.6, setting = "bite_volume" },
+    grab = { label = "Grabbing you or others", files = { "grab_1", "grab_2", "grab_3" }, most = 2, loud = 0.7 },
+    growl_man = {
+        label = "Growls of men",
+        files = { "growl_man_a1", "growl_man_a2", "growl_man_a3", "growl_man_a4", "growl_man_b1", "growl_man_b2", "growl_man_b3", "growl_man_c1", "growl_man_c2" },
+        voices = { { 1, 4 }, { 5, 7 }, { 8, 9 } },
+        old = { "voice_man_1", "voice_man_2", "voice_man_3" },
+        old_loud = 0.7,
+        setting = "voices_volume",
+    },
+    growl_woman = {
+        label = "Growls of women",
+        files = { "growl_woman_a1", "growl_woman_a2", "growl_woman_a3", "growl_woman_b1", "growl_woman_c1" },
+        voices = { { 1, 3 }, { 4, 4 }, { 5, 5 } },
+        old = { "runner/runner_scream_woman_4" },
+        old_loud = 0.35,
+        loud = 0.8,
+        setting = "voices_volume",
+    },
+    runner_man = { label = "Screams of men who run", files = { "runner_man_1", "runner_man_2", "runner_man_3" }, old = { "runner/runner_scream_man_4" }, old_loud = 0.65, loud = 0.85 },
+    runner_woman = { label = "Screams of women who run", files = { "runner_woman_1", "runner_woman_2" }, old = { "runner/runner_scream_woman_4" }, old_loud = 0.5, loud = 0.85 },
+    hit = { label = "When you hit one", files = { "hit_1", "hit_2" }, most = 2, loud = 0.6 },
+    death = { label = "Last breath", files = { "death_1", "death_2" }, most = 3, loud = 0.7 },
+    cough = { label = "Coughs", files = { "cough_1", "cough_2", "cough_3", "cough_4" }, most = 3 },
+    wheeze = { label = "Wheezes", files = { "wheeze_1", "wheeze_2", "wheeze_3" }, most = 3 },
+    horde = { label = "Horde in the distance", files = { "horde_1", "horde_2" }, most = 2, loud = 0.35, setting = "horde_volume" },
+    burp = { label = "Burps", files = { "burp_1", "burp_2" } },
+    pop = { label = "Pops", files = { "pop_1", "pop_2" } },
+    burst = { files = { "burst" }, most = 4 },
+}
+-- Those that are played by their own name.
+local OTHERS = { "boing", "glug", "gust", "heartbeat", "horn", "karen_snooty", "splash", "stomp", "tumble", "vacuum", "water_burst", "whistle" }
+local ORDER = { "growl_man", "growl_woman", "runner_man", "runner_woman", "grab", "bite", "feed", "hit", "death", "cough", "wheeze", "horde", "burp", "pop" }
 
-local OWN_VOLUME = { ["chomp.wav"] = "bite_volume" } -- files that have a setting of their own
+Settings.switch({ tab = "Display", key = "sounds_on", label = "Zombie sounds", help = "Off silences all of them, powers and your heartbeat too. The police radio has its own switch.", default = true })
+Settings.number({ tab = "Display", key = "sound_volume", label = "Sound effects", help = "How loud all of it is. 0 is off.", unit = "%", default = 80, min = 0, max = 200, step = 10, presets = { 0, 40, 80, 120, 200 } })
+Settings.choice({ tab = "Display", key = "sound_set", label = "Sound set", help = "Bites, growls and screams: the new ones, the ones by khaosm0nst3r or both.", default = NEW, options = { NEW, OLD, MIX } })
+Settings.number({ tab = "Display", key = "bite_volume", label = "Loudness of bites", help = "And of feeding. On top of Sound effects. 0 is off.", unit = "%", default = 100, min = 0, max = 200, step = 10, presets = { 0, 50, 100, 150, 200 } })
+Settings.number({ tab = "Display", key = "horde_volume", label = "Loudness of the horde", help = "A murmur when several are around. On top of Sound effects. 0 is off.", unit = "%", default = 100, min = 0, max = 200, step = 10, presets = { 0, 50, 100, 150, 200 } })
+Settings.switch({ tab = "Display", key = "sound_walls", label = "Quieter through walls", help = "When one of you is indoors and the other is not.", default = true })
+
+local cfg = Settings.values
+
+type Playing = { id: number, ped: string, kind: string }
+local playing: { Playing } = {}
+local last: { [any]: string } = {} -- by the list it came from
+local look_at = 0.0
+local own: { [any]: { string } } = {} -- the files of one voice
 
 local Sounds = {}
 
--- `loud` makes one quieter than the rest, 1 when left out.
-function Sounds.at(file: string, ped: string, loud: number?)
+local function pick(list: { string }): string
+    local i = math.random(#list)
+    if list[i] == last[list] and #list > 1 then -- not the same one twice running
+        i = i % #list + 1
+    end
+    last[list] = list[i]
+    return list[i]
+end
+
+local by_name: { [string]: { [string]: string } } = {} -- of a kind: what the choice says, and the file
+
+-- The file to play now, or nil when you switched this kind off. `lot`, from 0 to 1, stands for whose voice it is.
+local function file_of(kind: string, lot: number?): string?
+    local one = KINDS[kind]
+    local choice = if one.label ~= nil then cfg["sound_" .. kind] else TURNS
+    if choice == OFF then
+        return nil
+    elseif choice ~= TURNS then
+        return by_name[kind][choice]
+    end
+    local chance = lot or math.random()
+    if one.old ~= nil and (cfg.sound_set == OLD or cfg.sound_set == MIX and chance < 0.5) then
+        return if lot ~= nil then one.old[math.floor(lot * 1000) % #one.old + 1] else pick(one.old)
+    elseif lot == nil or one.voices == nil then
+        return pick(one.files)
+    end
+    local from = one.voices[math.floor(lot * 1000) % #one.voices + 1]
+    if own[from] == nil then
+        own[from] = table.move(one.files, from[1], from[2], 1, {})
+    end
+    return pick(own[from])
+end
+
+-- How loud a file is next to the new ones.
+local function level(one: Kind, file: string?): number
+    return if one.old_loud ~= nil and table.find(one.old :: { string }, file :: string) ~= nil then one.old_loud else 1
+end
+
+local function room_of(ped: string): number
+    local room = Game.call("INTERIOR::GET_INTERIOR_FROM_ENTITY", "h->i32", ped)
+    return if type(room) == "number" and room ~= 0 and Game.call("INTERIOR::IS_VALID_INTERIOR", "i32->b", room) == true then room else 0
+end
+
+local function start(kind: string, file: string, ped: string, volume: number, near: number, far: number, varies: boolean): boolean
     local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
-    if Settings.values.sound_volume <= 0 or not Game.exists(player) or not Game.exists(ped) then
-        return
+    if not Game.exists(player) or not Game.exists(ped) then
+        return false
+    end
+    if not cfg.sounds_on then
+        return false
+    end
+    volume *= cfg.sound_volume / 100 * (if varies then 1 - VARIES * math.random() else 1)
+    if volume <= 0 then
+        return false
+    end
+    local path = FOLDER .. file .. ".wav"
+    if ped == player then
+        return Host.play_sound(path, volume)
     end
     local x, y, z = Game.position(ped)
     local px, py, pz = Game.position(player)
-    if x == nil or px == nil then
+    if x == nil or px == nil or Game.distance(x, y, z, px, py, pz) >= far or #playing >= MOST then
+        return false
+    end
+    if cfg.sound_walls and room_of(ped) ~= room_of(player) then
+        volume *= WALLS
+    end
+    local heard, id = Host.play_at(path, x, y, z + MOUTH, near, far, volume)
+    if id ~= nil then
+        table.insert(playing, { id = id, ped = ped, kind = kind })
+    end
+    return heard
+end
+
+local function how_many(kind: string): number
+    local n = 0
+    for _, one in playing do
+        n += if one.kind == kind then 1 else 0
+    end
+    return n
+end
+
+-- One of a kind from the list above, or a file of its own. `loud` makes it quieter still, 1 when left out. `lot`, from 0 to
+-- 1, stands for whose voice it is. Returns the name of the file, when it played.
+function Sounds.at(kind: string, ped: string, loud: number?, near: number?, far: number?, lot: number?): string?
+    local one = KINDS[kind]
+    local volume = loud or 1
+    local file: string? = kind
+    if one ~= nil then
+        if one.most ~= nil and how_many(kind) >= one.most then
+            return nil
+        end
+        volume *= one.loud or 1
+        if one.setting ~= nil then
+            volume *= cfg[one.setting] / 100
+        end
+        file = if volume > 0 then file_of(kind, lot) else nil
+        volume *= level(one, file)
+    end
+    return if file ~= nil and start(kind, file, ped, volume, near or NEAR, far or FAR, one ~= nil) then file else nil
+end
+
+-- What you pick is heard at once, one at a time.
+local sample: number? = nil
+local function let_hear(kind: string)
+    if sample ~= nil then
+        Host.stop_sound(sample)
+        sample = nil
+    end
+    local file = file_of(kind)
+    if file ~= nil and cfg.sounds_on and cfg.sound_volume > 0 then
+        local _, id = Host.play_sound(FOLDER .. file .. ".wav", cfg.sound_volume / 100 * level(KINDS[kind], file))
+        sample = id
+    end
+end
+
+for _, kind in ORDER do
+    local one = KINDS[kind]
+    local options, files = { TURNS }, {}
+    for i, file in one.files do
+        table.insert(options, tostring(i))
+        files[tostring(i)] = file
+    end
+    for i, file in one.old or {} do
+        local name = if #(one.old :: { string }) > 1 then OLD .. " " .. i else OLD
+        table.insert(options, name)
+        files[name] = file
+    end
+    table.insert(options, OFF)
+    by_name[kind] = files
+    Settings.choice({ tab = "Which sounds", key = "sound_" .. kind, label = one.label :: string, help = "All of them in turn, always the same one, or none. You hear what you pick.", default = TURNS, options = options })
+    Settings.on_change("sound_" .. kind, function()
+        let_hear(kind)
+    end)
+end
+
+Settings.on_change("sounds_on", function()
+    if not cfg.sounds_on then
+        for _, one in playing do
+            Host.stop_sound(one.id)
+        end
+    end
+end)
+
+-- Every file is read once, while the game loads, so that nothing halts when it is first heard. What is left goes slowly.
+local to_read: { string } = table.clone(OTHERS)
+for _, one in KINDS do
+    for _, list in { one.files, one.old or {} } do
+        for _, file in list do
+            if table.find(to_read, file) == nil then -- one of the old ones serves two kinds
+                table.insert(to_read, file)
+            end
+        end
+    end
+end
+local all_files, at_load, next_read = #to_read, 0, 0.0
+
+local function read_ahead()
+    local loading = not Host.game_ready() or Game.screen_hidden()
+    local now = Host.seconds() or 0
+    if not loading and now < next_read and next_read < now + READ_EVERY then
         return
     end
-    local volume = (1 - Game.distance(x, y, z, px, py, pz) / HEARD) * Settings.values.sound_volume / 100 * (loud or 1)
-    local own = OWN_VOLUME[file]
-    if own ~= nil then
-        volume *= Settings.values[own] / 100
+    next_read = now + READ_EVERY
+    at_load += if loading then 1 else 0
+    Host.read_sound(FOLDER .. table.remove(to_read) .. ".wav")
+    if #to_read == 0 then
+        Host.log(string.format("sounds: %d files read ahead, %d of them while the game loaded", all_files, at_load))
     end
-    if volume > 0 then
-        Host.play_sound("@/assets/sounds/" .. file, volume)
+end
+
+-- Every frame: sounds walk along with whoever makes them.
+function Sounds.tick()
+    if #to_read > 0 then
+        read_ahead()
+    end
+    if #playing == 0 then
+        return
+    end
+    local now = Host.seconds() or 0
+    if now >= look_at or look_at > now + LOOK_AGAIN then
+        look_at = now + LOOK_AGAIN
+        for i = #playing, 1, -1 do
+            if not Host.sound_plays(playing[i].id) then
+                table.remove(playing, i)
+            end
+        end
+    end
+    for _, one in playing do
+        if Game.exists(one.ped) then
+            local x, y, z = Game.position(one.ped)
+            if x ~= nil then
+                Host.move_sound(one.id, x, y, z + MOUTH)
+            end
+        end
     end
 end
 

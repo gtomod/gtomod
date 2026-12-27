@@ -185,7 +185,7 @@ local function bite(z: Zombies.Zombie)
     end
     biting = ped
     Grab.start(z.ped, ped, false, 1, function()
-        Sounds.at("chomp.wav", z.ped)
+        Sounds.at("bite", z.ped)
         Events.fire("teeth", z, ped)
         Fear.saw_a_bite(z.ped)
     end, function()
@@ -306,7 +306,7 @@ local function take_can(can: Pickups.Pickup): boolean
     cans += 1
     can_at = Game.now + CAN_AFTER
     breathe_in(z, cfg.you_can_air, "Vice Breeze")
-    Sounds.at("glug.wav", z.ped)
+    Sounds.at("glug", z.ped)
     return true
 end
 

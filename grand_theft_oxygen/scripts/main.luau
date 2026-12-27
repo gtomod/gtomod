@@ -41,6 +41,7 @@ local Moves = require("@/core/moves")
 local Notices = require("@/ui/notices")
 local Panel = require("@/ui/panel")
 local Puffs = require("@/core/joined_screens")("ui/puffs")
+local Sounds = require("@/core/joined_screens")("ui/sounds")
 local View = require("@/core/joined_2")("core/view")
 
 local FIGHT_NEAR = 6.0 -- metres; with a zombie this close you can hit out while the shop is open
@@ -73,6 +74,8 @@ Host.every_frame("menu", function(dt: number)
     Settings.tick(dt)
     Host.flush()
     Moves.watch()
+    Host.keep_ears()
+    Sounds.tick()
     if Host.game_ready() then
         Pause.no_phone(Panel.is_open() or Photo.on() or Shop.is_open())
     end

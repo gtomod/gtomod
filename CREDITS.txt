@@ -11,10 +11,13 @@ Grand Theft Oxygen is made by The GTO Team. The zombies, sounds, pictures and sc
 | Landmarks data from [GTADB.org](https://map.gtadb.org) and contributors | Places and districts for the land in Play as the zombie and Free Roam. We turned them into a grid of 100 m squares and joined a few small districts to their neighbors. | [CC BY 4.0](licenses/GTADB.txt) |
 | Fair Profile, by the Fair Profile authors | Found the spot in the game where our `plugins/gto-profile.asi` works | [MIT](licenses/Fair-Profile.txt) |
 | [Enhanced Gore](https://github.com/ChuangHoward902/gta6-enhanced-gore) by HowardTW, based on [Kerosene](https://github.com/ACDevkit/Kerosene) | Found how the game takes a limb off, how to draw only the limb, and how a body gives way at a wound. Our `gto-limbs.asi` and `gto-bodies.asi` follow its version 1.2 | [MIT](licenses/Enhanced-Gore.txt) |
+| ["ZombieEatingSFX"](https://freesound.org/s/864369/) by Colodical | One of the sounds of feeding zombies. We shortened, filtered and evened it out. | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Zombie sounds by khaosm0nst3r | The growls, screams, bites and the heartbeat, made by one of our testers. We trimmed them and evened out the loudness. | Made for this mod |
 | [Bowlby One](https://fonts.google.com/specimen/Bowlby+One) | Lettering in the logo and on the settings screen. The font itself isn't included. | SIL Open Font License 1.1 |
 | [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) | The voices on the police radio. The program isn't included. | Apache 2.0 |
 
 Thank you to letilav0 for VISE, to FrosttysBots and Ethan Aldrich for VicePeds and vicerpf, to khaosm0nst3r for the sounds and the ideas of dangerous nights and gunshots that draw zombies, to EliParker for the idea of the fog, and to everyone who tests the mod and tells us what breaks.
+
+The other new sounds were made from recordings that their makers gave to everybody (Creative Commons 0) on [Freesound](https://freesound.org). Which one is which is in [Sounds.txt](licenses/Sounds.txt). Thank you to LucasDuff, Lukeo135, Breviceps, magnuswaker, MrPokephile, Sclolex, ProductionNow, soykevin, LilMati, robert18productions, kathol, nanity05, bradsimkisshill, mvVoiceActing, monosfera, mazlyn, Wakerone, SmallQuadruped, lolamadeus, DRFX, qubodup, OwlStorm, Eelke, georgisound, calmingcrunch, mrh4hn, thedapperdan, tonsil5, Under7dude, Pingel, AquaChannel, bdunis4, KenneysGarage, MicktheMicGuy, Chaos-Kid, DasWaff, 000600, florianreichelt, unfa and voiceofgup.
 
 This is an unofficial fan project.

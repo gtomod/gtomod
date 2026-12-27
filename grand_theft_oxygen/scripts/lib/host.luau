@@ -818,15 +818,15 @@ local function tell_first(path: string, played: boolean, volume: number)
     end
 end
 
--- Plays a .wav from the package's assets, the same wherever you stand. False when it could not.
-function Host.play_sound(path: string, volume: number): boolean
+-- Plays a .wav from the package's assets, the same wherever you stand. False when it could not. Also returns its id.
+function Host.play_sound(path: string, volume: number): (boolean, number?)
     local ok, id = pcall(vise.audio.play_at, path, ears.x, ears.y, ears.z, { volume = volume })
     if ok and id ~= nil then
         still_playing(at_ears)
         table.insert(at_ears, id)
     end
     tell_first(path, ok and id ~= nil, volume)
-    return ok and id ~= nil
+    return ok and id ~= nil, if ok then id else nil
 end
 
 -- Plays one at a place in the world: full volume up to `near` metres, nothing from `far`. Also returns what Host.move_sound
@@ -834,7 +834,7 @@ end
 function Host.play_at(path: string, x: number, y: number, z: number, near: number, far: number, volume: number): (boolean, number?)
     if vise.audio.listener == nil then
         local away = math.sqrt((x - ears.x) ^ 2 + (y - ears.y) ^ 2 + (z - ears.z) ^ 2)
-        return away < far and Host.play_sound(path, volume * (1 - away / far)), nil
+        return away < far and (Host.play_sound(path, volume * (1 - away / far))), nil
     end
     table.insert(placed, 0) -- so that the ears are where you are before it starts
     Host.keep_ears()
@@ -850,6 +850,23 @@ end
 -- Takes a sound from Host.play_at along to another place.
 function Host.move_sound(id: number, x: number, y: number, z: number)
     pcall(vise.audio.move, id, x, y, z)
+end
+
+function Host.stop_sound(id: number)
+    pcall(vise.audio.stop, id)
+end
+
+-- Reads a sound without letting it be heard. The first time a file is opened can hold the game up for a tenth of a second.
+function Host.read_sound(path: string)
+    local ok, id = pcall(vise.audio.play_at, path, 0, 0, 0, { volume = 0 })
+    if ok and id ~= nil then
+        Host.stop_sound(id)
+    end
+end
+
+function Host.sound_plays(id: number): boolean
+    local ok, on = pcall(vise.audio.playing, id)
+    return ok and on == true
 end
 
 -- Saved values and keys ---------------------------------------------------------------------------

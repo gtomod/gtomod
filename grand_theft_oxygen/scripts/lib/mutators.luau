@@ -38,8 +38,8 @@ local function off(): any
 end
 
 return {
-    { key = "big_heads", name = "Big heads", set = "Goofy", help = "Every zombie's head is twice the size.", load = function() return require("@/mutators/big_heads") end },
-    { key = "moon_gravity", name = "Moon gravity", set = "Goofy", help = "Long, slow jumps for you, and zombies that bounce after you.", load = function() return require("@/mutators/moon_gravity") end },
+    { key = "big_heads", name = "Big heads", set = "Goofy", help = "Every zombie's head is twice the size.", load = function() return require("@/core/joined_tricks")("mutators/big_heads") end },
+    { key = "moon_gravity", name = "Moon gravity", set = "Goofy", help = "Long, slow jumps for you, and zombies that bounce after you.", load = function() return require("@/core/joined_tricks")("mutators/moon_gravity") end },
     {
         key = "all_one",
         name = "Everyone is",
@@ -64,14 +64,14 @@ return {
         help = "Anything you do to a zombie finishes it, bosses aside. Best scores do not count.",
         easy = true,
         rules = { bulletproof = off },
-        load = function() return require("@/mutators/one_hit") end,
+        load = function() return require("@/core/joined_tricks")("mutators/one_hit") end,
     },
-    { key = "slapstick", name = "Slapstick", set = "Goofy", help = "Hit a zombie and it goes flying. Best scores do not count.", easy = true, load = function() return require("@/mutators/slapstick") end },
+    { key = "slapstick", name = "Slapstick", set = "Goofy", help = "Hit a zombie and it goes flying. Best scores do not count.", easy = true, load = function() return require("@/core/joined_tricks")("mutators/slapstick") end },
     { key = "coffee", name = "Too much coffee", set = "Goofy", help = "Zombies are much faster and burn out twice as fast.", rules = { speed_percent = times(1.6), air_seconds = times(0.5), evolve_seconds = times(0.5) } },
-    { key = "poppers", name = "Party poppers", set = "Goofy", help = "Zombies go out with a bang and a cloud of color.", load = function() return require("@/mutators/poppers") end },
+    { key = "poppers", name = "Party poppers", set = "Goofy", help = "Zombies go out with a bang and a cloud of color.", load = function() return require("@/core/joined_tricks")("mutators/poppers") end },
 
-    { key = "night_shift", name = "Night shift", set = "Realistic", help = "It stays night until it is over.", load = function() return require("@/mutators/night_shift") end },
-    { key = "storm", name = "Thunderstorm", set = "Realistic", help = "Heavy rain, lightning and poor sight.", load = function() return require("@/mutators/storm") end },
+    { key = "night_shift", name = "Night shift", set = "Realistic", help = "It stays night until it is over.", load = function() return require("@/core/joined_tricks")("mutators/night_shift") end },
+    { key = "storm", name = "Thunderstorm", set = "Realistic", help = "Heavy rain, lightning and poor sight.", load = function() return require("@/core/joined_tricks")("mutators/storm") end },
     { key = "fog", name = "Heavy fog", set = "Realistic", help = "You barely see ahead of you, all the way through. They last longer in it.", load = function() return require("@/core/joined_extras")("addons/fog").twist end },
     { key = "runners", name = "Runners", set = "Realistic", help = "They sprint, and notice you from further off.", rules = { speed_percent = times(1.35), notice_range = times(1.5) } },
     { key = "hardy", name = "Hard to kill", set = "Realistic", help = "Twice the health.", rules = { health_percent = times(2) } },

@@ -22,12 +22,12 @@
 -- use.near(metres), use.hurt(ped, damage), use.throw(ped, x, y, up) and use.rest(seconds), for a longer rest. addons/powers.luau does the rest.
 
 return {
-    { name = "fire_burp", load = function() return require("@/powers/fire_burp") end },
-    { name = "water_burst", load = function() return require("@/powers/water_burst") end },
-    { name = "dust_cloud", load = function() return require("@/powers/dust_cloud") end },
-    { name = "belly_bounce", load = function() return require("@/powers/belly_bounce") end },
-    { name = "road_rage", load = function() return require("@/powers/road_rage") end },
-    { name = "whistle", load = function() return require("@/powers/whistle") end },
-    { name = "stomp", load = function() return require("@/powers/stomp") end },
-    { name = "belly_slide", load = function() return require("@/powers/belly_slide") end },
+    { name = "fire_burp", load = function() return require("@/core/joined_tricks")("powers/fire_burp") end },
+    { name = "water_burst", load = function() return require("@/core/joined_tricks")("powers/water_burst") end },
+    { name = "dust_cloud", load = function() return require("@/core/joined_tricks")("powers/dust_cloud") end },
+    { name = "belly_bounce", load = function() return require("@/core/joined_tricks")("powers/belly_bounce") end },
+    { name = "road_rage", load = function() return require("@/core/joined_tricks")("powers/road_rage") end },
+    { name = "whistle", load = function() return require("@/core/joined_tricks")("powers/whistle") end },
+    { name = "stomp", load = function() return require("@/core/joined_tricks")("powers/stomp") end },
+    { name = "belly_slide", load = function() return require("@/core/joined_tricks")("powers/belly_slide") end },
 }

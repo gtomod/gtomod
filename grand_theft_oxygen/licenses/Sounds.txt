@@ -1,0 +1,65 @@
+The recordings in assets/sounds
+===============================
+
+Licensed under Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/):
+
+  feed_1.wav: "ZombieEatingSFX" by Colodical, https://freesound.org/s/864369/
+  Changed: shortened, filtered and evened out.
+
+By khaosm0nst3r, with thanks:
+
+  voice_man_1, voice_man_2, voice_man_3, chomp, heartbeat,
+  runner/runner_scream_man_4 and runner/runner_scream_woman_4
+
+Creative Commons 0, with thanks. Shortened, filtered and evened out:
+
+  bite_1: "monster bite" by LucasDuff, https://freesound.org/s/467701/
+  bite_2: "Zombie Bite" by Lukeo135, https://freesound.org/s/518155/
+  bite_3: "Biting on bones" by Breviceps, https://freesound.org/s/445987/
+  bite_4: "Gore Rend" by magnuswaker, https://freesound.org/s/563491/
+  bite_5: "Zombie Flesh Bites" by MrPokephile, https://freesound.org/s/155973/
+  feed_2: "ZombieEatingFlesh" by Sclolex, https://freesound.org/s/236331/
+  feed_3: "Eating Juicy Meat" by ProductionNow, https://freesound.org/s/234237/
+  grab_1: "Zombie Attack" by soykevin, https://freesound.org/s/213509/
+  grab_2: "Zombie Trying To Grab You" by LilMati, https://freesound.org/s/516704/
+  grab_3: "Zombie gargles" by Breviceps, https://freesound.org/s/445983/
+  growl_man_a1, growl_man_a2, growl_man_a3, growl_man_a4: "Zombie Sound Effects (Raw)" by robert18productions, https://freesound.org/s/634699/
+  growl_man_b1, growl_man_b2, growl_man_b3: "A Moaning Zombie" by kathol, https://freesound.org/s/58626/
+  growl_man_c1: "Zombie" by nanity05, https://freesound.org/s/193759/
+  growl_man_c2: "zombie sounds" by bradsimkisshill, https://freesound.org/s/554936/
+  growl_woman_a1, growl_woman_a2, growl_woman_a3: "Zombie girl battle sounds" by mvVoiceActing, https://freesound.org/s/347349/
+  growl_woman_b1: "groan 01" by monosfera, https://freesound.org/s/319341/
+  growl_woman_c1: "FemaleZombie1" by mazlyn, https://freesound.org/s/338267/
+  runner_man_1: "Zombie Demon Scream" by Wakerone, https://freesound.org/s/435651/
+  runner_man_2: "Horrific Zombie Growl" by MrPokephile, https://freesound.org/s/133974/
+  runner_man_3: "snarl" by SmallQuadruped, https://freesound.org/s/42201/
+  runner_woman_1: "Monster Zombie Scream" by lolamadeus, https://freesound.org/s/179345/
+  runner_woman_2: "Female Scream 2" by DRFX, https://freesound.org/s/398278/
+  cough_1: "Strong Double Cough" by qubodup, https://freesound.org/s/743360/
+  cough_2: "Cough (3)" by OwlStorm, https://freesound.org/s/151217/
+  cough_3: "coughing" by Eelke, https://freesound.org/s/184871/
+  cough_4: "Coughing" by georgisound, https://freesound.org/s/369295/
+  wheeze_1: "Wheezing" by calmingcrunch, https://freesound.org/s/514794/
+  wheeze_2: "Zombie Choking" by mrh4hn, https://freesound.org/s/426637/
+  wheeze_3, death_2: "Wheezing" by thedapperdan, https://freesound.org/s/205012/
+  hit_1: "Zombie Hit 1" by tonsil5, https://freesound.org/s/555420/
+  hit_2: "Zombie Hit" by Under7dude, https://freesound.org/s/163447/
+  death_1: "Zombie Death 1" by tonsil5, https://freesound.org/s/555412/
+  burp_1: "Burp" by Pingel, https://freesound.org/s/12730/
+  burp_2: "Loud Burp" by AquaChannel, https://freesound.org/s/214451/
+  vacuum: "Vacuum cleaner" by bdunis4, https://freesound.org/s/271460/
+  water_burst: "water_hose" by KenneysGarage, https://freesound.org/s/754321/
+  glug: "Drink Sip and Swallow" by OwlStorm, https://freesound.org/s/320139/
+  splash: "Big Water Splash" by qubodup, https://freesound.org/s/442773/
+  boing: "Boing 2" by magnuswaker, https://freesound.org/s/540790/
+  horn: "Car Honking" by MicktheMicGuy, https://freesound.org/s/434878/
+  whistle: "Coach whistle" by Chaos-Kid, https://freesound.org/s/817398/
+  stomp: "Giant step" by DasWaff, https://freesound.org/s/721601/
+  tumble: "BodyFall" by 000600, https://freesound.org/s/187136/
+  gust: "Woosh" by florianreichelt, https://freesound.org/s/683096/
+  pop_1: "Cartoon Pop (Distorted)" by unfa, https://freesound.org/s/245646/
+  pop_2: "Plop!" by Breviceps, https://freesound.org/s/447910/
+  burst: "Balloon Pop" by Breviceps, https://freesound.org/s/458398/
+  horde_1, horde_2: "ZombiesMoaning" by voiceofgup, https://freesound.org/s/165872/
+
+The voice of Krabby Karen is by The GTO Team.

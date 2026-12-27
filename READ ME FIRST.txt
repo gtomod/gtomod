@@ -1,5 +1,5 @@
-GRAND THEFT OXYGEN alpha 1.3, a zombie mod for GTA VI story mode
-Made by The GTO Team. The windows and the logs call it version 91v.
+GRAND THEFT OXYGEN alpha 1.4, a zombie mod for GTA VI story mode
+Made by The GTO Team. The windows and the logs call it version 92d.
 Official page: https://github.com/gtomod/gtomod
 Downloaded it somewhere else? Please get it from the official page instead.
 
