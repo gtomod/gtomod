@@ -2,11 +2,86 @@
 
 Newest first.
 
+## Alpha 1.5
+
+It plays on Tequila now, and the deep wounds got a lot better. The modes, zombies and sounds are the ones from alpha 1.4. **Make a manual save before you update.** Your settings and scores stay.
+
+When it starts, the game says "Alpha 1.5, version 93w".
+
+### New
+
+- **Tequila.** The installer finds it, next to VODKA, Vodka Continued and LarpCity. Play its normal version, not the experimental one
+- **Better logs.** Every five minutes the log says how fast the game runs and how much there is of everything, such as people, wrecks and fires. That helps us find what slows a game down. It is only numbers and the names of the scripts VISE runs, also those of your other mods
+- **Guts come out below a shotgun hole**, too, and lie beside the body. **Hole: guts come out too** sets how often, from never to always
+- **Find what slows the game down**, a new button under Testing. It tries one thing after the other for five minutes and writes the numbers to the log
+
+### Better
+
+- **VISE 1.1.0** comes along instead of 0.9.8. If you put in 0.9.5 or newer yourself, yours stays. Tequila needs 1.1.0, so an older one is updated there
+- The installer switches off Live hover previews in the VISE Menu, once. Looking through the weapons with it slows the game down until a restart. You can switch it on again
+- A short halt that came in the first fight comes while the game loads now
+- Fewer outfits of dead zombies are kept in memory
+
+### Fixed
+
+- On Tequila, holes, torn bellies and what hangs out of them were gray unless you stood right beside them
+- On Tequila, the GTO app was drawn over the phone's glass instead of on its screen
+- The GTO app on the phone couldn't be opened with a controller
+- Opening the settings right as you stop running in a curve made the selection jump, if Game waits in this menu is off
+- On LarpCity, Wounds go into the body did nothing. Seen fixed with an NVIDIA card; with an AMD card we don't know yet
+- After six shotgun holes, the oldest ones were empty inside. Up to 20 stay red now, and you can set how many
+- The hair on a cut-off head kept moving on the ground
+
+### Not seen in the real game yet
+
+This version ran in the real game on LarpCity 1.4.0, with an NVIDIA card, and on Tequila. No crash and no error. Its test versions also ran on VODKA and Vodka Continued. We haven't checked these yet, so tell us how they go:
+
+- This version on VODKA and Vodka Continued
+- Zombies that stayed without their rotten or colored skin now and then. They get up to three more tries now
+- Quitting the game right after loading. Wounds go into the body should stay on at the next start
+- Really long hair on a cut-off head, up close
+- Opening the settings while a runner tackles you. We only saw it fixed for grabs
+- How the sounds blend with the city, by ear. We measured that they play and come from the right side and distance
+- The tip on how to get to the other Vice City
+- Weapons near Jason's house. A tester couldn't use one there. They work for us, and this version should help
+- A controller, outside the GTO app
+- The hole through the chest on a woman in a dress
+- Three of the five homes: the Bayside apartment, Pegassi Residences and the Watson Bay safehouse
+- Picking up a dropped gun
+- Bob's ammo and the Refill can
+- The whole slow fall of Leonida, in one sitting
+
+### Known issues
+
+- The first install takes about ten minutes, because the characters and skins are made on your PC.
+- The characters stop working after a game update until you run **Install or update** again.
+- A virus scanner may question the four small program files in the mod's `plugins` folder. They keep zombies out of the Criminal Profile, let limbs come off, let them lie on the ground, let wounds go into the body, and make room for our app on the phone. You can delete them, and the rest of the mod still works.
+- Before you update VODKA, Vodka Continued, Tequila or LarpCity, copy the `scripts` folder next to its .exe to a safe place. An update can empty it, and your settings and best scores are in it.
+- Outbreak and Rounds have been played the most. The other modes have mostly had one or two short test runs.
+- Difficulty numbers are early guesses. Tell us what is too easy or too hard.
+- A small purple face can show up when you hurt a zombie. The score of your criminal profile is put back right away.
+- The Clean-Up Crew van starts in the road.
+- In Escort, Dr. Gale Force can't get into a car that is wedged against something. Get out and he carries on.
+- Breath and mist can be drawn over people standing in front of them.
+- You can see power-up cans through walls.
+- A zombie that grabs you while you crouch hardly bends down.
+- In Last Bus Out, most people stand in the aisle, because mods can only use one passenger seat.
+- Colored and rotten zombies copy the face of one man or one woman, so they look alike.
+- Backspace goes back in our menu, but another mod may react to it too. Q and END work as well.
+- Small yellow hearts can show up on some props. Our mod doesn't draw them; another mod may.
+- Wounds that go into the body start only after you restart the game.
+- On a body on the ground, a torn belly or the red ring of a shotgun hole can sit up to 13 cm off.
+- The game can get slower the longer it runs, over an hour or more. We saw it on VODKA with several mods at once, also with our scripts taken out, and don't know the cause yet. Starting the game again cures it.
+- With VISE's own setting Live hover previews on, the game gets slower once you have looked through its list of weapons, until you restart it. The installer switches it off once. Switch it on again if you like it.
+- The experimental version of Tequila (tequila-native.exe) isn't supported. Play the normal one.
+- The game can halt for a split second when something plays or shows up for the first time.
+- You can carry two long guns, so a third one from the Vice Breeze machine takes the place of another.
+- The torn bellies need our characters. After a game update, run **Install or update** again to get them back.
+- On Lucia, the game's own bite sometimes doesn't start. Our own bite takes its place.
+
 ## Alpha 1.4: Sound Enhanced
 
-You can hear them coming now. This is alpha 1.3 with new sounds and one small fix. **Make a manual save before you update.** Your settings and scores stay.
-
-When it starts, the game says "Alpha 1.4, version 92d".
+Dozens of new zombie sounds, and you can hear where they come from. You can still [download it](https://github.com/gtomod/gtomod/releases/tag/v1.4.0-alpha).
 
 ### New
 
@@ -27,47 +102,6 @@ When it starts, the game says "Alpha 1.4, version 92d".
 ### Fixed
 
 - Opening the settings while a zombie grabs you made the selection jump to another line
-
-### Not seen in the real game yet
-
-This version ran for 18 minutes in the real game on VODKA, 14 of them with VISE 0.9.8, which comes with the download. No crash and no error. We haven't checked these yet, so tell us how they go:
-
-- Opening the settings while a runner tackles you. We only saw it fixed for grabs
-- How the sounds blend with the city, by ear. We measured that they play and come from the right side and distance
-- The tip on how to get to the other Vice City
-- Weapons near Jason's house. A tester couldn't use one there. They work for us, and this version should help
-- A controller, in the GTO app or anywhere else in this version
-- The hole through the chest on a woman in a dress
-- Three of the five homes: the Bayside apartment, Pegassi Residences and the Watson Bay safehouse
-- Picking up a dropped gun
-- Bob's ammo and the Refill can
-- The whole slow fall of Leonida, in one sitting
-- This version on LarpCity and Vodka Continued
-
-### Known issues
-
-- The first install takes about ten minutes, because the characters and skins are made on your PC.
-- The characters stop working after a game update until you run **Install or update** again.
-- A virus scanner may question the four small program files in the mod's `plugins` folder. They keep zombies out of the Criminal Profile, let limbs come off, let them lie on the ground, let wounds go into the body, and make room for our app on the phone. You can delete them, and the rest of the mod still works.
-- Before you update VODKA, Vodka Continued or LarpCity, copy the `scripts` folder next to its .exe to a safe place. An update can empty it, and your settings and best scores are in it.
-- Outbreak and Rounds have been played the most. The other modes have mostly had one or two short test runs.
-- Difficulty numbers are early guesses. Tell us what is too easy or too hard.
-- A small purple face can show up when you hurt a zombie. The score of your criminal profile is put back right away.
-- The Clean-Up Crew van starts in the road.
-- In Escort, Dr. Gale Force can't get into a car that is wedged against something. Get out and he carries on.
-- Breath and mist can be drawn over people standing in front of them.
-- You can see power-up cans through walls.
-- A zombie that grabs you while you crouch hardly bends down.
-- In Last Bus Out, most people stand in the aisle, because mods can only use one passenger seat.
-- Colored and rotten zombies copy the face of one man or one woman, so they look alike.
-- Backspace goes back in our menu, but another mod may react to it too. Q and END work as well.
-- Small yellow hearts can show up on some props. Our mod doesn't draw them; another mod may.
-- Wounds that go into the body start only after you restart the game.
-- If you switch off Game waits in this menu and open our settings right as you stop running in a curve, the selection can jump to another line.
-- The game can halt for a split second when something plays or shows up for the first time.
-- You can carry two long guns, so a third one from the Vice Breeze machine takes the place of another.
-- The torn bellies need our characters. After a game update, run **Install or update** again to get them back.
-- On Lucia, the game's own bite sometimes doesn't start. Our own bite takes its place.
 
 ## Alpha 1.3
 

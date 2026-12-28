@@ -23,6 +23,7 @@ local Objects = require("@/core/joined_2")("core/objects")
 local Rules = require("@/core/rules")
 local Settings = require("@/core/settings")
 local Zombies = require("@/core/zombies")
+require("@/core/joined_2")("core/wound_colors") -- or they can stay gray
 require("@/core/joined_2")("core/landed") -- which says where a shot really landed
 
 -- Metres. The wound faces ahead, and its middle is on the skin. The guts start at the body and go ahead from there.
@@ -31,7 +32,7 @@ local MODELS = { WOUND, WOUND_RIB, PILE }
 
 local FULL = 100000
 local SHOT_EVERY = 0.05 -- seconds; core/landed.luau already tells each shot only once
-local MOST_OPEN = 8 -- bodies with a wound at once; the oldest loses it first
+local MOST_OPEN = 8 -- bodies with a wound at once, or as many as may have flesh in a hole; the oldest loses it first
 local ON_WITHIN, ON_DEAD_WITHIN = 4.0, 9.0 -- seconds in which the wound has to be on, or it is left out; a dead one falls first
 local TIDY = 10.0 -- and in which one that came too late is still taken away
 local OFF, TURNED = 0.10, 40 -- metres and degrees: a wound further off than that is put on again
@@ -83,6 +84,7 @@ type Open = {
     still: number, -- looks in a row in which it lay still
     check_at: number,
     again: number, -- how often the wound was put on again
+    rests: Bodies.Settled,
 }
 type Lying = { object: Objects.Object, at: number, heading: number }
 
@@ -96,6 +98,11 @@ local lying: { Lying } = {}
 local here: { [string]: boolean } = {} -- the models that this game has
 local looked_for_models = -math.huge
 local next_look, lines = 0.0, 0
+
+-- Whether any belly can tear: from hits on it, or below a shotgun's hole.
+local function wanted(): boolean
+    return cfg.guts or (cfg.hole and cfg.hole_guts > 0)
+end
 
 local function note(text: string)
     lines += 1
@@ -111,7 +118,7 @@ Settings.info({
     help = "The wound and the guts, which the setup of the characters builds.",
     has_help = true,
     text = function()
-        return if here[WOUND] and here[PILE] then "Ready" elseif looked_for_models < 0 then "Switch it on first" else "Not in this game"
+        return if here[WOUND] and here[PILE] then "Ready" elseif not wanted() then "Switch it on first" elseif looked_for_models < 0 then "Once a zombie comes" else "Not in this game"
     end,
 })
 
@@ -264,8 +271,8 @@ end
 local function check(one: Open)
     one.check_at = Game.now + CHECK_EVERY
     local prop = one.prop
-    if one.still < LIES_STILL and (Game.dead(one.ped) or Heads.is_down(one.ped)) then
-        return -- a body that falls bends, so it says nothing about the wound
+    if Game.dead(one.ped) or Heads.is_down(one.ped) then
+        return -- a body that falls bends, so it says nothing about the wound, and one that lies has it lined up below
     end
     if one.again >= AGAIN or type(prop.still_s) ~= "number" or prop.still_s < 0.6 then
         return
@@ -301,19 +308,21 @@ end
 
 -- Tearing ---------------------------------------------------------------------------------------------
 
-local function tear(z: any)
+local function tear(z: any, below_a_hole: boolean?)
     ask_for_everything()
     if not here[WOUND] then
         return
     end
     torn[z.ped] = true
-    note("a belly tears open")
-    spray(z.ped)
-    while #open >= MOST_OPEN do
+    note(if below_a_hole then "a belly tears open below a hole" else "a belly tears open")
+    if not below_a_hole then -- enough flies already
+        spray(z.ped)
+    end
+    while #open >= (if cfg.hole then math.max(MOST_OPEN, cfg.hole_lined) else MOST_OPEN) do
         take_off(table.remove(open, 1) :: Open)
     end
-    table.insert(open, { z = z, ped = z.ped, prop = wound_on(z.ped, Hollows.open(z.ped, cfg.gut_side / 100, UP + cfg.gut_up / 100)), at = Game.now, settled = false, painted = false, spilled = false, still = 0, check_at = 0, again = 0 })
-    if cfg.gut_kills == DIES and not Game.dead(z.ped) then
+    table.insert(open, { z = z, ped = z.ped, prop = wound_on(z.ped, Hollows.open(z.ped, cfg.gut_side / 100, UP + cfg.gut_up / 100)), at = Game.now, settled = false, painted = false, spilled = false, still = 0, check_at = 0, again = 0, rests = Bodies.unsettled() })
+    if cfg.gut_kills == DIES and not below_a_hole and not Game.dead(z.ped) then
         Hits.bonus(z, FULL, Game.call("PLAYER::PLAYER_PED_ID", "->h"))
     end
 end
@@ -382,6 +391,13 @@ Events.on("died", function(z, cause)
     end
 end)
 
+-- A shotgun that goes through a chest leaves the belly open too. It dies of the hole in its own time.
+Events.on("holed", function(z)
+    if not torn[z.ped] and Game.exists(z.ped) and Bodies.may_break(z) and math.random() * 100 < cfg.hole_guts then
+        tear(z, true)
+    end
+end)
+
 -- Every frame -----------------------------------------------------------------------------------------
 
 local function follow(one: Open, dt: number)
@@ -399,6 +415,10 @@ local function follow(one: Open, dt: number)
     if one.settled then
         if Game.now >= one.check_at then
             check(one)
+        end
+        local text = Bodies.settle(one.rests, prop, one.ped, Game.dead(one.ped) or Heads.is_down(one.ped))
+        if text ~= nil then
+            note("the wound is " .. text)
         end
         return
     elseif prop:is_worn() then
@@ -442,7 +462,7 @@ end
 local was_on = false
 
 Events.on("tick", function(dt)
-    if was_on and not cfg.guts then -- switched off: all of it goes, also what the button for testers made
+    if was_on and not wanted() then -- switched off: all of it goes, also what the button for testers made
         for i = #open, 1, -1 do
             take_off(open[i])
         end
@@ -452,13 +472,13 @@ Events.on("tick", function(dt)
         table.clear(open)
         table.clear(lying)
     end
-    was_on = cfg.guts
-    if cfg.guts and #Zombies.list > 0 then
+    was_on = wanted()
+    if was_on and #Zombies.list > 0 then
         ask_for_everything()
     end
     for i = #open, 1, -1 do
         local one = open[i]
-        if not cfg.guts and not cfg.testing_tools or not Game.exists(one.ped) then
+        if not wanted() and not cfg.testing_tools or not Game.exists(one.ped) then
             take_off(one)
             table.remove(open, i)
         else

@@ -2,12 +2,12 @@
 
 # Grand Theft Oxygen
 
-A zombie outbreak mod for VODKA, Vodka Continued or LarpCity, where the air is the cure. Made by The GTO Team.
+A zombie outbreak mod for VODKA, Vodka Continued, Tequila or LarpCity, where the air is the cure. Made by The GTO Team.
 
 A bad batch of Vice Breeze canned air turned people into zombies. Every breath is killing them, but the ones
 that last long enough evolve. Eleven modes, seven evolved zombies and one very suspicious brand of canned air.
 
-**[Download alpha 1.4](https://github.com/gtomod/gtomod/archive/refs/heads/download.zip)** · [Release notes](RELEASE-NOTES.md) · [Patch notes](PATCH-NOTES.md) · [Bugs and ideas](https://github.com/gtomod/gtomod/issues) · [Discord](https://discord.gg/hfgmspRxZB) · [TikTok](https://www.tiktok.com/@gtomod) · [Terms](LICENSE)
+**[Download alpha 1.5](https://github.com/gtomod/gtomod/archive/refs/heads/download.zip)** · [Release notes](RELEASE-NOTES.md) · [Patch notes](PATCH-NOTES.md) · [Bugs and ideas](https://github.com/gtomod/gtomod/issues) · [Discord](https://discord.gg/hfgmspRxZB) · [TikTok](https://www.tiktok.com/@gtomod) · [Terms](LICENSE)
 
 ![Our seven evolved zombies: Overtime Otis, Vacuum Viv, Gator Gus, Taxi Terry, Barbecue Barry, Whistle Wendy and Snorkel Sid](docs/images/zombies.png)
 
@@ -18,14 +18,22 @@ that last long enough evolve. Eleven modes, seven evolved zombies and one very s
 **This is an alpha.** Outbreak and Rounds have been played the most. The other modes have mostly had one or two short test
 runs in the real game. Expect bugs, and make a manual save before you play.
 
+## New in alpha 1.5
+
+- **Tequila.** The installer finds it now, next to VODKA, Vodka Continued and LarpCity
+- **Better shotgun holes.** Guts come out below them, too, and up to 20 stay red inside. You can set both
+- **Deep wounds on LarpCity.** They did nothing there before. Now they work with an NVIDIA card; with an AMD card we do not know yet
+- **Heads keep their hair still** when they lie on the ground
+- **A newer VISE.** Version 1.1.0 comes along. If yours is new enough, it stays
+- **Fixes** for gray wounds on Tequila, the GTO app on the phone, also with a controller, and the settings menu
+- **Better logs.** They show how fast the game runs over time, so your bug reports tell us more
+
 ## New in alpha 1.4: Sound Enhanced
 
 - **Dozens of new zombie sounds.** Growls, bites, coughs, wheezes and screams, with different voices for men and women
 - **You hear where they are.** Sounds come from the zombie, and get quieter and duller with distance
 - **A horde in the distance** when several zombies are around
 - **Your choice.** Pick the new sounds, khaosm0nst3r's or a mix
-
-Everything else is as in 1.3.
 
 ## New in alpha 1.3
 
@@ -41,8 +49,8 @@ Dangerous nights and the gunshots were khaosm0nst3r's ideas, and the fog was Eli
 
 ## Install
 
-You need to use VODKA, Vodka Continued or LarpCity. [VISE](https://github.com/letilav0/VISE) by letilav0, which runs the mod, comes with the
-download. If you already have version 0.9.5 or newer, yours stays. Keep about 4 GB free.
+You need to use VODKA, Vodka Continued, Tequila or LarpCity. [VISE](https://github.com/letilav0/VISE) by letilav0, which runs the mod, comes with the
+download. If you already have version 0.9.5 or newer, yours stays. Tequila needs 1.1.0, so an older one is updated there. Keep about 4 GB free.
 
 1. [Download the zip](https://github.com/gtomod/gtomod/archive/refs/heads/download.zip) (about 290 MB). Right-click it, choose **Extract All**, and open the new folder.
 2. Close the game.
@@ -72,11 +80,11 @@ you don't have to switch any protection off.
 the Criminal Profile of Jason and Lucia. You can switch it off with **Profile stays as it is** in the police settings. `gto-limbs.asi`
 lets arms and legs come off zombies you shoot, and does nothing until you switch that on. `gto-phone.asi` makes room on the phone's
 screen while our app is open, and puts your icons and wallpaper back afterwards. `gto-bodies.asi` lets a limb that came off lie on
-the ground and wounds go into the body, and does nothing until you switch one of those on. It keeps one letter in a small file,
+the ground and wounds go into the body, and does nothing until you switch one of those on. It keeps one digit in a small file,
 `%LOCALAPPDATA%\GrandTheftOxygen\depth.txt`. The others open no files, and none of them uses the internet. They aren't signed, so a virus scanner may question them. You can close the game and delete any of them. The rest of
 the mod works without them.
 
-**About VISE:** if yours is missing or older than 0.9.5, its own installer puts version 0.9.8 in. It is the official release, unchanged. Newer versions are on [its own page](https://github.com/letilav0/VISE/releases), and you can update it yourself. Windows Defender stopped version 1.0.1 on one of our PCs, so 0.9.8 is the one we include. It
+**About VISE:** if yours is missing or too old, its own installer puts version 1.1.0 in. It is the official release, unchanged. Our installer also switches off Live hover previews in the VISE Menu, once, because looking through the weapons with it slows the game down until a restart. You can switch it on again. It
 brings a trainer of its own, the VISE Menu, which opens with **Insert**.
 
 
@@ -119,11 +127,13 @@ You can change all of them under Options, Keys. On a controller, hold LB and pre
 
 - The first install takes about ten minutes, because the characters and skins are made on your PC.
 - After a game update, the characters stop working until you run **Install or update** again.
-- An update of VODKA, Vodka Continued or LarpCity can empty the `scripts` folder next to `vodka.exe` or `larp.exe`. Your settings and best scores are in
+- An update of VODKA, Vodka Continued, Tequila or LarpCity can empty the `scripts` folder next to its .exe. Your settings and best scores are in
   it, so copy that folder to a safe place first.
 - If you can't move after a grab, open VISE's own menu with **Insert** and choose Self, Animation Player, **Stop Animation**.
 - The torn bellies need our characters. If you installed only the mod, they stay off.
-- The GTO app on the phone hasn't been tried with a controller yet.
+- The game can get slower the longer it runs, over an hour or more. We saw it on VODKA with several mods at once, also with our scripts taken out, and don't know the cause yet. Starting the game again cures it.
+- With VISE's own setting Live hover previews on, the game gets slower once you have looked through its list of weapons, until you restart it. The installer switches it off once. Switch it on again if you like it.
+- The experimental version of Tequila (tequila-native.exe) isn't supported. Play the normal one.
 - Difficulty numbers are early guesses. Tell us what is too easy or too hard.
 - The mouse in our settings hasn't been checked on LarpCity yet.
 

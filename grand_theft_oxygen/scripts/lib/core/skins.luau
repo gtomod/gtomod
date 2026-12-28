@@ -39,8 +39,11 @@ local OWN_LOADS = 2.0 -- seconds its own outfit gets for that at most
 local FAR = 60.0 -- metres; nobody sees it from further off
 local SEARCH_EVERY = 0.25
 local GIVE_UP = 3 -- zombies in a row that would not change
+local REFUSED_MOST, REFUSED_WAITS = 3, 4.0 -- how often one is tried, and the seconds in between
 
 Settings.switch({ tab = "Colors", key = "real_skin", label = "Color their skin", help = "Needs the characters setup. Without it they glow in their color. Also for the Gruesome look.", default = true })
+
+Settings.number({ tab = "Testing", key = "outfits_kept", label = "Outfits of the dead kept loaded", help = "For finding out what slows the game down. 60 is as in 92d.", unit = "", default = 12, min = 0, max = 60, step = 1, presets = { 0, 12, 60 } })
 
 Settings.switch({ tab = "Colors", key = "dead_eyes", label = "Gruesome eyes too", help = "Clouded for those who walk, red for runners.", default = true })
 
@@ -76,7 +79,8 @@ local sources: { [string]: Source } = {}
 local tags: { [string]: { [string]: boolean } } = {}
 local kinds: { [string]: string } = {} -- top, bottom, dress, shoes or hair, for the things that are known
 local rags = 0
-local done: { [any]: { ped: string, name: string, fine: boolean? } } = {} -- `fine` is nil until it was checked
+local done: { [any]: { ped: string, name: string, fine: boolean?, again: number? } } = {} -- `fine` is nil until it was checked
+local refused: { [any]: number } = {} -- how often the game would not take a skin's things for this one, which can pass
 local holding: { [string]: { request: string?, since: number } } = {} -- by body: what keeps its own outfit loaded
 local job: Job? = nil
 local check: Check? = nil
@@ -349,7 +353,8 @@ local function fetch(name: string, player: string)
             Game.delete_ped(ped)
             return
         end
-        Game.call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", ped, true, true) -- zombies leave it alone
+        Game.make_nobody(ped) -- zombies leave it alone
+        Game.call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", ped, true, true)
         Game.call("PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", ped, true)
         Game.call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", ped, true)
         Game.call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", ped, false)
@@ -495,8 +500,7 @@ local function is_loaded(ped: string): boolean
 end
 
 -- Outfits of those who are zombies no longer. Their bodies may lie about for a long time and still wear them, and
--- whether a body is still there can't be asked safely. So the outfits stay, until there are a lot.
-local KEEPS = 60
+-- whether a body is still there can't be asked safely. So the last ones stay: the game keeps those outfits in memory.
 local WAITS = 10.0 -- seconds before a change that was broken off is thrown out
 local kept: { string } = {}
 local broken_off: { { collection: number, at: number } } = {}
@@ -511,11 +515,21 @@ end
 
 -- One a frame at most.
 local function throw_out()
-    if #kept > KEEPS then
+    if #kept > cfg.outfits_kept then
         Game.call("MISC::_RELEASE_OUTFIT_REQUEST", "h->", table.remove(kept, 1))
     elseif broken_off[1] ~= nil and Game.now - broken_off[1].at >= WAITS then
         release((table.remove(broken_off, 1) :: any).collection)
     end
+end
+
+-- For addons/strain.luau. Returns how many there were.
+function Skins.let_go_of_kept(): number
+    local many = #kept
+    for _, request in kept do
+        Game.call("MISC::_RELEASE_OUTFIT_REQUEST", "h->", request)
+    end
+    table.clear(kept)
+    return many
 end
 
 local function let_go(ped: string)
@@ -576,6 +590,20 @@ local function start(z: any, ped: string, name: string, source: Source, torn: So
     local words = table.concat(swapped, ", ")
     if not face then
         release(collection)
+        refused[z] = (refused[z] or 0) + 1
+        if refused[z] < REFUSED_MOST then
+            done[z] = { ped = ped, name = name, fine = false, again = Game.now + REFUSED_WAITS }
+            Host.log(string.format("skin: the game would not take %s yet: %s. Once more in %.0f s", name, words, REFUSED_WAITS))
+            -- Now and then somebody comes without any clothes, and then nobody sees the body. The game puts its outfit on anew.
+            if #tops + #bottoms + #dresses == 0 then
+                local outfit = Game.call("PED::_GET_EQUIPPED_OUTFIT_FOR_PED", "h->u32", ped)
+                if type(outfit) == "number" and outfit ~= 0 then
+                    local taken = Game.call("PED::_SET_PRESET_OUTFIT_FOR_PED", "h,u32->b", ped, outfit)
+                    Host.log(string.format("skin: that one wears nothing, so its own outfit 0x%X is put on anew: %s", outfit, tostring(taken)))
+                end
+            end
+            return
+        end
         missed(z, ped, name, words)
         return
     end
@@ -745,7 +773,7 @@ local function next_one(player: string): (any, string?, Source?)
         end
         local name = name_for(z, z.ped)
         local had = done[z]
-        if had ~= nil and had.ped == z.ped and had.name == name then
+        if had ~= nil and had.ped == z.ped and had.name == name and (had.again == nil or Game.now < had.again) then
             continue
         end
         local source = sources[name]
@@ -823,7 +851,7 @@ Events.on("tick", function(step)
 end)
 
 Events.on("body_gone", function(z)
-    done[z] = nil
+    done[z], refused[z] = nil, nil
     if table.find(Zombies.list, z) == nil then
         keep(z.ped)
     end
@@ -837,6 +865,7 @@ Events.on("ended", function()
     check = nil
     failed, gave_up, told_missing, told_no_spot = 0, false, false, false
     table.clear(done)
+    table.clear(refused)
     for ped in holding do
         keep(ped)
     end

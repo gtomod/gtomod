@@ -725,6 +725,80 @@ function Bodies.within(ped: string, spot: Spot): Spot?
     return { x = along(1), y = along(2), z = along(3) }
 end
 
+-- Wounds that are worn --------------------------------------------------------------------------------
+
+-- A wound is lined up with the body as it stands just then, and a zombie stands bent. Stretched out on the ground its back is
+-- straight again, and the wound stood a hand's width off the chest. So once the body has come to rest it is lined up again. Not on
+-- one that lies there more bent than it stood: that would only make it worse.
+type Settled = { next: number, still: number, x: number?, y: number?, bent: number?, at: number, from: any?, to: any?, times: number }
+
+local LOOK_EVERY, LOOK_LATER, STILL_LOOKS, STILL_WITHIN = 0.2, 2.0, 2, 0.05 -- seconds, looks in a row, and metres between them
+local WELL, WELL_TURNED = 0.012, 4 -- metres and degrees that nobody sees
+local SLIDES_FOR, SETTLES_MOST, MORE_BENT = 0.35, 5, 0.01 -- seconds, times, and metres
+
+function Bodies.unsettled(): Settled
+    return { next = 0, still = 0, x = nil, y = nil, bent = nil, at = 0, from = nil, to = nil, times = 0 }
+end
+
+-- How far the bone that it is on lies behind the line from the hips to the neck.
+local function bent(ped: string, bone: number?): number?
+    if bone == nil then
+        return nil
+    end
+    local x, y, z = Game.call("ENTITY::GET_WORLD_POSITION_OF_ENTITY_BONE", "h,i32->v3", ped, bone)
+    local at = if type(x) == "number" then Bodies.within(ped, { x = x, y = y, z = z }) else nil
+    return if at ~= nil then -at.y else nil
+end
+
+-- Call every frame for one that is on. `lies` is whether the body is down. Says for the log what it did.
+function Bodies.settle(s: Settled, prop: any, ped: string, lies: boolean): string?
+    if s.from ~= nil then
+        local t = math.clamp((Game.now - s.at) / SLIDES_FOR, 0, 1)
+        Host.wear_between(prop, s.from, s.to, t * t * (3 - 2 * t))
+        if t >= 1 then
+            s.from, s.to = nil, nil
+        end
+        return nil
+    end
+    if s.bent == nil then
+        s.bent = bent(ped, prop.bone) or 0
+    end
+    if not lies then
+        s.still, s.x, s.y = 0, nil, nil
+        return nil
+    elseif Game.now < s.next or s.times >= SETTLES_MOST then
+        return nil
+    end
+    s.next = Game.now + LOOK_EVERY
+    local x, y = Game.position(ped)
+    if x == nil then
+        return nil
+    end
+    local still = s.x ~= nil and math.sqrt((x - s.x) ^ 2 + (y - s.y :: number) ^ 2) < STILL_WITHIN
+    s.x, s.y = x, y
+    s.still = if still then s.still + 1 else 0
+    if s.still < STILL_LOOKS then
+        return nil
+    end
+    s.next = Game.now + LOOK_LATER
+    local off, turned = Host.worn_off(prop)
+    local now = bent(ped, prop.bone)
+    if off == nil or turned == nil or now == nil or (off < WELL and turned < WELL_TURNED) then
+        return nil
+    end
+    s.times += 1
+    local how = string.format("%.0f cm and %.0f degrees off now that it lies, its back %.1f cm bent and %.1f cm when it was put on", off * 100, turned, now * 100, s.bent * 100)
+    if now > s.bent + MORE_BENT then
+        return how .. ", left as it is"
+    end
+    local from, to = Host.worn_places(prop)
+    if from == nil or to == nil then
+        return how .. ", and it can't be moved here"
+    end
+    s.from, s.to, s.at = from, to, Game.now
+    return how .. ", lined up again"
+end
+
 -- Whether a spot is in the belly: how far up it is on the way from the hips to the neck.
 function Bodies.in_belly(ped: string, x: number, y: number, z: number): boolean
     local hips, neck = Bodies.trunk(ped)
@@ -2510,13 +2584,40 @@ local EDGE, DEEPEST, LOST_AFTER = 1.5, 60.0, 3.0 -- metres down from where it wa
 local SINKS = 0.008 -- metres: it lies a little in the ground
 local EFFECT_FILE, BLEEDS, PAINTS = "core_blood", "blood_dismemberment_limb", "blood_dismemberment_head"
 local PAINT_SIZE = 0.5
-local LOGGED = 150
+local LOGGED, LOGGED_TESTING = 150, 1500 -- lines, and with the Testing tools on
 local AIR_AFTER, AIR_WIDE = 1.2, 0.5 -- seconds and metres: blood that is left in the air where something came off
 local ASIDE_LEAST, ASIDE_MOST, HEAD_LEAST = math.rad(50), math.rad(85), 1.3 -- a head goes to the side, or it lands at the neck of the body
 local SETTLED = 0.6 -- seconds
-local WATCHED = 5.0 -- seconds after which the log says how much a stand-in moved its head
+local TRACED = 16 -- pictures that the log shows of one that jumps
+local WATCHED, WATCHED_ON = 5.0, 20.0 -- seconds after which the log says how much a stand-in moved its head, and once more
+local JUMPS = 0.005 -- metres from one picture to the next
+-- A head that lies: its stand-in goes after the head as the game has it, or its hair would hang beside it, and rests when it is near.
+-- Some bodies go to and fro in every picture, perhaps because they answer to being put somewhere. Going after that made it worse, so
+-- then the middle of it has to do for a while, longer each time.
+local MIDDLE_OF, SHAKES_FADE, SHAKES = 0.4, 0.5, 3 -- seconds, seconds, and so many turns back within about that time
+local HOLDS, MOST_HOLD, PUT_EVERY, MOST_WAIT = 1, 16, 0.1, 2 -- seconds
+local STEP_TURN = math.rad(2) -- radians from one picture to the next
+local NEAR_BY, NEAR_TURN = 0.004, math.rad(1) -- metres, radians it may be off
+local ABOUT_BY, ABOUT_TURN = 0.03, math.rad(5) -- and while it shakes
+-- Being put somewhere seems to end what a stand-in was told to do. One that isn't told to stand still walks on the spot, and its head
+-- goes ahead by a step and back again, the hair with it.
+local STANDS, NOT_TOLD = Host.hash("SCRIPT_TASK_STAND_STILL"), 7 -- what the game answers when somebody isn't at it
+local PAUSES, MOST_PAUSE, QUIET = 0.5, 4, 1 -- seconds it gets after that to come to rest, more each time, till it was quiet for so long
+local DOWN_FOR, EVERY_FALL = 60, 0x1FFFFF -- seconds the game leaves it down, asked again at half of that, and all reasons to fall
+local STANDS_LOOK, MOST_LOOK = 0.25, 4 -- seconds between two looks at that, and at most when telling it is no use
+local OFF_BY = 0.005 -- metres the game may have it off its spot
 local UNIT = 20000 -- of the numbers that the plugin says
 local SHOWN_FOR, SHOWN_AT, SHOWN_TURNS = 40, 1.1, 0.35 -- seconds, metres in front of you, radians a second
+
+-- Hair swings by itself, by how the game moves the stand-in's head and not by where that is drawn. So a stand-in does
+-- a movement the game has anyway, 20 times slower: it doesn't look about, breathe or shift its weight then. The game doesn't keep
+-- the last picture of one (seen in the log: over at once), and one that is over leaves the stand-in to itself.
+-- That was not enough: it gets up, and what it is told doesn't hold. So the plugin also keeps the first frame of its movement and gives the
+-- game that one again in every picture ("cold", native/gto-hair.c). Then there is nothing left for hair to go by, whatever it does.
+local FROZEN: { [string]: boolean } = { A = true, E = true } -- of the ways under Testing
+local COLD_AFTER = 0.25 -- seconds after which a head of way E isn't gone after any more
+local HELD_FILE, HELD_CLIP = "scripted@interactive_events@ie_vrbow@ig2_crazed_ped_grapple_attack", "stage_01_male"
+local HELD_AGAIN, HELD_TIMES = 0.5, 6 -- seconds between two looks at whether it still does, and how often it is asked to
 
 Settings.switch({ tab = "Limbs", key = "limb_stay", label = "They stay on the ground", help = "What comes off flies away and lies there, in the zombie's own clothes.", default = false })
 Settings.number({ tab = "Limbs", key = "limb_stay_most", label = "Most on the ground", help = "The oldest goes first.", unit = "", default = 8, min = 1, max = 20, step = 1, presets = { 4, 8, 12, 20 } })
@@ -2553,7 +2654,7 @@ type Vec = { number }
 type Axes = { Vec } -- where something's own right, ahead and up point
 type Shape = { points: { Vec }, thick: { number }, middle: Vec, long: Vec, up: Vec }
 type Way = { from: Vec, speed: Vec, ends: number, turned: Axes, about: Vec, angle: number, wall: boolean, lost: boolean } -- lost: there is no ground where it goes
-type Shift = { text: string, axes: Axes, by: Vec } -- how the game has turned and moved a head since it came off, in the space of its stand-in
+type Shift = { n: { number }, text: string, axes: Axes, by: Vec } -- how the game has turned and moved a head since it came off, in the space of its stand-in
 type StandIn = {
     z: any,
     of: string, -- the zombie's handle
@@ -2580,10 +2681,18 @@ type StandIn = {
     floor: number?, -- under one that lies
     strayed: number, -- metres that a head was off at most, because its stand-in stood differently
     base: Shape?, -- a head as it came off
+    stands: Shift?, -- what the stand-in stands for: `shift`, or close to it
+    rest: { last: Shift, before: Shift, middle: Shift, jumped: number, put: number, shakes: number, till: number, hold: number, wait: number, still: number, pause: number }?, -- for one that lies: what the game did last and before, the middle of it, and till when it is taken for one that shakes
+    moves: number, -- how often it was put somewhere since it lies
+    trace: { string }?, -- the first ones that jumped, for the log
     shift: Shift?, -- how it sits on its stand-in now, and what the plugin was told last that it stands for
     told: string?,
+    held: { at: number, times: number, plays: boolean }?, -- in one movement: when that was looked at last, and whether it was
+    hair: string?, -- the way it was held from the first
+    cold: number?, -- since when the plugin keeps its movement as it was
+    told_to_stand: { down: number, moved: boolean, next: number, wait: number, looks: number, forgot: number, times: number }, -- whether it was put somewhere since it was told, and how that went
     bled: Vec?, -- where blood is still in the air
-    sway: { spot: Vec, turned: Axes, far: number, angle: number, since: number }?,
+    sway: { spot: Vec, turned: Axes, far: number, angle: number, step: number, last: Vec, jumps: number, jumped: number, again: boolean, since: number }?,
     long: Vec?, -- which way a head lies in the world, and its upper side
     up: Vec?,
 }
@@ -2595,7 +2704,7 @@ local leaving: { { ped: string, frames: number } } = {}
 local ready, asked = false, false
 local lines, place = 0, 0
 local worn: { [string]: { collection: number, at: number } } = {} -- what somebody wore before the head went
-local shown: { s: any, since: number }? = nil -- a head that testers look at
+local shown: { s: any, since: number, spot: Vec?, turn: number? }? = nil -- a head that testers look at
 local strange: { [string]: boolean } = {} -- things the log has named already
 local GONE_BEFORE_NOT = 99
 
@@ -2603,7 +2712,7 @@ local Fallen = {}
 
 local function note(text: string)
     lines += 1
-    if lines <= LOGGED then
+    if lines <= (if cfg.testing_tools then LOGGED_TESTING else LOGGED) then
         Host.log("limbs: " .. text)
     end
 end
@@ -2856,6 +2965,9 @@ local function remove(s: StandIn)
         table.remove(all, i)
     end
     s.state = "gone"
+    if shown ~= nil and shown.s == s then
+        shown = nil
+    end
     local ped = s.ped
     if ped ~= nil and Game.exists(ped) then
         Game.call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", ped, false)
@@ -2877,8 +2989,68 @@ local function send_away()
     end
 end
 
+local file_asked = false
+local asked_leans = false -- of our plugin that bends bodies, once
 local function can_be(): boolean
     return ready and cfg.limb_stay
+end
+
+-- Whether it moves by itself, as people do who stand about.
+local function idles(ped: string, does: boolean)
+    Game.call("PED::SET_PED_CAN_PLAY_AMBIENT_ANIMS", "h,b->", ped, does)
+    Game.call("PED::SET_PED_CAN_PLAY_AMBIENT_BASE_ANIMS", "h,b->", ped, does)
+end
+
+-- One for a head is held in one movement, and again when the game has taken it out of that, as new clothes may. Just asking for
+-- the movement helped about every second one: whatever else keeps it busy has to go first.
+local function hold(s: StandIn)
+    local ped = s.ped
+    if ped == nil then
+        return
+    elseif s.kind ~= "head" then
+        if s.held ~= nil then -- it is for an arm or a leg now, and those hang as they do on somebody who stands
+            s.held, s.hair = nil, nil
+            Host.stop_clip(ped, HELD_FILE, HELD_CLIP, 0.01)
+            Game.call("PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", ped, false)
+            idles(ped, true)
+        end
+        return
+    end
+    local way = s.hair or cfg.head_hair
+    s.hair = way -- another one would move a head that lies already
+    if way == "C" then
+        return
+    end
+    local held = s.held or { at = -math.huge, times = 0, plays = false }
+    if Game.now - held.at < HELD_AGAIN then
+        return
+    end
+    held.at = Game.now
+    if way == "B" then
+        if s.part ~= nil and held.times > 0 or Host.clips_ready(HELD_FILE) ~= true then
+            return -- asking again would move a head that is off
+        end
+        held.plays = held.times > 0 and Host.clip_plays(ped, HELD_FILE, HELD_CLIP)
+        if held.plays or held.times >= HELD_TIMES then
+            return
+        end
+    elseif held.times > 0 then
+        return
+    end
+    held.times += 1
+    s.held = held
+    idles(ped, false)
+    Game.call("PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", ped, true)
+    Game.call("TASK::CLEAR_PED_TASKS_IMMEDIATELY", "h,b,b->", ped, false, false)
+    Game.call("PED::SET_PED_CAN_RAGDOLL", "h,b->", ped, false)
+    if way == "B" then
+        local fine, why = Host.hold_clip(ped, HELD_FILE, HELD_CLIP)
+        if not fine or held.times > 1 then
+            note(string.format("a stand-in is held still while it %s, time %d: %s", s.state, held.times, tostring(why)))
+        end
+    else
+        Game.call("TASK::TASK_STAND_STILL", "h,i32->", ped, -1)
+    end
 end
 
 local function make(z: any): StandIn?
@@ -2888,7 +3060,7 @@ local function make(z: any): StandIn?
         return nil
     end
     place = place % 16 + 1
-    local s: StandIn = { z = z, of = z.ped, model = tostring(model), ped = nil, state = "comes", since = Game.now, collection = nil, look = nil, puts_on = {}, kind = nil, wanted = Game.now, part = nil, gone = nil, lost_at = 0, from = nil, points = nil, goes = nil, shape = nil, way = nil, bounced = false, spot = nil, axes = nil, floor = nil, strayed = 0, base = nil, shift = nil, told = nil, bled = nil, sway = nil, long = nil, up = nil }
+    local s: StandIn = { z = z, of = z.ped, model = tostring(model), ped = nil, state = "comes", since = Game.now, collection = nil, look = nil, puts_on = {}, kind = nil, wanted = Game.now, part = nil, gone = nil, lost_at = 0, from = nil, points = nil, goes = nil, shape = nil, way = nil, bounced = false, spot = nil, axes = nil, floor = nil, strayed = 0, base = nil, stands = nil, rest = nil, moves = 0, trace = nil, shift = nil, told = nil, bled = nil, held = nil, hair = nil, cold = nil, told_to_stand = { down = -math.huge, moved = true, next = 0, wait = STANDS_LOOK, looks = 0, forgot = 0, times = 0 }, sway = nil, long = nil, up = nil }
     table.insert(all, s)
     local px, py = x + ((place - 1) % 4) * ASIDE, y + ((place - 1) // 4) * ASIDE
     spawner:spawn_async({ model = s.model, x = px, y = py, z = height - BELOW, snap_ground = false, search_radius = NEAR, behavior = "none", timeout_ms = COMES_WITHIN_MS }, function(ped: string?, problem: string?)
@@ -2897,14 +3069,20 @@ local function make(z: any): StandIn?
             remove(s)
             return
         end
+        Game.make_nobody(ped) -- or the one of a policeman gets bitten, and a zombie of which only an arm is seen comes for you
         Game.call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", ped, false)
-        Game.call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", ped, true, true) -- nobody of ours takes it for a person
+        Game.call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", ped, true, true)
         Game.call("PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", ped, true)
         Game.call("ENTITY::SET_ENTITY_INVINCIBLE", "h,b->", ped, true)
         Game.call("ENTITY::SET_ENTITY_COLLISION", "h,b,b,b->", ped, false, false, false)
         Game.call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", ped, true)
         Game.call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", ped, px, py, height - BELOW, false, false, false, -1.0)
         Game.call("ENTITY::SET_ENTITY_ROTATION", "h,v3,i32,b->", ped, 0.0, 0.0, 0.0, 2, true)
+        if cfg.head_hair ~= "C" then
+            -- In an outbreak the game had their heads near the ground, as if they had fallen over, and the hair of a head goes with that.
+            Game.call("PED::SET_PED_CAN_RAGDOLL", "h,b->", ped, false)
+            Game.call("TASK::TASK_STAND_STILL", "h,i32->", ped, -1)
+        end
         s.ped = ped
         if s.state == "gone" then -- it took too long
             Host.tell_plugin(TELL, "none " .. in_hex(ped))
@@ -3052,10 +3230,11 @@ local function move(s: StandIn, middle: Vec, axes: Axes)
     local spot = add(middle, out_of(axes, (s.shape :: Shape).middle), -1)
     local pitch, roll, yaw = angles(axes)
     s.spot, s.axes = spot, axes
+    s.told_to_stand.moved = true
     Game.call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", s.ped, spot[1], spot[2], spot[3], false, false, false, -1.0)
     Game.call("ENTITY::SET_ENTITY_ROTATION", "h,v3,i32,b->", s.ped, pitch, roll, yaw, 2, true)
-    if s.shift ~= nil and s.told ~= s.shift.text then
-        s.told = s.shift.text
+    if s.stands ~= nil and s.told ~= s.stands.text then
+        s.told = s.stands.text
         Host.tell_plugin(TELL, string.format("as %s %s", in_hex(s.ped :: string), s.told :: string))
     end
 end
@@ -3077,11 +3256,93 @@ local function shift_of(text: string): Shift?
         { 2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w) },
         { 2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y) },
     }
-    return { text = text, axes = axes, by = { n[5], n[6], n[7] } }
+    return { n = n, text = text, axes = axes, by = { n[5], n[6], n[7] } }
+end
+
+-- This much of the way from one to the other.
+local function part_way(from: Shift, to: Shift, share: number): Shift
+    local same, size, n = 0, 0, {}
+    for i = 1, 4 do
+        same += from.n[i] * to.n[i]
+    end
+    for i = 1, 7 do
+        n[i] = from.n[i] + ((if i <= 4 and same < 0 then -to.n[i] else to.n[i]) - from.n[i]) * share
+        size += if i <= 4 then n[i] * n[i] else 0
+    end
+    size = math.sqrt(math.max(size, 1e-6))
+    local words = {}
+    for i = 1, 7 do
+        words[i] = string.format("%d", math.round((if i <= 4 then n[i] / size else n[i]) * UNIT))
+    end
+    local out = shift_of(table.concat(words, " ")) or to
+    for i = 1, 7 do
+        out.n[i] = if i <= 4 then n[i] / size else n[i] -- not rounded, or small steps would never get there
+    end
+    return out
+end
+
+-- How far apart the two have the middle of the head, and how much they turn it.
+local function apart(s: StandIn, a: Shift, b: Shift): (number, number)
+    local middle = (s.base :: Shape).middle
+    local _, angle = between(a.axes, b.axes)
+    return length(add(add(out_of(a.axes, middle), a.by), add(out_of(b.axes, middle), b.by), -1)), angle
+end
+
+local function settle(s: StandIn, dt: number)
+    local now, to = s.stands, s.shift
+    if now == nil or to == nil or s.base == nil or s.hair == "C" then
+        s.stands = to
+        return
+    end
+    local rest = s.rest or { last = to, before = to, middle = now, jumped = -math.huge, put = -math.huge, shakes = 0, till = -math.huge, hold = HOLDS, wait = PUT_EVERY, still = -math.huge, pause = PAUSES }
+    s.rest = rest
+    local step, turn_by = apart(s, rest.last, to)
+    rest.shakes *= math.exp(-dt / SHAKES_FADE)
+    if step >= JUMPS or turn_by >= STEP_TURN then
+        rest.jumped = Game.now
+        local back, back_turn = apart(s, rest.before, to)
+        if back < step / 2 and back_turn <= math.max(turn_by / 2, NEAR_TURN) then -- it is back where it was the time before
+            rest.shakes += 1
+        end
+        rest.before = rest.last
+    end
+    rest.last = to
+    rest.middle = part_way(rest.middle, to, 1 - math.exp(-dt / MIDDLE_OF))
+    if rest.shakes >= SHAKES then
+        if Game.now >= rest.till then
+            rest.till, rest.hold, rest.wait = Game.now + rest.hold, math.min(rest.hold * 2, MOST_HOLD), PUT_EVERY
+        end
+    end
+    local far, angle
+    if Game.now >= rest.till then
+        far, angle = apart(s, now, to)
+        if far <= NEAR_BY and angle <= NEAR_TURN then
+            if Game.now - rest.still >= QUIET then
+                rest.pause = PAUSES
+            end
+            return
+        end
+        rest.still = Game.now
+        if Game.now - rest.put >= rest.pause then
+            if Game.now - rest.put < MOST_PAUSE + QUIET then
+                rest.pause = math.min(rest.pause * 2, MOST_PAUSE)
+            end
+            s.stands, rest.middle, rest.put = to, to, Game.now
+        end
+        return
+    end
+    local goal = if Game.now - rest.jumped >= PUT_EVERY then to else rest.middle
+    far, angle = apart(s, now, goal)
+    if Game.now - rest.put >= rest.wait and (far > ABOUT_BY or angle > ABOUT_TURN) then
+        s.stands, rest.put, rest.wait = goal, Game.now, math.min(rest.wait * 2, MOST_WAIT)
+    end
 end
 
 local function find_head(s: StandIn)
-    local base, shift = s.base, s.shift
+    if s.state ~= "lies" then
+        s.stands, s.rest = s.shift, nil
+    end
+    local base, shift = s.base, s.stands
     if base == nil or shift == nil or shift.text == s.told then
         return
     end
@@ -3095,21 +3356,59 @@ local function find_head(s: StandIn)
     s.shape = { points = points, thick = base.thick, middle = moved(base.middle), long = out_of(shift.axes, base.long), up = out_of(shift.axes, base.up) }
 end
 
+-- What the game has a stand-in do, for the log.
+local function does(ped: string): string
+    local out = {}
+    for what, native in { fallen = "PED::IS_PED_RAGDOLL", lying = "PED::_IS_PED_LYING_DOWN", dead = "ENTITY::IS_ENTITY_DEAD", walking = "TASK::IS_PED_WALKING", running = "TASK::IS_PED_RUNNING" } do
+        if Game.call(native, "h->b", ped) == true then
+            table.insert(out, what)
+        end
+    end
+    table.sort(out)
+    return if #out > 0 then table.concat(out, ", ") else "on its feet"
+end
+
 -- How much there was to take back, for the log.
 local function watch(s: StandIn)
     local shift = s.shift
     if shift == nil or s.state ~= "lies" or shown ~= nil or Game.now - s.since < SETTLED then
         return
     end
-    local sway, spot = s.sway, (s.shape :: Shape).middle
+    local base = s.base
+    if base == nil then
+        return
+    end
+    local sway, spot = s.sway, add(out_of(shift.axes, base.middle), shift.by)
     if sway == nil then
-        s.sway = { spot = spot, turned = shift.axes, far = 0, angle = 0, since = Game.now }
+        s.sway = { spot = spot, turned = shift.axes, far = 0, angle = 0, step = 0, last = spot, jumps = 0, jumped = 0, again = false, since = Game.now }
     elseif sway.since ~= math.huge then
         local _, angle = between(sway.turned, shift.axes)
         sway.far, sway.angle = math.max(sway.far, length(add(spot, sway.spot, -1))), math.max(sway.angle, angle)
-        if Game.now - sway.since >= WATCHED then
-            note(string.format("the head on the ground: in %.0f s its stand-in moved it by %.1f mm and turned it by %.1f degrees, and that was taken back", WATCHED, sway.far * 1000, math.deg(sway.angle)))
-            sway.since = math.huge
+        local step = length(add(spot, sway.last, -1))
+        if step >= JUMPS then
+            sway.jumps, sway.jumped = sway.jumps + 1, Game.now - s.since
+            s.trace = s.trace or {}
+        end
+        local trace = s.trace
+        if trace ~= nil and #trace < TRACED then
+            local off, off_turn = apart(s, s.stands or shift, shift)
+            table.insert(trace, string.format("%.0f %.0f %.0f %.0f %.0f/%.1f", spot[1] * 1000, spot[2] * 1000, spot[3] * 1000, math.deg(angle), off * 1000, math.deg(off_turn)))
+            if #trace == TRACED then
+                note("the head's stand-in " .. in_hex(s.ped :: string) .. " jumps, x y z in mm, degrees, and how far that is from where it was put (mm/degrees), picture by picture: " .. table.concat(trace, " | ") .. "; it is " .. does(s.ped :: string))
+            end
+        end
+        sway.step = math.max(sway.step, step)
+        sway.last = spot
+        local over = if sway.again then WATCHED_ON else WATCHED
+        if Game.now - sway.since >= over then
+            local held = s.held
+            note(string.format("the head on the ground, %s: in %.0f s the game moved it by %.1f mm (%.1f from one picture to the next) and turned it by %.1f degrees, and that was taken back; hair %s, asked %d times, %s; %d jumps, the last %.1f s after it lay; its movement %s; the stand-in was put somewhere %d times, told to stand still %d times, had forgotten it in %d of %d looks; it is %s", in_hex(s.ped :: string), over, sway.far * 1000, sway.step * 1000, math.deg(sway.angle), s.hair or "?", if held ~= nil then held.times else 0, if held ~= nil and held.plays then "holds" else "doesn't hold", sway.jumps, sway.jumped, if s.cold ~= nil then "is kept as it was" else "goes on", s.moves, s.told_to_stand.times, s.told_to_stand.forgot, s.told_to_stand.looks, does(s.ped :: string)))
+            s.moves = 0
+            if sway.again then
+                sway.since = math.huge
+            else
+                s.sway = { spot = spot, turned = shift.axes, far = 0, angle = 0, step = 0, last = spot, jumps = 0, jumped = 0, again = true, since = Game.now }
+            end
         end
     end
 end
@@ -3197,7 +3496,7 @@ Host.on_plugin(SAYS, function(text: string)
     end
     local whose, goes = string.match(text, "^head (%x+) ([%d%- ]+)$")
     for _, s in if whose ~= nil then all else {} do
-        if s.ped ~= nil and s.base ~= nil and in_hex(s.ped) == whose then
+        if s.ped ~= nil and s.base ~= nil and in_hex(s.ped) == whose and not (s.hair == "E" and s.cold ~= nil and Game.now - s.cold > COLD_AFTER) then
             s.shift = shift_of(goes) or s.shift
         end
     end
@@ -3209,7 +3508,17 @@ Host.on_plugin(SAYS, function(text: string)
         if s.ped == nil or in_hex(s.ped) ~= hex then
             continue
         end
-        if what == "no" then
+        if what == "anew" then
+            note("the game has set the skeleton of a head's stand-in up anew, time " .. rest .. ", " .. hex)
+            s.told = nil -- said once more, and the stand-in put there again
+        elseif what == "cold" then
+            s.cold = s.cold or Game.now
+            note("the movement of a head's stand-in is kept as it was, in " .. rest .. " frames by now, " .. hex)
+        elseif what == "warm" then
+            note("the movement of a head's stand-in can't be kept as it was: " .. rest .. ", " .. hex)
+        elseif what == "stale" then
+            note(string.format("the head's stand-in: in %s of 300 looks the game had made no new pose for it", rest))
+        elseif what == "no" then
             note("a stand-in is of no use: " .. rest .. (if s.part ~= nil then ", part " .. s.part else ""))
             remove(s)
         elseif what == "none" and s.state == "hides" then
@@ -3273,6 +3582,40 @@ local function dress(s: StandIn): boolean
     return true
 end
 
+-- A stand-in for a head lies on its side as the head does, and the game takes that for somebody who fell: seen in the log, it gets up,
+-- and its hair goes along. So the game is asked to leave it down, and not to let it answer to what goes on around it.
+local function leave_down(ped: string)
+    Game.call("PED::_BLOCK_PED_GETUP_FOR_TIME", "h,i32->", ped, DOWN_FOR * 1000)
+    Game.call("PED::_SET_BLOCK_PED_REACTIONS", "h,b->", ped, true)
+    Game.call("PED::_SET_SHOULD_PED_REACT_TO_EVENTS", "h,b->", ped, false)
+    Game.call("PED::SET_PED_FLEE_ATTRIBUTES", "h,i32,b->", ped, 0, false)
+    Game.call("PED::_SET_PED_TO_DISABLE_RAGDOLL", "h,b->", ped, true)
+    Game.call("PED::SET_RAGDOLL_BLOCKING_FLAGS", "h,i32->", ped, EVERY_FALL)
+end
+
+-- Right after it was put somewhere, and now and then.
+local function stand(s: StandIn)
+    local is = s.told_to_stand
+    if s.hair ~= "C" and Game.now >= is.down then
+        is.down = Game.now + DOWN_FOR / 2
+        leave_down(s.ped :: string)
+    end
+    if s.hair == "B" or s.hair == "C" or not is.moved and Game.now < is.next then
+        return
+    end
+    local forgot = Game.call("TASK::GET_SCRIPT_TASK_STATUS", "h,u32,b->i32", s.ped, STANDS, false) == NOT_TOLD
+    is.looks += 1
+    if forgot then
+        is.forgot += 1
+    end
+    if forgot or is.moved then
+        is.times += 1
+        Game.call("TASK::TASK_STAND_STILL", "h,i32->", s.ped, -1)
+    end
+    is.wait = if forgot and not is.moved then math.min(is.wait * 2, MOST_LOOK) else STANDS_LOOK
+    is.next, is.moved = Game.now + is.wait, false
+end
+
 -- A head flat on the ground, by where it is on its stand-in now.
 local function lay(s: StandIn, spot: Vec)
     local floor, before = s.floor, s.axes
@@ -3282,38 +3625,55 @@ local function lay(s: StandIn, spot: Vec)
         s.from = { spot[1], spot[2], floor + lift }
         s.long, s.up = out_of(axes, shape.long), out_of(axes, shape.up)
         move(s, s.from :: Vec, axes)
+        stand(s)
     end
 end
 
 -- Keeps it exactly there.
-local function keep_still(s: StandIn)
+local function keep_still(s: StandIn, dt: number)
+    stand(s)
     watch(s)
+    local before = s.told
+    settle(s, dt)
     find_head(s)
+    if s.hair ~= "C" and before ~= nil and s.stands ~= nil and s.stands.text == before and s.spot ~= nil then
+        local x, y, z = Game.position(s.ped :: string)
+        if x ~= nil and length(add({ x, y, z }, s.spot :: Vec, -1)) < OFF_BY then
+            return -- it rests
+        end
+    end
     if s.from ~= nil and s.long ~= nil and s.up ~= nil then
+        s.moves += 1
         move(s, s.from, turned_to(s.shape :: Shape, s.long, s.up))
+        stand(s)
     end
 end
 
--- In front of a tester's eyes, turning slowly, so that all sides of it can be seen.
-local function show(s: StandIn)
+-- In front of a tester's eyes, turning slowly, so that all sides of it can be seen. Its place is chosen once: when it went with the
+-- view and with every picture of the game's pose, it swung from side to side.
+local function show(s: StandIn, dt: number)
     local one = shown :: any
-    local x, y, z, dx, dy = Game.line_of_sight()
     local t = Game.now - one.since
-    if x == nil or t > SHOWN_FOR then
-        shown = nil
-        keep_still(s) -- back on the ground
+    if t > SHOWN_FOR then
+        shown, s.spot = nil, nil
+        keep_still(s, 0) -- back on the ground
         return
     end
-    local px, py, pz = Game.position(Game.call("PLAYER::PLAYER_PED_ID", "->h"))
-    if px == nil then
-        return
+    if one.spot == nil then
+        local x, _, _, dx, dy = Game.line_of_sight()
+        local px, py, pz = Game.position(Game.call("PLAYER::PLAYER_PED_ID", "->h"))
+        if x == nil or px == nil then
+            return
+        end
+        local far = math.max(0.1, math.sqrt(dx * dx + dy * dy))
+        dx, dy = dx / far, dy / far
+        one.spot, one.turn = { px + dx * SHOWN_AT, py + dy * SHOWN_AT, pz + 0.6 }, math.atan2(dx, -dy)
     end
+    settle(s, dt)
     find_head(s)
-    local far = math.max(0.1, math.sqrt(dx * dx + dy * dy))
-    dx, dy = dx / far, dy / far
-    local turn_by = math.atan2(dx, -dy) + t * SHOWN_TURNS
+    local turn_by = one.turn + t * SHOWN_TURNS
     local ahead = { -math.sin(turn_by), math.cos(turn_by), 0 }
-    move(s, { px + dx * SHOWN_AT, py + dy * SHOWN_AT, pz + 0.6 }, { { ahead[2], -ahead[1], 0 }, ahead, { 0, 0, 1 } })
+    move(s, one.spot, { { ahead[2], -ahead[1], 0 }, ahead, { 0, 0, 1 } })
 end
 
 local function fly(s: StandIn, dt: number)
@@ -3368,7 +3728,9 @@ local function go_on(s: StandIn, dt: number): boolean
             note("part " .. s.part .. " is gone: the game has taken it")
         end
         return false
-    elseif s.state == "hides" then
+    end
+    hold(s)
+    if s.state == "hides" then
         return waited < 1
     elseif s.state == "naked" then
         if s.kind == nil then
@@ -3391,12 +3753,18 @@ local function go_on(s: StandIn, dt: number): boolean
                     note("a stand-in still wears " .. id)
                 end
             end
+            if s.held ~= nil then
+                s.held.at = -math.huge -- the clothes may have ended it
+            end
             to_state(s, "waits")
         end
     elseif s.state == "waits" then
         if s.part ~= nil then
             to_state(s, "shows")
             Host.tell_plugin(TELL, string.format("only %s %d %d", in_hex(s.ped), s.part, s.gone or GONE_BEFORE_NOT))
+            if s.kind == "head" and FROZEN[s.hair or ""] then
+                Host.tell_plugin(TELL, "cold " .. in_hex(s.ped))
+            end
         elseif Game.now - s.wanted > KEPT or not Game.exists(s.of) then
             return false
         end
@@ -3413,15 +3781,22 @@ local function go_on(s: StandIn, dt: number): boolean
             note(string.format("part %d is taken away after %.0f s, you are too far off", s.part :: number, waited))
             return false
         elseif shown ~= nil and shown.s == s then
-            show(s)
+            show(s, dt)
         elseif s.floor ~= nil then
-            keep_still(s)
+            keep_still(s, dt)
         end
     end
     return true
 end
 
 Events.on("tick", function(dt)
+    if can_be() and cfg.head_hair == "B" and not file_asked and Host.clips_ready(HELD_FILE) ~= false then
+        file_asked = true -- it is there now, or this game doesn't have it
+    end
+    if not asked_leans and Game.exists(Game.call("PLAYER::PLAYER_PED_ID", "->h")) then
+        asked_leans = true
+        Host.ask_leans()
+    end
     if not asked and (cfg.limb_stay or cfg.testing_tools) and Game.exists(Game.call("PLAYER::PLAYER_PED_ID", "->h")) then
         asked = true
         Host.tell_plugin(TELL, "hello")
@@ -3454,11 +3829,13 @@ Host.on_unload(function()
     spawner:cleanup("delete")
 end)
 
+Settings.choice({ tab = "Testing", key = "head_hair", label = "Head: its hair lies still by", help = "For heads that come off from now on. A: its hidden body is frozen. B: moves slowly. C: follows. D: stands still. E: A, never moved.", default = "A", options = { "A", "B", "C", "D", "E" } })
+
 Settings.action({
     tab = "Testing",
     key = "head_show",
     label = "Show a head up close",
-    help = "One that lies on the ground, in front of you for 40 seconds, turning.",
+    help = "One from the ground, in front of you for 40 seconds, turning in one place. Again brings it back.",
     run = function()
         for i = #all, 1, -1 do
             if all[i].part == HEAD_AND_NECK and all[i].state == "lies" then

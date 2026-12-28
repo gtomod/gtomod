@@ -48,7 +48,7 @@ local MODELS = { LININGS[SMALL], LININGS[LARGE], LININGS[SMALL] .. OTHER, LINING
 local LOOK_FOR_MODELS = 3.0 -- VISE adds them some seconds after the start
 -- The lining turns with this bone. The first one that the game knows by its name.
 local SPINE = { "SKEL_Spine3", "SKEL_Spine2", "SKEL_Spine1" }
-local MOST_LININGS = 6 -- the oldest one goes first; the hole itself stays
+local IN_SIGHT = 0.4 -- how straight ahead of the camera something still is in the picture: the cosine of the angle
 local ON_WITHIN, ON_DEAD_WITHIN, TIDY = 4.0, 9.0, 10.0 -- seconds for one to get on, and to take away one that came too late
 
 local SKIN = 0.13 -- metres from the middle of a chest to its front and its back
@@ -105,6 +105,8 @@ Settings.number({ tab = "Guts", key = "hole_pause", label = "Hole: it stands the
 Settings.switch({ tab = "Guts", key = "hole_looks", label = "Hole: it looks down at it", help = "While it stands there.", default = true })
 Settings.switch({ tab = "Guts", key = "hole_hands", label = "Hole: its hands come up", help = "In shock, and then to the hole.", default = true })
 Settings.number({ tab = "Guts", key = "hole_most", label = "Hole: most standing at once", help = "The others drop at once.", unit = "", default = 2, min = 1, max = 6, step = 1, presets = { 1, 2, 3, 6 } })
+Settings.number({ tab = "Guts", key = "hole_lined", label = "Hole: most with flesh inside", help = "Then one out of your sight goes empty first, the furthest of them.", unit = "", default = 20, min = 6, max = 40, step = 2, presets = { 6, 10, 20, 30, 40 } })
+Settings.number({ tab = "Guts", key = "hole_guts", label = "Hole: guts come out too", help = "How often the belly tears open below it. Guts lie beside the body then.", unit = "%", default = 100, min = 0, max = 100, step = 5, presets = { 0, 25, 50, 75, 100 } })
 Settings.number({ tab = "Guts", key = "hole_steps", label = "Hole: a few more steps", help = "How many still come on before they fall.", unit = "%", default = 10, min = 0, max = 100, step = 5, presets = { 0, 10, 25, 50, 100 } })
 Settings.choice({ tab = "Guts", key = "hole_falls", label = "Hole: which way it falls", help = "Backward is away from the shot. Mixed is mostly that.", default = MIXED, options = { MIXED, BACKWARD, FORWARD } })
 
@@ -122,6 +124,8 @@ type One = {
     prop: any?,
     lined_at: number?,
     settled: boolean,
+    rests: Bodies.Settled,
+    empty: boolean, -- without its flesh it is closed
     long: number?, -- how long it stands there, when it is not what the player picked
     leans: number, -- -1 or 1
     heading: number?,
@@ -477,6 +481,36 @@ local function view_of(ped: string, now: Hollows.View): Hollows.View
     return if Game.distance(cx, cy, cz, x, y, z) < cfg.hole_see - (if now == "open" then 0 else NEARER) then "open" else "shut"
 end
 
+-- Takes the flesh out of the holes that nobody will miss it in, until there is room for one more. One behind you goes before one
+-- that you see, and a far one before a near one.
+local function make_room()
+    local cx, cy, cz, dx, dy, dz = Game.line_of_sight()
+    local lined: { { one: One, score: number } } = {}
+    for age, one in all do
+        if one.prop ~= nil then
+            local score = -age / 1000 -- the oldest, where nobody knows better
+            local x, y, z = nil, 0.0, 0.0
+            if Game.exists(one.ped) then
+                x, y, z = Game.position(one.ped)
+            end
+            if cx ~= nil and x ~= nil then
+                local far = Game.distance(cx, cy, cz, x, y, z)
+                local seen = (x - cx) * dx + (y - cy) * dy + (z - cz) * dz > IN_SIGHT * far
+                score += far + (if seen then 0 else FULL)
+            end
+            table.insert(lined, { one = one, score = score })
+        end
+    end
+    table.sort(lined, function(a, b)
+        return a.score > b.score
+    end)
+    for i = 1, #lined - cfg.hole_lined + 1 do
+        unline(lined[i].one)
+        lined[i].one.empty = true
+        note("the flesh of another hole goes, there are more than " .. tostring(cfg.hole_lined))
+    end
+end
+
 -- True when there is a hole now.
 local function blast(z: any, dx: number, dy: number, long: number?): boolean
     ask_for_everything()
@@ -490,15 +524,9 @@ local function blast(z: any, dx: number, dy: number, long: number?): boolean
     holed[ped] = true
     braced[ped] = nil
     last_leant = leans
-    local one: One = { z = z, ped = ped, at = Game.now, dx = dx, dy = dy, front = dx * a.m[1][2] + dy * a.m[2][2] < 0, state = "done", since = Game.now, prop = nil, lined_at = nil, settled = false, long = long, leans = leans, heading = Game.call("ENTITY::GET_ENTITY_HEADING", "h->f32", ped), bleeds_at = math.huge, sprays = {}, view = view }
+    local one: One = { z = z, ped = ped, at = Game.now, dx = dx, dy = dy, front = dx * a.m[1][2] + dy * a.m[2][2] < 0, state = "done", since = Game.now, prop = nil, lined_at = nil, settled = false, rests = Bodies.unsettled(), empty = false, long = long, leans = leans, heading = Game.call("ENTITY::GET_ENTITY_HEADING", "h->f32", ped), bleeds_at = math.huge, sprays = {}, view = view }
     local flown = burst(one, a)
-    local linings = 0
-    for i = #all, 1, -1 do
-        linings += if all[i].prop ~= nil then 1 else 0
-        if linings >= MOST_LININGS then
-            unline(all[i])
-        end
-    end
+    make_room()
     one.prop = line(ped, leans)
     one.settled = one.prop == nil
     local how = "it was dead at once"
@@ -520,6 +548,7 @@ local function blast(z: any, dx: number, dy: number, long: number?): boolean
         end
     end
     table.insert(all, one)
+    Events.fire("holed", z)
     note(string.format("right through, from the %s, %d pieces fly, %s, %s", if one.front then "front" else "back", flown, if one.prop ~= nil then "with a lining" else "without a lining", how))
     return true
 end
@@ -725,9 +754,12 @@ local function lining(one: One, dt: number)
     local fine, problem = Host.update_worn_prop(prop, dt, true, one.ped)
     if not fine then
         Host.problem("holes: " .. tostring(problem))
-        one.prop, one.settled = nil, true
+        one.prop, one.settled, one.empty = nil, true, true
     elseif one.settled then
-        return
+        local text = Bodies.settle(one.rests, prop, one.ped, one.state == "done" or one.state == "falls" and Game.dead(one.ped))
+        if text ~= nil then
+            note("the lining is " .. text)
+        end
     elseif prop:is_worn() then
         one.settled = true
         one.lined_at = Game.now
@@ -742,8 +774,9 @@ local function lining(one: One, dt: number)
         end
     elseif Game.now - one.at > (if one.state ~= "done" then ON_WITHIN else ON_DEAD_WITHIN) then
         one.settled = true
-        note("the lining did not get on")
+        note("the lining did not get on, so the hole is closed")
         unline(one)
+        one.empty = true
     end
 end
 
@@ -963,7 +996,7 @@ Events.on("tick", function(dt)
             table.remove(all, i)
         else
             act(one)
-            one.view = view_of(one.ped, one.view)
+            one.view = if one.empty then "none" else view_of(one.ped, one.view) -- one only sees road or nothing in an empty one
             Hollows.look(one.ped, one.view, top_of(one.ped))
             lining(one, dt)
             bleed(one)
@@ -1060,7 +1093,7 @@ parts["core/hollows"] = function()
 --
 -- The plugin does it (plugins/gto-bodies.asi, source in native/gto-depth.c). It has to work while the game starts, so it is told here
 -- whether the player wants it, and goes by that from the next start on: while the setting is off it touches nothing. Where
--- it can't, wounds sit on the clothes as before. After a start that failed with it on, it stays out and the setting goes off.
+-- it can't, wounds sit on the clothes as before. After two starts in a row that failed with it on, it stays out, the setting goes off and you are told.
 --
 -- Places are in the pose that bodies are modeled in, in metres: x across, y to the back, z up, 0 at the hips. How hits add
 -- up and how a hollow is written down is after Enhanced Gore 1.2 by HowardTW (MIT, see licenses/Enhanced-Gore.txt).
@@ -1069,6 +1102,7 @@ local Bodies = require("@/core/joined")("core/body_parts")
 local Events = require("@/core/events")
 local Game = require("@/core/game")
 local Host = require("@/host")
+local Notices = require("@/ui/notices")
 local Rules = require("@/core/rules")
 local Settings = require("@/core/settings")
 
@@ -1089,6 +1123,12 @@ Settings.switch({ tab = "Guts", key = "gut_depth", label = "Wounds go into the b
 Settings.number({ tab = "Guts", key = "gut_deep", label = "How deep the wound lies", help = "With the body giving way. Less if it is hidden in there.", unit = " cm", default = 3, min = 0, max = 12, step = 1, presets = { 0, 2, 3, 5 } })
 Settings.switch({ tab = "Guts", key = "gut_dents", label = "Shots leave hollows", help = "With the body giving way. Each shot in the same place makes it deeper.", default = true })
 
+-- To find out whether poles and cars flicker because of this (bug 251). Works at once, without a new start.
+local TIDY = { ["Only ours"] = "tidy ours", ["Everyone, as in 1.4"] = "tidy all", ["Nothing at all"] = "tidy none" }
+Settings.choice({ tab = "Testing", key = "depth_tidy", label = "Deep wounds: what is written", help = "For finding a flicker. With Nothing at all no new deep wounds show.", default = "Only ours", options = { "Only ours", "Everyone, as in 1.4", "Nothing at all" } })
+local SEES = 2.0 -- seconds in the city before a word about it
+local COUNT_EVERY = 60.0 -- seconds
+
 type Hollow = { x: number, y: number, z: number, down: number, weight: number, open: boolean }
 type Shot = { right: number, ahead: number, up: number, weight: number }
 -- How the clothes and the skin under them go along with a hole right through (native/make_kept.py): they follow the bones, or hang as the
@@ -1107,10 +1147,14 @@ local people: { [string]: Person } = {} -- by body
 local by_hex: { [string]: string } = {}
 local ready: boolean? = nil -- nil: not known yet
 local why = ""
-local failed = false -- the last start of the game with it on
+local told = false -- that this runner has no such programs
+local failed = false -- the last two starts of the game with it on
+local untold, plays = false, 0.0 -- whether you still have to be told, and for how many seconds you can see the city
 local wanted: boolean? = nil -- what the plugin was told
 local asked_at, asked = -math.huge, 0
 local lines = 0
+local tidied: string? = nil -- what the plugin was told
+local counted_at = 0.0
 
 local Hollows = {}
 
@@ -1125,10 +1169,10 @@ Settings.info({
     tab = "Guts",
     key = "depth_state",
     label = "Room in the body",
-    help = "Whether bodies can give way in this game.",
+    help = "Not with this runner: it makes the game's pictures its own way, so wounds stay on the skin.",
     has_help = true,
     text = function()
-        return if ready then "Ready" elseif not cfg.gut_depth then (if failed then "Off, a start failed" else "Switch it on first") elseif why == "off" then "Restart the game" elseif ready == false then "Not in this game" else "Asking"
+        return if ready then "Ready" elseif not cfg.gut_depth then (if failed then "Off, two starts failed" else "Switch it on first") elseif why == "off" then "Restart the game" elseif why == "programs" then "Not with this runner" elseif ready == false then "Not in this game" else "Asking"
     end,
 })
 
@@ -1348,12 +1392,25 @@ Host.on_plugin(SAYS, function(text: string)
         end
         ready, why = state == "1", string.match(tostring(reason), "^%a*") or ""
         if why == "last" then
-            failed = true
-            note("the game did not get as far as the city the last time with this on, so it is off now")
+            if not failed then
+                failed, untold = true, true
+            end
+            note("the game did not get as far as the city the last two times with this on, so it is off now")
             Settings.set("gut_depth", false)
         elseif why == "off" then
             asked = TIMES -- not before the next start
+        elseif why == "programs" and not told then
+            told = true
+            note("the plugin saw none of the programs that shape people: this runner made them earlier or has its own, so wounds stay on the skin")
         end
+        return
+    end
+    local wrote, own, others, held, kind, low, high = string.match(text, "^tidied (%d+) (%d+) (%d+) (%x+) (%x+) (%x+) (%x+)$")
+    if wrote ~= nil then
+        Host.log(string.format(
+            "counts: deep wounds: written %s times, cleared after ours %s, others not empty %s (the last held 0x%s, kind 0x%s), records from 0x%s to 0x%s, \"%s\"",
+            wrote, tostring(own), tostring(others), tostring(held), tostring(kind), tostring(low), tostring(high), cfg.depth_tidy
+        ))
         return
     end
     local hex, neck, left = string.match(text, "^body (%x+) (%d+) ([01])$")
@@ -1394,10 +1451,25 @@ function Hollows.look(ped: string, view: View, top: Top)
     end
 end
 
-Events.on("tick", function()
+Events.on("tick", function(dt)
+    if untold then
+        plays = if Game.call("DLC::GET_IS_LOADING_SCREEN_ACTIVE", "->b") ~= true and Game.call("CAMERA::IS_SCREEN_FADED_OUT", "->b") ~= true then plays + dt else 0
+        if plays >= SEES then
+            untold = false
+            Notices.say("Wounds in the body are off now: the game did not start twice. Guts in the settings has them")
+        end
+    end
     if wanted ~= cfg.gut_depth then
         wanted = cfg.gut_depth
         Host.tell_plugin(TELL, if wanted then "on" else "off")
+    end
+    if cfg.gut_depth and ready == true and (tidied ~= cfg.depth_tidy or Game.now - counted_at >= COUNT_EVERY) then
+        Host.tell_plugin(TELL, "count") -- how it was until now
+        if tidied ~= cfg.depth_tidy then
+            tidied = cfg.depth_tidy
+            Host.tell_plugin(TELL, TIDY[cfg.depth_tidy] or "tidy ours")
+        end
+        counted_at = Game.now
     end
     if cfg.gut_depth and ready ~= true and asked < TIMES and Game.now - asked_at >= ASK_AGAIN and Game.exists(Game.call("PLAYER::PLAYER_PED_ID", "->h")) then
         asked += 1
@@ -4675,32 +4747,50 @@ end
 local NO_LIST = 0x10000
 local MOST_NEAR = 64
 
--- How many vehicles are around you, and in how many of them somebody sits at the wheel. The list is of the same kind as the
--- one of people; see Game.add_people_near.
-function Vehicles.near(player: string): (number, number)
+-- The vehicles around you. The list is of the same kind as the one of people; see Game.add_people_near.
+local function around(player: string): { string }
     local out = buffer.create(16)
     Game.call("PED::GET_PED_NEARBY_VEHICLES", "h,buf->", player, out)
     local address = buffer.readu32(out, 4) * 4294967296 + buffer.readu32(out, 0)
     local head = if address >= NO_LIST then Host.read_memory(address, 0x28) else nil
     if head == nil or buffer.readu32(head, 0x10) ~= 16 then
-        return 0, 0
+        return {}
     end
     local count = math.min(buffer.readu32(head, 0x08), MOST_NEAR)
     local list = if count > 0 then Host.read_memory(address + 0x28, count * 16) else nil
+    local found = {}
     if list == nil then
-        return 0, 0
+        return found
     end
-    local all, driven = 0, 0
     for i = 0, count - 1 do
         local vehicle = buffer.readstring(list, i * 16, 16)
         if Game.exists(vehicle) then
-            all += 1
-            if Game.call("VEHICLE::IS_VEHICLE_SEAT_FREE", "h,i32->b", vehicle, -1) == false then
-                driven += 1
-            end
+            table.insert(found, vehicle)
         end
     end
-    return all, driven
+    return found
+end
+
+-- How many vehicles are around you, and in how many of them somebody sits at the wheel.
+function Vehicles.near(player: string): (number, number)
+    local all, driven = around(player), 0
+    for _, vehicle in all do
+        if Game.call("VEHICLE::IS_VEHICLE_SEAT_FREE", "h,i32->b", vehicle, -1) == false then
+            driven += 1
+        end
+    end
+    return #all, driven
+end
+
+-- How many of those around you are wrecks.
+function Vehicles.wrecks(player: string): number
+    local wrecks = 0
+    for _, vehicle in around(player) do
+        if Game.dead(vehicle) then
+            wrecks += 1
+        end
+    end
+    return wrecks
 end
 
 -- The plane or helicopter this ped is in, or nil.
@@ -4942,7 +5032,8 @@ local function open(now: number)
     on, opened, settled, cut, stuck, moved, furthest, same = true, now, false, false, 0, 0, 0, 0
     clicks, cuts_work = 0, true
     shaken, shaken_at = is_shaken(), now
-    calm_since = if shaken then now else nil
+    -- While the game goes on, the camera still comes round behind you when you have just stopped running.
+    calm_since = if shaken or not cfg.menu_pauses then now else nil
     if way == FREE then
         return
     end
@@ -5354,6 +5445,165 @@ Events.on("unload", function()
 end)
 
 return Wear
+end
+
+parts["core/wound_colors"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Our wounds take their colors from the color chart of a small camera, a prop of the game's own. Pointing at the chart doesn't make the
+-- game keep it: on Tequila the wounds were gray for a minute and more, turned red, and the next one was gray again (bug 253). So as long
+-- as wounds are on, one such camera is kept close: inside the player's chest, where it is in the picture without being seen, or under
+-- the ground.
+
+local Events = require("@/core/events")
+local Game = require("@/core/game")
+local Host = require("@/host")
+local Objects = require("@/core/joined_2")("core/objects")
+local Rules = require("@/core/rules")
+local Settings = require("@/core/settings")
+
+local CAMERA = "prop_am_camera_action_01a"
+local LOOK_EVERY = 0.5 -- seconds
+local LOOK_FOR = 5.0 -- seconds until one that never showed up is made again
+local UNDER = 2.5 -- metres
+local TOO_FAR = 15.0 -- metres: then it comes along
+local FOUND_WITHIN = 2.0 -- metres; it may have begun to fall
+local MOST_TRIES, LATER = 5, 60.0 -- then one more every so many seconds
+local LOST = 5.0 -- metres from the one whose chest it should be in
+local LOGGED = 30
+
+local CHEST = "SKEL_Spine2"
+
+local INSIDE, UNDERNEATH, LOADED, NOT = "One in your chest", "One under the ground", "Only loaded", "Not at all"
+Settings.choice({ tab = "Testing", key = "wound_colors", label = "Colors of the wounds", help = "How the camera that they come from is kept. If wounds are gray.", default = INSIDE, options = { INSIDE, UNDERNEATH, LOADED, NOT } })
+
+local cfg = Rules.values
+local asked, loaded = false, false
+local one: Objects.Object? = nil
+local tries = 0
+local holder: string? = nil -- whose chest it is in
+local how: string? = nil
+local next_look, made_at, lines = 0.0, 0.0, 0
+
+local function note(text: string)
+    lines += 1
+    if lines <= LOGGED then
+        Host.log("wound colors: " .. text)
+    end
+end
+
+local function put_away()
+    if one ~= nil then
+        Objects.remove(one)
+        one = nil
+    end
+    holder = nil
+end
+
+local function let_go()
+    put_away()
+    if asked then
+        Game.call("STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", "u64->", Host.model_hash(CAMERA))
+        note("let go of")
+    end
+    asked, loaded, tries = false, false, 0
+end
+
+local function hold(player: string)
+    local x, y, z = Game.position(player)
+    if x == nil then
+        return
+    end
+    local it = one
+    if it == nil then
+        if tries < MOST_TRIES or Game.now - made_at >= LATER then
+            tries += 1
+            made_at = Game.now
+            one = Objects.create(CAMERA, x, y, z - UNDER)
+        end
+        return
+    end
+    if it.handle == nil then
+        it.handle = Objects.find(it, FOUND_WITHIN)
+        if it.handle == nil then
+            if Game.now - it.since >= LOOK_FOR then
+                note("none showed up, try " .. tries)
+                one = nil
+            end
+            return
+        end
+        Game.call("ENTITY::SET_ENTITY_COLLISION", "h,b,b,b->", it.handle, false, false, false)
+        if how == INSIDE then
+            local bone = Game.call("ENTITY::GET_ENTITY_BONE_INDEX_BY_NAME", "h,i32->i32", player, Host.signed_hash(CHEST))
+            Game.call("ENTITY::ATTACH_ENTITY_TO_ENTITY", "h,h,i32,v3,v3,b,b,b,b,i32->", it.handle, player, bone or -1, 0, 0, 0, 0, 0, 0, false, false, false, false, 2)
+            holder = player
+        else
+            Game.call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", it.handle, true)
+        end
+        tries = 0
+        note("there is one, \"" .. tostring(how) .. "\"")
+    elseif not Game.exists(it.handle) then
+        note("the game took it away")
+        one, holder = nil, nil
+        return
+    end
+    if how == INSIDE then
+        local ox, oy, oz = Game.position(it.handle)
+        if holder ~= player or ox == nil or Game.distance(x, y, z, ox, oy, oz) > LOST then -- another one plays now, or it stayed behind
+            put_away()
+        end
+        return
+    end
+    if Game.distance(x, y, z, it.x, it.y, it.z) > TOO_FAR then
+        it.x, it.y, it.z = x, y, z - UNDER
+        Game.call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", it.handle, it.x, it.y, it.z, false, false, false, 0.0)
+    end
+end
+
+Events.on("tick", function()
+    local searching = one ~= nil and one.handle == nil -- every frame, before it falls far
+    if Game.now < next_look and next_look - Game.now <= LOOK_EVERY and not searching then
+        return
+    end
+    next_look = Game.now + LOOK_EVERY
+    local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
+    if not (cfg.guts or cfg.hole) or cfg.blood ~= "Gory" or cfg.wound_colors == NOT or not Game.exists(player) then
+        if asked then
+            let_go()
+        end
+        return
+    end
+    local hash = Host.model_hash(CAMERA)
+    if not asked then
+        if Game.call("STREAMING::IS_MODEL_VALID", "u64->b", hash) ~= true then
+            return
+        end
+        asked = true
+        Game.call("STREAMING::REQUEST_MODEL", "u64->", hash)
+        note("asked for the camera, \"" .. cfg.wound_colors .. "\"")
+    end
+    if not loaded then
+        loaded = Game.call("STREAMING::HAS_MODEL_LOADED", "u64->b", hash) == true
+        if loaded then
+            note("the camera's model is loaded")
+        end
+    end
+    if how ~= cfg.wound_colors then
+        put_away()
+        how = cfg.wound_colors
+    end
+    if loaded and how ~= LOADED then
+        hold(player)
+    end
+end)
+
+Events.on("started", function()
+    tries = 0
+end)
+
+Events.on("unload", let_go)
+
+return {}
 end
 
 return function(name: string): any

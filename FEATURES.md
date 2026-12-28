@@ -205,7 +205,7 @@ Add any of 16 twists to a game. Highly contagious has been played with. 🟢 The
 - **Our own settings screen** on END. Six simple pages, and time nearly stops while you are in it. 🟢 There is a mouse pointer too. 🟢 It hasn't been checked on LarpCity yet. 🟡
 - **Testing tools** you switch on under Options: a mode that puts any character in front of you, in any look, with any power. 🟢
 - **A guided test** that sets things up, asks whether they work and writes a report. 🟢
-- **An installer** that adds or updates the mod and collects the logs for a bug report. 🟢 It can also take you back to an older version, and put your settings and scores back if an update of VODKA or LarpCity removed them. 🟡
+- **An installer** that adds or updates the mod and collects the logs for a bug report. 🟢 It finds VODKA, Vodka Continued, Tequila and LarpCity. It can also take you back to an older version, and put your settings and scores back if an update of VODKA or LarpCity removed them. 🟡
 - **Made to be added to:** a new zombie, mode, twist, color or thing for Bob to sell is one entry in a list, plus a file if it does something new.
 
 ## Keys
@@ -222,8 +222,8 @@ You can change all of them under Options, Keys. On a controller, hold LB and pre
 
 ## You need
 
-- VODKA or LarpCity
+- VODKA, Vodka Continued, Tequila or LarpCity
 
 Nothing else. VISE, which runs the mod, comes with the download. Everything runs in offline story mode.
 
-**Before you update VODKA or LarpCity, copy the `scripts` folder next to `vodka.exe` or `larp.exe` to a safe place.** An update can empty it, and your settings and best scores are in it.
+**Before you update VODKA, Vodka Continued, Tequila or LarpCity, copy the `scripts` folder next to its .exe to a safe place.** An update can empty it, and your settings and best scores are in it.

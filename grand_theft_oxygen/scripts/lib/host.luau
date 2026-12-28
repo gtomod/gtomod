@@ -180,8 +180,11 @@ function Host.model_hash(name: string): any
 end
 
 -- Spawns characters while the game runs: spawn_async, untrack, tick and cleanup.
+local spawners: { any } = {}
 function Host.new_spawner(): any
-    return NpcDirector.Director.new({ default_cleanup_mode = "delete" })
+    local spawner = NpcDirector.Director.new({ default_cleanup_mode = "delete" })
+    table.insert(spawners, spawner)
+    return spawner
 end
 
 Host.POLICE_WEAPONS = NpcDirector.LOADOUTS.POLICE_OFFICER -- a `loadout` for spawn_async
@@ -335,8 +338,10 @@ function Host.phone_is_out(): boolean
 end
 
 -- Marks on the minimap: add_entity_blip, remove_blip, tick and cleanup.
+local trackers: { any } = {}
 function Host.new_map_marks(): any
     local tracker = WorldNav.BlipTracker.new()
+    table.insert(trackers, tracker)
     local pin = tracker.add_coord_blip
     tracker.add_coord_blip = function(self: any, x: number, y: number, z: number, opts: any)
         return pin(self, x, y, z, in_color(opts))
@@ -544,6 +549,38 @@ function Host.worn_off(prop: any): (number?, number?)
     return math.sqrt(x * x + y * y + z * z), math.deg(math.acos(math.clamp((same - 1) / 2, -1, 1)))
 end
 
+-- For the same: where it is on its bone, and where it would be when it was lined up with the body as that is now. Nil when this
+-- VISE does not tell.
+function Host.worn_places(prop: any): (any, any)
+    if prop.stage ~= "worn" or prop.obj == nil or prop.off_b == nil or prop.loc == nil or type(prop.look_from) ~= "function" or type(prop.pin_at) ~= "function" then
+        return nil, nil
+    end
+    local now, body = prop:frame(prop.obj), prop:frame(prop.ped)
+    if now == nil or body == nil then
+        return nil, nil
+    end
+    local off, loc = prop.off_b, prop.loc
+    local back = { { loc[1][1], loc[2][1], loc[3][1] }, { loc[1][2], loc[2][2], loc[3][2] }, { loc[1][3], loc[2][3], loc[3][3] } }
+    local m = times(now.m, back) -- the bone itself, from the one thing on it whose place is known
+    local at = times(m, { { off[1] }, { off[2] }, { off[3] } })
+    local to_off, to_loc = prop:look_from({ o = { now.o[1] - at[1][1], now.o[2] - at[2][1], now.o[3] - at[3][1] }, m = m }, body)
+    return { off = off, loc = loc }, { off = to_off, loc = to_loc }
+end
+
+-- Moves it along between two such places, `t` from 0 to 1.
+function Host.wear_between(prop: any, from: any, to: any, t: number)
+    local off, loc = {}, {}
+    for i = 1, 3 do
+        off[i] = from.off[i] + (to.off[i] - from.off[i]) * t
+        loc[i] = {}
+        for k = 1, 3 do
+            loc[i][k] = from.loc[i][k] + (to.loc[i][k] - from.loc[i][k]) * t
+        end
+    end
+    local at, turned = require("body_prop")._math.middle_of({ { off = off, loc = loc } })
+    prop:pin_at(at, turned)
+end
+
 -- Puts it on again from the start, on this bone.
 function Host.wear_again(prop: any, bone: number?)
     prop.bone = bone or prop.bone
@@ -630,7 +667,8 @@ function Host.give_weapon(ped: string, weapon: number): boolean
 end
 
 -- Our own plugin (native/gto-leans.c) bends bodies without VISE's poses, which VISE refuses as soon as another mod has got to the
--- game's pose before it. It is asked the first time that somebody should bend.
+-- game's pose before it. It is asked as soon as you stand in the city: it looks through the whole game then, which can halt it for
+-- a sixth of a second, and nobody should notice that in a fight.
 local LEANS, LEANS_SAYS = "gto.leans", "gto.leans.says"
 local KINDS = { back = 0, neck = 1, aside = 2, jaw = 3, size = 4 }
 local WAITS = 100 -- times asked without an answer until there is no such plugin
@@ -644,13 +682,17 @@ Host.on_plugin(LEANS_SAYS, function(text: string)
     leans = text
 end)
 
--- The back or the neck forward, the neck to the right ("aside") or the jaw open by so many degrees, or the head so many times its
--- size, for a moment. True when it was done, nil while nobody knows yet whether it can be, and false when it can't.
-local function lean(ped: string, what: string, much: number, ms: number): boolean?
+function Host.ask_leans()
     if leans == nil then
         leans = "asked"
         Host.tell_plugin(LEANS, "hello")
     end
+end
+
+-- The back or the neck forward, the neck to the right ("aside") or the jaw open by so many degrees, or the head so many times its
+-- size, for a moment. True when it was done, nil while nobody knows yet whether it can be, and false when it can't.
+local function lean(ped: string, what: string, much: number, ms: number): boolean?
+    Host.ask_leans()
     if leans == "ready 1" then
         local hex = string.gsub(ped, ".", function(c)
             return string.format("%02x", string.byte(c))
@@ -744,6 +786,16 @@ end
 -- Once, and then it is over: a clip that kept its last frame could leave somebody standing there for good.
 function Host.play_clip(ped: string, file: string, clip: string, blend_in: number, blend_out: number): (boolean, string?)
     local ok, result = pcall(vise.anim.play, ped, file, clip, { loop = false, hold_last_frame = false, blend_in = blend_in, blend_out = blend_out, rate = 1, upper_body = false, secondary = false, timeout = 5 })
+    if not ok then
+        return false, tostring(result)
+    end
+    local status = if type(result) == "table" then result.status else tostring(result)
+    return status == "playing" or status == "queued", status
+end
+
+-- Has somebody do a movement as slowly as the game can, over and over, looking at nothing. Only for those nobody sees whole.
+function Host.hold_clip(ped: string, file: string, clip: string): (boolean, string?)
+    local ok, result = pcall(vise.anim.play, ped, file, clip, { loop = true, hold_last_frame = false, blend_in = 0.01, blend_out = 0.01, start_phase = 0.3, rate = 0.05, block_ik = true, ik_flags = 15, upper_body = false, secondary = false, timeout = 1 })
     if not ok then
         return false, tostring(result)
     end
@@ -904,6 +956,19 @@ function Host.has_playstation_pad(): boolean
     return kind == "dualsense" or kind == "dualshock"
 end
 
+-- What VISE knows of the controller, for the log.
+function Host.controller(): string
+    local words = {}
+    for _, what in { "pad_connected", "pad_backend", "pad_type" } do
+        local ask = (vise.input :: any)[what]
+        local ok, answer = pcall(function()
+            return if ask ~= nil then ask() else "not known"
+        end)
+        table.insert(words, what .. " " .. (if ok then tostring(answer) else "failed"))
+    end
+    return table.concat(words, ", ")
+end
+
 -- True for as long as it is held down.
 function Host.key_held(key: string): boolean
     return vise.input.is_down(key) == true
@@ -947,6 +1012,34 @@ end
 function Host.vise_version(): string
     local ok, about = pcall(vise.version)
     return if ok and type(about) == "table" then tostring(about.version) else "unknown"
+end
+
+-- For the log: how many people and marks on the map are ours, and how many people, vehicles and objects the game has in
+-- all, where this VISE can tell. Only from a tick.
+function Host.counts(): { [string]: number }
+    local out: { [string]: number } = { ours = 0, marks = 0 }
+    for name, list in { ours = spawners, marks = trackers } do
+        for _, one in list do
+            local ok, many = pcall(one.count, one)
+            out[name] += if ok and type(many) == "number" then many else 0
+        end
+    end
+    for kind, name in { [0] = "people", [1] = "vehicles", [2] = "objects" } do
+        local ok, many = pcall(vise.native.call, "VISE::_POOL_GET_COUNT", "i32->i32", kind)
+        if ok and type(many) == "number" then
+            out[name] = many
+        end
+    end
+    return out
+end
+
+-- What the scripts have cost since they were loaded: ticks and milliseconds of each, and the memory in KB. Ours too.
+type Cost = { name: string, ticks: number, total_ms: number, memory_kb: number }
+function Host.costs(): { Cost }
+    local ok, about = pcall(function()
+        return vise.perf.stats().scripts
+    end)
+    return if ok and type(about) == "table" then about else {}
 end
 
 -- Seconds of real time from some moment on, also while the game itself is slowed down.
