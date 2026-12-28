@@ -3,6 +3,7 @@
 -- Calls into the game. A call that fails is logged once and then treated as "no answer".
 -- Only use these from events, rules and menu rows; the game refuses calls made while a script loads.
 
+local Events = require("@/core/events")
 local Host = require("@/host")
 
 local Game = {}
@@ -15,6 +16,20 @@ local GROUP_COP = 0xA49E591C
 local WEAPON_UNARMED = 0xA2719263
 local BODY_KIND = 0x4349E22B -- the game's "relax" way of falling over
 
+-- How often these were asked for, for addons/counts.luau: what we take of the game has to be given back.
+Game.tally = {
+    ["MISC::_REQUEST_OUTFIT_COLLECTION"] = 0,
+    ["MISC::_RELEASE_OUTFIT_COLLECTION"] = 0,
+    ["MISC::_GET_APPEARANCE_OF_OUTFIT_COLLECTION"] = 0,
+    ["VISE::_REQUEST_MODEL_OUTFIT"] = 0,
+    ["MISC::_RELEASE_OUTFIT_REQUEST"] = 0,
+    ["VISE::_CREATE_OBJECT"] = 0,
+    ["VISE::_CREATE_VEHICLE"] = 0,
+    ["OBJECT::DELETE_OBJECT"] = 0,
+    ["VEHICLE::DELETE_VEHICLE"] = 0,
+} :: { [string]: number }
+Game.calls = 0 -- all of them
+
 local reported: { [string]: boolean } = {}
 local gone: { [string]: boolean } = {} -- everybody we deleted
 Game.gone = gone
@@ -25,6 +40,11 @@ function Game.call(name: string, signature: string, ...: any): ...any
     local first = ...
     if first ~= nil and gone[first] then
         return nil
+    end
+    Game.calls += 1
+    local times = Game.tally[name]
+    if times ~= nil then
+        Game.tally[name] = times + 1
     end
     local result = table.pack(pcall(Host.call_native, name, signature, ...))
     if result[1] then
@@ -165,6 +185,15 @@ function Game.make_cop(ped: string)
     Game.call("PED::SET_PED_RELATIONSHIP_GROUP_HASH", "h,u32->", ped, GROUP_COP)
 end
 
+-- Takes every gun away, those in a holster too.
+function Game.disarm(ped: string)
+    Game.call("PED::_REMOVE_PED_ACTIVE_ITEM", "h,b,b->", ped, true, true)
+    for carried = 1, 3 do -- the game's three kinds: special, small and long
+        Game.call("WEAPON::_REMOVE_ALL_PED_WEAPONS_OF_CATEGORY", "h,i32,u32->", ped, carried, 0)
+    end
+    Game.call("WEAPON::SET_CURRENT_PED_WEAPON", "h,u32,b,i32,b,b,i32->", ped, WEAPON_UNARMED, true, 0, false, false, 0)
+end
+
 function Game.fight(ped: string, target: string)
     Game.call("TASK::TASK_COMBAT_PED", "h,h,u32,i32,i32,i32->", ped, target, 0, 16, 0, 0)
     Game.call("PED::SET_PED_KEEP_TASK", "h,b->", ped, true)
@@ -183,10 +212,74 @@ function Game.scare_up(ped: string, threat: string, now: boolean)
     Game.call("TASK::TASK_FLEE_PED", "h,h,i32,u64->", ped, threat, 0, 0)
 end
 
+-- Bodies that are only there for something of theirs to be seen, such as an arm on the ground. They are nobody: not to be
+-- bitten or turned, whoever they look like. That they are ours isn't enough, for police of the game's script are that too.
+local nobodies: { [string]: boolean } = {}
+-- For the game each of them is still a living person, and the police shot at the place where one was. So they are in a group that
+-- nobody has anything against, and their hands are empty: what a policeman carries hung in the air beside his arm.
+local GROUP_NOBODY = Host.hash("GTO_NOBODY")
+local RESPECT = 1
+local NOBODIES_EVERY = 1.0 -- seconds; clothes can bring a gun along
+local spare: () -> ()
+local nobody_group, nobodies_at, nobodies_told = false, 0.0, 0
+
+local function tell_of_nobody(text: string)
+    nobodies_told += 1
+    if nobodies_told <= 20 then
+        Host.log("nobody: " .. text)
+    end
+end
+
+local function leave_alone(ped: string)
+    if not nobody_group then
+        nobody_group = true
+        Game.call("PED::ADD_RELATIONSHIP_GROUP", "u32,buf->b", GROUP_NOBODY, buffer.create(16))
+        Game.call("PED::SET_RELATIONSHIP_BETWEEN_GROUPS", "u32,u32,u32->", RESPECT, GROUP_NOBODY, GROUP_COP)
+        Game.call("PED::SET_RELATIONSHIP_BETWEEN_GROUPS", "u32,u32,u32->", RESPECT, GROUP_COP, GROUP_NOBODY)
+    end
+    if Game.call("PED::GET_PED_RELATIONSHIP_GROUP_HASH", "h->u32", ped) ~= GROUP_NOBODY then
+        Game.call("PED::SET_PED_RELATIONSHIP_GROUP_HASH", "h,u32->", ped, GROUP_NOBODY)
+    end
+    local gun = Game.call("WEAPON::GET_SELECTED_PED_WEAPON", "h->u32", ped)
+    if type(gun) == "number" and gun ~= 0 and gun ~= WEAPON_UNARMED then
+        tell_of_nobody(string.format("one of our hidden bodies had 0x%08X in its hand, it is taken away", gun))
+        Game.disarm(ped)
+    end
+end
+
+function Game.make_nobody(ped: string)
+    nobodies[ped] = true
+    Game.disarm(ped) -- also what it carries without having it in its hand
+    leave_alone(ped)
+    Events.fire("nobody", ped)
+end
+
+Events.on("tick", function()
+    if Game.now < nobodies_at then
+        return
+    end
+    nobodies_at = Game.now + NOBODIES_EVERY
+    for ped in nobodies do
+        if Game.exists(ped) then
+            leave_alone(ped)
+        else
+            nobodies[ped] = nil
+        end
+    end
+    if next(nobodies) ~= nil then
+        spare()
+    end
+end)
+
+function Game.is_nobody(ped: string): boolean
+    return nobodies[ped] == true
+end
+
 -- An ordinary living person on foot. Story characters and anyone another script owns are left alone,
 -- except police, who often belong to the game's own police script.
 function Game.is_bystander(ped: string, player: string): boolean
     return ped ~= player
+        and not nobodies[ped]
         and Game.exists(ped)
         and not Game.dead(ped)
         and Game.call("PED::IS_PED_HUMAN", "h->b", ped) == true
@@ -219,8 +312,29 @@ function Game.add_people_near(ped: string, into: { [string]: boolean })
     end
     for i = 0, count - 1 do
         local handle = buffer.readstring(list, i * 16, 16)
-        if Game.valid(handle) then
+        if Game.valid(handle) and not nobodies[handle] then
             into[handle] = true
+        end
+    end
+end
+
+-- Whoever near you is after one of our hidden bodies is told to stop.
+spare = function()
+    local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
+    if not Game.exists(player) then
+        return
+    end
+    local near: { [string]: boolean } = {}
+    Game.add_people_near(player, near)
+    for officer in near do
+        if Game.exists(officer) and not Game.dead(officer) and Game.is_cop(officer) then
+            for ped in nobodies do
+                if Game.call("PED::IS_PED_IN_COMBAT", "h,h->b", officer, ped) == true then
+                    Game.call("TASK::CLEAR_PED_TASKS", "h,b->", officer, false)
+                    tell_of_nobody("an officer was after one of our hidden bodies, and is told to stop")
+                    break
+                end
+            end
         end
     end
 end

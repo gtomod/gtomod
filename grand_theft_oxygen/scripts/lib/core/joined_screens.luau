@@ -194,6 +194,8 @@ local PER_UNIT = 26 -- units on a screen 1080 high, for a full push at 60 frames
 local PER_RADIAN = 800 -- units for a turn of the camera itself, at speed 5
 local FURTHEST = 300 -- units one frame may move it that way at speed 5
 local HIDES_AFTER = 5.0 -- seconds without moving or clicking
+local WAKES = 0.01 -- radians the camera has to turn before a hidden pointer comes back: it can drift by itself, by less
+local WAKES_IN = 0.3 -- seconds without a turn after which that starts from nothing again
 local DOT = 22
 local MARGIN = 4
 
@@ -209,6 +211,7 @@ local Mouse = { x = 460.0, y = 540.0, moved = false }
 local seen = false -- it has moved at least once since the game started
 local told = false
 local idle = math.huge
+local woken_x, woken_y, woken_ago = 0.0, 0.0, 0.0 -- radians so far, and seconds since the last of them
 local dx, dy = 0.0, 0.0 -- pushes from -1 to 1
 local turned_x, turned_y = 0.0, 0.0 -- radians, to the right and down
 local down, was_down = false, false
@@ -279,6 +282,16 @@ function Mouse.tick(dt: number, width: number)
     local scale = PER_UNIT * speed * math.clamp(dt * 60, 0.5, 2)
     local far = FAR * speed
     local turns = turned_x ~= 0 or turned_y ~= 0
+    woken_ago = if turns then 0 else woken_ago + dt
+    if Mouse.shown() or woken_ago > WAKES_IN then
+        woken_x, woken_y = 0, 0
+    end
+    if turns and not Mouse.shown() then
+        woken_x += turned_x
+        woken_y += turned_y
+        turns = math.abs(woken_x) + math.abs(woken_y) >= WAKES
+        turned_x, turned_y = woken_x, woken_y -- nothing is lost of what it took to wake it
+    end
     Mouse.moved = turns or dx ~= 0 or dy ~= 0
     if Mouse.moved then
         local by_x, by_y = dx * scale, dy * scale
@@ -310,6 +323,7 @@ function Mouse.reset()
     down, back_down = true, true
     was_down, was_back = true, true
     idle = math.huge
+    woken_x, woken_y = 0, 0
     dx, dy, turned_x, turned_y, keys_rest, wheel = 0, 0, 0, 0, 0, 0
 end
 

@@ -3,7 +3,7 @@
 #
 #   gto.ps1 install|switch|logs [folder] [-Yes]
 #
-# It only touches these, all in the folder with vodka.exe, vodka-continued.exe or larp.exe:
+# It only touches these, all in the folder with vodka.exe, vodka-continued.exe, larp.exe or tequila.exe:
 #   packages\grand_theft_oxygen   the mod
 #   gto-versions                  the versions you had before, and copies of your settings
 # Settings, scores and test answers are in scripts\.data and stay where they are. If they are gone, the newest copy goes back.
@@ -12,7 +12,8 @@ param([string]$What = 'install', [string]$Folder = '', [switch]$Yes)
 $ErrorActionPreference = 'Stop'
 $Id = 'grand_theft_oxygen'
 $Characters = 30 # how many the characters setup makes
-$Games = 'vodka', 'vodka-continued', 'larp', 'larpcity'
+$Games = 'vodka', 'vodka-continued', 'larp', 'larpcity', 'tequila'
+$Exes = 'vodka.exe, vodka-continued.exe, larp.exe or tequila.exe'
 $Here = Split-Path -Parent $PSScriptRoot
 $Notes = Join-Path $env:LOCALAPPDATA 'GrandTheftOxygen'
 $Remembered = Join-Path $Notes 'runner.txt'
@@ -61,6 +62,8 @@ function Get-Runner([string]$Path) {
     $Path = $Path.Trim().Trim('"', "'")
     if (-not $Path -or -not (Test-Path -LiteralPath $Path)) { return }
     if (Test-Path -LiteralPath $Path -PathType Leaf) { $Path = Split-Path -Parent $Path }
+    # Tequila keeps its experimental version in a folder of its own, with a tequila.exe in it that isn't the one to use.
+    if (Test-Path -LiteralPath (Join-Path $Path 'tequila-native.exe')) { $Path = Split-Path -Parent $Path }
     foreach ($try in $Path, (Join-Path $Path 'bin'), (At $Path 'Larp' 'bin'), (At $Path 'target' 'release')) {
         foreach ($game in $Games) {
             if (Test-Path -LiteralPath (Join-Path $try "$game.exe")) { return (Get-Item -LiteralPath $try).FullName }
@@ -72,7 +75,7 @@ function Find-Runners {
     $places = @()
     $up = $Here
     for ($i = 0; $i -lt 4 -and $up; $i++) { $places += $up; $up = Split-Path -Parent $up }
-    foreach ($name in 'vodka', 'Vodka Continued', 'larp', 'larpcity') { $places += Join-Path $env:LOCALAPPDATA $name }
+    foreach ($name in 'vodka', 'Vodka Continued', 'larp', 'larpcity', 'larp-more-better', 'Tequila') { $places += Join-Path $env:LOCALAPPDATA $name }
     $sources = At $env:LOCALAPPDATA 'AmericasLauncher' 'sources'
     if (Test-Path -LiteralPath $sources) {
         $places += @(Get-ChildItem -LiteralPath $sources -Directory | ForEach-Object { $_.FullName; Get-ChildItem -LiteralPath $_.FullName -Directory -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName } })
@@ -93,7 +96,7 @@ function Show-Runner([string]$Runner) {
 function Select-Runner {
     if ($Folder) {
         $runner = Get-Runner $Folder
-        if (-not $runner) { Stop-Here "There is no vodka.exe, vodka-continued.exe or larp.exe in $Folder" }
+        if (-not $runner) { Stop-Here "There is no $Exes in $Folder" }
     } else {
         $runner = $null
         if (Test-Path -LiteralPath $Remembered) { $runner = Get-Runner ([IO.File]::ReadAllText($Remembered)) }
@@ -111,7 +114,7 @@ function Select-Runner {
                     for ($i = 0; $i -lt $found.Count; $i++) { Say "$($i + 1)  $(Show-Runner $found[$i])" }
                     $ask = '  Type its number, or drag another folder in here, and press Enter'
                 } else {
-                    Say 'I need the folder with vodka.exe, vodka-continued.exe or larp.exe in it.' 'White'
+                    Say "I need the folder with $Exes in it." 'White'
                     $ask = '  Drag that folder in here and press Enter'
                 }
                 $answer = "$(Read-Host $ask)".Trim()
@@ -132,7 +135,7 @@ function Select-Runner {
 }
 
 function Assert-GameClosed {
-    $running = @(Get-Process -Name $Games -ErrorAction SilentlyContinue)
+    $running = @(Get-Process -Name ($Games + 'tequila-native') -ErrorAction SilentlyContinue)
     if ($running.Count -gt 0) { Stop-Here "The game is still running ($($running[0].ProcessName).exe). Close it and start this again. Nothing was changed." }
 }
 
@@ -151,6 +154,8 @@ function Restore-Settings([string]$Runner) {
         New-Item -ItemType Directory -Force -Path (Split-Path -Parent $data) | Out-Null
         Copy-Item -LiteralPath $best.FullName -Destination $data
     } catch { return $null } # the mod starts with the usual settings then
+    # Never in this folder before, as far as it shows: then nothing was lost here.
+    $script:FirstTime = $best.Name -eq 'settings.json' -and -not $script:HadMod
     return $best.LastWriteTime.ToString('MMMM d, HH:mm', [Globalization.CultureInfo]::InvariantCulture)
 }
 
@@ -179,6 +184,7 @@ function Set-Version([string]$Runner, [string]$From) {
 
     $old = $null
     $kept = $null
+    $script:HadMod = (Test-Path -LiteralPath $live) -or (Test-Path -LiteralPath (Join-Path $store 'last.txt'))
     if (Test-Path -LiteralPath $live) {
         $old = Get-Version $live
         if (-not $old) { $old = 'an unknown version' }
@@ -203,7 +209,8 @@ function Set-Version([string]$Runner, [string]$From) {
     Say
     if ($old -eq $new) { Say "Done. The game has $new, as before." 'Green' } elseif ($old) { Say "Done. The game had $old and now has $new." 'Green' } else { Say "Done. The game now has $new." 'Green' }
     $from = Restore-Settings $Runner
-    if ($from) { Say "Your settings and scores were gone, as happens when the launcher updates. They are back, as they were on $from." 'Green' }
+    if ($from -and $script:FirstTime) { Say "This folder had no settings of ours yet, so it got the last ones we saved for you, from $from." 'Green' }
+    elseif ($from) { Say "Your settings and scores were gone, as happens when the launcher updates. They are back, as they were on $from." 'Green' }
     elseif (Test-Path -LiteralPath $data) { Say 'Your settings, scores and test answers are still there.' }
     if ((Test-Path -LiteralPath (Join-Path $Runner 'vise_core.dll')) -and -not (Test-Path -LiteralPath (At $Runner 'scripts' 'lib' 'world_nav.luau'))) {
         Say "A part of VISE is missing (scripts\lib), so the mod can't start. An update of the launcher does that. Install VISE again, then start the game." 'Yellow'

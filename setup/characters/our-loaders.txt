@@ -1,0 +1,7 @@
+# SHA256 of every loader file that Grand Theft Oxygen has put in, so that a new setup knows its own older ones.
+# (Every vicerpf_mods.dll of ours also has "Grand Theft Oxygen, build" in it.)
+dfd9a65da175cd582f50e45e3a62dc39895b7c96a0fadb691926f49bf19edfdc CustomCharacters.dll
+054b7040781da72b8644935c9850fbb154fcd2ab6addbc89c17f757880cba49e CustomCharacters.exe
+f61af3e3194c8cbb93324735c5201fe88af56017fed8bb3483ebeb847ee5a1d8 CustomCharacters.exe
+4d942ef03cd4030b9a48de4d3f16f00c92e9996ab03dbd7aa3bbc8467aa58ce8 CustomCharacters.exe
+06c9d805ba7494dbed5d319451a05fb6519adec2a70d519940da4333a1f90748 CustomCharacters.exe

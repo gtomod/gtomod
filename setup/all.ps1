@@ -13,8 +13,10 @@ param([string]$What = 'install', [string]$Folder = '', [switch]$Yes, [switch]$Mo
 
 $ErrorActionPreference = 'Stop'
 $Id = 'grand_theft_oxygen'
-$Games = 'vodka', 'vodka-continued', 'larp', 'larpcity'
+$Games = 'vodka', 'vodka-continued', 'larp', 'larpcity', 'tequila'
+$Exes = 'vodka.exe, vodka-continued.exe, larp.exe or tequila.exe'
 $OldestVise = [version]'0.9.5'
+$OldestViseNew = [version]'1.1.0'      # the first one that knows LMB and Tequila as they are now
 function At([string]$Base) { $p = $Base; foreach ($part in $args) { $p = Join-Path $p $part }; $p }
 $Here = Split-Path -Parent $PSScriptRoot
 $Notes = Join-Path $env:LOCALAPPDATA 'GrandTheftOxygen'
@@ -131,6 +133,8 @@ function Get-Runner([string]$Path) {
     try {
         if (-not $Path -or -not (Test-Path -LiteralPath $Path)) { return }
         if (Test-Path -LiteralPath $Path -PathType Leaf) { $Path = Split-Path -Parent $Path }
+        # Tequila keeps its experimental version in a folder of its own, with a tequila.exe in it that isn't the one to use.
+        if (Test-Path -LiteralPath (Join-Path $Path 'tequila-native.exe')) { $Path = Split-Path -Parent $Path }
         foreach ($try in $Path, (Join-Path $Path 'bin'), (At $Path 'Larp' 'bin'), (At $Path 'target' 'release')) {
             foreach ($game in $Games) {
                 if (Test-Path -LiteralPath (Join-Path $try "$game.exe") -PathType Leaf) { return (Get-Item -LiteralPath $try).FullName }
@@ -139,17 +143,34 @@ function Get-Runner([string]$Path) {
     } catch { }
 }
 
+# What somebody plays with there, by its name.
+function Get-Kind([string]$Runner) {
+    if (Test-Path -LiteralPath (Join-Path $Runner 'tequila.exe')) { return 'Tequila' }
+    if (Test-Path -LiteralPath (Join-Path $Runner 'vodka-continued.exe')) { return 'Vodka Continued' }
+    if (Test-Path -LiteralPath (Join-Path $Runner 'vodka.exe')) { return 'VODKA' }
+    # LMB's program is called larp.exe too, in its own folder or in the "bin" folder there.
+    $around = @($Runner)
+    if ((Split-Path -Leaf $Runner) -eq 'bin') { $around += Split-Path -Parent $Runner }
+    foreach ($folder in $around) {
+        if ((Split-Path -Leaf $folder) -match '^(lmb|larp[ -]?more[ -]?better)') { return 'LMB' }
+        foreach ($file in 'larp-launcher.exe', 'lmb.toml') { if (Test-Path -LiteralPath (Join-Path $folder $file)) { return 'LMB' } }
+    }
+    'LarpCity'
+}
+
+function Get-OldestVise([string]$Runner) { if ((Get-Kind $Runner) -in 'LMB', 'Tequila') { $OldestViseNew } else { $OldestVise } }
+
 # The folders right inside $Path, without a fuss about those that Windows won't show.
 function Get-Inside([string]$Path, [string]$Like = '.') {
     if (-not $Path -or -not (Test-Path -LiteralPath $Path -PathType Container)) { return }
     Get-ChildItem -LiteralPath $Path -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match $Like } | ForEach-Object { $_.FullName }
 }
 
-# Every folder in the settings of VODKA's launcher (Vodka Continued uses the same file) and Americas Launcher.
+# Every folder in the settings of VODKA's launcher (Vodka Continued uses the same file), Tequila's and Americas Launcher.
 function Get-LauncherFolders {
     foreach ($base in $env:APPDATA, $env:LOCALAPPDATA) {
         if (-not $base) { continue }
-        foreach ($file in (At $base 'app.skuza.vodka' 'launcher-config.json'), (At $base 'AmericasLauncher' 'config.json')) {
+        foreach ($file in (At $base 'app.skuza.vodka' 'launcher-config.json'), (At $base 'app.tequila.launcher' 'launcher-config.json'), (At $base 'AmericasLauncher' 'config.json')) {
             if (-not (Test-Path -LiteralPath $file)) { continue }
             try {
                 foreach ($m in [regex]::Matches([IO.File]::ReadAllText($file), '"((?:[A-Za-z]:|/)(?:[^"\\]|\\.)+)"')) {
@@ -174,7 +195,7 @@ function Find-Runners([string]$Before) {
     $places += @(Get-LauncherFolders)
     foreach ($source in Get-Inside (At $env:LOCALAPPDATA 'AmericasLauncher' 'sources')) { $places += $source; $places += @(Get-Inside $source) }
 
-    # Anything called vodka or larp in the usual places, such as CNF-Larp-Community, and the folders in it.
+    # Anything called vodka, larp, lmb or tequila in the usual places, such as CNF-Larp-Community, and the folders in it.
     $around = @($env:LOCALAPPDATA, (Join-Path $env:LOCALAPPDATA 'Programs'), $env:USERPROFILE, $env:ProgramFiles)
     foreach ($name in 'Desktop', 'MyDocuments') { $around += [Environment]::GetFolderPath($name) }
     if ($env:USERPROFILE) { foreach ($name in 'Desktop', 'Documents', 'Downloads', 'Games') { $around += Join-Path $env:USERPROFILE $name } }
@@ -184,7 +205,7 @@ function Find-Runners([string]$Before) {
         } catch { }
     }
     foreach ($base in $around | Where-Object { $_ } | Select-Object -Unique) {
-        foreach ($match in Get-Inside $base 'vodka|larp') { $places += $match; $places += @(Get-Inside $match) }
+        foreach ($match in Get-Inside $base 'vodka|larp|tequila|^lmb') { $places += $match; $places += @(Get-Inside $match) }
     }
 
     $found = @()
@@ -202,7 +223,9 @@ function Show-Runner([string]$Runner) {
     $count = Get-CharacterCount $Runner
     if ($count) { $has += "$count of our characters" }
     if (Test-Vise $Runner) { $has += 'VISE' } else { $has += 'no VISE' }
-    "game runner from $((Get-Built $Runner).ToString('yyyy-MM-dd HH:mm')); has $($has -join ', ')"
+    $kind = Get-Kind $Runner
+    if ($kind -eq 'LMB') { $kind = 'larp.exe' }      # works, but we don't play on it, so our texts don't name it
+    "$kind, from $((Get-Built $Runner).ToString('yyyy-MM-dd HH:mm')); has $($has -join ', ')"
 }
 
 # With -Clear this doesn't ask when there is no doubt: one folder, or the one from last time when no other is newer.
@@ -211,10 +234,10 @@ function Select-Runner([switch]$Clear) {
     $script:Asked = $false
     if ($Folder) {
         $runner = Get-Runner $Folder
-        if (-not $runner) { Stop-Here "There is no vodka.exe, vodka-continued.exe or larp.exe in $Folder" }
+        if (-not $runner) { Stop-Here "There is no $Exes in $Folder" }
         return $runner
     }
-    Say 'Looking for VODKA, Vodka Continued and LarpCity on this computer...'
+    Say 'Looking for VODKA, Vodka Continued, Tequila and LarpCity on this computer...'
     $before = $null
     if (Test-Path -LiteralPath $Remembered) { $before = Get-Runner ([IO.File]::ReadAllText($Remembered)) }
     $found = @(Find-Runners $before)
@@ -232,7 +255,7 @@ function Select-Runner([switch]$Clear) {
     if ($found.Count -eq 1) { $usual = 1 }
     Say
     if ($found.Count -eq 0) {
-        Say "I couldn't find VODKA, Vodka Continued or LarpCity. I need the folder with vodka.exe, vodka-continued.exe or larp.exe in it." 'White'
+        Say "I couldn't find VODKA, Vodka Continued, Tequila or LarpCity. I need the folder with $Exes in it." 'White'
         $ask = '  Drag that folder in here and press Enter'
     } else {
         if ($found.Count -eq 1) { Say 'I found this one:' 'White' } else { Say 'I found more than one. Which one do you play with?' 'White' }
@@ -260,7 +283,7 @@ function Select-Runner([switch]$Clear) {
             $runner = Get-Runner $answer
             if ($runner) { return $runner }
         }
-        Say 'There is no vodka.exe, vodka-continued.exe or larp.exe there.' 'Yellow'
+        Say "There is no $Exes there." 'Yellow'
     }
 }
 
@@ -279,7 +302,7 @@ function Test-Interrupted([int]$Seconds) {
 }
 
 function Assert-GameClosed {
-    $running = @(Get-Process -Name ($Games + 'game_scarlett_master') -ErrorAction SilentlyContinue)
+    $running = @(Get-Process -Name ($Games + 'tequila-native' + 'game_scarlett_master') -ErrorAction SilentlyContinue)
     if ($running.Count -gt 0) { Stop-Here "The game is still running ($($running[0].ProcessName).exe). Close it and start this again. Nothing was changed." }
 }
 
@@ -348,6 +371,8 @@ function Get-SharedPlaces([string]$Runner) {
 }
 
 function Test-OurLoader([string]$Path) {
+    $known = Join-Path $Characters 'our-loaders.txt'
+    if ((Test-Path -LiteralPath $known) -and [IO.File]::ReadAllText($known) -match "(?im)^$((Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash)\b") { return $true }
     $latin = [Text.Encoding]::GetEncoding(28591)
     $mark = $latin.GetString([Text.Encoding]::Unicode.GetBytes('Grand Theft Oxygen, build'))
     $latin.GetString([IO.File]::ReadAllBytes($Path)).Contains($mark)
@@ -363,7 +388,7 @@ function Save-LoaderRecord([string]$Runner) {
 
 function Test-FromAnotherMod($It, $Note, [string]$Record) {
     $isLoader = $It.Name -eq 'vicerpf_mods.dll'
-    if ($isLoader -and (Test-OurLoader $It.Live)) { return $false }
+    if (Test-OurLoader $It.Live) { return $false }
     if (-not $Note) { return $true }
     if ($Record) { return -not $Record.Contains((Get-FileHash -LiteralPath $It.Live -Algorithm SHA256).Hash) }
     # No record yet. The first setups put in a loader without our name in it, and noted that they did.
@@ -386,6 +411,7 @@ function Save-OtherLoader([string]$Runner) {
 function Restore-OtherLoader([string]$Runner) {
     foreach ($it in Get-SharedPlaces $Runner) {
         if (-not (Test-Path -LiteralPath $it.Kept)) { continue }
+        if (Test-OurLoader $it.Kept) { Remove-Item -LiteralPath $it.Kept; continue }     # an earlier setup took our own older one for another mod's
         if (Test-Path -LiteralPath $it.Live) {
             Copy-Item -LiteralPath $it.Kept -Destination $it.Live -Force
             Remove-Item -LiteralPath $it.Kept
@@ -424,7 +450,7 @@ function Get-MissingPart {
 # --- VISE ---------------------------------------------------------------------------------------------------
 
 # VISE runs the mod. Some downloads bring its official release along, in setup\vise. It goes in only where VISE is missing
-# or too old, with VISE's own installer, which keeps the player's VISE settings, scripts and plugins.
+# or too old, or where an older one came with us, with VISE's own installer, which keeps the player's VISE settings, scripts and plugins.
 # "Remove" may take out only a VISE that came with us: our-vise.txt has the SHA256 of its files.
 function Get-IncludedVise {
     $about = Join-Path $ViseFolder 'about.txt'
@@ -491,6 +517,16 @@ function Add-Vise($Vise, [string]$Runner) {
     foreach ($file in 'vise_core.dll', 'xinput1_4.dll') {
         if (-not (Test-Path -LiteralPath (Join-Path $Runner $file)) -and -not (Test-Path -LiteralPath (Join-Path $Runner "$file.off"))) { return "$file is not there afterwards. Your antivirus may have taken it." }
     }
+    # LMB and Tequila have their own mouse and keyboard, and VISE 1.1.0's own part for textures can crash there. Our mod needs
+    # neither. A part in .disabled stays off, also when VISE is updated.
+    if (-not $had -and (Get-Kind $Runner) -in 'LMB', 'Tequila') {
+        foreach ($part in 'vise-textures.asi', 'vise-mnk.asi') {
+            $file = At $Runner 'plugins' $part
+            if (-not (Test-Path -LiteralPath $file)) { continue }
+            [IO.Directory]::CreateDirectory((At $Runner 'plugins' '.disabled')) | Out-Null
+            Move-Item -LiteralPath $file -Destination (At $Runner 'plugins' '.disabled' $part) -Force
+        }
+    }
     $record = Get-OurVise $Runner
     if ($ours) {
         [IO.Directory]::CreateDirectory((Split-Path -Parent $record)) | Out-Null
@@ -509,9 +545,60 @@ function Get-OtherViseMods([string]$Runner) {
         if (-not (Test-Path -LiteralPath $base)) { continue }
         foreach ($file in Get-ChildItem -LiteralPath $base -Recurse -File -ErrorAction SilentlyContinue) {
             $rel = $place[0] + $file.FullName.Substring($base.Length).Replace('\', '/')
-            if ($file.Name -match $place[1] -and $file.Name -ne 'README.txt' -and $vises -notcontains $rel) { $rel.Replace('/', '\') }
+            if ($file.Name -match $place[1] -and $file.Name -ne 'README.txt' -and $vises -notcontains $rel.Replace('/.disabled/', '/')) { $rel.Replace('/', '\') }
         }
     }
+}
+
+# The VISE Menu's "Live hover previews" show a gun next to you while you go through the list, and make every frame about 12 ms
+# longer until the game is started again (seen with VISE 1.1.0). VISE has them on from the start. We switch them off once, note
+# that, and never touch them again, so whoever switches them on keeps them. Nothing else in VISE's settings changes.
+$NewSettings = "{`n  `"ui`": {`n    `"live_hover_previews`": false`n  }`n}`n"
+
+function Get-PreviewPlaces([string]$Runner) {
+    $plugins = Get-ViseSetting $Runner 'plugins_dir'
+    if (-not $plugins) { $plugins = 'plugins' }
+    @{ Menu = (At $Runner $plugins 'vise-menu.asi'); Settings = (At $Runner $plugins 'vise-menu-settings.json'); Record = (At $Runner 'gto-versions' 'vise-previews.txt') }
+}
+
+# Returns whether it switched them off just now.
+function Stop-Previews([string]$Runner) {
+    $at = Get-PreviewPlaces $Runner
+    if ((Test-Path -LiteralPath $at.Record) -or -not (Test-Path -LiteralPath $at.Menu)) { return $false }
+    try {
+        [IO.Directory]::CreateDirectory((Split-Path -Parent $at.Record)) | Out-Null
+        if (-not (Test-Path -LiteralPath $at.Settings)) {
+            [IO.File]::WriteAllText($at.Settings, $NewSettings)
+            [IO.File]::WriteAllText($at.Record, 'made')
+            return $true
+        }
+        $latin = [Text.Encoding]::GetEncoding(28591)       # every byte stays as it is, whatever the names in there
+        $was = $latin.GetString([IO.File]::ReadAllBytes($at.Settings))
+        if ($was -match '"live_hover_previews"\s*:\s*false') { [IO.File]::WriteAllText($at.Record, 'was off'); return $false }
+        $now = ([regex]'("live_hover_previews"\s*:\s*)true').Replace($was, '${1}false', 1)
+        if ($now -eq $was) { $now = ([regex]'("ui"\s*:\s*\{)(?=\s*")').Replace($was, "`$1`n    `"live_hover_previews`": false,", 1) }
+        if ($now -eq $was) { return $false }                # not a file we understand
+        Copy-Item -LiteralPath $at.Settings -Destination (At $Runner 'gto-versions' 'vise-menu-settings-before.json') -Force
+        [IO.File]::WriteAllBytes($at.Settings, $latin.GetBytes($now))
+        [IO.File]::WriteAllText($at.Record, 'switched')
+        return $true
+    } catch { return $false }                               # everything works with them on, too
+}
+
+# As it was before us, when the mod is taken out.
+function Restore-Previews([string]$Runner) {
+    $at = Get-PreviewPlaces $Runner
+    if (-not (Test-Path -LiteralPath $at.Record)) { return }
+    try {
+        $did = [IO.File]::ReadAllText($at.Record).Trim()
+        if ($did -ne 'was off' -and (Test-Path -LiteralPath $at.Settings)) {
+            $latin = [Text.Encoding]::GetEncoding(28591)
+            $was = $latin.GetString([IO.File]::ReadAllBytes($at.Settings))
+            if ($did -eq 'made' -and $was -eq $NewSettings) { Remove-Item -LiteralPath $at.Settings }
+            else { [IO.File]::WriteAllBytes($at.Settings, $latin.GetBytes(([regex]'("live_hover_previews"\s*:\s*)false').Replace($was, '${1}true', 1))) }
+        }
+        Remove-Item -LiteralPath $at.Record
+    } catch { }
 }
 
 # Takes out the VISE that came with us, unless something else needs it. Returns whether something went wrong.
@@ -559,13 +646,17 @@ function Install-All {
         $withCharacters = -not $ModOnly -and -not $chose
         $vise = Test-Vise $runner
         $viseVersion = Get-ViseVersion $runner
-        $tooOld = $viseVersion -and $viseVersion -lt $OldestVise
-        $addVise = $included -and (-not $vise -or $tooOld)
+        $oldest = Get-OldestVise $runner
+        $tooOld = $viseVersion -and $viseVersion -lt $oldest
+        # One that came with us is brought up to date too. One that the player put in stays, unless it is too old.
+        $behind = $included -and $viseVersion -and $viseVersion -lt [version]$included.version -and (Test-OurVise $runner)
+        $addVise = $included -and (-not $vise -or $tooOld -or $behind)
         $small = $vise -and -not $addVise -and -not (Test-ViseScripts $runner)
         Say
         Say "Game folder: $runner" 'White'
-        Say "It is a $(Show-Runner $runner)."
-        if ($addVise -and $vise) { Say "VISE runs the mod. $viseVersion is too old, so it becomes $($included.version). Your VISE settings and other mods stay." }
+        Say "It is $(Show-Runner $runner)."
+        if ($addVise -and $behind -and -not $tooOld) { Say "VISE runs the mod. The one that came with it, $viseVersion, becomes $($included.version). Your VISE settings and other mods stay." }
+        elseif ($addVise -and $vise) { Say "VISE runs the mod. $viseVersion is too old, so it becomes $($included.version). Your VISE settings and other mods stay." }
         elseif ($addVise) { Say "VISE runs the mod. It is not in there yet, so VISE $($included.version) by letilav0 goes in too." }
         elseif (-not $vise) {
             Say
@@ -573,7 +664,7 @@ function Install-All {
             Say 'You can go on now and install VISE afterwards, in this same folder. Or type N and check that you picked the right one.' 'Yellow'
         } elseif ($tooOld) {
             Say
-            Say "VISE is version $viseVersion. The mod needs $OldestVise or newer, so update VISE too." 'Yellow'
+            Say "VISE is version $viseVersion. The mod needs $oldest or newer, so update VISE too." 'Yellow'
         } elseif ($small) {
             Say
             Say 'The VISE in that folder is a small one that cannot run mods like this one. Vodka Continued puts it in for its "Quit Game" option.' 'Yellow'
@@ -631,6 +722,8 @@ function Install-All {
         Stop-Here 'The mod did not go in, so I stopped there. The reason is above.'
     }
 
+    $quiet = $vise -and (Stop-Previews $runner)
+
     $why = $null
     if ($withCharacters) {
         Say
@@ -683,12 +776,12 @@ function Install-All {
         Say "Wounds:      not in. $whyWounds" 'Yellow'
         Say '             Everything else works without them.'
     }
-    elseif ($hasWounds -and (Test-Wounds $runner)) { Say 'Wounds:      in. They are off until you turn them on in our settings.' 'Green' }
+    elseif ($hasWounds -and (Test-Wounds $runner)) { Say 'Wounds:      in. Our settings turn them on and off.' 'Green' }
     elseif ($hasWounds) { Say 'Wounds:      left out, they come with the characters' }
     if (-not $vise) {
         Say 'VISE:        MISSING. Install it in the folder below, or the mod does nothing.' 'Yellow'
         Say "             Get it only from its official page: $ViseLink" 'Yellow'
-    } elseif ($viseVersion -and $viseVersion -lt $OldestVise) {
+    } elseif ($viseVersion -and $viseVersion -lt $oldest) {
         Say "VISE:        update it, $viseVersion is too old" 'Yellow'
         Say "             Get it only from its official page: $ViseLink" 'Yellow'
     } elseif ($small) {
@@ -697,6 +790,10 @@ function Install-All {
     } elseif ($addVise -and -not $whyVise) { Say "VISE:        in, version $viseVersion, by letilav0" 'Green' }
     elseif ($whyVise) { Say "VISE:        something went wrong with it. $whyVise" 'Yellow' }
     else { Say 'VISE:        there' 'Green' }
+    if ($quiet) {
+        Say '             Its "Live hover previews" are off now: they slow the game down until you restart it.'
+        Say '             You can switch them on again in the VISE Menu. We will not touch them again.'
+    }
     if (Test-ViseHidden $runner) {
         Say '             It is set to draw nothing over the game, so our menus and signs stay hidden. To see them, open vise.ini' 'Yellow'
         Say '             in the folder below with Notepad and change "frame_gen_compat = safe" to auto. Frame generation may go off then.' 'Yellow'
@@ -774,7 +871,7 @@ function Remove-All {
     }
     if ($pick -eq '1' -and $hasMod) { Remove-Mod $runner }
     $badVise = $false
-    if ($pick -eq '1') { $badVise = Remove-Vise $runner }
+    if ($pick -eq '1') { Restore-Previews $runner; $badVise = Remove-Vise $runner }
 
     Say
     if ($bad) { Say 'The characters or skins did not come out as they should. The reason is above.' 'Yellow'; $script:Result = 2 }

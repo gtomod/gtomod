@@ -17,7 +17,7 @@ local LINES = {
     { "Made by", Makers },
     { "Discord", "discord.gg/hfgmspRxZB", "Tell us what broke and what you want next. Type it in your browser." },
     { "TikTok", "tiktok.com/@gtomod", "Our clips. Type it in your browser." },
-    { "Version", require("@/version").number .. require("@/version").letter .. " (alpha 1.4)" },
+    { "Version", require("@/version").number .. require("@/version").letter .. " (alpha 1.5)" },
     { "Zombie sounds", "khaosm0nst3r", "The heartbeat, and the growls, screams and bites of their sound set." },
     { "Feeding sound", "Colodical", "ZombieEatingSFX, freesound.org, CC BY 4.0, changed by us. All recordings: licenses/Sounds.txt." },
     { "Nights and gunshots", "khaosm0nst3r", "Zombies that are worse after dark, and that come to your shots." },
@@ -134,6 +134,113 @@ Events.on("tick", function()
         if z ~= nil then
             Sounds.at(if spent > 0.6 and math.random() < 0.5 then "cough" else "wheeze", z.ped, amount.loud)
         end
+    end
+end)
+
+return true
+end
+
+parts["addons/counts"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Add-on: writes every five minutes to vise.log how fast the game runs and what there is of ours, so that a game that gets
+-- slower the longer it runs shows what is piling up. While something burns near the player it says every half minute how much.
+
+local Events = require("@/core/events")
+local Fallen = require("@/core/joined")("core/fallen")
+local Game = require("@/core/game")
+local Host = require("@/host")
+local Vehicles = require("@/core/joined_2")("core/vehicles")
+local Zombies = require("@/core/zombies")
+
+local EVERY = 300.0 -- seconds
+local HALT = 0.25 -- a frame that took this long, as when a place loads, doesn't count
+local FIRES_EVERY, FIRES_WITHIN = 30.0, 100.0 -- seconds and metres
+local DEAREST = 4 -- how many scripts are named
+
+local seconds, frames, calls = 0.0, 0, 0
+local since = Host.seconds()
+local before: { [string]: { ticks: number, ms: number } } = {}
+
+local function costs(): string
+    local all = {}
+    for _, one in Host.costs() do
+        local was = before[one.name]
+        if was == nil or one.ticks < was.ticks then -- it was loaded again
+            was = { ticks = 0, ms = 0 }
+        end
+        before[one.name] = { ticks = one.ticks, ms = one.total_ms }
+        table.insert(all, { name = one.name, ms = (one.total_ms - was.ms) / math.max(1, one.ticks - was.ticks), kb = one.memory_kb })
+    end
+    table.sort(all, function(a, b)
+        return a.ms > b.ms
+    end)
+    local words, rest = {}, 0
+    for i, one in all do
+        if i <= DEAREST then
+            table.insert(words, string.format("%s %.2f ms %.0f KB", one.name, one.ms, one.kb))
+        else
+            rest += one.ms
+        end
+    end
+    table.insert(words, string.format("%d others %.2f ms", math.max(0, #all - DEAREST), rest))
+    return table.concat(words, ", ")
+end
+
+local function tell()
+    local has, tally = Host.counts(), Game.tally
+    local stand_ins = 0
+    for _, many in Fallen.count() do
+        stand_ins += many
+    end
+    Host.log(string.format("counts: %.0f min on, %.1f frames a second, %.0f calls into the game a frame", Game.now / 60, frames / math.max(seconds, 0.001), calls / math.max(frames, 1)))
+    Host.log(string.format(
+        "counts: ours are %d zombies, %d people, %d stand-ins, %d marks; the game has %s people, %s vehicles, %s objects",
+        #Zombies.list, has.ours, stand_ins, has.marks, tostring(has.people or "?"), tostring(has.vehicles or "?"), tostring(has.objects or "?")
+    ))
+    Host.log(string.format(
+        "counts: outfits put together %d, let go %d, looks made of them %d; outfits asked for %d, let go %d; objects made %d, deleted %d; vehicles made %d, deleted %d",
+        tally["MISC::_REQUEST_OUTFIT_COLLECTION"], tally["MISC::_RELEASE_OUTFIT_COLLECTION"], tally["MISC::_GET_APPEARANCE_OF_OUTFIT_COLLECTION"],
+        tally["VISE::_REQUEST_MODEL_OUTFIT"], tally["MISC::_RELEASE_OUTFIT_REQUEST"], tally["VISE::_CREATE_OBJECT"], tally["OBJECT::DELETE_OBJECT"], tally["VISE::_CREATE_VEHICLE"], tally["VEHICLE::DELETE_VEHICLE"]
+    ))
+    Host.log("counts: scripts a frame: " .. costs())
+end
+
+local fire_at, fire_seconds, fire_frames, burned = 0.0, 0.0, 0, false
+
+local function tell_of_fires(always: boolean)
+    local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
+    local x, y, z = nil, nil, nil
+    if Game.exists(player) then
+        x, y, z = Game.position(player)
+    end
+    local fires = if x ~= nil then Game.call("FIRE::GET_NUMBER_OF_FIRES_IN_RANGE", "v3,f32->i32", x, y, z, FIRES_WITHIN) else nil
+    local burns = type(fires) == "number" and fires > 0
+    if burns or burned or always then -- once more when the last one is out
+        Host.log(string.format("counts: %s fires within %.0f m, %s wrecks among the vehicles near you, %.1f frames a second", tostring(fires or "?"), FIRES_WITHIN, if x ~= nil then tostring(Vehicles.wrecks(player)) else "?", fire_frames / math.max(fire_seconds, 0.001)))
+    end
+    burned = burns
+end
+
+Events.on("tick", function(dt)
+    if dt < HALT then
+        fire_seconds += dt
+        fire_frames += 1
+    end
+    fire_at += dt
+    if fire_at >= FIRES_EVERY then
+        tell_of_fires(false)
+        fire_at, fire_seconds, fire_frames = 0.0, 0.0, 0
+    end
+    if dt < HALT then
+        seconds += dt
+        frames += 1
+    end
+    if seconds >= EVERY then
+        calls = Game.calls
+        tell()
+        tell_of_fires(true)
+        seconds, frames, Game.calls = 0.0, 0, 0
     end
 end)
 
@@ -1146,7 +1253,7 @@ local function draw()
         draw.text("Grand Theft Oxygen", x + LEFT, y + 66, { size = 34, face = "heavy", color = Look.INK })
     end
     local outbreak, settings = keys()
-    draw.text(string.format("Alpha 1.4, version %d%s", require("@/version").number, require("@/version").letter), x + LEFT, y + 109, { size = 23, face = "bold", color = Look.INK })
+    draw.text(string.format("Alpha 1.5, version %d%s", require("@/version").number, require("@/version").letter), x + LEFT, y + 109, { size = 23, face = "bold", color = Look.INK })
     draw.text("(by " .. Makers .. ")", x + LEFT, y + 137, { size = 17, face = "bold", color = Look.INK })
     draw.text(outbreak, x + LEFT, y + 169, { size = 24, face = "heavy", color = Look.INK })
     draw.text(settings, x + SECOND, y + 169, { size = 24, face = "heavy", color = Look.INK })
@@ -1532,6 +1639,7 @@ local Events = require("@/core/events")
 local Game = require("@/core/game")
 local Home = require("@/core/joined_extras")("addons/home")
 local Host = require("@/host")
+local Input = require("@/core/joined_extras")("addons/phone_input")
 local Notices = require("@/ui/notices")
 local Outbreak = require("@/core/joined_2")("core/outbreak")
 local Screen = require("@/core/joined_extras")("addons/phone_screen")
@@ -1541,7 +1649,6 @@ local modes = require("@/modes")
 
 -- VISE tells when the app is opened, but in the game it never did on foot. So these count too while it is the one picked.
 -- E is not one of them: on the phone it goes to the next app.
-local OPENS = { "RETURN", "SPACE", "MOUSE1" }
 local AGAIN_EVERY = 10.0 -- seconds between tries to put it on the phone
 local TRIES = 5
 local FIRST = 6 -- modes on the first page of the list; all of them on one would not fit
@@ -1613,7 +1720,8 @@ local function on_the_phone(): boolean
         end
     end
     table.insert(rows, last)
-    return id ~= nil and Screen.open(id, rows)
+    -- a press too many must not end the game: the settings, the last line, are picked first then
+    return id ~= nil and Screen.open(id, rows, ends)
 end
 
 local function show()
@@ -1636,16 +1744,11 @@ local function show()
     end
 end
 
-local function pressed(): boolean
+local function pressed(): string?
     if Host.screens ~= nil and Host.screens.busy() then
-        return false
+        return nil
     end
-    for _, key in OPENS do
-        if Host.key_pressed(key) then
-            return true
-        end
-    end
-    return Host.button_pressed("A")
+    return Input.pressed("pick") or (if Host.key_pressed("MOUSE1") then "the mouse" else nil)
 end
 
 local function put_on_phone()
@@ -1680,10 +1783,14 @@ Events.on("tick", function()
         return
     end
     local opened = Host.phone_app_opened(id)
+    Input.tick(Host.phone_is_out())
     Screen.tick()
-    if not opened and not wanted and not Screen.is_open() and Host.phone_app_picked(id) and pressed() then
-        opened = true
-        Host.log("phone: opened by the key")
+    if not opened and not wanted and not Screen.is_open() and Game.now >= deaf_until and Host.phone_app_picked(id) then
+        local how = pressed()
+        if how ~= nil then
+            opened = true
+            Host.log("phone: opened by " .. how)
+        end
     end
     if Shop.is_open() or Screen.is_open() then
         deaf_until = Game.now + DEAF
@@ -1707,6 +1814,80 @@ end)
 Events.on("unload", take_off)
 
 return true
+end
+
+parts["addons/phone_input"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- What is pressed on the phone. VISE reads the keyboard and most controllers. On some runners it sees no controller although the game
+-- does (bug 254), so the game's own controls for its menus are asked as well.
+
+local Game = require("@/core/game")
+local Host = require("@/host")
+
+type What = "pick" | "back" | "up" | "down"
+
+local KEYS: { [What]: { string } } = { pick = { "RETURN", "SPACE" }, back = { "BACK" }, up = { "UP" }, down = { "DOWN" } }
+local BUTTONS: { [What]: string } = { pick = "A", back = "B", up = "DPAD_UP", down = "DPAD_DOWN" }
+local ENDS: { [What]: string } = { pick = "ACCEPT", back = "CANCEL", up = "UP", down = "DOWN" }
+local MENUS = { "FRONTEND_", "GAME_MENU_" }
+local ORDER: { What } = { "pick", "back", "up", "down" }
+local QUIET = 0.25 -- seconds after a key or button that VISE saw: the game tells of the same press a little later
+
+local Input = {}
+
+local was: { [What]: boolean } = {}
+local new: { [What]: boolean } = {}
+local quiet_until = 0.0
+local first = true
+
+-- Every frame while the phone is out, before anybody asks what is pressed. A control that is down from the start doesn't count.
+function Input.tick(out: boolean)
+    table.clear(new)
+    if not out then
+        first = true
+        return
+    end
+    if Game.now < quiet_until - QUIET then -- a new start
+        quiet_until = 0.0
+    end
+    for _, what in ORDER do
+        local down = false
+        for _, menu in MENUS do
+            down = down or Game.call("PAD::IS_CONTROL_PRESSED", "i32,u32->b", 0, Host.hash("INPUT_" .. menu .. ENDS[what])) == true
+        end
+        if down and not was[what] and not first and Game.now >= quiet_until then
+            new[what] = true
+        end
+        was[what] = down
+    end
+    if first then
+        first = false
+        Host.log("phone: " .. Host.controller())
+    end
+end
+
+-- How it was pressed in this frame, or nothing. Ask once a frame.
+function Input.pressed(what: What): string?
+    for _, key in KEYS[what] do
+        if Host.key_pressed(key) then
+            quiet_until = Game.now + QUIET
+            return "the key " .. key
+        end
+    end
+    if Host.button_pressed(BUTTONS[what]) then
+        quiet_until = Game.now + QUIET
+        return "the button " .. BUTTONS[what]
+    end
+    if new[what] and Game.now >= quiet_until then
+        new[what] = false
+        quiet_until = Game.now + QUIET
+        return "the game's own control"
+    end
+    return nil
+end
+
+return Input
 end
 
 parts["addons/phone_page"] = function()
@@ -1884,6 +2065,7 @@ parts["addons/phone_screen"] = function()
 local Events = require("@/core/events")
 local Game = require("@/core/game")
 local Host = require("@/host")
+local Input = require("@/core/joined_extras")("addons/phone_input")
 local Page = require("@/core/joined_extras")("addons/phone_page")
 local Settings = require("@/core/settings")
 local Stage = require("@/ui/stage")
@@ -2089,15 +2271,6 @@ local function keep_quiet()
     end
 end
 
-local function pressed(keys: { string }, button: string): boolean
-    for _, key in keys do
-        if Host.key_pressed(key) then
-            return true
-        end
-    end
-    return Host.button_pressed(button)
-end
-
 -- Whether the picture has a row with this name.
 function Screen.knows(name: string): boolean
     return table.find(ROWS, name) ~= nil
@@ -2126,32 +2299,33 @@ function Screen.close()
     table.clear(rows)
 end
 
-local function start(id: number)
-    open, at, first, claimed, let_go = true, 1, 1, id, false
+local function start(id: number, line: number)
+    open, at, first, claimed, let_go = true, line, 1, id, false
     Host.claim_phone(id, true)
     seen_at, hush_until = Game.now, Game.now + HUSH
     rest_until = Game.now + REST
 end
 
-local function open_page(id: number, what: { Row }): boolean
+local function open_page(id: number, what: { Row }, at_the_end: boolean?): boolean
     local name, fitting = Page.fit(what)
     if not cfg.phone_real or name == nil or not Page.ready() then
         return false
     end
     Screen.close()
-    if not Page.show(name, 1) then
+    local line = if at_the_end then #fitting else 1
+    if not Page.show(name, line) then
         return false
     end
-    rows, page, page_at = fitting, name, 1
-    start(id)
+    rows, page, page_at = fitting, name, line
+    start(id, line)
     tell("open, on the phone's own screen")
     told = ""
     return true
 end
 
--- Shows these on the phone. False when it cannot: then show them another way.
-function Screen.open(id: number, what: { Row }): boolean
-    if open_page(id, what) then
+-- Shows these on the phone, with the first line picked or the last. False when it cannot: then show them another way.
+function Screen.open(id: number, what: { Row }, at_the_end: boolean?): boolean
+    if open_page(id, what, at_the_end) then
         return true
     end
     if kit == nil or kit.draw.native_call == nil or kit.draw.state == nil or kit.draw.state.backend ~= "game" then
@@ -2173,7 +2347,7 @@ function Screen.open(id: number, what: { Row }): boolean
         end
     end
     glass = there
-    start(id)
+    start(id, if at_the_end then math.max(#rows, 1) else 1)
     tell(string.format("open, corners %.3f %.3f, %.3f %.3f, %.3f %.3f, %.3f %.3f", there.tl.x, there.tl.y, there.tr.x, there.tr.y, there.bl.x, there.bl.y, there.br.x, there.br.y))
     told = ""
     return true
@@ -2212,7 +2386,7 @@ function Screen.tick()
         Screen.close()
         return
     end
-    local pick, back = pressed({ "RETURN", "SPACE" }, "A"), pressed({ "BACK" }, "B")
+    local pick, back = Input.pressed("pick"), Input.pressed("back")
     if pick or back then
         hush_until = Game.now + HUSH
     end
@@ -2222,7 +2396,7 @@ function Screen.tick()
     if Game.now < rest_until or not let_go then
         let_go = let_go or not held()
     else
-        local up, down = pressed({ "UP" }, "DPAD_UP"), pressed({ "DOWN" }, "DPAD_DOWN")
+        local up, down = Input.pressed("up"), Input.pressed("down")
         if up or down or back or pick then
             rest_until, let_go = Game.now + REST, false
         end
@@ -2235,6 +2409,7 @@ function Screen.tick()
             return
         elseif pick and rows[at] ~= nil then
             local run = rows[at].run
+            Host.log(string.format("phone: \"%s\" by %s", rows[at].name, pick))
             Screen.close()
             run()
             return
@@ -2270,6 +2445,294 @@ Events.on("stirs", function()
         Notices.say("That one is getting up again. Finish them off")
     end
 end)
+
+return true
+end
+
+parts["addons/strain"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Add-on: a button on the Testing page that finds out what makes the game slower. It does each thing the mod does as often as
+-- in a long evening, one kind after the other, and writes the frames a second before and after each to vise.log.
+
+local Bleeds = require("@/core/joined")("core/bleeds")
+local Events = require("@/core/events")
+local Game = require("@/core/game")
+local Host = require("@/host")
+local Notices = require("@/ui/notices")
+local Settings = require("@/core/settings")
+local Skins = require("@/core/skins")
+
+local MODEL = "gto_skin_rot_subtle_man"
+local OTHERS, ASIDE = "gto_skin_rot_subtle_woman", 4.0 -- another model and metres off: who comes is found by both
+local CLIPS, CLIP = "scripted@interactive_events@ie_vrbow@ig2_crazed_ped_grapple_attack", "stage_01_male"
+local SOUND = "@/assets/sounds/cough_2.wav"
+local RESTS, COUNTS = 4.0, 6.0 -- seconds after each kind: the first are not counted
+local LONGEST = 45.0 -- seconds for one kind at most
+local AHEAD = 3.0 -- metres
+
+-- `each` is called with the number of the turn, from 1, and says "wait" to be called again with the same one.
+type Kind = { name: string, times: number, a_frame: number, each: (number) -> string?, ends: (() -> ())? }
+
+local spawner = Host.new_spawner()
+local marks = Host.new_map_marks()
+local ped: string? = nil
+local kinds: { Kind } = {}
+local at = 0 -- the kind that runs; 0 is none
+local turn = 0
+local resting: number? = nil
+local spent = 0.0
+local frames, seconds = 0, 0.0
+local before: number? = nil
+local px, py, pz = 0.0, 0.0, 0.0
+local fetching = false
+
+local function add(name: string, times: number, a_frame: number, each: (number) -> string?, ends: (() -> ())?)
+    table.insert(kinds, { name = name, times = times, a_frame = a_frame, each = each, ends = ends })
+end
+
+add("nothing", 300, 1, function() return nil end)
+add("the outfits of dead zombies let go", 1, 1, function()
+    Host.log(string.format("strain: %d of them were kept", Skins.let_go_of_kept()))
+    return nil
+end)
+add("clothes looked at", 6000, 20, function()
+    Skins.worn_ids(ped)
+    return nil
+end)
+
+local dressing: { collection: number, since: number }? = nil
+add("clothes put on", 150, 1, function()
+    if dressing == nil then
+        local collection = Skins.copy_of(ped)
+        if collection ~= nil then
+            if Game.call("VISE::_LOAD_OUTFIT_COLLECTION", "i32->b", collection) == true then
+                dressing = { collection = collection, since = Game.now }
+                return "wait"
+            end
+            Skins.release(collection)
+        end
+        return nil
+    end
+    local now = dressing :: any
+    local look = Game.call("MISC::_GET_APPEARANCE_OF_OUTFIT_COLLECTION", "i32->h", now.collection)
+    local ready = Game.valid(look) and Game.call("MISC::_HAS_OUTFIT_REQUEST_LOADED", "h->b", look) == true
+    if not ready and Game.now - now.since < 1 then
+        return "wait"
+    elseif ready then
+        Game.call("INVENTORY::_APPLY_INVENTORY_ITEM_TO_PED", "h,h,b->b", ped, look, false)
+    end
+    Skins.release(now.collection)
+    dressing = nil
+    return nil
+end, function()
+    if dressing ~= nil then
+        Skins.release(dressing.collection)
+        dressing = nil
+    end
+end)
+
+local coming = false
+add("people made and taken away", 40, 1, function()
+    if coming then
+        return "wait"
+    end
+    coming = true
+    spawner:spawn_async({ model = OTHERS, x = px + ASIDE, y = py, z = pz, behavior = "none", timeout_ms = 4000 }, function(made: string?)
+        coming = false
+        if made ~= nil then
+            spawner:untrack(made)
+            if made ~= ped then
+                Game.delete_ped(made)
+            end
+        end
+    end)
+    return nil
+end)
+add("sounds", 600, 2, function()
+    local _, id = Host.play_at(SOUND, px, py, pz, 1, 20, 0.02)
+    if id ~= nil then
+        Host.stop_sound(id)
+    end
+    return nil
+end)
+add("marks on the map", 600, 2, function(i)
+    local id = marks:add_coord_blip(px + i % 20, py, pz, { name = "Test" })
+    if id ~= nil then
+        marks:remove_blip(id)
+    end
+    return nil
+end)
+add("movements", 200, 1, function(i)
+    if Host.clips_ready(CLIPS) == true then
+        if i % 2 == 1 then
+            Host.play_clip(ped :: string, CLIPS, CLIP, 0.1, 0.1)
+        else
+            Host.stop_clip(ped :: string, CLIPS, CLIP, 0.1)
+        end
+    end
+    return nil
+end, function()
+    Host.stop_clip(ped :: string, CLIPS, CLIP, 0.1)
+    Host.drop_clips(CLIPS)
+end)
+add("bent bones", 600, 1, function(i)
+    Host.bend(ped :: string, "skel_spine3", 20 * math.sin(i / 10), 0, 0, 100)
+    return nil
+end)
+add("tasks", 1000, 2, function(i)
+    if i % 2 == 1 then
+        Game.call("TASK::TASK_GO_TO_ENTITY", "h,h,i32,f32,f32->", ped, Game.call("PLAYER::PLAYER_PED_ID", "->h"), -1, 1.0, 2.0)
+    else
+        Game.call("TASK::CLEAR_PED_TASKS_IMMEDIATELY", "h,b,b->", ped, false, false)
+    end
+    return nil
+end)
+add("blood that flies", 300, 1, function(i)
+    if i == 1 then
+        Bleeds.ask("strain")
+    end
+    if Bleeds.ready() then
+        Bleeds.at(Bleeds.BLOOD, px, py, pz + 1, 0, i, 1)
+    end
+    return nil
+end, function()
+    Bleeds.let_go("strain")
+end)
+add("blood on the ground", 100, 1, function(i)
+    local way = i * 2.4
+    Game.call("GRAPHICS::_ADD_BLOOD_POOL_AT_COORDS_WITH_PARAMS", "v3,f32,f32,f32,b,f32,b->", px + 0.15 * math.sqrt(i) * math.cos(way), py + 0.15 * math.sqrt(i) * math.sin(way), pz - 0.95, 0.2, 0.2, 0.0, true, 1.0, false)
+    return nil
+end)
+
+local function stop(why: string)
+    local kind = kinds[at]
+    if kind ~= nil and kind.ends ~= nil and resting == nil and ped ~= nil then
+        kind.ends()
+    end
+    at, turn, resting, before, coming, fetching = 0, 0, nil, nil, false, false
+    spawner:cleanup("delete")
+    marks:cleanup()
+    if ped ~= nil then
+        Game.delete_ped(ped)
+        ped = nil
+    end
+    Host.log("strain: " .. why)
+    Notices.say("Slowdown test: " .. why)
+end
+
+local begin_next: () -> ()
+
+-- Somebody new to try things on, and then the next kind.
+local function fetch()
+    local kind = at
+    fetching = true
+    spawner:spawn_async({ model = MODEL, x = px, y = py, z = pz, behavior = "none", timeout_ms = 10000 }, function(made: string?, problem: string?)
+        if not fetching or at ~= kind then
+            return
+        elseif made == nil then
+            stop("nobody could appear, " .. tostring(problem))
+            return
+        end
+        fetching = false
+        spawner:untrack(made)
+        Game.call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", made, true, true)
+        Game.call("PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", made, true)
+        Game.call("ENTITY::SET_ENTITY_INVINCIBLE", "h,b->", made, true)
+        Game.call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", made, true)
+        ped = made
+        begin_next()
+    end)
+end
+
+function begin_next()
+    at = math.max(at, 0) + 1
+    turn, resting, spent = 0, nil, 0.0
+    if kinds[at] == nil then
+        stop("done, the numbers are in the log")
+    end
+end
+
+local function begin()
+    local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
+    local x, y, z = Game.position(player)
+    if x == nil then
+        return
+    end
+    local fx, fy = Game.call("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", player)
+    px, py, pz = x + (fx or 0) * AHEAD, y + (fy or 1) * AHEAD, z
+    at, before = -1, nil -- until somebody stands there
+    Host.log("strain: it begins")
+    Notices.say("Slowdown test: about five minutes. Stand still")
+    fetch()
+end
+
+Events.on("tick", function(dt)
+    if at == 0 then
+        return
+    end
+    spawner:tick(dt)
+    marks:tick(dt)
+    local kind = kinds[at]
+    if kind == nil or fetching then
+        return
+    elseif not Game.exists(ped) then
+        Host.log(string.format("strain: the one to try it on is gone during \"%s\", turn %d. Somebody new comes for the next", kind.name, turn))
+        if dressing ~= nil then
+            Skins.release(dressing.collection)
+            dressing = nil
+        end
+        ped, before, coming = nil, nil, false
+        fetch()
+        return
+    end
+    if resting == nil then
+        spent += dt
+        for _ = 1, kind.a_frame do
+            if turn < kind.times and kind.each(turn + 1) ~= "wait" then
+                turn += 1
+            end
+        end
+        if turn >= kind.times or spent > LONGEST then
+            if kind.ends ~= nil then
+                kind.ends()
+            end
+            resting, frames, seconds = 0.0, 0, 0.0
+        end
+        return
+    end
+    resting = (resting :: number) + dt
+    if resting :: number > RESTS then
+        frames += 1
+        seconds += dt
+    end
+    if seconds >= COUNTS then
+        local now = frames / seconds
+        Host.log(string.format("strain: %s, %d times in %.0f s: %s frames a second before, %.1f after", kind.name, turn, spent, if before ~= nil then string.format("%.1f", before) else "?", now))
+        before = now
+        begin_next()
+    end
+end)
+
+Events.on("unload", function()
+    if at ~= 0 then
+        stop("the mod stops")
+    end
+end)
+
+Settings.action({
+    tab = "Testing",
+    key = "strain",
+    label = "Find what slows the game down",
+    help = "Takes five minutes, best without a round. Stand still. The numbers go to the log. Press again to stop.",
+    run = function()
+        if at ~= 0 then
+            stop("stopped")
+        else
+            begin()
+        end
+    end,
+})
 
 return true
 end

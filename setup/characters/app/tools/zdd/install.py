@@ -364,7 +364,7 @@ def exchange(new, new_root):
 # What VicePeds' vicerpf_mods.dll logs since 1.0.5, when it leaves the game's entry point alone so that loaders which check
 # it still load (bbc-mods, issue 5). Older ones change it, and those before 1.0.1 can't open rebuilt files on drive G:.
 # Ours (loader/vicerpf_mods.cpp) also no longer stops in the middle of the game's start-up, so every other one is replaced.
-NEWEST = "Grand Theft Oxygen, build 2".encode("utf-16-le")
+NEWEST = "Grand Theft Oxygen, build 9".encode("utf-16-le")
 
 
 def place_mod_loader(mods=None):

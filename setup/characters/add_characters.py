@@ -36,7 +36,8 @@ HOME = os.path.join(os.environ.get("LOCALAPPDATA") or HERE, "GrandTheftOxygen")
 MADE = os.path.join(HOME, "characters")  # finished files, kept so that a second run is quick
 NOTE = os.path.join(HOME, "characters.json")
 QUIET = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-RUNNERS = ("vodka.exe", "vodka-continued.exe", "larp.exe", "larpcity.exe")
+RUNNERS = ("vodka.exe", "vodka-continued.exe", "larp.exe", "larpcity.exe", "tequila.exe")
+EXES = "vodka.exe, vodka-continued.exe, larp.exe or tequila.exe"
 GAME_EXE = "game_scarlett_master.exe"
 OURS = (".character", ".skin", ".luau")  # what is always taken out again
 RECIPE = 1  # raise when the way characters are built changes, so that all are made again
@@ -82,7 +83,10 @@ def is_runner(folder):
 
 
 def runner_in(folder):
-    """The folder with the runner's program: FOLDER, or for LarpCity the bin folder in it."""
+    """The folder with the runner's program: FOLDER, or for LarpCity the bin folder in it. Tequila keeps its experimental
+    version in a folder of its own, with a tequila.exe in it that isn't the one to use."""
+    if folder and os.path.isfile(os.path.join(folder, "tequila-native.exe")):
+        folder = os.path.dirname(os.path.abspath(folder))
     return next((f for f in (folder, *(os.path.join(folder, *sub) for sub in (("bin",), ("Larp", "bin")))) if is_runner(f)), None) if folder else None
 
 
@@ -118,7 +122,7 @@ def write_note(runner, what):
 
 
 def launchers(runner=None):
-    """Every folder that VODKA's launcher or Americas Launcher has in its settings. Vodka Continued uses VODKA's file, or
+    """Every folder that VODKA's launcher, Tequila's or Americas Launcher has in its settings. Vodka Continued uses VODKA's file, or
     in its portable mode one in RUNNER."""
     out = []
 
@@ -130,7 +134,7 @@ def launchers(runner=None):
             for w in what.values() if isinstance(what, dict) else what:
                 look(w)
     for base in ("APPDATA", "LOCALAPPDATA"):
-        for rel in (r"app.skuza.vodka\launcher-config.json", r"AmericasLauncher\config.json"):
+        for rel in (r"app.skuza.vodka\launcher-config.json", r"app.tequila.launcher\launcher-config.json", r"AmericasLauncher\config.json"):
             look(read_json(os.path.join(os.environ.get(base, ""), rel)))
     if runner:
         look(read_json(os.path.join(runner, "launcher-config.json")))
@@ -140,7 +144,7 @@ def launchers(runner=None):
 def usual():
     """Where VODKA is installed, and where Americas Launcher builds it."""
     local = os.environ.get("LOCALAPPDATA", "")
-    return [os.path.join(local, "vodka"), os.path.join(local, "Vodka Continued"), *glob.glob(os.path.join(local, "AmericasLauncher", "sources", "*", "target", "release"))]
+    return [os.path.join(local, "vodka"), os.path.join(local, "Vodka Continued"), os.path.join(local, "larp-more-better"), os.path.join(local, "Tequila"), *glob.glob(os.path.join(local, "AmericasLauncher", "sources", "*", "target", "release"))]
 
 
 def above():
@@ -200,7 +204,7 @@ def built(runner):
 def choose(runners):
     """Which of several the player means."""
     runners = sorted(runners, key=built, reverse=True)
-    print("\nThere is more than one VODKA, Vodka Continued or LarpCity on this computer:\n")
+    print("\nThere is more than one VODKA, Vodka Continued, Tequila or LarpCity on this computer:\n")
     for n, r in enumerate(runners, 1):
         ours = "   (has our characters)" if note_for(r).get("files") else ""
         print(f"  {n}. {r}\n     from {time.strftime('%Y-%m-%d %H:%M', time.localtime(built(r)))}{ours}")
@@ -219,8 +223,8 @@ def choose(runners):
 
 def find_runner(given, only_ours=False):
     """The runner's folder. This asks when it could be more than one. ONLY_OURS looks where our characters are first."""
-    question = ("Where is your VODKA, Vodka Continued or LarpCity folder, the one with vodka.exe, vodka-continued.exe or larp.exe in it?",
-                "None of vodka.exe, vodka-continued.exe and larp.exe is in that folder.")
+    question = (f"Where is your VODKA, Vodka Continued, Tequila or LarpCity folder, the one with {EXES} in it?",
+                f"There is no {EXES} in that folder.")
     if given:
         return find(given, [], runner_in, *question)
     note = read_json(NOTE)
@@ -428,6 +432,21 @@ def put(src, dst):
     return new
 
 
+def is_ours(path):
+    """Whether the file at PATH, still there when the notes are gone or the runner's folder has another name, is from this setup:
+    a character of ours by its name, a loader file by what is in it."""
+    if not os.path.exists(path):
+        return False
+    if path.endswith(OURS):
+        return True
+    with open(path, "rb") as f:
+        what = f.read()
+    if "Grand Theft Oxygen, build".encode("utf-16-le") in what:
+        return True
+    with open(os.path.join(HERE, "our-loaders.txt"), encoding="utf-8") as f:
+        return hashlib.sha256(what).hexdigest() in {line.split()[0] for line in f if line.strip() and line[0] != "#"}
+
+
 def load(mods, game):
     """Has the loader merge the characters now, so that a problem shows here and not when the game starts."""
     exe = os.path.join(mods, "Custom Characters", "loader", "CustomCharacters.exe")
@@ -492,12 +511,14 @@ def add(a):
     files += [(built, os.path.join("Custom Characters", "loader", "CustomCharacters.exe")),
               (os.path.join(APP, "build", "Release", "CustomCharacters.dll"), "CustomCharacters.dll")]
     for src, rel in files:
-        if (put(src, os.path.join(mods, rel)) or rel.endswith(OURS[1:])) and rel not in ours:
+        before = is_ours(os.path.join(mods, rel))
+        if (put(src, os.path.join(mods, rel)) or before) and rel not in ours:
             ours.append(rel)
     # one that is there already may be another mod's: it stays, unless it is an old one that this game can't use
     sys.path.insert(0, os.path.join(APP, "tools", "zdd"))
     import install
-    if not os.path.exists(os.path.join(mods, "vicerpf_mods.dll")):
+    loader = os.path.join(mods, "vicerpf_mods.dll")
+    if (not os.path.exists(loader) or is_ours(loader)) and "vicerpf_mods.dll" not in ours:
         ours.append("vicerpf_mods.dll")
     install.place_mod_loader(mods)
     with open(os.path.join(mods, "Custom Characters", "loader", "game.txt"), "w", encoding="utf-8") as f:

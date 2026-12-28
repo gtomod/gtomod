@@ -296,6 +296,19 @@ function Zombies.settled_report(): string
     return string.format("%d sitting or busy people could be chased, %d were left alone (story or scripted)", fair, owned)
 end
 
+-- Somebody who was a person when we looked last turns out to be nobody.
+Events.on("nobody", function(ped)
+    local i = table.find(people, ped)
+    if i ~= nil then
+        table.remove(people, i)
+    end
+    for _, z in Zombies.list do
+        if z.target == ped then
+            z.target = nil
+        end
+    end
+end)
+
 -- Looks around you every time, and around one zombie in turn, so a pack that has run ahead of
 -- you still finds people.
 function Zombies.scan(player: string)
@@ -443,15 +456,6 @@ local function set_proofs(ped: string, boss: boolean)
     Shield.set(ped, Shots.proof() and not boss)
 end
 
--- Takes every gun away, those in a holster too, so that nobody shoots once they have turned.
-local function disarm(ped: string)
-    Game.call("PED::_REMOVE_PED_ACTIVE_ITEM", "h,b,b->", ped, true, true)
-    for carried = 1, 3 do -- the game's three kinds: special, small and long
-        Game.call("WEAPON::_REMOVE_ALL_PED_WEAPONS_OF_CATEGORY", "h,i32,u32->", ped, carried, 0)
-    end
-    Game.call("WEAPON::SET_CURRENT_PED_WEAPON", "h,u32,b,i32,b,b,i32->", ped, WEAPON_UNARMED, true, 0, false, false, 0)
-end
-
 local GUNS_TOLD = 6 -- lines in the log
 local guns_told = 0
 local LIES_AFTER = 3.0 -- seconds
@@ -531,7 +535,7 @@ local function rewire(ped: string, boss: boolean)
     else
         Game.call("TASK::CLEAR_PED_TASKS", "h,b->", ped, false)
     end
-    disarm(ped)
+    Game.disarm(ped) -- so that nobody shoots once they have turned
     Game.call("PED::SET_PED_RELATIONSHIP_GROUP_HASH", "h,u32->", ped, GROUP)
     Game.call("PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", ped, true)
     Game.call("PED::SET_PED_FLEE_ATTRIBUTES", "h,i32,b->", ped, 0, false)
@@ -1558,7 +1562,7 @@ function Zombies.think(player: string)
                     told_armed = true
                     Host.log(string.format("one of them still held weapon 0x%08X, taking it away", held))
                 end
-                disarm(z.ped)
+                Game.disarm(z.ped)
             end
         end
         local x, y, zz = Game.position(z.ped)

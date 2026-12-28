@@ -51,5 +51,7 @@ return {
     { name = "Wardrobe", load = function() return require("@/core/joined_extras")("addons/wardrobe") end },
     { name = "Home", load = function() return require("@/core/joined_extras")("addons/home") end },
     { name = "Phone", load = function() return require("@/core/joined_extras")("addons/phone") end },
+    { name = "Counts", load = function() return require("@/core/joined_extras")("addons/counts") end },
+    { name = "Slowdown test", load = function() return require("@/core/joined_extras")("addons/strain") end },
     { name = "Friends", load = function() return require("@/addons/friends") end },
 }
