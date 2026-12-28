@@ -22,7 +22,7 @@ runs in the real game. Expect bugs, and make a manual save before you play.
 
 - **Tequila.** The installer finds it now, next to VODKA, Vodka Continued and LarpCity
 - **Better shotgun holes.** Guts come out below them, too, and up to 20 stay red inside. You can set both
-- **Deep wounds on LarpCity.** They did nothing there before. Now they work with an NVIDIA card; with an AMD card we do not know yet
+- **Deep wounds on LarpCity.** They did nothing there before. Now they work, with NVIDIA and AMD cards
 - **Heads keep their hair still** when they lie on the ground
 - **A newer VISE.** Version 1.1.0 comes along. If yours is new enough, it stays
 - **Fixes** for gray wounds on Tequila, the GTO app on the phone, also with a controller, and the settings menu

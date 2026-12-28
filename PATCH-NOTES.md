@@ -130,7 +130,7 @@ Works with Tequila, too, and fixes for wounds, the phone app and the menu.
 - On Tequila, the GTO app was drawn over the phone's glass instead of on its screen. _(Confirmed in game)_
 - The GTO app on the phone couldn't be opened with a controller. _(Confirmed in game)_
 - Opening the settings right as you stop running in a curve made the selection jump, if Game waits in this menu is off. _(Confirmed in game)_
-- On LarpCity, Wounds go into the body did nothing. Seen fixed with an NVIDIA card; with an AMD card we don't know yet. _(Confirmed in game)_
+- On LarpCity, Wounds go into the body did nothing. It works there now, with NVIDIA and AMD cards. _(Confirmed in game)_
 - After six shotgun holes, the oldest ones were empty inside. Up to 20 stay red now, and you can set how many. _(Confirmed in game)_
 - The hair on a cut-off head kept moving on the ground. _(Confirmed in game)_
 - Now and then a zombie stayed without its rotten or colored skin. It is tried again now. _(Fix in, not confirmed)_

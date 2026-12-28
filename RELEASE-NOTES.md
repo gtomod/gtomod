@@ -28,13 +28,13 @@ When it starts, the game says "Alpha 1.5, version 93w".
 - On Tequila, the GTO app was drawn over the phone's glass instead of on its screen
 - The GTO app on the phone couldn't be opened with a controller
 - Opening the settings right as you stop running in a curve made the selection jump, if Game waits in this menu is off
-- On LarpCity, Wounds go into the body did nothing. Seen fixed with an NVIDIA card; with an AMD card we don't know yet
+- On LarpCity, Wounds go into the body did nothing. It works there now, with NVIDIA and AMD cards
 - After six shotgun holes, the oldest ones were empty inside. Up to 20 stay red now, and you can set how many
 - The hair on a cut-off head kept moving on the ground
 
 ### Not seen in the real game yet
 
-This version ran in the real game on LarpCity 1.4.0, with an NVIDIA card, and on Tequila. No crash and no error. Its test versions also ran on VODKA and Vodka Continued. We haven't checked these yet, so tell us how they go:
+This version ran in the real game on LarpCity 1.4.0 and on Tequila. No crash and no error. Its test versions also ran on VODKA and Vodka Continued. We haven't checked these yet, so tell us how they go:
 
 - This version on VODKA and Vodka Continued
 - Zombies that stayed without their rotten or colored skin now and then. They get up to three more tries now
