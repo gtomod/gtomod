@@ -204,8 +204,11 @@ function Kinds.in_a_look(kind: Kind): Kind
     return other
 end
 
--- The models a kind can use, best first: the look that was picked, then the other one.
+-- The models a kind can use, best first: the look that was picked, then the other one. Gruesome has nothing cartoony.
 function Kinds.models(kind: Kind): { string }
+    if Kinds.gruesome() then
+        return { kind.realistic }
+    end
     return if Kinds.realistic() then { kind.realistic, kind.model } else { kind.model, kind.realistic }
 end
 
@@ -216,6 +219,12 @@ local function is_model_of_ours(model: string)
     ours[string.upper(tostring(Host.model_hash(model)))] = true
 end
 for _, kind in Kinds.list do
+    is_model_of_ours(kind.model)
+    is_model_of_ours(kind.realistic)
+end
+
+-- For a kind that is in none of the lists.
+function Kinds.own(kind: Kind)
     is_model_of_ours(kind.model)
     is_model_of_ours(kind.realistic)
 end

@@ -79,7 +79,7 @@ local next_sync = 0.0
 local A_FRAME = 6 -- lines put in, or brought up to date, a frame
 -- Tabs that are only in our own screen, because VISE takes about 180 lines.
 local LEFT_OUT = { Testing = true, ["Which sounds"] = true, ["Test modes"] = true, Powers = true, Colors = true, Presets = true, Cans = true, Limbs = true, Guts = true, Nights = true }
-local LEFT_OUT_ITEMS = { phone_app = true, phone_screen = true, phone_real = true, home_door = true, home_reach = true, home_mark = true, home_fade = true, home_weapons = true, home_tips = true, mods_page = true, mut_fog = true, other_held = true, other_near = true, other_quiet = true, other_dark = true, zombie_voices = true, voices_volume = true, heart_volume = true, heart_below = true, bite_volume = true, sound_set = true, sounds_on = true, horde_volume = true, sound_walls = true, breeze = true, breeze_price = true, breeze_bad = true, breeze_guns = true, breeze_goes = true, breeze_look = true, radio_often = true, wounds_no_stop = true, start_healthy = true, karen = true, karen_every = true, karen_crowd = true, karen_draws = true, karen_bites = true, karen_now = true, roam_stakes = true, roam_lose = true, roam_air = true, roam_first = true, roam_zombies = true, roam_clear = true, roam_radius = true, roam_spread = true, roam_clean = true, roam_full = true, guns_drop = true, roam_empties = true, roam_drivers = true, roam_people = true, roam_cars = true, roam_radio = true, roam_haven = true, roam_haven_for = true, roam_keep = true, roam_marks = true, roam_reset = true, goal_words = true, after_win = true, round_win = true, you_win = true, swarm_first = true, swarm_more = true, swarm_every = true, swarm_speed = true, swarm_faster = true, swarm_tougher = true, swarm_ammo = true, swarm_cans = true, zombie_marks = true, god_notice = true, you_reach = true, you_real_skin = true, hospital_bill = true, grab_turns = true, map_colors = true, crowd_bites = true, hold_rest = true, round_bites = true, fan_turn = true, house_with = true, house_planks = true, land = true, land_radius = true, land_air = true, land_fades = true, land_keep = true, land_marks = true, circle_color = true, land_reset = true, you_speed = true, you_drive = true, fan_place = true, fan_up = true, fan_ahead = true, grab_style = true, moves_apart = true, wrestle_seconds = true, grab_close = true, you_skin = true, you_props = true, you_fear = true, you_freeze = true, you_fight = true, people_fear = true, house_way = true, breath_route = true, breath_marks = true, keep_bought = true, bus_sit = true, bus_sit_up = true, bus_sit_in = true, bus_sit_on = true, bus_route = true, bus_seats = true, bus_clear = true, bus_clear_range = true, bus_count = true, bus_words = true, bus_voice = true, chased_saved = true, last_few = true, bodies_go = true, bodies_stay = true, medics = true, get_up = true, profile_kept = true, can_chance = true, health_bars = true, hold_way = true, menu_mouse = true, menu_mouse_speed = true, menu_mouse_flip = true, menu_view = true, struggle_button = true, menu_wheel = true, mini_share = true, mini_unique = true, grab_holds = true, hold_seconds = true, armor_strength = true, adrenaline_seconds = true, round_start = true, price_late = true, struggle_key = true, struggle_presses = true, tackles = true, tackle_rest = true, real_hits = true, blood_spray = true, head_shots = true, head_shots_evolved = true, heads_burst = true, menu_pauses = true, gore_has = true }
+local LEFT_OUT_ITEMS = { phone_app = true, phone_screen = true, phone_real = true, phone_cards = true, home_door = true, home_reach = true, home_mark = true, home_fade = true, home_weapons = true, home_tips = true, mods_page = true, mut_fog = true, other_held = true, other_near = true, other_quiet = true, other_dark = true, zombie_voices = true, voices_volume = true, heart_volume = true, heart_below = true, bite_volume = true, sound_set = true, sounds_on = true, horde_volume = true, sound_walls = true, breeze = true, breeze_price = true, breeze_bad = true, breeze_guns = true, breeze_goes = true, breeze_look = true, radio_often = true, wounds_no_stop = true, start_healthy = true, karen = true, karen_every = true, karen_crowd = true, karen_draws = true, karen_bites = true, karen_now = true, roam_stakes = true, roam_lose = true, roam_air = true, roam_first = true, roam_zombies = true, roam_clear = true, roam_radius = true, roam_spread = true, roam_clean = true, roam_full = true, guns_drop = true, roam_empties = true, roam_drivers = true, roam_people = true, roam_cars = true, roam_radio = true, roam_haven = true, roam_haven_for = true, roam_keep = true, roam_marks = true, roam_reset = true, goal_words = true, after_win = true, round_win = true, you_win = true, swarm_first = true, swarm_more = true, swarm_every = true, swarm_speed = true, swarm_faster = true, swarm_tougher = true, swarm_ammo = true, swarm_cans = true, zombie_marks = true, god_notice = true, you_reach = true, you_real_skin = true, hospital_bill = true, grab_turns = true, map_colors = true, crowd_bites = true, hold_rest = true, round_bites = true, fan_turn = true, house_with = true, house_planks = true, land = true, land_radius = true, land_air = true, land_fades = true, land_keep = true, land_marks = true, circle_color = true, land_reset = true, you_speed = true, you_drive = true, fan_place = true, fan_up = true, fan_ahead = true, grab_style = true, moves_apart = true, wrestle_seconds = true, grab_close = true, you_skin = true, you_props = true, you_fear = true, you_freeze = true, you_fight = true, people_fear = true, house_way = true, breath_route = true, breath_marks = true, keep_bought = true, bus_sit = true, bus_sit_up = true, bus_sit_in = true, bus_sit_on = true, bus_route = true, bus_seats = true, bus_clear = true, bus_clear_range = true, bus_count = true, bus_words = true, bus_voice = true, chased_saved = true, last_few = true, bodies_go = true, bodies_stay = true, medics = true, get_up = true, profile_kept = true, can_chance = true, health_bars = true, hold_way = true, menu_mouse = true, menu_mouse_speed = true, menu_mouse_flip = true, menu_view = true, struggle_button = true, menu_wheel = true, mini_share = true, mini_unique = true, grab_holds = true, hold_seconds = true, armor_strength = true, adrenaline_seconds = true, round_start = true, price_late = true, struggle_key = true, struggle_presses = true, tackles = true, tackle_rest = true, real_hits = true, blood_spray = true, head_shots = true, head_shots_evolved = true, heads_burst = true, menu_pauses = true, gore_has = true }
 
 local page: any = nil
 local to_add: { Settings.Item } = {}
@@ -706,6 +706,7 @@ type Offer = {
     points: (() -> number)?, -- leave it out where nothing costs points
     price: (any) -> number | string,
     buy: (any) -> string, -- returns what is said about it
+    draw: ((selected: number, said: string, on_top: boolean) -> ())?, -- draws it all itself, side by side: left and right move too
 }
 
 local Shop = {}
@@ -737,12 +738,15 @@ function screen:update(dt: number): boolean
     local input = UI.input
     since_turn += dt
     local may_turn = #groups > 1 and since_turn >= TURN_REST
+    local sideways = offer ~= nil and offer.draw ~= nil and since_turn >= TURN_REST
     if offer == nil or input.pressed("back") then
         return false
-    elseif input.pressed("up") then
+    elseif input.pressed("up") or (sideways and input.pressed("left")) then
+        since_turn = 0
         selected = (selected - 2) % #items + 1
         said = ""
-    elseif input.pressed("down") then
+    elseif input.pressed("down") or (sideways and input.pressed("right")) then
+        since_turn = 0
         selected = selected % #items + 1
         said = ""
     elseif may_turn and (input.pressed("left") or input.pressed("tab_left")) then
@@ -767,6 +771,9 @@ end
 
 function screen:draw(on_top: boolean)
     if offer == nil then
+        return
+    elseif offer.draw ~= nil then
+        offer.draw(selected, said, on_top)
         return
     end
     local draw = UI.draw
@@ -1138,11 +1145,4443 @@ end
 return Sounds
 end
 
+parts["core/heads"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Where a zombie's head really is, also when it is on the ground.
+--
+-- The game has more than one way to ask. Which of them it answers, and rightly, is found out for each character while
+-- one of them stands upright, when it is known where a head has to be, or lying down, if head and hips are both told.
+-- Without an answer, one that is down is known by other signs, and Heads.at says that it does not know the head.
+
+local Events = require("@/core/events")
+local Game = require("@/core/game")
+local Host = require("@/host")
+local Zombies = require("@/core/zombies")
+
+local HEAD, HIPS = 31086, 11816 -- the game's numbers for SKEL_Head and SKEL_Pelvis
+local STANDING = 0.65 -- metres from the middle of a body up to the head, for when the game does not tell
+local TO_THE_MIDDLE = 0.07 -- metres on from the bone, which is at the top of the neck, into the head
+local LOWEST, HIGHEST, ASIDE = 0.45, 1.1, 0.45 -- metres: where the head of someone upright can be, from the middle of the body
+local FURTHEST = 4.0 -- metres: a body that slid away from where the game says it is
+local FLAT = 0.6 -- the way from hips to head climbs less than this: it is not upright
+local LOW = 0.6 -- metres: the middle of a body this close to the ground is not standing
+local BONES = 400 -- the most a character has
+local LEARN_EVERY = 0.25
+local NECK_TO_HIPS = { 0.35, 0.95 } -- metres: how far those two are apart on a grown person
+local LEARN_TRIES = 8 -- a character that is bent over or in a car now may stand straight a little later
+
+type Head = {
+    x: number,
+    y: number,
+    z: number,
+    down: boolean, -- it is lying or bent over
+    known: boolean, -- false: the game did not say, and this is where it would be if it stood
+    hips: boolean, -- the game says where the hips are too, so lx, ly, lz is not a guess
+    lx: number, -- the hips
+    ly: number,
+    lz: number,
+}
+-- One piece of a body: from one point to another, and how thick it is around that line.
+type Piece = { x: number, y: number, z: number, tx: number, ty: number, tz: number, thick: number }
+type Way = { name: string, head: number, hips: number?, on: number }
+
+-- Arms and legs, from the body outward, with how far apart the bones of a grown person can be. The first is measured from
+-- the hips for a leg, and from the head for an arm.
+type Limb = { bones: { string }, from_head: boolean, first: number, thick: number }
+local LIMBS: { Limb } = {}
+for _, side in { "L", "R" } do
+    table.insert(LIMBS, { bones = { "SKEL_" .. side .. "_Thigh", "SKEL_" .. side .. "_Calf", "SKEL_" .. side .. "_Foot" }, from_head = false, first = 0.35, thick = 0.14 })
+    table.insert(LIMBS, { bones = { "SKEL_" .. side .. "_UpperArm", "SKEL_" .. side .. "_Forearm", "SKEL_" .. side .. "_Hand" }, from_head = true, first = 0.5, thick = 0.11 })
+end
+local SHORTEST, LONGEST = 0.1, 0.65 -- metres from one of these to the next
+local TRUNK = 0.24 -- half as wide as a chest with the clothes on
+local TRUNK_DOWN = 0.19 -- half as thick as one on the ground, which you see from its side
+local SHOULDERS = 0.7 -- how far up from the hips to the head the chest goes; the head is not part of it
+local LEGS = 0.9 -- metres down from the hips, for when the game does not say where the legs are
+
+local Heads = {}
+
+local limb_bones: { [string]: { { number } } } = {} -- by character: the numbers of those bones, in the order of LIMBS
+
+local ways: { [string]: Way | false } = {} -- by character; false when nothing answers
+local tries: { [string]: number } = {}
+local next_learn = 0.0
+
+local function by_number(ped: string, bone: number): (number?, number, number)
+    local x, y, z = Game.call("PED::GET_PED_BONE_COORDS", "h,i32,v3->v3", ped, bone, 0.0, 0.0, 0.0)
+    if type(x) ~= "number" or type(y) ~= "number" or type(z) ~= "number" or (x == 0 and y == 0 and z == 0) then
+        return nil, 0, 0
+    end
+    return x, y, z
+end
+
+local function by_place(ped: string, bone: number?): (number?, number, number)
+    if type(bone) ~= "number" or bone < 0 then
+        return nil, 0, 0
+    end
+    local x, y, z = Game.call("ENTITY::GET_WORLD_POSITION_OF_ENTITY_BONE", "h,i32->v3", ped, bone)
+    if type(x) ~= "number" or type(y) ~= "number" or type(z) ~= "number" or (x == 0 and y == 0 and z == 0) then
+        return nil, 0, 0
+    end
+    return x, y, z
+end
+
+local function read(ped: string, way: Way, bone: number?): (number?, number, number)
+    if way.name == "number" then
+        return by_number(ped, bone :: number)
+    end
+    return by_place(ped, bone)
+end
+
+local function model_of(ped: string): string
+    return tostring(Game.call("ENTITY::GET_ENTITY_MODEL", "h->u64", ped))
+end
+
+-- Whether it is on the ground, going by everything but its bones.
+function Heads.is_down(ped: string): boolean
+    if Game.call("PED::IS_PED_RAGDOLL", "h->b", ped) == true or Game.call("PED::_IS_PED_LYING_DOWN", "h->b", ped) == true then
+        return true
+    end
+    local up = Game.call("ENTITY::GET_ENTITY_HEIGHT_ABOVE_GROUND", "h,b->f32", ped, false)
+    return type(up) == "number" and up > -1 and up < LOW
+end
+
+local function candidates(ped: string): { Way }
+    return {
+        { name = "number", head = HEAD, hips = HIPS, on = TO_THE_MIDDLE },
+        {
+            name = "index",
+            head = Game.call("PED::GET_PED_BONE_INDEX", "h,i32->i32", ped, HEAD) or -1,
+            hips = Game.call("PED::GET_PED_BONE_INDEX", "h,i32->i32", ped, HIPS),
+            on = TO_THE_MIDDLE,
+        },
+        {
+            name = "name",
+            head = Game.call("ENTITY::GET_ENTITY_BONE_INDEX_BY_NAME", "h,i32->i32", ped, Host.signed_hash("SKEL_Head")) or -1,
+            hips = Game.call("ENTITY::GET_ENTITY_BONE_INDEX_BY_NAME", "h,i32->i32", ped, Host.signed_hash("SKEL_Pelvis")),
+            on = TO_THE_MIDDLE,
+        },
+    }
+end
+
+-- Goes through all the bones of someone upright: the head is just below the highest one, the hips are in the middle.
+local function search(ped: string, x: number, y: number, z: number): Way?
+    local bones: { { i: number, x: number, y: number, z: number } } = {}
+    local top, missing = -math.huge, 0
+    for i = 0, BONES - 1 do
+        local bx, by, bz = by_place(ped, i)
+        if bx == nil then
+            missing += 1
+            if missing >= 8 then
+                break
+            end
+        else
+            missing = 0
+            table.insert(bones, { i = i, x = bx - x, y = by - y, z = bz - z })
+            if math.abs(bx - x) < ASIDE and math.abs(by - y) < ASIDE and bz - z < HIGHEST then
+                top = math.max(top, bz - z)
+            end
+        end
+    end
+    if top < LOWEST then
+        return nil
+    end
+    local tx, ty, count = 0, 0, 0 -- the middle of all that is as high as a head
+    for _, b in bones do
+        if b.z > top - 0.2 and b.z <= top and math.abs(b.x) < ASIDE and math.abs(b.y) < ASIDE then
+            tx, ty, count = tx + b.x, ty + b.y, count + 1
+        end
+    end
+    tx, ty = tx / count, ty / count
+    local head, head_off, hips, hips_off = -1, math.huge, nil, math.huge
+    for _, b in bones do
+        local off = Game.distance(b.x, b.y, b.z, tx, ty, top - 0.12)
+        if off < head_off then
+            head, head_off = b.i, off
+        end
+        off = Game.distance(b.x, b.y, b.z, 0, 0, 0)
+        if off < hips_off then
+            hips, hips_off = b.i, off
+        end
+    end
+    return { name = "search", head = head, hips = hips, on = 0 }
+end
+
+local function learn(ped: string, model: string, upright: boolean)
+    local x, y, z = Game.position(ped)
+    if x == nil then
+        return
+    end
+    local said = {}
+    local found: Way? = nil
+    for _, way in candidates(ped) do
+        local hx, hy, hz = read(ped, way, way.head)
+        if hx == nil then
+            table.insert(said, way.name .. " nothing")
+        else
+            table.insert(said, string.format("%s %.2f %.2f %.2f", way.name, hx - x, hy - y, hz - z))
+            local lx, ly, lz = read(ped, way, way.hips)
+            local long = if lx ~= nil then Game.distance(hx, hy, hz, lx, ly, lz) else 0
+            -- Two bones that far apart, both on the body, are a head and hips, however it stands.
+            if found == nil and long > NECK_TO_HIPS[1] and long < NECK_TO_HIPS[2] and lx ~= nil and Game.distance(lx, ly, lz, x, y, z) < NECK_TO_HIPS[2] then
+                found = way
+            end
+            if found == nil and upright and math.abs(hx - x) < ASIDE and math.abs(hy - y) < ASIDE and hz - z > LOWEST and hz - z < HIGHEST then
+                found = way
+            end
+        end
+    end
+    if found == nil and not upright then
+        return -- it has to stand first
+    end
+    if found == nil then
+        if not Host.may_search_bones() then
+            return -- another time
+        end
+        found = search(ped, x, y, z)
+        tries[model] = (tries[model] or 0) + 1
+        if found == nil and tries[model] < LEARN_TRIES then
+            return
+        end
+    end
+    ways[model] = found or false
+    Host.log(string.format("head of %s %s: %s; using %s", model, if upright then "upright" else "down", table.concat(said, ", "), if found ~= nil then string.format("%s, bone %d", found.name, found.head) else "none"))
+end
+
+-- The head of this body, whose middle the game says is at x, y, z.
+function Heads.at(ped: string, x: number, y: number, z: number): Head
+    local model = model_of(ped)
+    if ways[model] == nil and Heads.is_down(ped) then -- it fell before anyone like it was seen standing (bug 90)
+        learn(ped, model, false)
+    end
+    local way = ways[model]
+    if way then -- never one that has not been right
+        local hx, hy, hz = read(ped, way, way.head)
+        if hx ~= nil and Game.distance(hx, hy, hz, x, y, z) < FURTHEST then
+            local lx, ly, lz = read(ped, way, way.hips)
+            local long = if lx ~= nil then Game.distance(hx, hy, hz, lx, ly, lz) else 0
+            local sure = long >= 0.2 and long <= 1.3
+            if not sure then -- those can't be the hips
+                lx, ly, lz = x, y, z
+                long = Game.distance(hx, hy, hz, x, y, z)
+            end
+            local on = if long > 0.2 and long < 1.6 then way.on / long else 0
+            if on == 0 and way.on > 0 then
+                lx, ly, lz = hx, hy, hz -- only the head is sure
+            end
+            return {
+                x = hx + (hx - lx :: number) * on,
+                y = hy + (hy - ly) * on,
+                z = hz + (hz - lz) * on,
+                down = if lx == hx and ly == hy and lz == hz then Heads.is_down(ped) else (hz - lz) / long < FLAT,
+                known = true,
+                hips = sure,
+                lx = lx :: number,
+                ly = ly,
+                lz = lz,
+            }
+        end
+    end
+    return { x = x, y = y, z = z + STANDING, down = Heads.is_down(ped), known = false, hips = false, lx = x, ly = y, lz = z }
+end
+
+local function numbers_for(ped: string, model: string): { { number } }
+    local all = limb_bones[model]
+    if all == nil then
+        all = {}
+        for i, limb in LIMBS do
+            all[i] = {}
+            for k, name in limb.bones do
+                local number = Game.call("ENTITY::GET_ENTITY_BONE_INDEX_BY_NAME", "h,i32->i32", ped, Host.signed_hash(name))
+                all[i][k] = if type(number) == "number" then number else -1
+            end
+        end
+        limb_bones[model] = all
+    end
+    return all
+end
+
+-- The body as it is right now, piece by piece, for a head that is known. Also says how many arms and legs the game told of.
+function Heads.pieces(ped: string, head: Head): ({ Piece }, number)
+    local hx, hy, hz = head.lx, head.ly, head.lz
+    if not head.hips then
+        local x, y, z = Game.position(ped)
+        if x ~= nil then
+            hx, hy, hz = x, y, z
+        end
+    end
+    local trunk = if head.down then TRUNK_DOWN else TRUNK
+    local pieces: { Piece } = {
+        {
+            x = hx,
+            y = hy,
+            z = hz,
+            tx = hx + (head.x - hx) * SHOULDERS,
+            ty = hy + (head.y - hy) * SHOULDERS,
+            tz = hz + (head.z - hz) * SHOULDERS,
+            thick = trunk,
+        },
+    }
+    local told, legs = 0, 0
+    for i, numbers in numbers_for(ped, model_of(ped)) do
+        local limb = LIMBS[i]
+        local px, py, pz = hx, hy, hz
+        if limb.from_head then
+            px, py, pz = head.x, head.y, head.z
+        end
+        local found: { Piece } = {}
+        for k, number in numbers do
+            local x, y, z = by_place(ped, number)
+            local far = if x ~= nil then Game.distance(x, y, z, px, py, pz) else math.huge
+            if x == nil or far > (if k == 1 then limb.first else LONGEST) or (k > 1 and far < SHORTEST) then
+                break -- that is no arm or leg
+            end
+            if k > 1 then
+                table.insert(found, { x = px, y = py, z = pz, tx = x, ty = y, tz = z, thick = limb.thick })
+            end
+            px, py, pz = x, y, z
+        end
+        if #found == #numbers - 1 then
+            told += 1
+            legs += if limb.from_head then 0 else 1
+            table.move(found, 1, #found, #pieces + 1, pieces)
+        end
+    end
+    if legs < 2 then
+        local tx, ty, tz = hx, hy, hz - LEGS
+        if head.down then -- about as far on from the hips as the head is on the other side
+            tx, ty, tz = 2 * hx - head.x, 2 * hy - head.y, 2 * hz - head.z
+        end
+        table.insert(pieces, { x = hx, y = hy, z = hz, tx = tx, ty = ty, tz = tz, thick = trunk })
+    end
+    return pieces, told
+end
+
+-- Whether this much of the way from its hips to its head goes up, or nil when the game does not tell.
+function Heads.straight(ped: string, much: number): boolean?
+    local x, y, z = Game.position(ped)
+    if x == nil then
+        return nil
+    end
+    local head = Heads.at(ped, x, y, z)
+    if not head.known or not head.hips then
+        return nil
+    end
+    local long = Game.distance(head.x, head.y, head.z, head.lx, head.ly, head.lz)
+    if long <= 0.1 then
+        return nil
+    end
+    return (head.z - head.lz) / long >= much
+end
+
+-- The number of the bone that a hat goes on, or nil when the game does not name it.
+function Heads.bone(ped: string): number?
+    local way = ways[model_of(ped)]
+    if way and way.name ~= "number" then
+        return way.head
+    end
+    local head = Game.call("ENTITY::GET_ENTITY_BONE_INDEX_BY_NAME", "h,i32->i32", ped, Host.signed_hash("SKEL_Head"))
+    local hips = Game.call("ENTITY::GET_ENTITY_BONE_INDEX_BY_NAME", "h,i32->i32", ped, Host.signed_hash("SKEL_Pelvis"))
+    local hx, hy, hz = by_place(ped, head)
+    local lx, ly, lz = by_place(ped, hips)
+    if hx == nil or lx == nil then
+        return nil
+    end
+    local long = Game.distance(hx, hy, hz, lx, ly, lz)
+    return if long > NECK_TO_HIPS[1] and long < NECK_TO_HIPS[2] then head else nil
+end
+
+-- All that the game says about this body now, for the log.
+function Heads.tell(ped: string): string
+    local x, y, z = Game.position(ped)
+    if x == nil then
+        return "no body"
+    end
+    local way = ways[model_of(ped)]
+    local parts = {
+        "using " .. (if way == nil then "nothing yet" elseif way == false then "none" else way.name),
+        string.format(
+            "ragdoll %s, lying %s, up %s",
+            tostring(Game.call("PED::IS_PED_RAGDOLL", "h->b", ped)),
+            tostring(Game.call("PED::_IS_PED_LYING_DOWN", "h->b", ped)),
+            tostring(Game.call("ENTITY::GET_ENTITY_HEIGHT_ABOVE_GROUND", "h,b->f32", ped, false)):sub(1, 5)
+        ),
+    }
+    local all = candidates(ped)
+    if way and way.name == "search" then
+        table.insert(all, way)
+    end
+    for _, one in all do
+        local hx, hy, hz = read(ped, one, one.head)
+        table.insert(parts, one.name .. " " .. (if hx ~= nil then string.format("%.2f %.2f %.2f", hx - x, hy - y, hz - z) else "nothing"))
+    end
+    return table.concat(parts, ", ")
+end
+
+Events.on("tick", function()
+    if Game.now < next_learn then
+        return
+    end
+    next_learn = Game.now + LEARN_EVERY
+    for _, z in Zombies.list do
+        if z.lies_until == nil and Game.exists(z.ped) and not Game.dead(z.ped) then
+            local model = model_of(z.ped)
+            if ways[model] == nil and not Heads.is_down(z.ped) then
+                learn(z.ped, model, true)
+                return
+            end
+        end
+    end
+end)
+
+return Heads
+end
+
+parts["core/hits"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Notices when you hurt a zombie, and how you killed one. Fires "hit" with the zombie, the health it lost
+-- and the weapon in your hands. Fires "lost_health" with the zombie and how much, whoever or whatever did it.
+
+local Events = require("@/core/events")
+local Game = require("@/core/game")
+local Grab = require("@/core/grab")
+local Host = require("@/host")
+local Outbreak = require("@/core/joined_2")("core/outbreak")
+local Shield = require("@/core/joined_2")("core/shield")
+local Zombies = require("@/core/zombies")
+
+local UNARMED = 0xA2719263
+local JUST_NOW = 4.0 -- seconds: a zombie you hurt this long ago dies of it, unless somebody else did it
+local DIES_WITHIN = 0.6 -- seconds after one through the head
+local CERTAIN = 10000 -- that much harm is meant to kill
+local STILL_UP = 0.15 -- seconds after which one that should be dead is made dead (bug 99)
+local ARMS_LENGTH = 3.0 -- metres
+local SAME_BLOW = 0.3 -- seconds: it dies of a blow of yours no longer ago than this, whoever else the game names
+local SWING = 5.0 -- metres: a blow can knock it back a bit
+local KNOCKED_OUT = 10 -- what this game leaves of somebody's health when it knocks them out
+local LOGGED = 12 -- kills written to vise.log in each game, to check what the real game answers
+
+type Kill = { melee: boolean, headshot: boolean, splash: boolean }
+
+local Hits = {}
+
+local health: { [string]: number } = {}
+local splashed: { [string]: boolean } = {} -- hurt last by a blast of ours, not by the weapon itself
+local finished_by: { [string]: number } = {} -- the weapon whose extra damage came last
+local through_head: { [string]: number } = {} -- when; the game can take a moment to notice that it is dead
+local hurt: { [string]: { at: number, weapon: number } } = {} -- when you last hurt it, and with what
+local thrown: { weapon: number, at: number }? = nil -- a bat or the like that has just left your hands
+local doomed: { [string]: number } = {} -- shot in the head for good, whatever else happens to its health
+local held = 0
+local carried: { [number]: boolean } = {} -- everything you had in your hands in this game that is not for swinging
+local logged, unsure = 0, 0
+local out_cold, refilled = 0, 0
+
+function Hits.weapon(player: string): number
+    local weapon = Game.call("WEAPON::GET_SELECTED_PED_WEAPON", "h->u32", player)
+    return if type(weapon) == "number" then weapon else 0
+end
+
+-- The guns you have had in your hands in this game.
+function Hits.guns(): { number }
+    local list = {}
+    for weapon in carried do
+        table.insert(list, weapon)
+    end
+    return list
+end
+
+local function is_melee(weapon: any): boolean
+    return weapon == UNARMED or (type(weapon) == "number" and Game.call("WEAPON::IS_WEAPON_MELEE_WEAPON", "u32->b", weapon) == true)
+end
+
+-- Whether you fight with your fists or something to swing. With empty hands the game sometimes answers 0.
+local function swings(player: string): boolean
+    local weapon = Hits.weapon(player)
+    return weapon == 0 or is_melee(weapon)
+end
+
+local function metres_between(ped: string, player: string): number?
+    local x, y, z = Game.position(ped)
+    local px, py, pz = Game.position(player)
+    return if x ~= nil and px ~= nil then Game.distance(x, y, z, px, py, pz) else nil
+end
+
+-- What you hurt somebody with just now: a bat you have thrown is no longer in your hands.
+local function used(player: string): number
+    return if thrown ~= nil and Game.now - thrown.at < JUST_NOW then thrown.weapon else Hits.weapon(player)
+end
+
+local function watch_hands(player: string)
+    local now = Hits.weapon(player)
+    if now ~= held then
+        if held ~= UNARMED and held ~= 0 and is_melee(held) then
+            thrown = { weapon = held, at = Game.now }
+        end
+        held = now
+        if now ~= 0 and not is_melee(now) then
+            carried[now] = true
+        end
+    end
+    if thrown ~= nil and (now == thrown.weapon or Game.call("PED::IS_PED_SHOOTING", "h->b", player) == true) then
+        thrown = nil -- it was not thrown, or something else is in use since
+    end
+end
+
+-- Whether the health it has just lost is your doing. The game does not always say so for a bat or a fist.
+local function by_you(ped: string, player: string): boolean
+    if Game.call("ENTITY::HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY", "h,h,b,b->b", ped, player, true, true) == true then
+        return true
+    end
+    if thrown ~= nil and Game.now - thrown.at < JUST_NOW then
+        return Game.call("ENTITY::HAS_ENTITY_BEEN_DAMAGED_BY_ANY_PED", "h->b", ped) ~= true
+    end
+    if Game.call("PED::IS_PED_IN_MELEE_COMBAT", "h->b", player) ~= true or not swings(player) then
+        return false
+    end
+    local away = metres_between(ped, player)
+    return away ~= nil and away < ARMS_LENGTH
+end
+
+-- Damage from you that does not set off another "hit".
+local function harm(z: Zombies.Zombie, amount: number, player: string)
+    Game.damage(z.ped, amount, player)
+    local now = Game.call("ENTITY::GET_ENTITY_HEALTH", "h->i32", z.ped)
+    if type(now) == "number" then
+        health[z.ped] = now
+    end
+    hurt[z.ped] = { at = Game.now, weapon = used(player) }
+end
+
+-- Your bullet hit it, whether or not it lost health. Some bleed out a moment later, and then the game names nobody.
+function Hits.touched(z: Zombies.Zombie, player: string)
+    hurt[z.ped] = { at = Game.now, weapon = Hits.weapon(player) }
+end
+
+-- More damage on top of a hit. If it kills, it counts as that weapon's kill.
+function Hits.bonus(z: Zombies.Zombie, amount: number, player: string)
+    finished_by[z.ped] = Hits.weapon(player)
+    harm(z, amount, player)
+end
+
+-- The same for a bullet through the head, in the game's own words a headshot.
+function Hits.through_head(z: Zombies.Zombie, amount: number, player: string)
+    through_head[z.ped] = Game.now
+    if amount >= CERTAIN then
+        doomed[z.ped] = Game.now
+    end
+    Hits.bonus(z, amount, player)
+end
+
+-- Damage to a zombie standing near the one you hit.
+function Hits.splash(z: Zombies.Zombie, amount: number, player: string)
+    if not Game.dead(z.ped) then
+        splashed[z.ped] = true
+        harm(z, amount, player)
+    end
+end
+
+-- Takes health from a zombie without it being anyone's doing.
+function Hits.wither(z: Zombies.Zombie, amount: number)
+    local now = Game.call("ENTITY::GET_ENTITY_HEALTH", "h->i32", z.ped)
+    if type(now) == "number" and now > amount then
+        health[z.ped] = now - math.floor(amount)
+        Grab.withered(z.ped, health[z.ped])
+        Game.call("ENTITY::SET_ENTITY_HEALTH", "h,i32,h,b,b->", z.ped, health[z.ped], Game.NOBODY, false, false)
+    end
+end
+
+local function last_hurt(ped: string): string
+    return if hurt[ped] ~= nil then string.format("you hurt it %.1f s before", Game.now - hurt[ped].at) else "you never hurt it"
+end
+
+-- Whether you hurt it no longer ago than so many seconds.
+function Hits.lately(z: Zombies.Zombie, seconds: number): boolean
+    local last = hurt[z.ped]
+    return last ~= nil and Game.now - last.at <= seconds
+end
+
+local function how_far(ped: string, player: string): string
+    local away = metres_between(ped, player)
+    return if away ~= nil then string.format("%.0f m", away) else "unknown"
+end
+
+-- How you killed a zombie that has just died, or nil when it was not you.
+function Hits.kill(z: Zombies.Zombie, player: string): Kill?
+    if not Game.exists(z.ped) then
+        return nil
+    end
+    local killer = Game.call("PED::GET_PED_SOURCE_OF_DEATH", "h->h", z.ped)
+    local driving = if Game.in_vehicle(player) then Game.call("PED::GET_VEHICLE_PED_IS_USING", "h,b->h", player, false) else nil
+    local by_car = driving ~= nil and killer == driving
+    local named = killer == player or by_car
+    -- For a bat the game may name the bat, or nobody. Then it is yours if you were the last to hurt it.
+    if not named then
+        local last = hurt[z.ped]
+        local blow = last ~= nil and Game.now - last.at < SAME_BLOW -- the butt of a gun too
+        local before = health[z.ped]
+        if before ~= nil and before > 0 and by_you(z.ped, player) then -- the blow that killed it, not seen yet
+            hurt[z.ped] = { at = Game.now, weapon = used(player) }
+        end
+        local mine = hurt[z.ped] ~= nil and Game.now - hurt[z.ped].at < JUST_NOW
+        local someone = Game.valid(killer) and killer ~= z.ped and Game.exists(killer) and Game.call("ENTITY::IS_ENTITY_A_PED", "h->b", killer) == true
+        if someone and not blow and swings(player) then -- in a crowd it can name the one beside it
+            local away = metres_between(z.ped, player)
+            blow = away ~= nil and away < ARMS_LENGTH and Game.call("PED::IS_PED_PERFORMING_MELEE_ACTION", "h,i32,u32->b", player, 0, 0) == true
+        end
+        if someone and blow then
+            local away = metres_between(z.ped, player)
+            blow = away ~= nil and away < SWING
+        end
+        local counts = mine and (blow or not someone)
+        if unsure < LOGGED then
+            unsure += 1
+            Host.log(string.format("the game does not name you for this kill: it names %s, cause %s, %s, %s away, so it %s", if someone then "someone else" elseif Game.valid(killer) then "a thing" else "nobody", tostring(Game.call("PED::GET_PED_CAUSE_OF_DEATH", "h->u32", z.ped)), last_hurt(z.ped), how_far(z.ped, player), if counts then "counts" else "does not count"))
+        end
+        if not counts then
+            return nil
+        end
+    end
+    local splash = splashed[z.ped] == true
+    local weapon = Game.call("PED::GET_PED_CAUSE_OF_DEATH", "h->u32", z.ped)
+    if not splash and finished_by[z.ped] ~= nil and weapon == UNARMED then
+        weapon = finished_by[z.ped]
+    end
+    if not is_melee(weapon) and (not named or weapon == 0) and hurt[z.ped] ~= nil then
+        weapon = hurt[z.ped].weapon
+    end
+    local melee = is_melee(weapon)
+    if not melee and named and not carried[weapon] and swings(player) then
+        -- The game can name a cause for a bat or a fist that is no weapon it knows (bug 34). Up close and with nothing
+        -- else in your hands since the start, it was a blow.
+        local away = metres_between(z.ped, player)
+        melee = away ~= nil and away < SWING
+    end
+    local shot_there = through_head[z.ped] ~= nil and Game.now - through_head[z.ped] < DIES_WITHIN
+    local headshot = shot_there or Game.call("PED::_PED_WAS_KILLED_BY_HEADSHOT", "h->b", z.ped) == true
+    if logged < LOGGED then
+        logged += 1
+        Host.log(string.format("kill: weapon %s, in hand 0x%08X, %s away, melee %s, headshot %s, splash %s", if type(weapon) == "number" then string.format("0x%08X", weapon) else "unknown", Hits.weapon(player), how_far(z.ped, player), tostring(melee), tostring(headshot), tostring(splash)))
+    end
+    return {
+        melee = melee and not splash and not by_car,
+        headshot = headshot and not melee and not splash,
+        splash = splash,
+    }
+end
+
+-- One with a reserve of health is dead once only that is left; see core/zombies.luau.
+local function finish_off(z: Zombies.Zombie, player: string)
+    local now = Game.call("ENTITY::GET_ENTITY_HEALTH", "h->i32", z.ped)
+    if type(now) ~= "number" or now <= 0 or now > Zombies.reserve(z) then
+        return
+    end
+    local last = hurt[z.ped]
+    if last ~= nil and Game.now - last.at < JUST_NOW then
+        Hits.bonus(z, now, player)
+    end
+    if not Game.dead(z.ped) then
+        Game.kill(z.ped, if last ~= nil and Game.now - last.at < JUST_NOW then player else Game.NOBODY)
+    end
+end
+
+-- A bad fall knocks a zombie out, and the game then takes nearly all of its health and gives some back when it wakes up
+-- (bug 115). It keeps what it had, unless it was your blow that did it. A special one always does: it would be dead.
+local function knocked_out(z: Zombies.Zombie, before: number, now: number, player: string): boolean
+    if now ~= KNOCKED_OUT or before <= KNOCKED_OUT or doomed[z.ped] ~= nil or Game.dead(z.ped) then
+        return false
+    end
+    local yours = by_you(z.ped, player)
+    if out_cold < LOGGED then
+        out_cold += 1
+        Host.log(string.format("knocked out: health %d to %d, evolved %s, by you %s", before, now, tostring(z.evolved), tostring(yours)))
+    end
+    if yours and not z.boss then
+        return false
+    end
+    Game.call("ENTITY::SET_ENTITY_HEALTH", "h,i32,h,b,b->", z.ped, before, Game.NOBODY, false, false)
+    return true
+end
+
+Events.on("tick", function()
+    if Outbreak.phase == "off" or #Zombies.list == 0 then
+        return
+    end
+    local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
+    if not Game.exists(player) then
+        return
+    end
+    watch_hands(player)
+    for _, z in table.clone(Zombies.list) do
+        local now = if Game.exists(z.ped) then Game.call("ENTITY::GET_ENTITY_HEALTH", "h->i32", z.ped) else nil
+        if type(now) ~= "number" then
+            continue
+        end
+        local before = health[z.ped]
+        if before ~= nil and now < before and knocked_out(z, before, now, player) then
+            now = before
+        elseif before == KNOCKED_OUT and now > before and refilled < LOGGED then
+            refilled += 1
+            Host.log(string.format("knocked out: the game gave it %d health back", now - before))
+        end
+        if before ~= nil and now < before and doomed[z.ped] == nil and not is_melee(Hits.weapon(player)) and Shield.absorbs(z.ped, before - now) and now > 0 then
+            now = before
+            Game.call("ENTITY::SET_ENTITY_HEALTH", "h,i32,h,b,b->", z.ped, now, Game.NOBODY, false, false)
+        end
+        health[z.ped] = now
+        if before ~= nil and now < before then
+            Events.fire("lost_health", z, before - now) -- to whatever it was
+        end
+        if before ~= nil and now < before and by_you(z.ped, player) then
+            hurt[z.ped] = { at = Game.now, weapon = used(player) }
+            splashed[z.ped] = nil
+            Events.fire("hit", z, before - now, Hits.weapon(player))
+        end
+        if doomed[z.ped] ~= nil and Game.now - doomed[z.ped] > STILL_UP then
+            doomed[z.ped] = math.huge -- once; and it stays marked, for its health can go later than its life
+            if now > 0 and not Game.dead(z.ped) then
+                Host.log(string.format("a headshot left it %d health, so it is finished off", now))
+                through_head[z.ped] = Game.now
+                Game.kill(z.ped, player)
+            end
+        end
+        if z.boss and Game.exists(z.ped) then
+            finish_off(z, player)
+        end
+    end
+end)
+-- One that you were fighting, but that something else finished off.
+Events.on("died", function(z, cause)
+    if cause ~= "shot" and hurt[z.ped] ~= nil and unsure < LOGGED then
+        unsure += 1
+        Host.log(string.format("not your kill: it died of %s, %s", cause, last_hurt(z.ped)))
+    end
+end)
+Events.on("body_gone", function(z)
+    doomed[z.ped] = nil
+end)
+Events.on("started", function()
+    thrown, held = nil, 0
+    table.clear(carried)
+    logged, unsure = 0, 0
+    out_cold, refilled = 0, 0
+end)
+Events.on("ended", function()
+    table.clear(health)
+    table.clear(splashed)
+    table.clear(finished_by)
+    table.clear(through_head)
+    table.clear(doomed)
+    table.clear(hurt)
+end)
+
+return Hits
+end
+
+parts["core/blood"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Blood, or goo, when you shoot or hit a zombie. The player picks how much on the Play page.
+--
+-- What is red comes from the game alone: its own spray when a bullet really goes in (core/shield.luau), particles
+-- (core/spurts.luau), marks on the body and pools on the ground. What we draw ourselves looks laid over the picture, so
+-- only Cartoony has that, as goo.
+-- Every pool stays and costs the game something to draw, so there is a limit to how many come in a
+-- minute and how close together. "Show the blood" and "Show its parts" on the Testing page show what there is.
+
+local Events = require("@/core/events")
+local Game = require("@/core/game")
+local Heads = require("@/core/joined_screens")("core/heads")
+local Hits = require("@/core/joined_screens")("core/hits")
+local Host = require("@/host")
+local Kinds = require("@/core/kinds")
+local Look = require("@/core/joined_screens")("ui/look")
+local Puffs = require("@/core/joined_screens")("ui/puffs")
+local Rules = require("@/core/rules")
+local Settings = require("@/core/settings")
+local Spurts = require("@/core/joined_2")("core/spurts")
+local Zombies = require("@/core/zombies")
+
+local NONE, CARTOONY, NORMAL, REALISTIC, GORY = "None", "Cartoony", "Normal", "Realistic", "Gory"
+
+type Level = {
+    spray: boolean, -- whether the game's particle may come on top, see core/spurts.luau
+    trail: number, -- seconds after a hit in which it leaves spots where it goes
+    marks: { number }, -- how strong the game's marks on the body are after each hit; the last one stays
+    wound: number, -- how much it goes on bleeding, 0 to 1
+    pool: number, -- how big a pool is under one that dies, in metres; 0 for none
+    spots: number, -- smaller ones around it, and under it with every hit
+    pools_a_minute: number,
+}
+
+-- Which hashes the game answers to is known from other mods for this version of it. Names from older games do nothing.
+local FACE, BODY = 0x34299488, 0xD7D636E5
+local MORE = 0x2222B503 -- on top of those, from the third hit on
+local WOUND_KIND = 0x5226
+
+local LEVELS: { [string]: Level } = {
+    [CARTOONY] = { spray = false, trail = 0, marks = {}, wound = 0, pool = 0, spots = 0, pools_a_minute = 0 },
+    [NORMAL] = { spray = false, trail = 0, marks = { 0.25, 0.4 }, wound = 0, pool = 0.25, spots = 0, pools_a_minute = 8 },
+    [REALISTIC] = { spray = true, trail = 6, marks = { 0.4, 0.6, 0.8 }, wound = 0.6, pool = 0.5, spots = 1, pools_a_minute = 16 },
+    [GORY] = { spray = true, trail = 15, marks = { 0.6, 0.75, 0.9, 1.0 }, wound = 1.0, pool = 0.7, spots = 4, pools_a_minute = 40 },
+}
+local DROPS, DROP_SIZE, DROP_FAST, SPLASH = 6, 0.11, 3.2, 0.6 -- of the goo: how many, metres, metres a second, metres
+local GOO = { { 104, 214, 62 }, { 176, 92, 232 }, { 255, 126, 190 } } -- slime green, breath purple, bubble gum
+
+local SHOT_EVERY = 0.12 -- seconds; one shot lasts more than a frame
+local SHOT_NOT_BLOW = 0.35 -- the health a bullet takes does not count as a blow for this long
+local POOLS_APART = 0.45 -- metres
+local REMEMBERED = 60.0 -- seconds, in which a pool counts
+local FORGETS = 30.0 -- seconds without a hit before the marks start again
+local WIPE_EVERY = 0.5
+local WIPE_FOR = 4.0 -- seconds after a hit in which the game's own blood is wiped off
+local SEEN = 45.0 -- metres
+local TRAIL_EVERY = 1.2 -- seconds
+local LIES_AFTER = 1.2 -- seconds after it died, when it is on the ground
+local GOO_STAYS = 5.0
+
+type Hurt = { ped: string, hits: number, at: number, shot_at: number, bleeds: boolean, pools: boolean?, wipe_at: number, trail_at: number }
+type Body = { ped: string, at: number, level: string }
+
+local cfg = Rules.values
+local hurt: { [any]: Hurt } = {} -- by zombie
+local shown_as: { [any]: string } = {} -- a level of its own, in the Testing mode
+local bodies: { Body } = {}
+local pools: { { x: number, y: number, at: number } } = {}
+local told_burst = false
+
+local Blood = {}
+
+Blood.levels = { NORMAL, REALISTIC, GORY, CARTOONY }
+
+Settings.choice({
+    tab = "Play",
+    key = "blood",
+    label = "Blood",
+    help = "When you shoot or hit zombies. None wipes off what the game shows, Cartoony is goo.",
+    default = NORMAL,
+    options = { NONE, CARTOONY, NORMAL, REALISTIC, GORY },
+})
+Settings.switch({ tab = "Display", key = "heads_burst", label = "Heads burst in Gory", help = "From a headshot that kills. Not on our own characters.", default = true })
+
+local function level_of(z: any): string
+    return shown_as[z] or cfg.blood
+end
+
+-- What the game shows ------------------------------------------------------------------------------------
+
+local function mark(ped: string, pack: number, much: number)
+    Game.call("PED::APPLY_PED_DAMAGE_PACK", "h,u32,f32,f32->", ped, pack, much, 1.0)
+end
+
+local function wound(ped: string, much: number, first: boolean)
+    if first then
+        Game.call("PED::_SET_BLEEDING_WOUND_EFFECT_ON_PED", "h,i32,i32,v3,v3,f32->", ped, 1, WOUND_KIND, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, much)
+    else
+        Game.call("PED::_UPDATE_BLEEDING_WOUND_EFFECT_ON_PED", "h,f32->", ped, much)
+    end
+end
+
+local function wipe(ped: string)
+    Game.call("PED::CLEAR_PED_BLOOD_DAMAGE", "h->", ped)
+end
+
+local function ground_under(ped: string): (number?, number, number)
+    local x, y, z = Game.position(ped)
+    local up = Game.call("ENTITY::GET_ENTITY_HEIGHT_ABOVE_GROUND", "h,b->f32", ped, false)
+    if x == nil or type(up) ~= "number" or up < -1 or up > 2.5 then
+        return nil, 0, 0 -- on stairs of a tower, in the air, or unknown
+    end
+    return x, y, z - up
+end
+
+local function pool(x: number, y: number, z: number, size: number, most: number)
+    while #pools > 0 and Game.now - pools[1].at > REMEMBERED do
+        table.remove(pools, 1)
+    end
+    if #pools >= most then
+        return
+    end
+    for _, p in pools do
+        if math.abs(p.x - x) < POOLS_APART and math.abs(p.y - y) < POOLS_APART then
+            return
+        end
+    end
+    table.insert(pools, { x = x, y = y, at = Game.now })
+    Game.call("GRAPHICS::_ADD_BLOOD_POOL_AT_COORDS_WITH_PARAMS", "v3,f32,f32,f32,b,f32,b->", x, y, z, size, size, 0.0, true, 1.0, false)
+end
+
+local function spots(ped: string, level: Level, count: number, away: number)
+    local x, y, z = ground_under(ped)
+    if x == nil then
+        return
+    end
+    for _ = 1, count do
+        local around, far = math.random() * 2 * math.pi, away * (0.6 + math.random() * 0.6)
+        pool(x + math.cos(around) * far, y + math.sin(around) * far, z, 0.06 + math.random() * 0.14, level.pools_a_minute)
+    end
+end
+
+-- What flies -------------------------------------------------------------------------------------------
+
+local function spray(level: Level, goo: boolean, x: number, y: number, z: number, head: boolean, player: string)
+    local px, py, pz = Game.position(player)
+    if px == nil or Game.distance(x, y, z, px, py, pz) > SEEN then
+        return
+    end
+    local away = math.max(0.1, math.sqrt((x - px) ^ 2 + (y - py) ^ 2))
+    local bx, by = (x - px) / away, (y - py) / away -- on from you, the way the bullet goes
+    if not goo then
+        if level.spray then
+            Spurts.play(x, y, z, math.atan2(bx, -by)) -- back toward you
+        end
+        return
+    end
+    Puffs.drop({ x = x, y = y, z = z, size = SPLASH * (if head then 1.4 else 1), thick = 1, color = GOO[math.random(#GOO)], life = 0.45, splash = true, edge = Look.INK })
+    for _ = 1, DROPS * (if head then 2 else 1) do
+        local fast = DROP_FAST * (0.4 + math.random() * 0.6)
+        Puffs.drop({
+            x = x,
+            y = y,
+            z = z,
+            vx = bx * fast * 0.5 + (math.random() - 0.5) * fast,
+            vy = by * fast * 0.5 + (math.random() - 0.5) * fast,
+            vz = math.random() * fast * 0.8 + 0.3,
+            size = DROP_SIZE * (0.6 + math.random() * 0.9),
+            thick = 0.95,
+            color = GOO[math.random(#GOO)],
+            life = 0.45 + math.random() * 0.3,
+            edge = Look.INK,
+        })
+    end
+end
+
+-- Goo on the ground, where the game has nothing for us.
+local function puddle(ped: string)
+    local x, y, z = ground_under(ped)
+    if x ~= nil then
+        Puffs.drop({ x = x, y = y, z = z + 0.03, size = 1.3, thick = 0.9, color = GOO[math.random(#GOO)], life = GOO_STAYS, splash = true, flat = true, edge = Look.INK })
+    end
+end
+
+-- Hits ---------------------------------------------------------------------------------------------------
+
+local function record(z: any): Hurt
+    local h = hurt[z]
+    if h == nil or h.ped ~= z.ped or Game.now - h.at > FORGETS then
+        h = { ped = z.ped, hits = 0, at = -math.huge, shot_at = if h ~= nil then h.shot_at else -math.huge, bleeds = false, pools = nil, wipe_at = 0, trail_at = 0 }
+        hurt[z] = h
+    end
+    return h
+end
+
+-- One hit at this spot.
+function Blood.hit(z: any, head: boolean, x: number, y: number, height: number, player: string)
+    local h = record(z)
+    h.at = Game.now
+    local name = level_of(z)
+    local level = LEVELS[name]
+    local ours = name ~= NONE and name ~= CARTOONY
+    if h.pools ~= ours then
+        h.pools = ours
+        Game.call("PED::_SET_BLOOD_POOLS_ENABLED_FOR_PED", "h,b->", z.ped, ours)
+    end
+    if not ours then
+        wipe(z.ped)
+        h.wipe_at = Game.now + WIPE_EVERY
+    end
+    if level == nil then
+        return
+    end
+    spray(level, name == CARTOONY, x, y, height, head, player)
+    h.hits += 1
+    local much = level.marks[h.hits]
+    if much ~= nil then
+        mark(z.ped, if head then FACE else BODY, much)
+        if h.hits >= 2 and name == GORY then
+            mark(z.ped, MORE, much)
+        end
+    end
+    if level.wound > 0 then
+        wound(z.ped, level.wound, not h.bleeds)
+        h.bleeds = true
+    end
+    if level.spots > 0 then
+        spots(z.ped, level, if name == GORY then 2 else 1, 0.5)
+    end
+end
+
+-- Shows one zombie at a level of its own, whatever is picked.
+function Blood.show_as(z: any, name: string?)
+    shown_as[z] = name
+end
+
+-- For the Testing page: the parts one by one, each on a zombie of its own, to see which ones the game shows.
+Blood.parts = {
+    { name = "1 face", show = function(ped: string) mark(ped, FACE, 1.0) end },
+    { name = "2 body", show = function(ped: string) mark(ped, BODY, 1.0) end },
+    { name = "3 more", show = function(ped: string) mark(ped, MORE, 1.0) end },
+    { name = "4 wound", show = function(ped: string) wound(ped, 1.0, true) end },
+    {
+        name = "5 pool",
+        show = function(ped: string)
+            local x, y, z = ground_under(ped)
+            if x ~= nil then
+                pool(x, y, z, 0.9, 40)
+            end
+        end,
+    },
+    {
+        name = "6 game's pool",
+        show = function(ped: string)
+            Game.call("PED::_SET_BLOOD_POOLS_ENABLED_FOR_PED", "h,b->", ped, true)
+            Game.call("GRAPHICS::_ADD_BLOOD_POOLS_FOR_PED", "h->", ped)
+        end,
+    },
+}
+
+Events.on("struck", function(z, head, x, y, height)
+    local h = record(z)
+    if Game.now - h.shot_at < SHOT_EVERY or not Game.exists(z.ped) then
+        return
+    end
+    h.shot_at = Game.now
+    Blood.hit(z, head, x, y, height, Game.call("PLAYER::PLAYER_PED_ID", "->h"))
+end)
+
+-- Blows, and whatever else of yours hurts it.
+Events.on("hit", function(z)
+    local x, y, height = Game.position(z.ped)
+    if x == nil or Game.now - record(z).shot_at < SHOT_NOT_BLOW then
+        return
+    end
+    local at = Heads.at(z.ped, x, y, height)
+    local up = if math.random() < 0.5 then 1 else 0.5 -- a blow lands on the head or on the chest
+    Blood.hit(z, up == 1, at.lx + (at.x - at.lx) * up, at.ly + (at.y - at.ly) * up, at.lz + (at.z - at.lz) * up, Game.call("PLAYER::PLAYER_PED_ID", "->h"))
+end)
+
+Events.on("killed", function(z, kill)
+    local name = level_of(z)
+    if name == NONE or not Game.exists(z.ped) then
+        return
+    end
+    if name == GORY and kill.headshot and cfg.heads_burst and not z.headless and z.size == 1 and not Kinds.is_ours(z.ped) then
+        if not told_burst then
+            told_burst = true
+            Host.log("blood: the first head bursts now")
+        end
+        Game.call("PED::EXPLODE_PED_HEAD", "h,u32->", z.ped, Hits.weapon(Game.call("PLAYER::PLAYER_PED_ID", "->h")))
+    end
+    table.insert(bodies, { ped = z.ped, at = Game.now + LIES_AFTER, level = name })
+end)
+
+Events.on("tick", function()
+    for i = #bodies, 1, -1 do
+        local b = bodies[i]
+        if Game.now < b.at then
+            continue
+        end
+        table.remove(bodies, i)
+        local level = LEVELS[b.level]
+        if not Game.exists(b.ped) or level == nil then
+            continue
+        elseif b.level == CARTOONY then
+            puddle(b.ped)
+        else
+            local x, y, z = ground_under(b.ped)
+            if x ~= nil then
+                pool(x, y, z, level.pool, level.pools_a_minute)
+            end
+            spots(b.ped, level, level.spots, 0.8)
+        end
+    end
+    for z, h in hurt do
+        local level = LEVELS[level_of(z)]
+        if level ~= nil and Game.now - h.at < level.trail and Game.now >= h.trail_at and Game.exists(h.ped) and not Game.dead(h.ped) then
+            h.trail_at = Game.now + TRAIL_EVERY
+            spots(h.ped, level, 1, 0.15)
+        end
+        if h.pools == false and Game.now >= h.wipe_at and Game.now - h.at < WIPE_FOR and Game.exists(h.ped) then
+            h.wipe_at = Game.now + WIPE_EVERY
+            wipe(h.ped)
+        elseif Game.now - h.at > FORGETS and Game.now - h.shot_at > FORGETS then
+            hurt[z] = nil
+        end
+    end
+end)
+
+Events.on("removed", function(z)
+    hurt[z], shown_as[z] = nil, nil
+end)
+Events.on("ended", function()
+    table.clear(hurt)
+    table.clear(shown_as)
+end)
+
+return Blood
+end
+
+parts["core/passengers"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- People who wait at a stop and get on your vehicle. Zombies leave them alone; what goes wrong with them is up
+-- to the mode.
+
+local Events = require("@/core/events")
+local Game = require("@/core/game")
+local Host = require("@/host")
+local Ride = require("@/core/joined_2")("core/ride")
+local Settings = require("@/core/settings")
+local Spots = require("@/core/joined_2")("core/spots")
+
+local GETS_IN_WITHIN = 9.0 -- seconds to walk to the door, then they are simply in
+local AT_THE_SIDE = 1.3 -- metres from the bus that count as being there
+local RUNS = 2.0
+local LOOK_EVERY = 0.5
+local TRY_EVERY = 4.0
+local NEVER_IN = 4.0 -- seconds of putting somebody in a seat without the game doing it
+local STANDING = 10 -- how many can stand in the aisle, behind each other
+local FLOOR = 0.3 -- how far up in a bus its floor is, as part of the whole height
+local FRONT, BACK = 2.8, 1.2 -- metres kept free at both ends
+local FROM_WALL = 0.55 -- metres from the side of the bus to the middle of somebody who sits
+-- People sitting on a bench or a chair, for men and women, as the game plays them in the street. The next one is tried
+-- when the game doesn't take one.
+local SITTING = { 0xD764A948, 0x3168E410, 0xCE2530B4 }
+local SITS_AFTER = 0.3 -- seconds from letting go of what they did until the pose
+local LOOKS_AFTER = 1.5 -- seconds until it must be on
+local LOOKS_AGAIN = 3.0
+local SLIPS_AFTER = 0.8 -- seconds
+local SLIPS = 1.0 -- metres from the place at which somebody is not held any more
+local SIT_TRIES = 6 -- then they stand
+
+local MODELS = {
+    "a_f_x_aa_tourist_casual_xxl_low_00",
+    "a_m_x_aa_sportsfan_casual_mixed_mid_00",
+    "a_f_x_aa_golfer_sport_mixed_mid_00",
+    "a_m_x_aa_tourist_casual_xxl_low_00",
+    "a_f_x_aa_sportsfan_casual_mixed_mid_00",
+    "a_m_x_aa_golfer_sport_mixed_mid_00",
+    "a_f_x_aa_hospitalpatients_mixed_mixed_mid_00",
+    "a_m_x_aa_hospitalpatients_mixed_mixed_mid_00",
+}
+
+type Passenger = {
+    name: string,
+    state: string, -- "coming" (not in the world yet), "waiting", "boarding" or "aboard"
+    x: number,
+    y: number,
+    z: number,
+    ped: string?,
+    seat: number?,
+    stands: number?, -- in the aisle, counted from the front, when the game had no seat
+    since: number, -- when the state began
+    sits: boolean?, -- on a place next to the aisle instead of in it
+    sit_at: number?, -- when to ask for the pose
+    look_at: number?, -- when to see whether it is on
+    sit_tries: number?,
+    sat: boolean?, -- the pose has been on
+}
+
+local Passengers = {}
+
+local cfg = Settings.values
+
+Passengers.list = {} :: { Passenger }
+
+local spawner = Host.new_spawner()
+local game = 0
+local next_look = 0.0
+
+local function ready(p: Passenger, ped: string)
+    p.ped, p.state, p.since = ped, "waiting", Game.now
+    Game.call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", ped, true, true)
+    Game.call("ENTITY::SET_ENTITY_INVINCIBLE", "h,b->", ped, true)
+    Game.call("PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", ped, true)
+    Game.call("PED::SET_PED_FLEE_ATTRIBUTES", "h,i32,b->", ped, 0, false)
+    Game.call("PED::SET_PED_CONFIG_FLAG", "h,i32,b->", ped, 634, true) -- no chatting
+    Game.call("TASK::TASK_STAND_STILL", "h,i32->", ped, -1)
+end
+
+local function bring(p: Passenger, x: number, y: number, z: number, tries: number)
+    local this_game = game
+    spawner:spawn_async({ model = MODELS[math.random(#MODELS)], x = x, y = y, z = z, behavior = "none", timeout_ms = 8000 }, function(ped: string?, problem: string?)
+        if ped ~= nil then
+            spawner:untrack(ped)
+        end
+        if this_game ~= game or table.find(Passengers.list, p) == nil then
+            if ped ~= nil then
+                Game.delete_ped(ped)
+            end
+        elseif ped ~= nil then
+            ready(p, ped)
+        elseif tries > 1 then
+            bring(p, x, y, z, tries - 1)
+        else
+            Host.problem(p.name .. " could not appear: " .. tostring(problem))
+            table.remove(Passengers.list, table.find(Passengers.list, p))
+        end
+    end)
+end
+
+-- Somebody waiting at a place. They get on by themselves once Passengers.board is called.
+function Passengers.add(name: string, x: number, y: number, z: number): Passenger
+    local px, py, pz = Spots.around(x, y, z, 5)
+    if px == nil or math.abs(pz - z) > 1.5 then -- not on a roof over the stop
+        px, py, pz = x, y, z
+    end
+    local p: Passenger = { name = name, state = "coming", x = px, y = py, z = pz, ped = nil, seat = nil, stands = nil, since = Game.now }
+    table.insert(Passengers.list, p)
+    bring(p, px, py, pz, 3)
+    return p
+end
+
+-- Where on the bus: 0 is the very front and 1 the back.
+function Passengers.part(p: Passenger): number
+    return if p.stands ~= nil then p.stands / STANDING else (p.seat or 0) / Passengers.seats()
+end
+
+function Passengers.aboard(): { Passenger }
+    local list = {}
+    for _, p in Passengers.list do
+        if p.state == "aboard" then
+            table.insert(list, p)
+        end
+    end
+    table.sort(list, function(a, b)
+        return Passengers.part(a) < Passengers.part(b)
+    end)
+    return list
+end
+
+function Passengers.seats(): number
+    local seats = if Ride.vehicle ~= nil then Game.call("VEHICLE::GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS", "h->i32", Ride.vehicle) else nil
+    return if type(seats) == "number" and seats > 0 then seats else 3
+end
+
+-- "in the front", "in the middle" or "in the back".
+function Passengers.where(p: Passenger): string
+    local part = Passengers.part(p)
+    return if part < 0.34 then "in the front" elseif part < 0.67 then "in the middle" else "in the back"
+end
+
+local told: string? = nil -- the vehicle whose seats are in the log
+
+local function tell_seats()
+    if told == Ride.vehicle then
+        return
+    end
+    told = Ride.vehicle
+    local words = {}
+    for seat = -1, Passengers.seats() - 1 do
+        table.insert(words, string.format("%d %s", seat, tostring(Game.call("VEHICLE::IS_VEHICLE_SEAT_FREE", "h,i32->b", Ride.vehicle, seat))))
+    end
+    Host.log(string.format("seats for passengers: %s; free: %s", tostring(Game.call("VEHICLE::GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS", "h->i32", Ride.vehicle)), table.concat(words, ", ")))
+end
+
+local function free_standing(): number?
+    local taken: { [number]: boolean } = {}
+    for _, p in Passengers.list do
+        if p.stands ~= nil then
+            taken[p.stands] = true
+        end
+    end
+    local free = {}
+    for i = 1, STANDING do
+        if not taken[i] then
+            table.insert(free, i)
+        end
+    end
+    return if #free > 0 then free[math.random(#free)] else nil
+end
+
+-- Where somebody without a seat of the game goes, seen from the middle of the bus: in the aisle behind each other, or in
+-- rows of two along the sides.
+local function place(spot: number, sits: boolean): (number, number, number)
+    local low, high = buffer.create(16), buffer.create(16)
+    Game.call("MISC::GET_MODEL_DIMENSIONS", "u64,buf,buf->", Game.call("ENTITY::GET_ENTITY_MODEL", "h->u64", Ride.vehicle), low, high)
+    local back, bottom = buffer.readf32(low, 4) + BACK, buffer.readf32(low, 8)
+    local front, top = buffer.readf32(high, 4) - FRONT, buffer.readf32(high, 8)
+    if front < back then
+        front, back = 0, 0
+    end
+    local z = bottom + (top - bottom) * FLOOR + 1 -- the middle of a body is a metre above its feet
+    if not sits then
+        return 0, front - (front - back) * (spot - 1) / (STANDING - 1), z
+    end
+    local rows = STANDING / 2
+    local row = math.floor((spot - 1) / 2)
+    local x = math.max(0, buffer.readf32(high, 0) - FROM_WALL - cfg.bus_sit_in / 100)
+    return if spot % 2 == 1 then -x else x, front - (front - back) * row / (rows - 1) + cfg.bus_sit_on / 100, z + cfg.bus_sit_up / 100
+end
+
+local function hold(p: Passenger): (number, number)
+    local x, y, z = place(p.stands :: number, p.sits == true)
+    Game.call("ENTITY::ATTACH_ENTITY_TO_ENTITY", "h,h,i32,v3,v3,b,b,b,b,i32->", p.ped, Ride.vehicle, -1, x, y, z, 0, 0, 0, false, false, false, false, 2)
+    return y, z
+end
+
+-- The game's buses have few seats that people can use, so the others sit along the sides or stand, held to the bus.
+local function stand(p: Passenger): boolean
+    local spot = p.stands or free_standing()
+    if spot == nil or p.ped == nil then
+        return false
+    end
+    p.seat, p.stands, p.state, p.since = nil, spot, "aboard", Game.now
+    p.sits, p.sat, p.sit_tries, p.look_at = cfg.bus_sit, false, 0, nil
+    p.sit_at = if p.sits then Game.now + SITS_AFTER else nil
+    Game.call("TASK::CLEAR_PED_TASKS_IMMEDIATELY", "h,b,b->", p.ped, false, false)
+    if not p.sits then
+        Game.call("TASK::TASK_STAND_STILL", "h,i32->", p.ped, -1)
+    end
+    local y, z = hold(p)
+    Host.log(string.format("%s %s, %.1f m along and %.1f m up", p.name, if p.sits then "gets a place at the side" else "stands in the aisle", y, z))
+    Events.fire("got_on", p)
+    return true
+end
+
+-- Whether they are where they belong. In the real game a sitting pose let go of the bus, and they stayed hanging outside.
+local function slipped(p: Passenger): boolean
+    local x, y = Game.position(p.ped)
+    local bx, by = Game.position(Ride.vehicle)
+    local heading = Game.call("ENTITY::GET_ENTITY_HEADING", "h->f32", Ride.vehicle)
+    if x == nil or bx == nil or type(heading) ~= "number" then
+        return false
+    end
+    local side, ahead = place(p.stands :: number, true)
+    local wx = bx + side * math.cos(heading) - ahead * math.sin(heading)
+    local wy = by + side * math.sin(heading) + ahead * math.cos(heading)
+    return Game.distance(x, y, 0, wx, wy, 0) > SLIPS + Ride.speed() * 0.1
+end
+
+local function stand_up(p: Passenger, why: string)
+    p.sits, p.look_at, p.sit_at = false, nil, nil
+    Game.call("TASK::CLEAR_PED_TASKS_IMMEDIATELY", "h,b,b->", p.ped, false, false)
+    Game.call("TASK::TASK_STAND_STILL", "h,i32->", p.ped, -1)
+    hold(p)
+    Host.log(p.name .. " " .. why .. ", so they stand")
+end
+
+-- Gets somebody to sit, and sees to it that they stay that way.
+local function keep_sitting(p: Passenger)
+    if p.look_at ~= nil and Game.now - p.since > SLIPS_AFTER and slipped(p) then
+        stand_up(p, "was no longer held by the bus")
+        return
+    end
+    if p.sit_at ~= nil and Game.now >= p.sit_at then
+        local tries = (p.sit_tries or 0) + 1
+        p.sit_tries, p.sit_at, p.look_at = tries, nil, Game.now + LOOKS_AFTER
+        -- how long (until told otherwise), whether to play sitting down, and what the game uses when left alone
+        Game.call("TASK::TASK_START_SCENARIO_IN_PLACE_HASH", "h,u32,i32,b,u32,f32,b->", p.ped, SITTING[(tries - 1) % #SITTING + 1], -1, false, 0, -1.0, false)
+    elseif p.look_at ~= nil and Game.now >= p.look_at then
+        local tries = p.sit_tries or 0
+        if Game.call("TASK::PED_HAS_USE_SCENARIO_TASK", "h->b", p.ped) == true then
+            if not p.sat then
+                Host.log(string.format("%s sits, pose %d", p.name, (tries - 1) % #SITTING + 1))
+            end
+            p.sat = true
+            p.look_at = Game.now + LOOKS_AGAIN
+            return
+        end
+        Game.call("TASK::CLEAR_PED_TASKS_IMMEDIATELY", "h,b,b->", p.ped, false, false)
+        if tries < SIT_TRIES then
+            p.look_at, p.sit_at = nil, Game.now + SITS_AFTER
+            return
+        end
+        stand_up(p, "would not sit")
+    end
+end
+
+-- Whether somebody has reached the side of the bus.
+local function is_beside(ped: string): boolean
+    local bus = Ride.vehicle
+    local x, y = Game.position(ped)
+    local bx, by = Game.position(bus)
+    local heading = Game.call("ENTITY::GET_ENTITY_HEADING", "h->f32", bus)
+    if x == nil or bx == nil or type(heading) ~= "number" then
+        return false
+    end
+    local low, high = buffer.create(16), buffer.create(16)
+    Game.call("MISC::GET_MODEL_DIMENSIONS", "u64,buf,buf->", Game.call("ENTITY::GET_ENTITY_MODEL", "h->u64", bus), low, high)
+    local dx, dy = x - bx, y - by
+    local aside, along = dx * math.cos(heading) + dy * math.sin(heading), dy * math.cos(heading) - dx * math.sin(heading)
+    local off_x = math.max(buffer.readf32(low, 0) - aside, aside - buffer.readf32(high, 0), 0)
+    local off_y = math.max(buffer.readf32(low, 4) - along, along - buffer.readf32(high, 4), 0)
+    return math.sqrt(off_x ^ 2 + off_y ^ 2) < AT_THE_SIDE
+end
+
+-- No seat for this one: they run to the bus, and only then stand in the aisle.
+local function run_to_it(p: Passenger): boolean
+    local spot = free_standing()
+    if spot == nil then
+        return false
+    end
+    p.stands, p.state, p.since = spot, "boarding", Game.now
+    Game.call("TASK::TASK_GO_TO_ENTITY", "h,h,i32,f32,f32->", p.ped, Ride.vehicle, -1, 1.0, RUNS)
+    return true
+end
+
+-- The seats a player and the game's own people have left, spread over the whole vehicle.
+local function free_seat(): number?
+    local taken: { [number]: boolean } = {}
+    for _, p in Passengers.list do
+        if p.seat ~= nil then
+            taken[p.seat] = true
+        end
+    end
+    local free = {}
+    for seat = 0, Passengers.seats() - 1 do
+        if not taken[seat] and Game.call("VEHICLE::IS_VEHICLE_SEAT_FREE", "h,i32->b", Ride.vehicle, seat) == true then
+            table.insert(free, seat)
+        end
+    end
+    return if #free > 0 then free[math.random(#free)] else nil
+end
+
+-- Everyone who waits gets on. Returns how many are not in yet, and how many there was no seat for.
+function Passengers.board(): (number, number)
+    local busy, no_seat = 0, 0
+    tell_seats()
+    for _, p in Passengers.list do
+        if p.state == "waiting" then
+            local seat = free_seat()
+            if seat == nil then
+                no_seat += if run_to_it(p) then 0 else 1
+            else
+                p.seat, p.state, p.since = seat, "boarding", Game.now
+                Game.call("TASK::TASK_ENTER_VEHICLE", "h,h,i32,i32,f32,i32->", p.ped, Ride.vehicle, 6000, seat, 2.0, 0)
+            end
+        end
+        if p.state == "boarding" or p.state == "coming" then
+            busy += 1
+        end
+    end
+    return busy, no_seat
+end
+
+-- Out of the vehicle, on their feet next to it. They are no longer on the list; returns their ped.
+function Passengers.put_off(p: Passenger): string?
+    local at = table.find(Passengers.list, p)
+    if at ~= nil then
+        table.remove(Passengers.list, at)
+    end
+    local ped = p.ped
+    if ped == nil or not Game.exists(ped) then
+        return nil
+    end
+    if p.stands ~= nil and p.state == "aboard" then
+        Game.call("ENTITY::DETACH_ENTITY", "h,b,b->", ped, true, false)
+    end
+    local x, y, z = Game.position(ped)
+    if Game.in_vehicle(ped) or p.sits then
+        Game.call("TASK::CLEAR_PED_TASKS_IMMEDIATELY", "h,b,b->", ped, false, false)
+    end
+    if x ~= nil then
+        local sx, sy, sz = Spots.around(x, y, z, 6)
+        if sx ~= nil then
+            Game.call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", ped, sx, sy, sz + 1, false, false, false, 0.0)
+        end
+    end
+    Game.call("ENTITY::SET_ENTITY_INVINCIBLE", "h,b->", ped, false)
+    Game.call("PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", ped, false)
+    return ped
+end
+
+-- Gives everyone back to the game: they get off and go about their day.
+function Passengers.clear()
+    game += 1
+    for _, p in table.clone(Passengers.list) do
+        local ped = Passengers.put_off(p)
+        if ped ~= nil then
+            Game.release(ped)
+        end
+    end
+    table.clear(Passengers.list)
+    spawner:cleanup("delete")
+end
+
+Events.on("tick", function(step)
+    spawner:tick(step)
+    if #Passengers.list == 0 or Game.now < next_look then
+        return
+    end
+    next_look = Game.now + LOOK_EVERY
+    for _, p in table.clone(Passengers.list) do
+        if p.ped ~= nil and not Game.exists(p.ped) then
+            if p.state ~= "coming" and Game.now - p.since > TRY_EVERY then -- the game took them away
+                p.ped, p.state, p.seat, p.stands, p.since = nil, "coming", nil, nil, Game.now
+                local vehicle = Ride.vehicle
+                local x, y, z = if vehicle ~= nil and Game.exists(vehicle) then Game.position(vehicle) else p.x, p.y, p.z
+                bring(p, x or p.x, y, z, 3)
+            end
+        elseif p.state == "boarding" and Ride.vehicle ~= nil and p.ped ~= nil then
+            if p.seat == nil then
+                local arrived = is_beside(p.ped)
+                if arrived or Game.now - p.since > GETS_IN_WITHIN then
+                    if not arrived then
+                        Host.log(p.name .. " did not reach the bus in time, so they are put in it")
+                    end
+                    stand(p)
+                end
+            elseif Game.in_vehicle(p.ped) then
+                p.state, p.since = "aboard", Game.now
+                Events.fire("got_on", p)
+            elseif Game.now - p.since > GETS_IN_WITHIN + NEVER_IN and stand(p) then
+                continue
+            elseif Game.now - p.since > GETS_IN_WITHIN then
+                Game.call("PED::SET_PED_INTO_VEHICLE", "h,h,i32->", p.ped, Ride.vehicle, p.seat)
+            end
+        elseif p.state == "aboard" and p.sits and p.ped ~= nil and Ride.vehicle ~= nil then
+            keep_sitting(p)
+        end
+    end
+end)
+
+-- So that you can see what a change does.
+for _, key in { "bus_sit_up", "bus_sit_in", "bus_sit_on" } do
+    Settings.on_change(key, function()
+        if Ride.vehicle == nil or not Game.exists(Ride.vehicle) then
+            return
+        end
+        for _, p in Passengers.list do
+            if p.sits and p.state == "aboard" and p.ped ~= nil and Game.exists(p.ped) then
+                hold(p)
+            end
+        end
+    end)
+end
+Events.on("ended", Passengers.clear)
+Events.on("unload", Passengers.clear)
+
+return Passengers
+end
+
+parts["core/moves"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- The game's own wrestling moves, for the grab. The game has them for scenes in which somebody crazed gets hold of you
+-- and bites. Each has a clip for both of the two, and one set for a man and one for a woman who is held. Only names are
+-- used here: the movements themselves are the game's and stay in it.
+--
+-- The two are put together at the start, at the distance the clips were made for. After that the clips move them, so
+-- nothing else may push or turn them while they play.
+
+local Events = require("@/core/events")
+local Game = require("@/core/game")
+local Host = require("@/host")
+local Rules = require("@/core/rules")
+local Settings = require("@/core/settings")
+
+local CHECK_AFTER, CHECK_EVERY = 0.4, 0.3 -- seconds until a clip has to be playing, and from one look at that to the next
+local AGAIN = 3 -- times a clip is played again in one grab, when something else took its place
+local CHANCES = 3 -- as many failed grabs in a row, and it is not tried again in this game
+local STEP = 0.4 -- metres of difference in height at which there is no room for this
+local LOOSE_FOR, YOU_LOOSE_FOR = 1.5, 20 -- seconds in which a clip that begins after the end is stopped again
+local LOOK_LOOSE = 0.1 -- from one look at that to the next
+local LATE_LINES = 6 -- in the log; after that every fiftieth with the count
+local late_told = 0
+local BLEND, OUT = 0.15, 0.2 -- seconds from one movement into the next, and out of the last
+local PLACING = 0.15 -- seconds they are put in place for; the game takes a moment to turn somebody
+local GONE_AFTER = 0.3 -- seconds after the cut at which nothing of the bite may be left
+
+type Set = {
+    name: string,
+    file: string,
+    ahead: number, -- metres from the one it holds to the zombie; they face each other
+    halves: { [boolean]: { string } }, -- by whether a woman is held: what comes behind the name for the held one, and for the zombie
+    hold: string,
+    bite: string,
+    teeth: { number }, -- seconds into the bite
+    cut: number, -- seconds after which the bite HAS to end
+    free: string,
+    lets_go: number, -- seconds until it is off
+    ends: number, -- and until the held one has its arms back
+}
+
+-- Measured in the game. The bite of this one kills whoever is held after 3.3 seconds, whatever their health and with
+-- god mode on, so it is cut long before that. How much a bite hurts is up to the mod.
+local CRAZED: Set = {
+    name = "Crazed",
+    file = "scripted@interactive_events@ie_vrbow@ig2_crazed_ped_grapple_attack",
+    ahead = 0.6,
+    halves = { [false] = { "_jason", "_male" }, [true] = { "_lucia_lucia", "_lucia_female" } },
+    hold = "stage_01", -- 8.8 seconds
+    bite = "bite_01",
+    teeth = { 1.9, 2.3 },
+    cut = 2.4,
+    free = "push_from_stage_01",
+    lets_go = 0.9,
+    ends = 1.3,
+}
+local cfg = Rules.values
+Settings.number({ tab = "Grabs", key = "moves_apart", label = "The game's own: room", help = "More when bodies go into each other, less when their hands do not touch.", unit = " cm", default = 15, was = 0, min = -40, max = 40, step = 5, presets = { 0, 10, 15, 20, 30 } })
+
+type Pair = {
+    ped: string,
+    target: string,
+    set: Set,
+    halves: { string },
+    heading: number, -- which way the held one looks
+    doing: string, -- "placing", "hold", "bite", "bitten" or "free"
+    since: number, -- when it began to do that
+    teeth: number, -- of this bite, how many have landed
+    bite: { string }?, -- the clips of a bite that may still be going
+    bit_at: number, -- when that began, by the real clock
+    cut_at: number?, -- when something else took its place, by the real clock
+    clips: { string }?, -- what the two are playing: the held one, the zombie
+    played_at: number,
+    look_at: number, -- when to see next whether they do
+    again: number, -- how often a clip had to be played again
+    stuck: boolean, -- somebody of the street who would not follow
+}
+
+local Moves = {}
+Moves.STYLE = "The game's own" -- what the setting calls it
+
+local failed = 0
+local missing: { [string]: boolean } = {}
+local look_at = 0.0
+local loaded: { [string]: boolean } = {}
+local told: { [string]: boolean } = {}
+local biting: { Pair } = {} -- everybody whose bite has to be cut
+
+-- There is one so far. The game has more, but none whose bite has been measured.
+local function chosen(): Set
+    return CRAZED
+end
+
+local function give_up(what: string)
+    failed += 1
+    Host.log(string.format("moves: %s%s", what, if failed >= CHANCES then ". No more of these in this game, the mod's own instead" else ""))
+end
+
+-- Loads the clips. True when they are there.
+function Moves.ready(): boolean
+    local set = chosen()
+    if failed >= CHANCES or missing[set.file] then
+        return false
+    end
+    local there = Host.clips_ready(set.file)
+    if there == nil then
+        missing[set.file] = true
+        Host.log("moves: this game or this VISE does not have \"" .. set.name .. "\", so the mod's own")
+        return false
+    end
+    loaded[set.file] = there or nil
+    return there
+end
+
+-- The clock the bite is cut by. The mod's own stands still while the settings are open, and counts too little when the
+-- game stutters. This one never runs behind the game, so the bite can only end early.
+local function clock(): number
+    return Host.seconds() or Game.now
+end
+
+-- A clip that was asked for only just before the end can start after it: a player who had been bitten stood there and could
+-- not walk. So whoever is let go is looked after for a while, you for longer than others.
+type Loose = { ped: string, file: string, clips: { string }, from: number, until_: number, look_at: number, tries: number }
+local loose: { Loose } = {}
+
+local function not_loose(ped: string)
+    for i = #loose, 1, -1 do
+        if loose[i].ped == ped then
+            table.remove(loose, i)
+        end
+    end
+end
+
+local function look_after(ped: string, file: string, clips: { string })
+    not_loose(ped)
+    local lasts = if ped == Game.call("PLAYER::PLAYER_PED_ID", "->h") then YOU_LOOSE_FOR else LOOSE_FOR
+    table.insert(loose, { ped = ped, file = file, clips = clips, from = clock(), until_ = clock() + lasts, look_at = 0, tries = 0 })
+end
+
+local function free_loose()
+    local now = clock()
+    for i = #loose, 1, -1 do
+        local one = loose[i]
+        if now < one.look_at then
+            continue
+        elseif not Game.exists(one.ped) or Game.dead(one.ped) then
+            table.remove(loose, i)
+            continue
+        end
+        one.look_at = now + LOOK_LOOSE
+        local plays = false
+        for _, clip in one.clips do
+            if Host.clip_plays(one.ped, one.file, clip) then
+                plays = true
+                Host.stop_clip(one.ped, one.file, clip, OUT)
+                late_told += 1
+                if late_told <= LATE_LINES or late_told % 50 == 0 then
+                    Host.log(string.format("moves: %s began after the end, so it is stopped again (%.1f s after it, try %d, number %d)", clip, now - one.from, one.tries + 1, late_told))
+                end
+            end
+        end
+        if plays then
+            one.tries += 1
+            one.look_at = now + OUT + LOOK_LOOSE -- it takes that long to fade out
+            one.until_ = math.max(one.until_, now + LOOSE_FOR)
+            if one.tries > 1 and not Game.in_vehicle(one.ped) then -- asking nicely was not enough
+                Game.call("TASK::CLEAR_PED_TASKS_IMMEDIATELY", "h,b,b->", one.ped, false, false)
+            else
+                Game.call("TASK::CLEAR_PED_TASKS", "h,b->", one.ped, false)
+            end
+        elseif now >= one.until_ then
+            table.remove(loose, i)
+        end
+    end
+end
+
+-- What somebody is up to who does not follow, for the log.
+local function up_to(ped: string): string
+    local you = Game.call("PLAYER::PLAYER_PED_ID", "->h")
+    if ped == you then
+        return "it is you"
+    end
+    local x, y, z = Game.position(ped)
+    local px, py, pz = Game.position(you)
+    local words = { if x ~= nil and px ~= nil then string.format("%.0f m from you", Game.distance(x, y, z, px, py, pz)) else "nowhere" }
+    for name, is in { ["on screen"] = "ENTITY::IS_ENTITY_ON_SCREEN", fleeing = "PED::IS_PED_FLEEING", ["getting up"] = "TASK::IS_PED_GETTING_UP", ["in a scenario"] = "PED::IS_PED_USING_ANY_SCENARIO", falling = "PED::IS_PED_FALLING" } do
+        if Game.call(is, "h->b", ped) == true then
+            table.insert(words, name)
+        end
+    end
+    if Game.is_cop(ped) then
+        table.insert(words, "police")
+    end
+    return table.concat(words, ", ")
+end
+
+local function play(pair: Pair, name: string): boolean
+    local names = { name .. pair.halves[1], name .. pair.halves[2] }
+    if name == pair.set.bite then
+        pair.bite, pair.bit_at, pair.cut_at = names, clock(), nil
+        if table.find(biting, pair) == nil then
+            table.insert(biting, pair)
+        end
+    elseif pair.bite ~= nil and pair.cut_at == nil then
+        pair.cut_at = clock()
+    end
+    local first, why = Host.play_clip(pair.target, pair.set.file, names[1], BLEND, OUT)
+    local second, why_not = Host.play_clip(pair.ped, pair.set.file, names[2], BLEND, OUT)
+    pair.clips, pair.played_at, pair.look_at = names, Game.now, Game.now + CHECK_AFTER
+    if not first or not second then
+        give_up(string.format("%s did not start: %s, %s", names[1], tostring(why), tostring(why_not)))
+        return false
+    end
+    if not told[names[1]] then
+        told[names[1]] = true
+        Host.log("moves: " .. names[1] .. " and " .. names[2])
+    end
+    return true
+end
+
+local function apart()
+    return cfg.moves_apart / 100
+end
+
+-- How close the zombie has to be before this can begin.
+function Moves.reach(): number
+    return chosen().ahead + apart()
+end
+
+local function put(pair: Pair)
+    local tx, ty, tz = Game.position(pair.target)
+    if tx == nil then
+        return
+    end
+    local ahead, heading = pair.set.ahead + apart(), pair.heading
+    Game.call("ENTITY::SET_ENTITY_HEADING", "h,f32->", pair.target, heading)
+    Game.call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", pair.ped, tx - math.sin(heading) * ahead, ty + math.cos(heading) * ahead, tz, false, false, false, 0.0)
+    Game.call("ENTITY::SET_ENTITY_HEADING", "h,f32->", pair.ped, math.atan2(-math.sin(heading), -math.cos(heading)))
+end
+
+-- Puts the two together, with the held one looking this way. Nothing when it cannot be done here: use another way.
+function Moves.begin(ped: string, target: string, heading: number): Pair?
+    local set = chosen()
+    if not loaded[set.file] then
+        return nil
+    end
+    local _, _, z = Game.position(ped)
+    local _, _, tz = Game.position(target)
+    if z == nil or tz == nil or math.abs(z - tz) > STEP or Game.call("PED::IS_PED_RAGDOLL", "h->b", target) == true then
+        return nil
+    end
+    local woman = Game.call("PED::IS_PED_MALE", "h->b", target) == false
+    local pair: Pair = { ped = ped, target = target, set = set, halves = set.halves[woman], heading = heading, doing = "placing", since = Game.now, teeth = 0, bite = nil, bit_at = 0, cut_at = nil, clips = nil, played_at = 0, look_at = 0, again = 0, stuck = false }
+    for _, one in { ped, target } do -- a jump that has just begun would end the clip
+        not_loose(one)
+        Game.call("TASK::CLEAR_PED_TASKS_IMMEDIATELY", "h,b,b->", one, false, false)
+    end
+    put(pair)
+    return pair
+end
+
+local function now_do(pair: Pair, what: string, name: string): boolean
+    pair.doing, pair.since = what, Game.now
+    return play(pair, name)
+end
+
+-- Holds on, from the start. False when it did not work.
+function Moves.hold(pair: Pair): boolean
+    return now_do(pair, "hold", pair.set.hold)
+end
+
+-- The held one breaks free. False when it did not work.
+function Moves.break_free(pair: Pair): boolean
+    if pair.doing == "bitten" and pair.clips ~= nil then -- that is playing already
+        pair.doing, pair.since = "free", pair.played_at
+        return true
+    end
+    return now_do(pair, "free", pair.set.free)
+end
+
+-- Seconds a bite takes.
+function Moves.bite_takes(pair: Pair): number
+    return pair.set.cut
+end
+
+-- Goes on with whatever the two are doing, and has to be called in every frame. `hold_for` is how long it holds on
+-- before it bites; the end of the bite is up to Moves.watch. Says what has just happened: "teeth" for each time they land, "bitten" when the bite is over, "off"
+-- when the zombie is off, "free" when the held one can go, or "failed". After "bitten" call hold, break_free or stop.
+function Moves.run(pair: Pair, hold_for: number): string?
+    Game.call("ENTITY::SET_ENTITY_NO_COLLISION_ENTITY", "h,h,b->", pair.ped, pair.target, true)
+    Game.call("ENTITY::SET_ENTITY_NO_COLLISION_ENTITY", "h,h,b->", pair.target, pair.ped, true)
+    local set, t = pair.set, Game.now - pair.since
+    if pair.doing == "placing" then
+        put(pair)
+        return if t >= PLACING and not Moves.hold(pair) then "failed" else nil
+    end
+    local clips = pair.clips
+    if clips == nil then
+        return "failed"
+    elseif Game.now >= pair.look_at then
+        pair.look_at = Game.now + CHECK_EVERY
+        local one, other = Host.clip_plays(pair.target, set.file, clips[1]), Host.clip_plays(pair.ped, set.file, clips[2])
+        if one and other then
+            failed = 0
+        elseif one and pair.doing == "bite" then
+            -- Never start a bite over while the victim is still in one: only the first start says when it kills.
+            pair.look_at = Game.now + 60
+        else
+            for _, ped in { pair.target, pair.ped } do
+                if Game.dead(ped) or Game.call("PED::IS_PED_RAGDOLL", "h->b", ped) == true then
+                    return "failed" -- somebody hit them or they fell; the moves are fine
+                end
+            end
+            local what = string.format("%s: held one %s, zombie %s", clips[1], if one then "moves" else "does nothing", if other then "moves" else "does nothing")
+            local yours = pair.target == Game.call("PLAYER::PLAYER_PED_ID", "->h")
+            if pair.again >= AGAIN then
+                what ..= " (" .. up_to(if one then pair.ped else pair.target) .. ")"
+                pair.stuck = other and not one and not yours
+                if pair.stuck then
+                    Host.log("moves: " .. what) -- it is this one, not the moves
+                else
+                    give_up(what)
+                end
+                return "failed"
+            end
+            pair.again += 1
+            Host.log(string.format("moves: %s. Again, %d of %d", what, pair.again, AGAIN))
+            if not one and not yours then
+                -- Something else keeps this one busy. Asking again alone never helped in the game.
+                Game.call("TASK::CLEAR_PED_TASKS_IMMEDIATELY", "h,b,b->", pair.target, false, false)
+            end
+            if pair.doing ~= "hold" then -- the hold takes no longer for it
+                pair.since = Game.now
+            end
+            return if play(pair, string.sub(clips[1], 1, #clips[1] - #pair.halves[1])) then nil else "failed"
+        end
+    end
+    if pair.doing == "hold" then
+        if t >= hold_for then
+            pair.teeth = 0
+            return if now_do(pair, "bite", set.bite) then nil else "failed"
+        end
+    elseif pair.doing == "bite" or pair.doing == "bitten" then
+        local at = set.teeth[pair.teeth + 1]
+        if at ~= nil and (t >= at or pair.doing == "bitten") then
+            pair.teeth += 1
+            return "teeth"
+        end
+        return if pair.doing == "bitten" then "bitten" else nil
+    elseif t >= set.ends then
+        return "free"
+    elseif t >= set.lets_go then
+        return "off"
+    end
+    return nil
+end
+
+-- Ends the movements of both, so that they can walk again.
+function Moves.stop(pair: Pair)
+    local clips, bite = pair.clips, pair.bite
+    pair.clips, pair.bite = nil, nil
+    local at = table.find(biting, pair)
+    if at ~= nil then
+        table.remove(biting, at)
+    end
+    if clips == nil then
+        return
+    end
+    for i, ped in { pair.target, pair.ped } do
+        if Game.exists(ped) then
+            Host.stop_clip(ped, pair.set.file, clips[i], OUT)
+            if bite ~= nil and bite[i] ~= clips[i] then -- it may still be there when the next one never began
+                Host.stop_clip(ped, pair.set.file, bite[i], OUT)
+            end
+            local half = pair.halves[i]
+            look_after(ped, pair.set.file, { pair.set.hold .. half, pair.set.bite .. half, pair.set.free .. half })
+            if not Game.dead(ped) then
+                Game.call("TASK::CLEAR_PED_TASKS", "h,b->", ped, false)
+            end
+        end
+    end
+end
+
+
+-- Cuts every bite in time, and makes sure that it is gone. Both parts of the mod call this in every frame, also while
+-- the settings or the photo mode are open: whoever is held dies when a bite plays on.
+function Moves.watch()
+    free_loose()
+    for i = #biting, 1, -1 do
+        local pair = biting[i]
+        local now, bite = clock(), pair.bite
+        if bite == nil then
+            table.remove(biting, i)
+        elseif pair.cut_at == nil then
+            if now - pair.bit_at >= pair.set.cut then
+                pair.doing, pair.since = "bitten", Game.now
+                if not play(pair, pair.set.free) then
+                    Moves.stop(pair)
+                end
+            end
+        elseif now - pair.cut_at >= GONE_AFTER then
+            if Host.clip_plays(pair.target, pair.set.file, bite[1]) then
+                Host.log("moves: the bite did not make room for the next one, so everything stops")
+                Moves.stop(pair)
+            else
+                pair.bite, pair.cut_at = nil, nil
+                table.remove(biting, i)
+            end
+        end
+    end
+end
+
+local function drop()
+    for file in loaded do
+        Host.drop_clips(file)
+    end
+    table.clear(loaded)
+end
+
+Events.on("starting", function() -- another try with every game
+    failed, look_at = 0, 0
+    table.clear(missing)
+end)
+-- So that the first grab has them already.
+Events.on("tick", function()
+    if cfg.grab_style == Moves.STYLE and Game.now >= look_at then
+        look_at = Game.now + (if Moves.ready() then 1 else 0.1)
+    end
+end)
+Events.on("unload", drop) -- not after every game: whoever was held may still need them
+
+return Moves
+end
+
+parts["core/land"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Your horde's land. Every bite while you are the zombie claims a circle around it. What you own is counted on the squares of
+-- core/land_map.luau, by district and for all of Leonida, and it is still yours the next time you play. Squares where two
+-- circles overlap count once.
+--
+-- Free roam plays for land too, with a store and numbers of its own: see `Way`.
+
+local Events = require("@/core/events")
+local Game = require("@/core/game")
+local Host = require("@/host")
+local Map = require("@/core/joined_screens")("core/land_map")
+local Notices = require("@/ui/notices")
+local Settings = require("@/core/settings")
+
+local TAB = "Your zombie"
+local MOST = 600 -- circles that are remembered; that fits in the store many times over
+local SAME_PLACE = 0.3 -- of a circle: a bite this close to its middle renews it
+local SMALLEST = 60 -- metres; one that has shrunk to this is gone
+local STAY_NEAR = 300.0 -- metres from the edge of a circle within which it does not shrink
+local LOADS = 6 -- circles a frame when a game starts
+local FADES = 6 -- circles a frame when they shrink
+local BAND = 100 -- metres; how finely the closest circles are told apart
+local LOOKS_EVERY = 3.0 -- seconds between looks at which circles are on the map
+local DRAWS = 8 -- how many go on or off the map in a frame
+local SAVES_EVERY = 20.0
+local STEPS = { 25, 50, 75, 100 } -- percent of a district worth a word
+local SURE_FOR = 5.0
+
+Settings.switch({ tab = TAB, key = "land", label = "Own the land", help = "Every bite of yours or your horde's claims the land around it.", default = true })
+Settings.number({ tab = TAB, key = "land_radius", label = "A bite claims", help = "In every direction.", unit = " m", default = 200, min = 100, max = 500, step = 50, presets = { 100, 200, 300, 500 } })
+Settings.number({ tab = TAB, key = "land_air", label = "Air lasts longer on it", help = "How much slower you run out on your own land.", unit = "%", default = 40, min = 0, max = 90, step = 10, presets = { 0, 20, 40, 60 } })
+Settings.number({ tab = TAB, key = "land_fades", label = "Fresh air takes it back", help = "How much the circles shrink every minute while you are far away. 0 is never.", unit = " m", default = 0, min = 0, max = 50, step = 5, presets = { 0, 5, 10, 20 } })
+Settings.switch({ tab = TAB, key = "land_keep", label = "Keep it between games", help = "Off starts every game with nothing, and leaves what you had alone.", default = true })
+Settings.number({ tab = TAB, key = "land_marks", label = "How many on the map", help = "Circles of your land, the closest ones. 0 is none.", default = 40, min = 0, max = 100, step = 10, presets = { 0, 20, 40, 100 } })
+
+-- How land is played for in this game.
+type Way = {
+    key: string, -- where it is saved
+    on: boolean,
+    keep: boolean,
+    radius: () -> number,
+    fades: () -> number, -- metres a minute
+    marks: () -> number,
+    says: (string, number) -> string, -- the district and how much of it, in percent
+}
+
+type Circle = { x: number, y: number, r: number, mark: number? }
+
+local cfg = Settings.values
+local marks = Host.new_map_marks()
+local circles: { Circle } = {}
+local covered: { [number]: number } = {} -- how many circles are over a square
+local mine: { [string]: number } = {} -- squares of a district that are yours, by its letter
+local all_mine, all_squares = 0, 0
+local to_load: { Circle } = {}
+local running = false
+local changed = false
+local next_look, next_save, next_fade = 0.0, 0.0, 0.0
+local fading = 0 -- the circle to look at next, while they shrink
+local clock = 0.0 -- also goes on while the settings are open
+local sure_until = -1.0
+local practice = false
+local YOURS: Way = {
+    key = "land",
+    on = true,
+    keep = true,
+    radius = function()
+        return cfg.land_radius
+    end,
+    fades = function()
+        return cfg.land_fades
+    end,
+    marks = function()
+        return cfg.land_marks
+    end,
+    says = function(name, percent)
+        return if percent >= 100 then string.format("All of %s belongs to your horde", name) else string.format("Your horde owns %d%% of %s", percent, name)
+    end,
+}
+local way = YOURS
+
+for _, d in Map.districts :: any do
+    all_squares += d.cells
+end
+
+local Land = {}
+
+local function letter_at(column: number, row: number): string?
+    local line = (Map.rows :: any)[row + 1]
+    if line == nil or column < 0 or column >= #line then
+        return nil
+    end
+    local letter = string.sub(line, column + 1, column + 1)
+    return if letter ~= "." then letter else nil
+end
+
+local function square(x: number, y: number): (number, number)
+    return math.floor((x - Map.west) / Map.size), math.floor((y - Map.south) / Map.size)
+end
+
+-- Counts the squares under a circle in, or out with -1. Returns how many became yours or stopped being so.
+local function count(c: Circle, by: number): number
+    local n = 0
+    local left, low = square(c.x - c.r, c.y - c.r)
+    local right, top = square(c.x + c.r, c.y + c.r)
+    for row = low, top do
+        for column = left, right do
+            local dx = Map.west + (column + 0.5) * Map.size - c.x
+            local dy = Map.south + (row + 0.5) * Map.size - c.y
+            local letter = if dx * dx + dy * dy <= c.r * c.r then letter_at(column, row) else nil
+            if letter ~= nil then
+                local key = row * 1000 + column
+                local before = covered[key] or 0
+                local after = math.max(0, before + by)
+                covered[key] = if after > 0 then after else nil
+                if (before == 0) ~= (after == 0) then
+                    n += 1
+                    mine[letter] = (mine[letter] or 0) + by
+                    all_mine += by
+                end
+            end
+        end
+    end
+    return n
+end
+
+local function unmark(c: Circle)
+    if c.mark ~= nil then
+        marks:remove_blip(c.mark)
+        c.mark = nil
+    end
+end
+
+local function drop(i: number)
+    count(circles[i], -1)
+    unmark(circles[i])
+    table.remove(circles, i)
+end
+
+local function resize(c: Circle, r: number)
+    count(c, -1)
+    unmark(c)
+    c.r = r
+    count(c, 1)
+end
+
+-- As text: x, y and the size in tens of metres.
+local function save()
+    if not changed or not way.keep or practice or #to_load > 0 then
+        return
+    end
+    changed = false
+    local parts = {}
+    for _, c in circles do
+        table.insert(parts, string.format("%d,%d,%d", math.round(c.x / 10), math.round(c.y / 10), math.round(c.r / 10)))
+    end
+    if not Host.save(way.key, table.concat(parts, ";")) then
+        Host.log("land: there is no room to save it")
+    end
+end
+
+local function forget()
+    for _, c in circles do
+        unmark(c)
+    end
+    table.clear(circles)
+    table.clear(covered)
+    table.clear(mine)
+    table.clear(to_load)
+    all_mine, fading = 0, 0
+end
+
+function Land.start(only_a_test: boolean, other: Way?)
+    forget()
+    YOURS.on, YOURS.keep = cfg.land, cfg.land_keep
+    way = other or YOURS
+    running, practice, changed = way.on, only_a_test, false
+    next_look, next_save, next_fade = 0, Game.now + SAVES_EVERY, Game.now + 60
+    local text = if running and way.keep then Host.load(way.key) else nil
+    if type(text) == "string" then
+        for x, y, r in string.gmatch(text, "(%-?%d+),(%-?%d+),(%d+)") do
+            if #to_load < MOST then
+                table.insert(to_load, { x = tonumber(x) :: number * 10, y = tonumber(y) :: number * 10, r = tonumber(r) :: number * 10 })
+            end
+        end
+        Host.log(string.format("land: %d circles from before", #to_load))
+    end
+end
+
+function Land.stop()
+    if running then
+        save()
+        running = false
+        Host.log(string.format("land: %d circles, %d of %d squares", #circles, all_mine, all_squares))
+    end
+    for _, c in circles do
+        unmark(c)
+    end
+end
+
+-- Whether land is played for in this game.
+function Land.on(): boolean
+    return running
+end
+
+-- The district at a place and how much of it is yours, in percent. Nothing out in the wild or at sea.
+function Land.district(x: number, y: number): (string?, number)
+    local letter = letter_at(square(x, y))
+    if letter == nil then
+        return nil, 0
+    end
+    local d = (Map.districts :: any)[letter]
+    return d.name, (mine[letter] or 0) / d.cells * 100
+end
+
+-- False until everything from earlier games is back.
+function Land.ready(): boolean
+    return #to_load == 0
+end
+
+-- The district to win next: this one, or if that much of it is yours already, or there is none here, the closest one of
+-- which it is not. Returns its name, how much of it is yours, its middle and whether you are in it. Nothing when all are won.
+function Land.aim(x: number, y: number, goal: number): (string?, number, number, number, boolean)
+    local here = letter_at(square(x, y))
+    if here ~= nil then
+        local d = (Map.districts :: any)[here]
+        local percent = (mine[here] or 0) / d.cells * 100
+        if percent < goal then
+            return d.name, percent, d.x, d.y, true
+        end
+    end
+    local best, closest = nil, math.huge
+    for letter, d in Map.districts :: any do
+        local away = (d.x - x) ^ 2 + (d.y - y) ^ 2
+        if letter ~= here and away < closest and (mine[letter] or 0) / d.cells * 100 < goal then
+            best, closest = letter, away
+        end
+    end
+    if best == nil then
+        return nil, 100, 0, 0, false
+    end
+    local d = (Map.districts :: any)[best]
+    return d.name, (mine[best] or 0) / d.cells * 100, d.x, d.y, false
+end
+
+-- How much of a district is yours, by its name.
+function Land.percent(name: string): number
+    for letter, d in Map.districts :: any do
+        if d.name == name then
+            return (mine[letter] or 0) / d.cells * 100
+        end
+    end
+    return 0
+end
+
+-- How many districts are won, and how many there are.
+function Land.districts(goal: number): (number, number)
+    local won, all = 0, 0
+    for letter, d in Map.districts :: any do
+        all += 1
+        won += if (mine[letter] or 0) / d.cells * 100 >= goal then 1 else 0
+    end
+    return won, all
+end
+
+-- How much of Leonida is yours, in percent.
+function Land.share(): number
+    return all_mine / all_squares * 100
+end
+
+-- For a card: whole numbers, but a little is never shown as nothing, nor nearly all as all.
+function Land.words(percent: number): string
+    if percent > 0 and percent < 1 then
+        return string.format("%.1f%%", math.max(0.1, percent))
+    end
+    return string.format("%d%%", math.floor(percent + 1e-6))
+end
+
+function Land.owns(x: number, y: number): boolean
+    if not running then
+        return false
+    end
+    local column, row = square(x, y)
+    if covered[row * 1000 + column] ~= nil then
+        return true
+    elseif letter_at(column, row) ~= nil then
+        return false
+    end
+    for _, c in circles do -- out in the wild there are no squares
+        if (c.x - x) ^ 2 + (c.y - y) ^ 2 < c.r * c.r then
+            return true
+        end
+    end
+    return false
+end
+
+-- Somebody was bitten here. Returns how many squares that won.
+function Land.claim(x: number, y: number): number
+    if not running then
+        return 0
+    end
+    local radius = way.radius()
+    local letter = letter_at(square(x, y))
+    local before = if letter ~= nil then mine[letter] or 0 else 0
+    local new = 0
+    local renewed = false
+    for _, c in circles do
+        if (c.x - x) ^ 2 + (c.y - y) ^ 2 < (radius * SAME_PLACE) ^ 2 then
+            renewed = true
+            if c.r < radius then
+                local had = all_mine
+                resize(c, radius)
+                new = all_mine - had
+                changed = true
+            end
+            break
+        end
+    end
+    if not renewed then
+        local c: Circle = { x = x, y = y, r = radius }
+        new = count(c, 1)
+        if new == 0 and letter ~= nil then
+            count(c, -1) -- all of it is yours already
+            return 0
+        end
+        table.insert(circles, c)
+        changed = true
+        if #circles > MOST then
+            local least = 1
+            for i = 2, #circles - 1 do
+                if circles[i].r < circles[least].r then
+                    least = i
+                end
+            end
+            drop(least)
+        end
+    end
+    next_look = math.min(next_look, Game.now + 0.3)
+    if letter ~= nil and new > 0 then
+        local d = (Map.districts :: any)[letter]
+        local was, now = before / d.cells * 100, (mine[letter] or 0) / d.cells * 100
+        for i = #STEPS, 1, -1 do
+            if was < STEPS[i] and now >= STEPS[i] then
+                Notices.say(way.says(d.name, math.floor(now)))
+                Events.fire("land", d.name, STEPS[i])
+                break
+            end
+        end
+    end
+    return new
+end
+
+-- Takes back circles over this place, a few at a time. Returns how many that were; none means that all are gone.
+function Land.take_back(x: number, y: number): number
+    local n = 0
+    for i = #circles, 1, -1 do
+        local c = circles[i]
+        if (c.x - x) ^ 2 + (c.y - y) ^ 2 < c.r * c.r then
+            drop(i)
+            n += 1
+            if n >= FADES then
+                break
+            end
+        end
+    end
+    changed = changed or n > 0
+    return n
+end
+
+function Land.circles(): number
+    return #circles + #to_load
+end
+
+-- The closest circle: its middle, and how far its edge is, which is below 0 inside it.
+function Land.closest(x: number, y: number): (number?, number, number)
+    local best, away = nil, math.huge
+    for _, c in circles do
+        local d = math.sqrt((c.x - x) ^ 2 + (c.y - y) ^ 2) - c.r
+        if d < away then
+            best, away = c, d
+        end
+    end
+    if best == nil then
+        return nil, 0, 0
+    end
+    return best.x, best.y, away
+end
+
+-- One more circle at the edge of a random one, on land and at least so many metres from you. True when there was room.
+function Land.grow(px: number, py: number, away: number): boolean
+    if not running or #to_load > 0 or #circles == 0 or #circles >= MOST then
+        return false
+    end
+    local c = circles[math.random(#circles)]
+    local turn = math.random() * math.pi * 2
+    local x, y = c.x + math.cos(turn) * c.r, c.y + math.sin(turn) * c.r
+    if letter_at(square(x, y)) == nil or (x - px) ^ 2 + (y - py) ^ 2 < away * away then
+        return false
+    end
+    return Land.claim(x, y) > 0
+end
+
+local FULL_AT = 0.95 -- of the circles there can be; from there on they get larger instead
+local WIDER, WIDEST = 50.0, 1200.0 -- metres
+local LANDS = 500.0 -- metres, of one that comes down far from all others then
+local MISSES = 10 -- in a row, and it looks for a square that is left
+local FAR = 0.04 -- of the time it turns up somewhere else entirely
+local SQUARES_A_LOOK = 200
+local misses = 0
+local cursor = 0
+
+local function too_close(x: number, y: number, r: number, px: number, py: number, away: number): boolean
+    return (x - px) ^ 2 + (y - py) ^ 2 < (away + r) ^ 2
+end
+
+-- The next square that nobody holds, a few at a time from where it looked last.
+local function free_square(): (number?, number)
+    local rows = Map.rows :: any
+    local wide = #rows[1]
+    if cursor == 0 then
+        cursor = math.random(#rows * wide)
+    end
+    for _ = 1, SQUARES_A_LOOK do
+        cursor = cursor % (#rows * wide) + 1
+        local row, column = (cursor - 1) // wide, (cursor - 1) % wide
+        if covered[row * 1000 + column] == nil and letter_at(column, row) ~= nil then
+            return Map.west + (column + 0.5) * Map.size, Map.south + (row + 0.5) * Map.size
+        end
+    end
+    return nil, 0
+end
+
+local function widen(c: Circle, r: number, px: number, py: number, away: number): number
+    if r <= c.r or r > WIDEST or too_close(c.x, c.y, r, px, py, away) then
+        return 0
+    end
+    local had = all_mine
+    resize(c, r)
+    changed = true
+    return all_mine - had
+end
+
+-- A large piece at once, for the test runs.
+function Land.flood(x: number, y: number, r: number)
+    if running and #to_load == 0 and #circles < MOST then
+        local c: Circle = { x = x, y = y, r = r }
+        count(c, 1)
+        table.insert(circles, c)
+        next_look = math.min(next_look, Game.now + 0.3)
+    end
+end
+
+-- The smallest circle goes, for a large one here. By then most of the small ones lie under others.
+local function move_smallest(x: number, y: number): number
+    local least = 1
+    for i, c in circles do
+        if c.r < circles[least].r then
+            least = i
+        end
+    end
+    local had = all_mine
+    drop(least)
+    Land.flood(x, y, LANDS)
+    changed = true
+    return all_mine - had
+end
+
+-- Like `grow`, but it goes on until all of Leonida is taken. Returns how many squares that won.
+function Land.overrun(px: number, py: number, away: number): number
+    if not running or #to_load > 0 or #circles == 0 then
+        return 0
+    end
+    local full = #circles >= MOST * FULL_AT
+    local won = 0
+    if misses >= MISSES or math.random() < FAR then
+        local x, y = free_square()
+        if x ~= nil and not full and not too_close(x, y, 0, px, py, away) then
+            won = Land.claim(x, y)
+        elseif x ~= nil and full then
+            local best, closest = nil, math.huge
+            for _, c in circles do
+                local d = (c.x - x) ^ 2 + (c.y - y) ^ 2
+                if d < closest then
+                    best, closest = c, d
+                end
+            end
+            won = widen(best :: any, math.sqrt(closest) + Map.size, px, py, away)
+            if won == 0 and not too_close(x, y, LANDS, px, py, away) then -- too far off for that
+                won = move_smallest(x, y)
+            end
+        end
+    elseif full then
+        local c = circles[math.random(#circles)]
+        won = widen(c, c.r + WIDER, px, py, away)
+    else
+        local had = all_mine
+        Land.grow(px, py, away)
+        won = all_mine - had
+    end
+    misses = if won > 0 then math.max(0, misses - 1) else misses + 1
+    return won
+end
+
+function Land.squares(): number
+    return all_squares
+end
+
+-- Everything goes, also what was saved.
+function Land.lose_all()
+    forget()
+    changed = false
+    if way.keep and not practice then
+        Host.save(way.key, "")
+    end
+end
+
+-- Puts the closest circles on the map. Counted in bands of distance, because sorting hundreds takes too long for a frame.
+local function draw(px: number, py: number, pz: number)
+    local band: { [Circle]: number } = {}
+    local in_band: { [number]: number } = {}
+    for _, c in circles do
+        local b = math.floor(math.sqrt((c.x - px) ^ 2 + (c.y - py) ^ 2) / BAND)
+        band[c] = b
+        in_band[b] = (in_band[b] or 0) + 1
+    end
+    local last, total = -1, 0
+    for b = 0, 300 do
+        total += in_band[b] or 0
+        if total > way.marks() then
+            break
+        end
+        last = b
+    end
+    local spare = way.marks() - (total - (in_band[last + 1] or 0)) -- for some of the band after that
+    local done = 0
+    for _, c in circles do
+        local shown = band[c] <= last
+        if band[c] == last + 1 and spare > 0 then
+            spare -= 1
+            shown = true
+        end
+        if shown == (c.mark ~= nil) then
+            continue
+        elseif done >= DRAWS then
+            next_look = Game.now -- the rest in the next frame
+            return
+        end
+        done += 1
+        if shown then
+            c.mark = marks:add_radius_blip(c.x, c.y, pz, c.r)
+        else
+            unmark(c)
+        end
+    end
+end
+
+-- A few circles a frame, from the last to the first.
+local function fade(px: number, py: number)
+    for _ = 1, FADES do
+        local c = circles[fading]
+        if c == nil then
+            fading = 0
+            return
+        end
+        if math.sqrt((c.x - px) ^ 2 + (c.y - py) ^ 2) - c.r > STAY_NEAR then
+            changed = true
+            if c.r - way.fades() <= SMALLEST then
+                drop(fading)
+            else
+                resize(c, c.r - way.fades())
+            end
+        end
+        fading -= 1
+    end
+end
+
+-- Every frame while you are the zombie.
+function Land.tick(player: string)
+    if not running then
+        return
+    end
+    for _ = 1, math.min(LOADS, #to_load) do
+        local c = table.remove(to_load) :: Circle
+        table.insert(circles, c)
+        count(c, 1)
+    end
+    if #to_load > 0 then
+        return
+    end
+    local x, y, z = Game.position(player)
+    if x == nil then
+        return
+    end
+    if Game.now >= next_look then
+        next_look = Game.now + LOOKS_EVERY
+        draw(x, y, z)
+    end
+    if Game.now >= next_fade then
+        next_fade = Game.now + 60
+        fading = if way.fades() > 0 then #circles else 0
+    end
+    if fading > 0 then
+        fade(x, y)
+    end
+    if Game.now >= next_save then
+        next_save = Game.now + SAVES_EVERY
+        save()
+    end
+end
+
+Settings.action({
+    tab = TAB,
+    key = "land_reset",
+    label = "Give all land back",
+    help = "Your horde starts again with nothing. Press it twice.",
+    run = function()
+        if clock > sure_until then
+            sure_until = clock + SURE_FOR
+            Notices.say("Press again to give all your land back")
+            return
+        end
+        sure_until = -1
+        if way == YOURS then
+            forget()
+        end
+        Host.save("land", "")
+        Notices.say("Your horde owns nothing now")
+    end,
+})
+Settings.on_change("circle_color", function()
+    for _, c in circles do
+        unmark(c)
+    end
+    next_look = 0
+end)
+Events.on("tick", function(step)
+    clock += step
+    marks:tick()
+end)
+Events.on("unload", function()
+    marks:cleanup()
+end)
+
+return Land
+end
+
+parts["core/land_map"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- The land your horde can own: one letter for every 100 metres where there is something, "." for water and wilderness.
+-- The first row is the south, the first letter in it the west. Each letter is a district; `x` and `y` are a place in the
+-- middle of it, which can be water, and `meet` one on land with a road, a petrol station or a shop if there is one.
+--
+-- Worked out by us from where the known places are, so the borders are close but not the game's own. The places come from
+-- the map points in VISE (MIT License, Copyright (c) 2026 letilav0), which got them from
+-- shyncf-source/gta6-runtime-hashes, and from "GTA VI Landmarks Data" by gtadb.org and contributors (CC BY 4.0), of
+-- which we used the positions and the names of the districts.
+
+return {
+    west = -9200,
+    south = -7400,
+    size = 100, -- metres
+    districts = {
+        A = { name = "Ambrosia", cells = 192, x = -2650, y = 3850, meet = { -2660, 4159, 24 } },
+        B = { name = "Balsero", cells = 95, x = -2450, y = 750, meet = { -2759, 917, 5 } },
+        C = { name = "Belville", cells = 91, x = -1350, y = 2850, meet = { -1306, 2882, 11 } },
+        D = { name = "Buckskin Swamp", cells = 83, x = -4050, y = 550, meet = { -4489, 224, 13 } },
+        E = { name = "Capri", cells = 161, x = -6650, y = 50, meet = { -6738, 182, 11 } },
+        F = { name = "Crosstown", cells = 41, x = -650, y = 1150, meet = { -695, 1142, 4 } },
+        G = { name = "Decor District", cells = 68, x = -150, y = 2250, meet = { -139, 2224, 3 } },
+        H = { name = "Downtown", cells = 194, x = -350, y = 150, meet = { -718, 74, 13 } },
+        I = { name = "Emerald Springs", cells = 70, x = -4050, y = 2250, meet = { -3987, 2123, 7 } },
+        J = { name = "Gloriana Key", cells = 60, x = 750, y = -1950, meet = { 577, -2033, 5 } },
+        K = { name = "Grayson", cells = 39, x = -5650, y = 6650, meet = { -5766, 6620, 16 } },
+        L = { name = "Hamlet", cells = 147, x = -2750, y = -3250, meet = { -2393, -3493, 10 } },
+        M = { name = "Kelly County", cells = 469, x = -5150, y = 3750, meet = { -5261, 3547, 66 } },
+        N = { name = "Key Lento", cells = 143, x = -2650, y = -5950, meet = { -2734, -6379, 5 } },
+        O = { name = "La Perle", cells = 54, x = -1050, y = 1550, meet = { -985, 1599, 4 } },
+        P = { name = "Leonard County", cells = 51, x = -1550, y = 4250, meet = { -1561, 4380, 26 } },
+        Q = { name = "Little Cuba", cells = 31, x = -1250, y = 50, meet = { -1057, 204, 4 } },
+        R = { name = "Lummox County", cells = 389, x = -3050, y = 7050, meet = { -3155, 6972, 140 } },
+        S = { name = "Mariana County", cells = 497, x = -4550, y = -3650, meet = { -4027, -2416, 26 } },
+        T = { name = "Millport", cells = 74, x = -1050, y = 6450, meet = { -1276, 6351, 69 } },
+        U = { name = "Ocean Beach", cells = 272, x = 1750, y = 150, meet = { 1625, 133, 3 } },
+        V = { name = "Peregrine Bay", cells = 48, x = -1550, y = -3750, meet = { -1720, -3574, 5 } },
+        W = { name = "Port Gellhorn", cells = 306, x = -6750, y = 3750, meet = { -6343, 3517, 9 } },
+        X = { name = "Rockridge", cells = 82, x = -1550, y = 950, meet = { -1404, 1111, 4 } },
+        Y = { name = "Salton", cells = 135, x = -1650, y = -450, meet = { -1698, -673, 4 } },
+        Z = { name = "Southside", cells = 120, x = -1850, y = -2150, meet = { -1672, -2190, 5 } },
+        a = { name = "Southwind", cells = 76, x = -5750, y = -6450, meet = { -6378, -6414, 3 } },
+        b = { name = "Stockyard", cells = 17, x = -350, y = 1850, meet = { -228, 1879, 4 } },
+        c = { name = "Tequesta", cells = 241, x = -550, y = -1450, meet = { -965, -1188, 5 } },
+        d = { name = "Vice Beach", cells = 88, x = 550, y = 1850, meet = { 776, 2300, 6 } },
+        e = { name = "Vice City Airport", cells = 119, x = -2650, y = -650, meet = { -2209, -831, 9 } },
+        f = { name = "Vice-Dale County", cells = 149, x = 350, y = 650, meet = { 391, 348, 5 } },
+        g = { name = "Waning Sands", cells = 179, x = -150, y = 4350, meet = { -150, 4136, 6 } },
+        h = { name = "Washington Beach", cells = 109, x = 1550, y = 2250, meet = { 1491, 2510, 4 } },
+        i = { name = "Watson Bay", cells = 80, x = -5050, y = -3150, meet = { -5022, -3442, 3 } },
+    },
+    rows = {
+        ".......................................aa..aa...............................................................................................",
+        "...................SSS................aaa.aaa....................NN.........................................................................",
+        "...................SSS.................a.aaa....................NNN.........................................................................",
+        "..................SSS.....................aa..aa.................NN.........................................................................",
+        "...................SS.........................aaaa.......NN.................................................................................",
+        "...SS.....SSS......SSS........................aaaaa.....NNNNN...............................................................................",
+        "...SSS....SSS......SS....S.aaa................aaaaa......NNNNNN........SS...................................................................",
+        "...SS......S.........SSSSSaaaa...........................NNNNNNN.......SSS..................................................................",
+        ".....................SSSSSaaaa...........................NNNNNNNN......SS...................................................................",
+        ".................SSS.SSS..aaaa...aa.......................NNNNNNNN..........................................................................",
+        ".................SSS.SaSSaaaaa.aaaSa.........................NNNNNN.........................................................................",
+        ".................SSS...SSaaaaa.aaaa...........................NNNNN.........................................................................",
+        ".................SSS....a..aa..aaa.............................NNNNN........................................................................",
+        "................................aa..............................NNNNN.......................................................................",
+        ".....................................................N..........NNNNN.......................................................................",
+        "....................................................NNN.........NNNNNNNN....................................................................",
+        "....................................................SNN..........NNNNNNNN...................................................................",
+        ".................................................................NNNNNNNN...................................................................",
+        "..........SS......................................................NNNNNNNN..................................................................",
+        "..........SSS......................................................NNNNNNN..................................................................",
+        "..........SSS.............................................SSS..NN...NNNNNN..................................................................",
+        "..........................................................SSSS.SSN..NNNNNN..................................................................",
+        "...........................................................SSS.SS...NNNNNN..................................................................",
+        "...............................S.....................SS................NN...................................................................",
+        "..............................SSS....................SSS...........SS.......................................................................",
+        "..............................SSS..............SS....SS.SSS.....SSSSS.......NN..............................................................",
+        "...............................................SSS......SSS.....SSSSS.......NNN.............................................................",
+        "...............................................SS.......SS.....SSSSS........NS.S............................................................",
+        "..............................................SS.......SSSS....SSSSS........SSSSS...........................................................",
+        "..........................SS.................SSSSSSS...SSSS....SSSS.........VVSSS...........................................................",
+        "..........................SS..................SS.SSS....SS.....SSS.......VVV................................................................",
+        "..........................SS......................S.S........SSSSSS......VVV................................................................",
+        "...................................................SSS.SSSSSSSSSSSL.......VV...VV...........................................................",
+        "...................S...............................SSS.SSSSSSSSS.LL.LL.........VV...........................................................",
+        "..................SSS...................................S.SS.....LLLff......VV..............................................................",
+        "..................SSS.........................SSS.........SSSSS..LLLLL.....VVV............................................................UU",
+        "..............................................SSSSS.......SS.SSL.LLL.......VVV............................................................UU",
+        ".........................................iii..SSSiSS..SSS.SS.SLLLLLL..L.VVVVVV.V..........................................................UU",
+        ".......................................iiiiiii...iSSSSSSS.SSLLLLLLLLLLLLLVVVVVVfV........Sf.................................................",
+        "......................................iiiiiiii.....SSSS..SLLLLLLLLLLLLLLLLVVV.VVV........Sff................................................",
+        "......................................iiiiiiiiii.SS.SSS..SLLLLLLLLLLLLL.LL..........SSS..Sff................................................",
+        ".....................................iiiiiiiiiii.SSS..SS.LLLLLLLLLLLLLL.............SSS.....................................................",
+        ".....................................iiiiiiii.i..SSSSSSS..LLLLLLLLLLLLL.............SSS.....JJ..............................................",
+        ".....................................iiiiii..ii...SSSSSSSLLLLLLLLLLL.L.....................JJJ..............................................",
+        "......................................iiiii..iSS.SSSSSSSSLLLLLLLLLLL....VVV..VV........cc...JJ..............................................",
+        "......................................iiii.SSSS...SS...SSLLLLLLLLLL.....ZVZ.ZZZ.......ccc...................................................",
+        "................................SS.........SS........SSSSL.LLLL.LLL...ZZZZ...ZZ.ccc....ccc......ff..........................................",
+        "................................SSS.......iS......SSSSSSS...L.......LZZfZZZ.....ccc....ccc......fff.........................................",
+        "...........................SS..iii.......iiSSS....SSSSS.............ZZZZZZZZ..Z..cc....ccc......ff..........................................",
+        "..........................SSS.iiiii.......iSSS...SSSSSS...........LZZZZZZZZZZZZc............................................................",
+        "...........................SS..SSS..........SS...SSSS............LZZ.ZZZZZZZZZZc............................................................",
+        "................................S............SS...SS..............ZZ.ZZZZZZZZZcc.ccc.............J..........................................",
+        ".................................S...........SSS........S...LL........ZZZZZZZZccccccc........JJ.JJJJ........................................",
+        "................................SSS..........SS........SSS.LLL.......ZZZZZZZZZccccccc....cc..JJJJJJJ........................................",
+        "................................SSS............SSS.....SSS..LL.......ZZZZZZZZZcccc.ccc..ccccccJJJJJJ........................................",
+        "........................................SS.....SSSS..................ZZZZZZZZZccc..cc..ccccccc.JJJJJJ.......................................",
+        "..................................SS.SSSSSSSS...SS...........eZZ....ZZZ..ZZZZZcccc.ccc..ccccccc..JJJJ.......JJ..............................",
+        ".................................SSSSSSSS.SSS................eZZ....ZZZ.eeZZZZcccccccc....cccccc...J...J...JJJUU............................",
+        "..................................SSSSS....S..................e......Z..eeeZZZcccccccc.....ccccccc....JJJ.JJJUUU............................",
+        "...................S...............SSS....SSS.................ee........eeeZZcccccccccc.c....cccccJJJ.JJJ.JUUUUU............................",
+        "..................SSS..............SSS....SSS.............eee.eee........eeYYYccccccccccccc....cccJJJ........UUUU...........................",
+        "..................SSS......................S..............eee.ee..........YYYYcccccccccccccc...ccccc........UUUUUU..........................",
+        "..........................................................ee............YYYYYYYccccccccccccccc..ccc.........UUUUU...........................",
+        ".....................................................SSS................eYYYYYYYcccccccccccccc...c...........U..............................",
+        "................................................SS...SSS............eeeeYYYYYYYYcccccccccccccc..ccc....U....UUU.............................",
+        "............................EEE.................SSS..SSS.........eeeeeeY.YYYYYYYccccccccccccc...ccc...fUU...UUU.............................",
+        "............................EEE.................SS..............eeeeeeeY..YYYYYYYcccccccc.......HHH...fUUUUU.U..............................",
+        "...........................EEEE....EES...........................eeeeeeeYYYYYYYYYHHHHHHHHH.....cHHHf....UUUU................................",
+        ".........................EE.EEE....EEE.........SSS...eee..........eeeeeeYYYYYYYYYcHHHHHHHHH..HHHHHff...UUUUU.UUUU...........................",
+        ".........................EEE.ESE....E......S...SSS.eeeee..........eeeeeeYYYYYYYYY.HHHHHHHHH..HHfffff....UUUUUUUUU...........................",
+        ".....................EEE.EEEEEE............SS..SSSDeeeee......eee.....eYYYYYYYYYQcHHHHHHHH...HHff.........UUUUUUUU..........................",
+        ".....................EEEEEEEE.EEE..........SS..DDDD.ee........eee..e....YYYYYYYQQQHHHHHHHH.HHHfffff......UUUUUUUUU..........................",
+        ".....................EEEEEEEE.EEEE.............DDDD...........eeeeeee....YYYYYQQQQHHHHHHHHHHH.fffff...fUUUUUUUUUUUU.........................",
+        "...................EEEEEEEEEE..EEE....................Dee.ee..eeeeeee.YYYYYYYYQQQQHHHHHHHHHHH.ffffff.fffUUUUUUUUUUU.........................",
+        "...................EEEEEEEEEE..EEE............DDD.....DDe.eee.eeeee.eYYYYYYYYYQQQQHHHHHHHHHHHH.fffff..fUUUUUUUUUUUU.........................",
+        "..................EEEEEEEEEEEE...........DDD..DDD.........ee.......BYYYYYYYYYYQQQQHHHHHHHHHHHHHfffff..fUUUUUUUUUU...........................",
+        "..................EEEEEEEEEEEE...........DDD..DDDD.................BBBYYYYYYYQQQQQHHHHHHHHHHHHffffff....UUUUUUUUUUU.........................",
+        "..................EEEEEEEEEEEE..........EDD...DDD.................BBBBBYYYYYYQQQQQHHHHHHHHHHHHffffff....UUUUUUUUUUU.........................",
+        "....................EEEEEEEEE..........EED.....................eBBBBBBBBBBYYXXXXXQHHHHHHHHHHHHHffffff..UUUUUUUUUUU..........................",
+        "...................EEEEEEEEEE...........MM.........D..........BBBBBBBBBBBBXXXXXXX..HHHHHHHHHHHHff.fffd.UUUUUUUUUU...........................",
+        "...................EEEEEEEEE......................DDDDDDD.....BBBBBBBBBBBBXXXXXXXXXFFFHHHHHHHHdf...fddUUUUUUUUUUUU..........................",
+        "...........E........E.EEMMMM......................DDDDDDDDDD..BBBBBBBBBBBBXXXXXXXXXFFFHHHHH.........fd.UUUUUUUUUU...........................",
+        "..........EEE..........MMMMM....................DDDDDD.DDDDD..BBBBBB..BBBBXXXXXXXXFFFHHHHHH........ff..UUUUUUUUUUU..........................",
+        "..........EEE..........MM.............M.........DDDD...DDDDD..BBBBBBBBBBXXXXXXXXXXFFFFHHHHHd......fff.UUUUUUUUUUUU..........................",
+        ".....................................MMM.........DDD............BBBBBBBXXXXXXXXXXXFFFFFHHHdddddd...ff.UUUUUUUUUUUU..........................",
+        "....................................MMMMM.........D................BB.BXXX.XXXXXXOOFFFHHHHdddddddd......UUUUUUUUUU........UUU...............",
+        ".....................................MMM.........................BB...XXX..XXOOOOOOOFFFHHH.ddddddd......UUUUUUUhhh........UUU...............",
+        "......................................MMM...........DDD...DD.....BBB......XXX.OOOOOOFFFHHH......d......UUUUUUUUhhh.........U................",
+        ".....................................MMMMMM.........IID...IID....BBB......XXO..OOOOOFFFFFF..dd.........UUUUUUUhhhh..........................",
+        ".....................................MMMMMMM.........I....II..................OOOOOOOFFFFF..fffd.......dddUUdhhhhh..........................",
+        "M....................................MMMMMMM.......................B..........OOOOOOOFFFbb..bffdd.......ddddddhhhh..........................",
+        "MM...................................MMMMMMMMM....................BXX..........OOOOOOObbbbb...GGG........dddddhhhh..........................",
+        "MM.....M.......MMM...WW................MMMMMMM.MMII...............AXX.............OOOObbbbbGG....d....dddddddhhhh...........................",
+        "......MMM.....MMMM...WWW...............MMMMMMMMMMIII................................OObbbbGGG...Gdd..dddd.dhhhhhh....h......................",
+        "......MMM......MMM...WWWWW....................MMIIIII............................OOO.GGGGGGGGG..Gdd..dddhhhhhhhhh...hff.....................",
+        "........M.......MMMW..WWWW.....WWW.........MMM....IIII...........................OOOGGGGGGGGGG...d..ddddhhhhhhhh....hff.....................",
+        ".......MMM.......MWW..WWWW.....WWW.........III.....II.I........AA.................CGGGGGGGGGGG..Gdddddddhhhhhhh.............................",
+        ".......MMM.............WWWW.....W........MMMI........III....II.AAA...........C......GGGGGGGGGG..Gdddd.dhhhhhhh..............................",
+        ".......................WWWWWW............MMMII....II.III....IAAAA..AAA.....CCCCC......GGGGGGG...fffdd.dhhhhhhh..............................",
+        ".......................WWWWWWW....MMM......MIII..IIII.......IA.....AAA.PPCCCCCCCC......GGG.....Gfff....hhhhhhh..............................",
+        "..........MMM...........WWWWWW....MMM........III.IIII.....IIAA....AAAA.PPCCCCCCCCC.CCC.GPG....GGG.......hhhhh...............................",
+        "..........MMM...........WWWWWW.....M.........III.IIIII...IIIAA....AAA.CCCCCCCCCCCCCCCC..fff...fff......hhhhh................................",
+        "..........MM............WWWWWWW.....M.............MMMMMM.MIA..........ACCCCCCCCCCCCCCC..fff...ff....hhh.hhhh................................",
+        "........................WWWWWWW....MMM.............MMMMM.MMA...........AC..CCCCCCCCCCC.fffff..fff...hhh.....................................",
+        "........................WWWWWWW....MMM...............MMM..M.................CCC..CCCCCfPffff..fff....h......................................",
+        "M.............WWWWWW.....WWWWWW.................MM..............AA..................CCffffff..fff...hh......................................",
+        "M.............MMWWWW.....WWWWWW................MMM...........AA.AAA...AAC..CCCC.....CCf...ff...ff..hhh......................................",
+        "...............MWWWWW.....WWWW.......MMM.....MM.MM..........AAA.AA....AAA..PPCC.....................hh......................................",
+        "..................WKW....WWWWWW...MM.MMMM....MMM..M..........AA........AAAAPPCC............ggggg............................................",
+        "...................WW.WWWWWWWWW..MMMMMMMMM...MM..MMM...MM.....A........AA.APP...........Pgggggggg...........................................",
+        "......................WWWWWWWWW...MMMMMMMMM......MMM...MMA....AA....AAA.AAA...PPP......gggggg.ggggg.........................................",
+        "......................WWWWWWWW..........MMM...MM.......MM.....AAAA.AAAAAAAA...PPPP....gggggg..ggggg.........................................",
+        "......................WWWWWWWWW...MM.........MMM.MM..........AAAAAAAAAAAAA....PPP....gPgggggg.gg.gg.........................................",
+        "......................WWWWWWWWW...MMM.........MM.MMMMM.....AAAAAAAAAAAAAA.....PPP....ggggggggggg............................................",
+        "......................WWWWWWWWW...MM.......MMM..MAMMMM....AAAAAAAAAAAA.A.............gggggggggggg...........................................",
+        ".............WW........WWWWWWW...WWM.......MMM..MMMMMMMM.AAAAAAAAAAAA................ggggggggggggg..........................................",
+        "MM..........WWW....WWW...WWWWWWW.WWW.......MMM...MMMMMMMA.AAAAAAAAAAA.......P......gg.gggggggggggg..........................................",
+        "MMM..........WW....WWWW..WWWWWWW.WWW......MMMM..MMMM..MM..AAAAAAAAAA.......PPP....gggg.gggggggggg...........................................",
+        "MWW............WW...WWWWWWWWWWWWWW.........MMM..MMMM......AAAAAAAA.........PPP....ggg..ggg...gggg...........................................",
+        "............WWWWWW..WWWWWW.WWWWWWW.........MM....MMM...MM....AAAAA..........PP....ggg...gg....gg............................................",
+        "............WWWWWW..WWWWWW..WWWWW................MMMM.MMM...AAAAAA.....PPP............gg....................................................",
+        "............WWWWWWWWWW........WWW...MM...........MMMM.MMM...AAAAAA.....PPP...........gggg...................................................",
+        ".................WKWW...............MMM..........MMMMMMM.....AAA.......PP...........ggggg...................................................",
+        ".................WWWWW.............MMMM...........MMMMMM......AA..A..................gggg...g...............................................",
+        "................WWWWWW............MMM....MM.......MMMMMM.MM......AAA.................gggg..ggg..............................................",
+        "................WWW...........M..MMMM....MMM........MM...MM......AAA............g......gg..ggg..............................................",
+        "...............WWW........MM.MMMMMM......MM...MMM...MMM.MMMM...................ggg..........ggg.............................................",
+        "................WW........MMMMMMMMM........MM.MMM...MMM.MMMM...................gggg.........ggg.............................................",
+        "................WW........MM....MMM....M...MMM.MMMM..MM.MMMM....................TTgg........................................................",
+        "................................MMM...MMM..MMM.MMMM..MMMMMM....RRR.....PPPP......TT.........................................................",
+        "................................MM....MMM......MMMMMMMMMMMM....RRR.....RRPP.................................................................",
+        ".............................................MMMM..MM....M......RR......RRT.................................................................",
+        ".............................................RRR...RM..........R...RR.....TT..............RR................................................",
+        ".............................................RR...RRR.........RRRRRPRRR...TT..............RR................................................",
+        "...................................................RR.........RRRRRRRRR...TT........TT....RR................................................",
+        "..............................................RR..............RRRRR.RRR............TTT......................................................",
+        "......................................RR.....RRR.........RR....RRRRRRRR......TTTT..TTT...........ggg........................................",
+        "......................................RR......RR........RRRR...RRRRRRR......TTTTTTTTT............ggg........................................",
+        "..................................K...RR........RRR.....RRRRR.....RRR.......TTTTTTTTTT............gg........................................",
+        ".................................KKK......RR....RRR.......RR......RRR.......TTTTTTTTTT......................................................",
+        ".................................KKKKK....RRR...RRR...........RRR............T..TTT.T.......................................................",
+        ".................................KKKKKK...RR.......RR.....RRR.RRRR..........RTTRT.TTT....RR.................................................",
+        "..................................KKKK.KKK........RRRRRR..RRRRRRR.......R...RRRRRRTTTT...RRR................................................",
+        "..................................KKKK.KKK.RR.....RRRRRRR..RRRRR.......RRRR..RRRR.TTTT...RR.................................................",
+        ".................................KKKKK..K.KRR....RRR.RRRR..RRRR.......RRRRRRRRRR...TTT......................................................",
+        ".................................RRK.......RR...RRRRRRRRR...RRR........RRRRR.RRR............................................................",
+        "................................................RRRRR.RRR....R.RRR....RRRRRRRRR.............................................................",
+        "...............................................RRRR....R......RRRR....RRR...RRRR............................................................",
+        "...............................................RRRR.....RR....RRR.RRR.RR.....RRRR...........................................................",
+        ".......................................................RRR.....R..RRR.........RRRR..........................................................",
+        "....................................................RRR.RR.........RR..........RRR..........................................................",
+        "....................................................RRRRR.......................R...........................................................",
+        "....................................................RRRRR........RRR.....R..................................................................",
+        ".......................................................RRRRR...RRRRR....RRR.................................................................",
+        "......................................RRR.............RRRRRR..RRR.RR....RRR.................................................................",
+        "......................................RRR..............RR......RRRR.........................................................................",
+        "......................................RR...........RR...........RRR.........................................................................",
+        "...................................................RR............RR.........................................................................",
+        ".....................................................R.....RRR..............................................................................",
+        "...................................................RRRR....RRR..............................................................................",
+        "..............................................RR...RRRR.....R...............................................................................",
+    },
+}
+end
+
+parts["core/presets"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- The difficulty choice on the Play page, the presets you save yourself, which keep every other setting as well, and the
+-- codes to share a difficulty. The numbers of
+-- the ones that come with the mod are in presets.luau.
+
+local Events = require("@/core/events")
+local Host = require("@/host")
+local Notices = require("@/ui/notices")
+local Settings = require("@/core/settings")
+
+local ok, listed = pcall(require, "@/presets")
+if not ok or type(listed) ~= "table" then
+    Host.problem("presets.luau is broken, so there is only one difficulty: " .. tostring(listed))
+    listed = { names = { "Mid" }, middle = "Mid", values = {} }
+end
+
+type Values = { [string]: any }
+
+local TAB = "Presets"
+local CUSTOM = "Custom"
+local MOST_OWN = 8
+local LONGEST_NAME = 14
+local SURE_FOR = 5.0 -- seconds to press again before deleting is forgotten
+
+local MIDDLE: string = listed.middle
+local kit = Host.screens
+
+local Presets = {}
+
+Presets.changes = 0 -- goes up whenever something a preset covers is changed; core/score.luau goes by it
+
+local items: { Settings.Item } = {} -- what the presets cover, in the order of presets.luau
+local shared: { Settings.Item } = {} -- what no difficulty sets, but a code brings along
+local SHARED_FROM = 200 -- their numbers in a code begin behind this one
+local UNSAID = { combat = "Classic" } -- what a code means that does not say it, where that is not the default any more
+local function unsaid(item: Settings.Item): any
+    return if UNSAID[item.key] ~= nil then UNSAID[item.key] else item.default
+end
+local built_in: { [string]: Values } = {}
+type Own = { name: string, values: string, all: { string }? } -- `all` is missing in one from before version 96r: only a difficulty
+local own: { Own } = {}
+local parsed: { [string]: Values } = {}
+local applying = false
+local sure_until = -1.0
+local sure_of = ""
+local sure_for = "" -- to do what
+local last_own: string? = nil -- the one of yours that was on before you changed something by hand
+local mine: () -> string? -- see below
+local set_all_at = math.huge -- when the rest of the one picked under Difficulty follows
+local now = 0.0
+
+local saved = Host.load("own_presets")
+if type(saved) == "table" then
+    for _, entry in ipairs(saved) do
+        if type(entry) == "table" and type(entry.name) == "string" and type(entry.values) == "string" and #own < MOST_OWN then
+            table.insert(own, { name = entry.name, values = entry.values, all = if type(entry.all) == "table" then entry.all else nil })
+        end
+    end
+end
+
+-- Values as text --------------------------------------------------------------------------------------
+
+local function to_text(values: Values): string
+    local parts = {}
+    for _, item in items do
+        table.insert(parts, item.key .. "=" .. tostring(values[item.key]))
+    end
+    return table.concat(parts, ";")
+end
+
+-- Whatever is missing or no longer allowed gets its default.
+local function from_text(text: string): Values
+    local found: { [string]: string } = {}
+    for key, value in string.gmatch(text, "([%w_]+)=([^;]*)") do
+        found[key] = value
+    end
+    local values = {}
+    for _, item in items do
+        local word: any = found[item.key]
+        if item.kind == "number" then
+            word = tonumber(word)
+        elseif item.kind == "switch" then
+            word = if word == "true" then true elseif word == "false" then false else nil
+        end
+        values[item.key] = if Settings.fits(item, word) then word else item.default
+    end
+    return values
+end
+
+local function picked(): Values
+    local values = {}
+    for _, item in items do
+        values[item.key] = Settings.picked(item.key)
+    end
+    return values
+end
+
+local function find_own(name: string): number?
+    for i, entry in own do
+        if entry.name == name then
+            return i
+        end
+    end
+    return nil
+end
+
+local function values_of(name: string): Values?
+    if built_in[name] ~= nil then
+        return built_in[name]
+    end
+    if parsed[name] == nil then
+        local at = find_own(name)
+        local text = if at ~= nil then own[at].values elseif name == CUSTOM then Host.load("custom_preset") else nil
+        if type(text) == "string" then
+            parsed[name] = from_text(text)
+        end
+    end
+    return parsed[name]
+end
+
+local function same(a: Values, b: Values): boolean
+    for _, item in items do
+        if a[item.key] ~= b[item.key] then
+            return false
+        end
+    end
+    return true
+end
+
+-- Which one is on --------------------------------------------------------------------------------------
+
+local current = MIDDLE
+
+function Presets.current(): string
+    return if Settings.is_fixed("preset") then MIDDLE else current
+end
+
+-- For keeping scores apart: "custom" for everything that did not come with the mod.
+function Presets.score_key(): string
+    local name, kind = Presets.current(), ""
+    if Settings.values.combat == "Infection" then -- another game altogether, with scores of its own
+        kind = ", Infection"
+        for _, item in shared do
+            if item.key ~= "combat" and Settings.values[item.key] ~= item.default then
+                return CUSTOM
+            end
+        end
+    end
+    if built_in[name] ~= nil then
+        return name .. kind
+    end
+    local values = if find_own(name) ~= nil then values_of(name) else nil
+    for _, listed_name in listed.names do -- one of yours can be as hard as one of the mod's, and differ in its looks
+        if values ~= nil and same(values, built_in[listed_name]) then
+            return listed_name .. kind
+        end
+    end
+    return CUSTOM
+end
+
+local function show(name: string)
+    current = name
+    if name ~= CUSTOM then
+        last_own = if find_own(name) ~= nil then name else nil
+    end
+    if name == CUSTOM then
+        Settings.allow("preset", CUSTOM, true)
+    end
+    if Settings.picked("preset") ~= name then
+        applying = true
+        Settings.set("preset", name)
+        applying = false
+    end
+end
+
+-- After a change by hand: the name of the preset this is now.
+local function look_again()
+    local values = picked()
+    local shown = values_of(current)
+    if current ~= CUSTOM and shown ~= nil and same(values, shown) then
+        show(current)
+        return
+    end
+    if last_own ~= nil and find_own(last_own) ~= nil and same(values, values_of(last_own) :: Values) then
+        show(last_own)
+        return
+    end
+    for _, name in listed.names do
+        if same(values, built_in[name]) then
+            show(name)
+            return
+        end
+    end
+    for _, entry in own do
+        if same(values, values_of(entry.name) :: Values) then
+            show(entry.name)
+            return
+        end
+    end
+    show(CUSTOM)
+end
+
+local function use(values: Values)
+    local was = applying
+    applying = true
+    for _, item in items do
+        if Settings.picked(item.key) ~= values[item.key] then
+            Settings.set(item.key, values[item.key])
+            Presets.changes += 1
+        end
+    end
+    applying = was
+end
+
+-- Everything else ---------------------------------------------------------------------------------------
+--
+-- One of yours keeps every setting there is, also what an add-on brings, but only what is not at its default: VISE has
+-- 64 KiB for all that the mod remembers. A setting that is newer than the preset gets its default.
+
+local LEFT_OUT = { preset = true, mode = true, testing_tools = true, all_unlocked = true, quest_from = true }
+local LEFT_OUT_TABS = { Testing = true, ["Test modes"] = true }
+local TRIES = 3 -- one setting can change another, as "How bloody" does
+local PIECE = 2000 -- characters in one text
+local REST = 1.0 -- seconds on one under Difficulty before its looks and keys follow
+
+local others: { Settings.Item } = {}
+local looked = false -- whether `changed` still holds
+local changed = false
+
+local function find_the_rest()
+    local covered: { [string]: boolean } = {}
+    for _, item in items do
+        covered[item.key] = true
+    end
+    for _, item in Settings.items do
+        if item.default ~= nil and not covered[item.key] and not LEFT_OUT[item.key] and not LEFT_OUT_TABS[item.tab] then
+            table.insert(others, item)
+        end
+    end
+    for _, list in { items, others } do
+        for _, item in list do
+            Settings.on_change(item.key, function()
+                looked = false
+            end)
+        end
+    end
+end
+
+local function all_now(): { string }
+    local pieces, piece = {}, ""
+    for _, item in others do
+        local value = Settings.picked(item.key)
+        if value ~= item.default then
+            local line = item.key .. "=" .. tostring(value) .. ";"
+            if #piece + #line > PIECE then
+                table.insert(pieces, piece)
+                piece = ""
+            end
+            piece ..= line
+        end
+    end
+    table.insert(pieces, piece)
+    return pieces
+end
+
+local function read_all(pieces: { string }): Values
+    local found: { [string]: string } = {}
+    for _, piece in pieces do
+        for key, value in string.gmatch(tostring(piece), "([%w_]+)=([^;]*)") do
+            found[key] = value
+        end
+    end
+    local values = {}
+    for _, item in others do
+        local word: any = found[item.key]
+        if item.kind == "number" then
+            word = tonumber(word)
+        elseif item.kind == "switch" then
+            word = if word == "true" then true elseif word == "false" then false else nil
+        elseif item.renamed ~= nil and word ~= nil then
+            word = item.renamed[word] or word
+        end
+        values[item.key] = if word ~= nil and Settings.fits(item, word) then word else item.default
+    end
+    return values
+end
+
+local function apply(pieces: { string })
+    local values = read_all(pieces)
+    for _ = 1, TRIES do
+        local again = false
+        for _, item in others do
+            if Settings.picked(item.key) ~= values[item.key] then
+                Settings.set(item.key, values[item.key])
+                again = true
+            end
+        end
+        if not again then
+            break
+        end
+    end
+end
+
+-- Whether anything is not as it was saved in this one of yours.
+local function is_changed(name: string): boolean
+    if looked then
+        return changed
+    end
+    looked, changed = true, name ~= current
+    local at = find_own(name)
+    local all = if at ~= nil then own[at].all else nil
+    if not changed and all ~= nil then
+        local values = read_all(all)
+        for _, item in others do
+            if Settings.picked(item.key) ~= values[item.key] then
+                changed = true
+                break
+            end
+        end
+    end
+    return changed
+end
+
+-- What is on is kept before one of yours replaces it, unless that is saved already.
+local function keep_before()
+    local at = if last_own ~= nil then find_own(last_own) else nil
+    if at ~= nil and own[at].all ~= nil and not is_changed(own[at].name) then
+        return
+    end
+    Host.save("own_before", { values = to_text(picked()), all = all_now() })
+end
+
+local function set_the_rest(name: string)
+    local at = find_own(name)
+    if at ~= nil and own[at].all ~= nil then
+        apply(own[at].all :: { string })
+        Host.log("preset: all settings of " .. name)
+    end
+    looked = false
+end
+
+local function pick(name: string)
+    if applying or name == current then
+        return
+    end
+    if current == CUSTOM then -- so that you can go back to it
+        parsed[CUSTOM] = picked()
+        Host.save("custom_preset", to_text(parsed[CUSTOM]))
+    end
+    local values = values_of(name)
+    if values ~= nil then
+        if find_own(name) ~= nil and set_all_at == math.huge then
+            keep_before()
+        end
+        current = name
+        last_own = if find_own(name) ~= nil then name else nil
+        use(values)
+        set_all_at = if last_own ~= nil then now + REST else math.huge -- you may only be passing it on the way to another
+        Host.log("preset: " .. name)
+    end
+end
+
+local function keep(name: string, values: Values)
+    local at = find_own(name)
+    local entry: Own = { name = name, values = to_text(values), all = all_now() }
+    if at ~= nil then
+        own[at] = entry
+    else
+        table.insert(own, entry)
+    end
+    parsed[name] = table.clone(values)
+    looked = false
+    Settings.allow("preset", name, true)
+    if not Host.save("own_presets", own) then
+        Notices.say("There was no room to save it")
+        return
+    end
+    Notices.say("Saved as " .. name)
+end
+
+-- Your own ---------------------------------------------------------------------------------------------
+
+local function free_name(): string
+    for i = 1, MOST_OWN + 1 do
+        local name = "My preset " .. i
+        if find_own(name) == nil then
+            return name
+        end
+    end
+    return "My preset"
+end
+
+-- Asks for a name and hands it on. Without a keyboard on the screen it is "My preset 1" and so on.
+local function ask_name(title: string, start: string, renames: boolean, fn: (string) -> ())
+    local function done(text: string)
+        local name = string.gsub(string.gsub(text, "[^%w '%-%.,]", ""), "^%s*(.-)%s*$", "%1")
+        if name == "" then
+            name = free_name()
+        end
+        if built_in[name] ~= nil or name == CUSTOM then
+            Notices.say(name .. " is taken. Pick another name")
+        elseif find_own(name) ~= nil and not (renames and name == start) then
+            Notices.say("You have one called " .. name .. ". Pick another name")
+        elseif not renames and #own >= MOST_OWN then
+            Notices.say(string.format("You have %d already. Delete one first", MOST_OWN))
+        else
+            fn(name)
+        end
+    end
+    if kit == nil or kit.keyboard == nil then
+        done(start)
+        return
+    end
+    kit.keyboard({ title = title, value = start, max = LONGEST_NAME, on_done = done }):open()
+end
+
+-- The one that saving over, a new name and deleting are about: the one that is on, or that was until you changed something.
+mine = function(): string?
+    if find_own(current) ~= nil then
+        return current
+    end
+    return if current == CUSTOM and last_own ~= nil and find_own(last_own) ~= nil then last_own else nil
+end
+
+local function play_with(name: string)
+    if name == current and not is_changed(name) then
+        return
+    end
+    if name ~= current then
+        Settings.set("preset", name) -- this keeps what was on
+    else
+        keep_before()
+    end
+    set_all_at = math.huge
+    set_the_rest(name)
+    Host.save("own_last", name)
+    Notices.say("You play with " .. name)
+end
+
+local function has_before(): boolean
+    return type(Host.load("own_before")) == "table"
+end
+
+-- Back to what was on before one of yours replaced it. What is on now is kept in its place.
+local function go_back()
+    local before = Host.load("own_before")
+    if type(before) ~= "table" or type(before.values) ~= "string" or type(before.all) ~= "table" then
+        return
+    end
+    set_all_at = math.huge
+    Host.save("own_before", { values = to_text(picked()), all = all_now() })
+    use(from_text(before.values))
+    apply(before.all)
+    looked = false
+    look_again()
+    Notices.say("Everything is as it was before")
+end
+
+local function save_new()
+    if #own >= MOST_OWN then
+        Notices.say(string.format("You have %d already. Delete one first", MOST_OWN))
+        return
+    end
+    ask_name("Name your preset", free_name(), false, function(name)
+        keep(name, picked())
+        show(name)
+        Host.save("own_last", name)
+    end)
+end
+
+local function is_sure(what: string): boolean
+    return now <= sure_until and sure_of == mine() and sure_for == what
+end
+
+-- The second press in a row on the same one.
+local function press_again(what: string): boolean
+    if is_sure(what) then
+        sure_until = -1
+        return true
+    end
+    sure_until, sure_of, sure_for = now + SURE_FOR, mine() or "", what
+    return false
+end
+
+local function save_over()
+    local name = mine()
+    if name == nil or not is_changed(name) then
+        Notices.say("Nothing has changed since you saved it")
+    elseif press_again("over") then
+        keep(name, picked())
+        show(name)
+    end
+end
+
+local function rename()
+    local name = mine()
+    if name == nil then
+        Notices.say("Pick one of your own presets first")
+        return
+    end
+    ask_name("A new name for " .. name, name, true, function(new)
+        local at = find_own(name)
+        if at == nil or new == name then
+            return
+        end
+        local was_on = current == name
+        own[at] = { name = new, values = own[at].values, all = own[at].all }
+        parsed[new], parsed[name] = parsed[name], nil
+        Settings.allow("preset", new, true)
+        if was_on then
+            show(new)
+        else
+            last_own = new
+        end
+        Settings.allow("preset", name, false)
+        looked = false
+        Host.save("own_last", new)
+        if Host.save("own_presets", own) then
+            Notices.say(name .. " is now " .. new)
+        else
+            Notices.say("There was no room to save it")
+        end
+    end)
+end
+
+local function delete_mine()
+    local name = mine()
+    local at = if name ~= nil then find_own(name) else nil
+    if name == nil or at == nil then
+        Notices.say("Pick one of your own presets first")
+    elseif press_again("delete") then
+        table.remove(own, at)
+        parsed[name] = nil
+        last_own = nil
+        Host.save("own_presets", own)
+        look_again()
+        Settings.allow("preset", name, false)
+        Notices.say(name .. " is gone. Its settings are still on")
+    end
+end
+
+-- Codes -------------------------------------------------------------------------------------------------
+--
+-- Which preset of the mod it is closest to, then what is different. Five bits a letter, without the letters that
+-- look like numbers.
+
+local CODE = 3 -- see presets.luau
+local PLACES = { [2] = 7, [3] = 8 } -- bits for the number of a line, by the CODE of the code; 2 is from before version 63
+local LETTERS = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+local CHECK = 1024
+
+local function steps_of(item: Settings.Item): number
+    if item.kind == "number" then
+        return math.round((item.max :: number - item.min :: number) / item.step :: number)
+    elseif item.kind == "choice" then -- by its place in the list, so new options go at the end
+        return #(item.options :: { string }) - 1
+    end
+    return 1
+end
+
+-- The setting with this number in a code.
+local function numbered(at: number): Settings.Item?
+    return if at > SHARED_FROM then shared[at - SHARED_FROM] else items[at]
+end
+
+local function width(most: number): number
+    local bits = 1
+    while 2 ^ bits <= most do
+        bits += 1
+    end
+    return bits
+end
+
+local function check_of(bits: { number }): number
+    local sum = 7
+    for _, bit in bits do
+        sum = (sum * 33 + bit + 1) % 65521
+    end
+    return sum % CHECK
+end
+
+local function put(bits: { number }, value: number, count: number)
+    for i = count - 1, 0, -1 do
+        table.insert(bits, bit32.extract(value, i))
+    end
+end
+
+function Presets.encode(values: Values): string
+    local base, different = 1, nil :: { number }?
+    for i, name in listed.names do
+        local list = {}
+        for at, item in items do
+            if values[item.key] ~= built_in[name][item.key] then
+                table.insert(list, at)
+            end
+        end
+        if different == nil or #list < #different then
+            base, different = i, list
+        end
+    end
+    for at, item in shared do
+        if values[item.key] ~= nil and values[item.key] ~= unsaid(item) then
+            table.insert(different :: { number }, SHARED_FROM + at)
+        end
+    end
+    local bits: { number } = {}
+    put(bits, CODE, 4)
+    put(bits, base, 4)
+    put(bits, #(different :: { number }), PLACES[CODE])
+    for _, at in different :: { number } do
+        local item = numbered(at) :: Settings.Item
+        local value = values[item.key]
+        put(bits, at, PLACES[CODE])
+        put(bits, if item.kind == "number" then math.round((value - item.min :: number) / item.step :: number) elseif item.kind == "choice" then table.find(item.options :: { string }, value) :: number - 1 elseif value then 1 else 0, width(steps_of(item)))
+    end
+    put(bits, check_of(bits), 10)
+    while #bits % 5 ~= 0 do
+        table.insert(bits, 0)
+    end
+    local letters = {}
+    for i = 1, #bits, 5 do
+        local n = bits[i] * 16 + bits[i + 1] * 8 + bits[i + 2] * 4 + bits[i + 3] * 2 + bits[i + 4]
+        table.insert(letters, string.sub(LETTERS, n + 1, n + 1))
+    end
+    return (string.gsub(table.concat(letters), "(....)", "%1-"):gsub("%-$", ""))
+end
+
+-- The values in a code, or nil and what is wrong with it.
+function Presets.decode(code: string): (Values?, string?)
+    local text = string.upper(code):gsub("[^%w]", ""):gsub("O", "0"):gsub("[IL]", "1")
+    local bits: { number } = {}
+    for letter in string.gmatch(text, ".") do
+        local at = string.find(LETTERS, letter, 1, true)
+        if at == nil then
+            return nil, "That code has a letter that is never used"
+        end
+        put(bits, at - 1, 5)
+    end
+    local next_bit = 1
+    local function take(count: number): number
+        local value = 0
+        for _ = 1, count do
+            value = value * 2 + (bits[next_bit] or 0)
+            next_bit += 1
+        end
+        return value
+    end
+    local wrong = "That code is not right. Check each letter"
+    if #bits < 25 then
+        return nil, wrong
+    end
+    local made_for = take(4)
+    local base = listed.names[take(4)]
+    local places = PLACES[made_for]
+    local count = if places ~= nil then take(places) else 0
+    if places == nil then
+        return nil, "That code is for another version of the mod, or not right"
+    elseif base == nil or count > #items + #shared then
+        return nil, wrong
+    end
+    local values = table.clone(built_in[base])
+    for _, item in shared do
+        values[item.key] = unsaid(item)
+    end
+    for _ = 1, count do
+        local item = numbered(take(places))
+        if item == nil then
+            return nil, wrong
+        end
+        local step = take(width(steps_of(item)))
+        if item.kind == "number" then
+            values[item.key] = item.min :: number + step * item.step :: number
+        elseif item.kind == "choice" then
+            values[item.key] = (item.options :: { string })[step + 1]
+        else
+            values[item.key] = step == 1
+        end
+        if not Settings.fits(item, values[item.key]) then
+            return nil, wrong
+        end
+    end
+    local covered = table.move(bits, 1, next_bit - 1, 1, {})
+    if next_bit + 9 > #bits or take(10) ~= check_of(covered) then
+        return nil, wrong
+    end
+    return values, nil
+end
+
+local playing = false
+Events.on("started", function()
+    playing = true
+end)
+Events.on("ended", function()
+    playing = false
+end)
+
+local function show_code()
+    local values = picked()
+    for _, item in shared do
+        values[item.key] = Settings.picked(item.key)
+    end
+    local code = Presets.encode(values)
+    Host.log(string.format("code for %s: %s", current, code))
+    if playing then -- the card has no room now
+        Notices.say(if #code <= 40 then "Code: " .. code else "The code is in vise.log. Or look again when this is over")
+        return
+    end
+    local rows = {}
+    local groups = string.split(code, "-")
+    local per_row = math.max(3, math.ceil(#groups / 7))
+    for i = 1, #groups, per_row do
+        table.insert(rows, { if i == 1 then "Code" else "", table.concat(groups, "-", i, math.min(#groups, i + per_row - 1)) })
+    end
+    Events.fire("show_card", { title = current, line = "Your friend types this under Presets", stats = rows, best_label = "", best = "It is in vise.log too", new_best = false, stays = 60, again = true })
+end
+
+local function enter_code()
+    if kit == nil or kit.keyboard == nil then
+        Notices.say("This VISE has nothing to type with")
+        return
+    end
+    kit.keyboard({
+        title = "Type the code",
+        max = 200,
+        on_done = function(text: string)
+            local values, problem = Presets.decode(text)
+            if values == nil then
+                Notices.say(problem :: string)
+                return
+            end
+            if current == CUSTOM then
+                parsed[CUSTOM] = picked()
+                Host.save("custom_preset", to_text(parsed[CUSTOM]))
+            end
+            use(values)
+            for _, item in shared do
+                if Settings.picked(item.key) ~= values[item.key] then
+                    Settings.set(item.key, values[item.key])
+                end
+            end
+            look_again()
+            Notices.say("The code worked: " .. current .. ". Save it to keep it")
+        end,
+    }):open()
+end
+
+-- The panel ---------------------------------------------------------------------------------------------
+
+local options = table.clone(listed.names)
+for _, entry in own do
+    if table.find(options, entry.name) == nil then
+        table.insert(options, entry.name)
+    end
+end
+Settings.choice({ tab = "Play", key = "preset", label = "Difficulty", help = "Changes the game: how hard every mode is. Change something by hand and it says Custom. Save yours: My own presets.", default = MIDDLE, options = options })
+
+local function has_mine(): boolean
+    return mine() ~= nil
+end
+
+Settings.info({ tab = TAB, key = "preset_now", label = "Difficulty in use", text = Presets.current })
+Settings.action({ tab = TAB, key = "preset_save", label = "Save as a new one", help = "Asks for a name, also with a controller. It keeps every setting: difficulty, looks, sounds, twists, screen and keys. Not the mode.", run = save_new })
+for i = 1, MOST_OWN do -- the ones you have, to switch between
+    Settings.action({
+        tab = TAB,
+        key = "preset_own_" .. i,
+        label = function()
+            local name = if own[i] ~= nil then own[i].name else ""
+            return if name ~= mine() then name elseif is_changed(name) then name .. "  (changed since)" else name .. "  (in use)"
+        end,
+        help = "One of yours. Press to play with all its settings. Then you can also save over it, rename it or delete it.",
+        shown = function()
+            return own[i] ~= nil
+        end,
+        run = function()
+            if own[i] ~= nil then
+                play_with(own[i].name)
+            end
+        end,
+    })
+end
+Settings.action({
+    tab = TAB,
+    key = "preset_over",
+    label = function()
+        return (if is_sure("over") then "Press again to save over " else "Save over ") .. (mine() or "")
+    end,
+    help = "You have changed something since. This keeps it under the same name.",
+    shown = function()
+        local name = mine()
+        return name ~= nil and is_changed(name)
+    end,
+    run = save_over,
+})
+Settings.action({
+    tab = TAB,
+    key = "preset_rename",
+    label = function()
+        return "Rename " .. (mine() or "")
+    end,
+    help = "Gives it another name. Its settings stay.",
+    shown = has_mine,
+    run = rename,
+})
+Settings.action({
+    tab = TAB,
+    key = "preset_delete",
+    label = function()
+        return (if is_sure("delete") then "Press again to delete " else "Delete ") .. (mine() or "")
+    end,
+    help = "Only this one of yours goes. How everything is set now stays.",
+    shown = has_mine,
+    run = delete_mine,
+})
+Settings.action({ tab = TAB, key = "preset_before", label = "Back to how it was before", help = "All settings as they were before you last picked one of yours. Press it again to undo that.", shown = has_before, run = go_back })
+Settings.action({ tab = TAB, key = "preset_code", label = "Show a code for the difficulty", help = "A friend who types it plays exactly as hard. Your keys and looks are not in it. It is also written to vise.log, to copy it from.", run = show_code, closes = true })
+Settings.action({ tab = TAB, key = "preset_enter", label = "Type a code", help = "From a friend, or from somewhere online. Capitals and dashes do not matter.", run = enter_code })
+Settings.on_change("preset", pick)
+
+-- Call once, after everything has registered its settings.
+function Presets.build()
+    for _, line in listed.values do
+        local item = Settings.item(line[1])
+        if item == nil or (item.kind ~= "number" and item.kind ~= "switch") then
+            Host.problem(string.format("presets.luau has '%s', which is not a setting it can use", tostring(line[1])))
+            continue
+        end
+        table.insert(items, item)
+    end
+    for _, key in listed.shared or {} do
+        local item = Settings.item(key)
+        if item ~= nil then
+            table.insert(shared, item)
+            Settings.on_change(key, function()
+                Presets.changes += 1
+            end)
+        end
+    end
+    for i, name in listed.names do
+        local values = {}
+        for _, line in listed.values do
+            local item = Settings.item(line[1])
+            if item ~= nil then
+                local column = if name == MIDDLE then nil elseif i < (table.find(listed.names, MIDDLE) :: number) then i + 1 else i
+                local value = if column ~= nil then line[column] else nil
+                values[item.key] = if value ~= nil then value else item.default
+            end
+        end
+        built_in[name] = values
+    end
+    for _, item in items do
+        Settings.on_change(item.key, function()
+            if not applying then
+                Presets.changes += 1
+                look_again()
+            end
+        end)
+    end
+    find_the_rest()
+    current = Settings.picked("preset")
+    last_own = if find_own(current) ~= nil then current else Host.load("own_last")
+    -- A change by hand always makes it Custom. So when one that came with the mod is on and the values differ, an update
+    -- has changed its numbers.
+    if built_in[current] ~= nil and Host.load("preset") == current and not same(picked(), built_in[current]) then
+        use(built_in[current])
+        Host.log("preset: " .. current .. " has new numbers in this version")
+    end
+    look_again()
+end
+
+Events.on("tick", function(step)
+    now += step
+    if now >= set_all_at then
+        set_all_at = math.huge
+        local name = mine()
+        if name ~= nil and name == current then
+            set_the_rest(name)
+        end
+    end
+end)
+
+return Presets
+end
+
+parts["addons/silly_heads"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Add-on: whoever turns gets something stuck on their head, and some get something on their back too, so
+-- you can spot them in a crowd. All of it is already in the game. It is put on while they stand frozen,
+-- because it can only be lined up on someone standing still.
+--
+-- One that evolves changes into its kind's costume, `wears` in kinds.luau, unless it gets a body of its own.
+--
+-- To add a prop, give it a line in PROPS. The first list goes with the Cartoony look, the second with
+-- Base. For the head, `bottom` is how far above the middle of the body its underside goes, in metres:
+-- the top of a head is at about 0.8, and lower than that covers the face. For the back it is the height of
+-- its middle. A prop this game does not have, or one that is too big, is skipped and named in vise.log.
+
+local Colors = require("@/core/colors")
+local Events = require("@/core/events")
+local Game = require("@/core/game")
+local Heads = require("@/core/joined_screens")("core/heads")
+local Host = require("@/host")
+local Kinds = require("@/core/kinds")
+local Objects = require("@/core/joined_2")("core/objects")
+local Settings = require("@/core/settings")
+local Wear = require("@/core/joined_2")("core/wear")
+local Zombies = require("@/core/zombies")
+
+type Thing = Wear.Thing
+type Outfit = { head: { Thing }, back: { Thing } }
+
+local PROPS: { cartoony: Outfit, realistic: Outfit } = {
+    cartoony = {
+        head = {
+            { model = "prop_am_light_table_club_shade_01a", bottom = 0.58, top = 1.08 },
+            { model = "prop_am_light_table_club_shade_04a", bottom = 0.58, top = 1.08 },
+            { model = "prop_am_garden_ornament_flamingo_01a", bottom = 0.77, highest = 2.2 },
+            { model = "prop_am_food_box_pizza_01a", bottom = 0.79 },
+            { model = "prop_am_beachball_01a", bottom = 0.76 },
+            { model = "prop_am_garden_ornament_mushroom_01a", bottom = 0.74 },
+            { model = "prop_am_inflatable_turtle_01a", bottom = 0.74 },
+            { model = "prop_am_gnome_01a", bottom = 0.77 },
+            { model = "prop_am_gnome_02a", bottom = 0.77 },
+            { model = "prop_am_pineapple_01a", bottom = 0.77 },
+            { model = "prop_am_roadcone_01a", bottom = 0.72, highest = 2.0 },
+            { model = "prop_am_rubber_duck_01b", bottom = 0.78 },
+            { model = "prop_am_food_bucket_chicken_01b", bottom = 0.76 },
+            { model = "prop_am_toiletroll_01a", bottom = 0.73 },
+            { model = "prop_am_beach_bucket_01a", bottom = 0.7 },
+            { model = "prop_am_plate_cake_01a", bottom = 0.79 },
+            { model = "prop_am_lobstertrap_01a", bottom = 0.72 },
+            { model = "prop_am_garden_ornament_flamingo_02a", bottom = 0.77, highest = 2.2 },
+            { model = "prop_am_birdbath_01a", bottom = 0.74, highest = 1.6 },
+            { model = "prop_am_orn_crystal_ball_01a", bottom = 0.78 },
+        },
+        back = {
+            { model = "prop_am_tank_scuba_01a", bottom = 0.25, closer = 0.09 },
+            { model = "prop_am_boogie_board_01a", bottom = 0.25 },
+            { model = "prop_am_bird_taxidermy_06a", bottom = 0.3 },
+        },
+    },
+    realistic = {
+        head = {
+            { model = "prop_am_hat_sport_01a", bottom = 0.68 },
+            { model = "prop_am_hardhat_01a", bottom = 0.67 },
+            { model = "prop_am_football_helmet_01a", bottom = 0.52 },
+            { model = "prop_am_helmet_welding_01a", bottom = 0.5 },
+            { model = "prop_am_bucket_02a", bottom = 0.6 },
+            { model = "prop_am_shopping_basket_01a", bottom = 0.66 },
+        },
+        back = {
+            { model = "prop_am_backpack_01a", bottom = 0.25 },
+            { model = "prop_am_backpack_01b", bottom = 0.25 },
+            { model = "prop_am_tank_scuba_01b", bottom = 0.25, closer = 0.09 },
+            { model = "prop_am_fishing_net_01a", bottom = 0.25 },
+        },
+    },
+}
+local HEADS_LOADED = 10 -- different ones per outbreak, to go easy on memory
+local BACKS_LOADED = 3
+local BACK_PERCENT = 35 -- how many get something on their back as well
+local UPRIGHT = { 0.97, 0.93 } -- how much of the way from hips to head goes up, for a place to be measured
+local UPRIGHT_FOR = { 2.0, 3.5 } -- seconds each of these is waited for; after that it is as it is
+local WAIT_FOR_FIT = 5.0 -- the longest a new zombie stays frozen for its prop
+local LINGER = 15.0 -- seconds it stays on a dead zombie
+local TIDY = 4.0 -- seconds spent making sure it is gone
+local LATE = 120.0 -- seconds it is looked for after that, when the game had not made it yet
+local STRAY = 1.5 -- metres from where it was asked for
+local LOOK_EVERY = 0.25 -- one of them at a time
+
+Settings.switch({ tab = "Your zombie", key = "you_props", label = "Silly things on you", help = "A hat when you turn, and a costume when you evolve.", default = false })
+Settings.switch({ tab = "Display", key = "silly_heads", label = "Things on their heads", help = "Whoever turns gets one, so you can spot them.", default = true })
+Settings.switch({ tab = "Display", key = "costumes", label = "Costumes when they evolve", help = "Only for kinds whose own character is not installed.", default = true })
+Settings.switch({ tab = "Display", key = "silly_backs", label = "Things on their backs", help = "Some of them get one of these too.", default = true })
+
+type Worn = { prop: any, key: string, place: string, ped: string, zombie: Zombies.Zombie?, costume: boolean, wears: any?, prop_model: string, since: number, off_at: number? }
+
+local cfg = Settings.values
+local worn: { Worn } = {}
+local loaded: Outfit = { head = {}, back = {} }
+local last_pick = { head = 0, back = 0 }
+
+local function some_of(list: { Thing }, most: number): { Thing }
+    local left = table.clone(list)
+    local picked = {}
+    while #left > 0 and #picked < most do
+        local thing = table.remove(left, math.random(#left)) :: Thing
+        if Wear.in_game(thing) then
+            table.insert(picked, thing)
+        end
+    end
+    return picked
+end
+
+local function let_go_of_models()
+    for _, list in { loaded.head, loaded.back } do
+        for _, thing in list do
+            Game.call("STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", "u64->", Host.model_hash(thing.model))
+        end
+    end
+    loaded = { head = {}, back = {} }
+end
+
+local function ask_for_models()
+    let_go_of_models()
+    local outfit = if Kinds.realistic() then PROPS.realistic else PROPS.cartoony
+    if Kinds.mixed_looks() then
+        outfit = { head = {}, back = {} }
+        for _, look in { PROPS.cartoony, PROPS.realistic } do
+            table.move(look.head, 1, #look.head, #outfit.head + 1, outfit.head)
+            table.move(look.back, 1, #look.back, #outfit.back + 1, outfit.back)
+        end
+    end
+    loaded = {
+        head = if cfg.silly_heads and Colors.props() and not Kinds.gruesome() then some_of(outfit.head, HEADS_LOADED) else {},
+        back = if cfg.silly_backs and Colors.props() and not Kinds.gruesome() then some_of(outfit.back, BACKS_LOADED) else {},
+    }
+    for _, list in { loaded.head, loaded.back } do
+        for _, thing in list do
+            Game.call("STREAMING::REQUEST_MODEL", "u64->", Host.model_hash(thing.model))
+        end
+    end
+end
+
+-- The next one that has loaded, so a small pack does not all wear the same thing.
+local function pick(place: string): any?
+    local list: { Thing } = (loaded :: any)[place]
+    for _ = 1, #list do
+        last_pick[place] = last_pick[place] % #list + 1
+        local spec = Wear.fit(list[last_pick[place]], place)
+        if spec ~= nil then
+            return spec
+        end
+    end
+    return nil
+end
+
+local function put_on(z: Zombies.Zombie, place: string, costume: any?): boolean
+    local spec = if costume ~= nil then Wear.first_fit(costume[place], place) else pick(place)
+    if spec == nil then
+        return false
+    end
+    if z == Zombies.you then -- you do stand still, so it is measured better, and not with a place from a zombie that leaned
+        spec = table.clone(spec)
+        spec.looks, spec.place_key = 6, "gto_you:" .. spec.key
+    end
+    if place == "head" then
+        spec = table.clone(spec)
+        spec.head = Heads.bone(z.ped)
+        spec.is_straight = function(): boolean
+            return Heads.straight(z.ped, UPRIGHT[1]) == true
+        end
+    end
+    local made, prop = pcall(Host.new_worn_prop, spec)
+    if not made then
+        Host.problem("nothing to wear: " .. tostring(prop))
+        loaded = { head = {}, back = {} }
+        return false
+    end
+    Wear.misfits[spec.key] = nil
+    if place == "head" then
+        Wear.tops[z.ped] = spec.top
+    end
+    table.insert(worn, { prop = prop, key = spec.key, place = place, ped = z.ped, zombie = z, costume = costume ~= nil, wears = costume, prop_model = spec.models[1], since = Game.now })
+    return true
+end
+
+-- The game can make a prop long after it was asked for, and then nobody wears it: it hangs in the air. So the places of
+-- those that had not come when their owner was done with them are looked at for a while.
+local late: { { object: Objects.Object, until_when: number } } = {}
+local look_at, looked = 0.0, 0
+
+local function watch_for(w: Worn)
+    for _, one in w.prop.asked or {} do
+        if type(one.at) == "table" then
+            table.insert(late, { object = { model = one.model or w.prop_model, x = one.at[1], y = one.at[2], z = one.at[3], handle = nil, since = Game.now }, until_when = Game.now + LATE })
+        end
+    end
+end
+
+-- Whether somebody else is still waiting for one like it.
+local function is_expected(model: string): boolean
+    for _, w in worn do
+        if w.off_at == nil and w.prop_model == model and not w.prop:is_worn() then
+            return true
+        end
+    end
+    return false
+end
+
+local function clear_stray(object: Objects.Object)
+    if is_expected(object.model) then
+        return
+    end
+    local handle = Objects.find(object, STRAY)
+    if handle ~= nil and Game.call("ENTITY::IS_ENTITY_ATTACHED", "h->b", handle) == false then
+        Host.log(object.model .. " came when nobody wanted it any more, so it is taken away")
+        object.handle = handle
+        Objects.remove(object)
+        object.handle = nil
+    end
+end
+
+local function look_for_strays()
+    if #late == 0 or Game.now < look_at then
+        return
+    end
+    look_at = Game.now + LOOK_EVERY
+    looked = looked % #late + 1
+    if Game.now >= late[looked].until_when then
+        table.remove(late, looked)
+        return
+    end
+    clear_stray(late[looked].object)
+end
+
+type Waiting = { until_when: number, places: { string }, costume: any?, walks: boolean? }
+local waiting: { [Zombies.Zombie]: Waiting } = {}
+
+Events.on("started", ask_for_models)
+
+-- Gruesome ones and our own characters never wear any of this. A prop can still be waiting for its model when the zombie
+-- gets a body of its own, so this is asked every frame and not only when somebody turns.
+local function goes_without(z: Zombies.Zombie): boolean
+    return z.gruesome or z.own_body or (z == Zombies.you and not cfg.you_props)
+end
+
+local function dress_up(z: Zombies.Zombie)
+    if goes_without(z) or Kinds.is_ours(z.ped) then
+        return
+    elseif z.hidden then
+        return -- a gray one, which nothing may give away
+    end
+    local places = {}
+    local yours = if z == Zombies.you then Wear.yours else {}
+    if #loaded.head > 0 and not yours.head then
+        table.insert(places, "head")
+    end
+    if #loaded.back > 0 and not yours.back and math.random() * 100 < BACK_PERCENT then
+        table.insert(places, "back")
+    end
+    if #places > 0 then
+        waiting[z] = { until_when = Game.now + WAIT_FOR_FIT, places = places }
+    end
+end
+Events.on("turned", dress_up)
+Events.on("became", dress_up)
+
+Events.on("no_body", function(z: Zombies.Zombie)
+    if Kinds.mini_bosses() then
+        return -- it stays rotten until its own body comes
+    end
+    local costume = if z.kind ~= nil then z.kind.wears else nil
+    if costume == nil or not cfg.costumes or goes_without(z) then
+        return
+    end
+    for _, w in worn do
+        if w.zombie == z then
+            w.zombie = nil
+            w.off_at = Game.now
+        end
+    end
+    Wear.tops[z.ped] = nil
+    local yours = if z == Zombies.you then Wear.yours else {}
+    local places = {}
+    for _, place in { "head", "body", "back" } do
+        if costume[place] ~= nil and not yours[place] then
+            table.insert(places, place)
+        end
+    end
+    waiting[z] = { until_when = Game.now + WAIT_FOR_FIT, places = places, costume = costume }
+end)
+
+Events.on("died", function(z)
+    waiting[z] = nil
+end)
+Events.on("removed", function(z)
+    waiting[z] = nil
+end)
+
+Events.on("ended", function()
+    table.clear(waiting)
+    table.clear(Wear.tops)
+    let_go_of_models()
+end)
+
+-- A prop is lined up with the body as if it stood straight. On one that coughs or sways just then it would end up beside
+-- the head or off the back, and stay there.
+local function leans(w: Worn): boolean
+    local waited = Game.now - w.since
+    local least = if waited < UPRIGHT_FOR[1] then UPRIGHT[1] elseif waited < UPRIGHT_FOR[2] then UPRIGHT[2] else nil
+    if least == nil or w.prop:is_worn() then
+        return false
+    end
+    return Heads.straight(w.ped, least) == false
+end
+
+local function has_prop(z: Zombies.Zombie, place: string): Worn?
+    for _, w in worn do
+        if w.zombie == z and w.place == place then
+            return w
+        end
+    end
+    return nil
+end
+
+-- You wear nothing of this in a car. A prop is made right where you are and is solid at first, so it made the car spin.
+-- What you had on comes back once you are out.
+local function take_off_in_cars(): boolean
+    local you = Zombies.you
+    if you == nil or not Game.exists(you.ped) or not Game.in_vehicle(you.ped) then
+        return false
+    end
+    for _, w in worn do
+        if w.zombie == you then
+            w.zombie = nil
+            w.off_at = Game.now
+            local wait: Waiting = waiting[you] or { until_when = 0, places = {}, costume = if w.costume then w.wears else nil, walks = true }
+            if table.find(wait.places, w.place) == nil then
+                table.insert(wait.places, w.place)
+            end
+            waiting[you] = wait
+        end
+    end
+    if waiting[you] ~= nil then
+        waiting[you].until_when = Game.now + WAIT_FOR_FIT
+    end
+    return true
+end
+
+Events.on("tick", function(dt)
+    local driving = take_off_in_cars()
+    for z, wait in waiting do
+        if goes_without(z) then
+            waiting[z] = nil
+            continue
+        elseif driving and z == Zombies.you then
+            continue
+        end
+        local all_on = true
+        for _, place in wait.places do
+            local w = has_prop(z, place)
+            if w == nil and Game.exists(z.ped) then
+                put_on(z, place, wait.costume)
+            end
+            all_on = all_on and w ~= nil and w.prop:is_worn()
+        end
+        if all_on or Game.now >= wait.until_when or not Game.exists(z.ped) then
+            waiting[z] = nil
+        elseif not wait.walks and z ~= Zombies.you and z.still_until - Game.now < 0.5 then
+            Zombies.hold(z, math.min(1.0, wait.until_when - Game.now))
+        end
+    end
+    for i = #worn, 1, -1 do
+        local w = worn[i]
+        local z = w.zombie
+        local wanted = if w.costume then cfg.costumes elseif not Colors.props() then false elseif w.place == "head" then cfg.silly_heads else cfg.silly_backs
+        wanted = wanted and not (z ~= nil and goes_without(z))
+        if not wanted or Wear.misfits[w.key] or not Game.exists(w.ped) then
+            if wanted and w.off_at == nil and z ~= nil and Wear.is_refused(w.prop_model) and Game.exists(w.ped) and waiting[z] == nil then
+                w.zombie = nil -- something else in its place, while it walks on
+                waiting[z] = { until_when = Game.now + WAIT_FOR_FIT, places = { w.place }, costume = w.wears, walks = true }
+            end
+            w.off_at = math.min(w.off_at or Game.now, Game.now)
+        elseif w.off_at == nil then
+            if z ~= nil and z.ped ~= w.ped then
+                w.off_at = Game.now -- it evolved into a character of its own
+            elseif z == nil or (z ~= Zombies.you and table.find(Zombies.list, z) == nil) then
+                w.zombie = nil
+                w.off_at = Game.now + LINGER
+            end
+        end
+        local off = w.off_at ~= nil and Game.now >= w.off_at :: number
+        if not off and Game.exists(w.ped) and w.prop.stage == "zero" and leans(w) then
+            continue
+        end
+        local fine, problem = Host.update_worn_prop(w.prop, dt, not off, if Game.exists(w.ped) then w.ped else Game.NOBODY)
+        if not fine then
+            Host.problem(w.key .. " broke, so it is left alone: " .. tostring(problem))
+            table.remove(worn, i)
+            if z ~= nil and waiting[z] ~= nil then
+                waiting[z] = nil -- or it would get a new one every frame
+            end
+        elseif off and Game.now >= w.off_at :: number + TIDY then
+            table.remove(worn, i)
+            watch_for(w)
+        end
+    end
+    look_for_strays()
+end)
+
+Events.on("unload", function()
+    for _, w in worn do
+        w.prop:remove("unload")
+    end
+    for _, one in late do
+        clear_stray(one.object)
+    end
+    table.clear(late)
+    table.clear(worn)
+    let_go_of_models()
+end)
+
+return true
+end
+
+parts["addons/radio"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Add-on: police radio chatter about the outbreak, as text on screen and in a voice of our own.
+--
+-- To add a line, put it in LINES under the moment it belongs to and run art/make_radio.py, which records
+-- it. A line without a recording still shows as text.
+
+local Events = require("@/core/events")
+local Game = require("@/core/game")
+local Host = require("@/host")
+local Look = require("@/core/joined_screens")("ui/look")
+local Outbreak = require("@/core/joined_2")("core/outbreak")
+local Settings = require("@/core/settings")
+local Survivors = require("@/core/joined_2")("core/survivor_lines")
+local Stage = require("@/ui/stage")
+
+local REST = 14.0 -- seconds between lines at least
+local QUIET = 45.0 -- with nothing new for this long, somebody fills the silence
+local STAYS = 6.0 -- seconds a line stays up
+local SIZE = 20
+local TOP = 202 -- unless a question card is in the way
+local WAITS = 10.0 -- a line nobody got round to saying by then is old news
+
+-- Each one is a file name in assets/radio and the words.
+local LINES = {
+    call = {
+        { "call_1", "Report of a man biting people. Caller says he looks unwell." },
+        { "call_2", "Caller reports a biting. No, not a dog. Yes, I asked." },
+        { "call_3", "Disturbance in progress. Suspect is purple and will not talk." },
+    },
+    units = {
+        { "units_1", "Two units on the way. Bring gloves." },
+    },
+    more = {
+        { "more_1", "Sending more officers. Please stop feeding them officers." },
+    },
+    turned = {
+        { "turned_1", "The victim on that last call is now the suspect on this one." },
+        { "turned_2", "Do not try to reason with them. We tried. He was bitten." },
+        { "turned_3", "Suspects are slow, purple, and very interested in necks." },
+    },
+    evolved = {
+        { "evolved_1", "One of them has changed into something. Do not ask me what." },
+        { "evolved_2", "We have a big one. I repeat, a big one. Dress accordingly." },
+    },
+    officer = {
+        { "officer_1", "Officer down. Correction. Officer up. Officer is biting." },
+        { "officer_2", "That officer is no longer on our side. Or any side." },
+    },
+    quiet = {
+        { "quiet_1", "Reminder. Vice Breeze canned air is not safe. Stop opening it." },
+        { "quiet_2", "Be advised, they last longer indoors. Get some fresh air." },
+        { "quiet_3", "To the caller asking if he can keep one. No." },
+    },
+    over = {
+        { "over_1", "Suspects have all fallen over. Cause of death, air." },
+        { "over_2", "Scene is clear. The report will say gas leak." },
+    },
+    fading = Survivors.fading,
+    late = Survivors.late,
+    come = {}, -- that one goes by the place
+}
+-- When two things happen at once, the later one here is the one worth saying.
+local ORDER = { "quiet", "turned", "units", "more", "evolved", "officer", "call", "over", "fading", "late", "come" }
+local FADES_FROM = 0.3 -- of a city that falls; until then the quiet moments are as ever
+local CUT_IN = 3.0 -- seconds after a line in which the call to survivors may follow
+
+Settings.switch({ tab = "Police", key = "radio_text", label = "Police radio", help = "Radio lines about the outbreak on screen.", default = true })
+Settings.switch({ tab = "Police", key = "radio_voice", label = "Radio voice", help = "Says the lines out loud. Needs the police radio on.", default = true })
+Settings.number({ tab = "Police", key = "radio_volume", label = "Radio volume", help = "Of the voice.", unit = "%", default = 60, min = 10, max = 200, step = 10, presets = { 30, 60, 100, 150 } })
+
+local OFTEN: { [string]: number } = { ["Rarely"] = 4.0, ["Now and then"] = 2.0, ["Normal"] = 1.0, ["Often"] = 0.6 } -- times REST and QUIET
+Settings.choice({ tab = "Police", key = "radio_often", label = "How often the radio talks", help = "In every mode. When a city falls in Free Roam, it talks less and less by itself.", default = "Normal", options = { "Rarely", "Now and then", "Normal", "Often" } })
+
+local cfg = Settings.values
+local called = false -- the police know nothing until somebody has died
+local waiting: { [string]: number } = {}
+local used: { [string]: { [string]: boolean } } = {}
+local words = ""
+local emergency = false
+local until_at = 0.0
+local free_at = 0.0
+local spoke_at = 0.0
+local no_sound = false
+local fallen, slowest = 0.0, 0.0 -- how far the city has fallen, and the seconds between two lines when all of it has
+local survivors = false -- nobody but them is left to talk to
+local place = ""
+local left_other = -1.0 -- when you left the other Vice City
+
+-- Longer and longer, the more of the city is gone.
+local function pause(seconds: number): number
+    local usual = seconds * (OFTEN[cfg.radio_often] or 1)
+    return usual + math.max(0, slowest - usual) * fallen
+end
+
+local function wants(moment: string)
+    if called and not survivors then
+        waiting[moment] = Game.now
+    end
+end
+
+-- Any line for the moment, and none twice until all have had a turn.
+local function pick(moment: string): { string }
+    local said = used[moment] or {}
+    used[moment] = said
+    local left = {}
+    for _, line in LINES[moment] do
+        if not said[line[1]] then
+            table.insert(left, line)
+        end
+    end
+    if #left == 0 then
+        table.clear(said)
+        left = LINES[moment]
+    end
+    local line = left[math.random(#left)]
+    said[line[1]] = true
+    return line
+end
+
+local function say(moment: string)
+    local line = if moment == "come" then Survivors.come[place] else pick(moment)
+    if line == nil then
+        return
+    end
+    emergency = moment == "come" or moment == "late"
+    words = line[2]
+    until_at = Game.now + STAYS
+    free_at = Game.now + pause(REST)
+    spoke_at = Game.now
+    if cfg.radio_voice and not Host.play_sound("@/assets/radio/" .. line[1] .. ".wav", cfg.radio_volume / 100) and not no_sound then
+        no_sound = true
+        Host.log("the radio voice could not play, so it is text only")
+    end
+end
+
+Events.on("started", function()
+    called = false
+    table.clear(waiting)
+end)
+Events.on("bitten", function()
+    if not called then
+        called = true
+        wants("call")
+    end
+end)
+Events.on("police_sent", function(first)
+    wants(if first then "units" else "more")
+end)
+Events.on("turned", function(z)
+    wants(if z.officer then "officer" else "turned")
+end)
+Events.on("evolved", function()
+    wants("evolved")
+end)
+Events.on("ended", function()
+    table.clear(waiting)
+    if left_other == Game.now then
+        until_at = 0.0
+    else
+        wants("over")
+    end
+    called = false
+    free_at = math.min(free_at, Game.now + 3.0)
+end)
+
+-- From Free Roam, about once a second.
+Events.on("city", function(level, gap, no_police)
+    if no_police and not survivors then -- whatever the police still had to say
+        local call = waiting.come
+        table.clear(waiting)
+        waiting.come = call
+    end
+    fallen, slowest, survivors = level, gap, no_police
+end)
+Events.on("left_other", function()
+    left_other = Game.now
+end)
+Events.on("survivors", function(name)
+    place = name
+    waiting.come = Game.now
+    free_at = math.min(free_at, math.max(Game.now, until_at + CUT_IN))
+end)
+
+Events.on("tick", function()
+    if not cfg.radio_text or (Outbreak.phase ~= "off" and Outbreak.mode ~= nil and (Outbreak.mode :: any).silent) then
+        table.clear(waiting)
+        until_at = 0.0
+        return
+    end
+    if (called or until_at > Game.now or next(waiting) ~= nil) and Game.screen_hidden() then
+        table.clear(waiting)
+        until_at = 0.0
+        return
+    end
+    if Game.now < free_at then
+        return
+    end
+    if Game.now - spoke_at > pause(QUIET) then
+        if survivors then
+            waiting.late = Game.now
+        elseif called then
+            wants(if fallen >= FADES_FROM then "fading" else "quiet")
+        end
+    end
+    local best = nil
+    for _, moment in ORDER do
+        local at = waiting[moment]
+        if at ~= nil and Game.now - at > WAITS and moment ~= "come" then
+            waiting[moment] = nil
+        elseif at ~= nil then
+            best = moment
+        end
+    end
+    if best ~= nil then
+        waiting[best] = nil
+        say(best)
+    end
+end)
+
+Events.on("draw", function()
+    if Game.now >= until_at then
+        return
+    end
+    local title = if emergency then "EMERGENCY RADIO" else "POLICE RADIO"
+    local wide = math.max(Host.text_width(words, SIZE), Host.text_width(title, SIZE)) + 28
+    local top = math.max(TOP, Stage.card_ends + 12)
+    Host.box(24, top, wide + 6, 76, Look.INK, 10)
+    Host.box(27, top + 3, wide, 70, Look.TEAL, 8)
+    Host.text(41, top + 9, title, Look.INK, SIZE)
+    Host.text(41, top + 37, words, Look.CREAM, SIZE)
+end)
+
+return true
+end
+
+parts["addons/friends"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Add-on: somebody you have unlocked comes along when a mode starts. They ride with you, spray clean air at
+-- zombies that get close, and go down when bitten too often. Lose them and they are back the next time.
+
+local Companion = require("@/core/joined")("core/companion")
+local Events = require("@/core/events")
+local Game = require("@/core/game")
+local Notices = require("@/ui/notices")
+local Outbreak = require("@/core/joined_2")("core/outbreak")
+local Settings = require("@/core/settings")
+local Unlocks = require("@/core/joined_2")("core/unlocks")
+
+local NOBODY = "Nobody"
+
+Settings.choice({ tab = "Unlocks", key = "friend", label = "Who comes along", help = "From the next start. Not in Escort or when you are the zombie.", default = NOBODY, options = { NOBODY } })
+Settings.number({ tab = "Unlocks", key = "friend_bites", label = "Bites they survive", help = "Then they go down, and you have 45 seconds to help them up.", default = 6, min = 1, max = 20, step = 1, presets = { 2, 4, 6, 10 } })
+
+local DOWN_FOR = 45
+
+local by_name: { [string]: Unlocks.Unlock } = {}
+local along = false
+
+Unlocks.each(function(unlock, open)
+    if unlock.friend ~= nil then
+        by_name[unlock.name] = unlock
+        Settings.allow("friend", unlock.name, open)
+    end
+end)
+
+Events.on("started", function()
+    local unlock = by_name[Settings.values.friend]
+    local mode = Outbreak.mode :: any
+    if unlock == nil or mode.alone or table.find(unlock.not_in or {}, mode.name) ~= nil then
+        return
+    end
+    local x, y, z = Game.position(Game.call("PLAYER::PLAYER_PED_ID", "->h"))
+    if x == nil then
+        return
+    end
+    along = true
+    local friend = unlock.friend
+    Companion.open({ name = friend.name, stand_ins = friend.stand_ins, says = friend.says, bites = Settings.values.friend_bites, down_for = DOWN_FOR, talks = true }, x, y, z)
+    Companion.follow()
+end)
+
+local function leave()
+    if along then
+        along = false
+        Companion.close()
+    end
+end
+
+Events.on("companion_gone", function()
+    if along then
+        Notices.say(Settings.values.friend .. " has had enough. Back next time")
+        leave()
+    end
+end)
+Events.on("companion_down", function()
+    if along then
+        Notices.say(string.format("%s is down. Stand next to them within %d seconds", Settings.values.friend, DOWN_FOR))
+    end
+end)
+Events.on("ended", leave)
+Events.on("unload", leave)
+
+return true
+end
+
 return function(name: string): any
     local part = made[name]
     if part == nil then
         part = parts[name]()
         made[name] = part
+        parts[name] = nil -- it ran, so what only that needed can go
     end
     return part
 end

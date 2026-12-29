@@ -60,4 +60,6 @@ return {
     },
     { name = "Hardcore Antlers", how = "Win any mode on Hardcore, reach round 10 or last 10 minutes in Swarm there.", goal = "beat_hardcore", wears = { head = { { model = "prop_am_trophy_deer_antler_02a", bottom = 0.74 }, { model = "prop_am_trophy_deer_01a", bottom = 0.7 }, { model = "prop_am_orn_crystal_ball_01a", bottom = 0.78 } } } },
     { name = "I Had Fun Dyin", how = "Win any mode on Have Fun Dyin, reach round 10 or last 10 minutes in Swarm there.", goal = "beat_have_fun_dyin", wears = { head = { { model = "prop_am_excon_halloween_skull_xl_01a", bottom = 0.7 }, { model = "prop_am_trophy_generic_03a", bottom = 0.77 } }, back = { { model = "prop_am_excon_coffin_01a", bottom = 0.25 }, { model = "prop_am_tank_scuba_01a", bottom = 0.25, closer = 0.09 } } } },
+    { name = "Dale's Can", how = "Finish The Bad Can.", goal = "won_bad_can", wears = { head = { { model = "prop_am_energy_blackdragon_can_01a", bottom = 0.79 }, { model = "prop_am_beer_logger_can_01a", bottom = 0.79 } } } },
+    { name = "Breezy's Spare Fan", how = "Finish The Other Side.", goal = "won_other_side", wears = { back = { { model = "prop_am_fan_floor_01a", bottom = 0.25 }, { model = "prop_am_fan_03a", bottom = 0.25 } } } },
 }

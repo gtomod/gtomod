@@ -63,3 +63,13 @@ Creative Commons 0, with thanks. Shortened, filtered and evened out:
   horde_1, horde_2: "ZombiesMoaning" by voiceofgup, https://freesound.org/s/165872/
 
 The voice of Krabby Karen is by The GTO Team.
+
+Models, all CC BY 4.0 (creativecommons.org/licenses/by/4.0), changed by us (fitted to the game's skeleton, fewer
+triangles, cut for lost limbs):
+  Zombie Hazmat, by LxNazarov: sketchfab.com/3d-models/zombie-hazmat-49b3b4307f6a4d2386fdb02354158d04
+  Zombie {DRAFT}, by AspectStudios: sketchfab.com/3d-models/zombie-draft-6fffba26db834f0fa6ad33ad910ff31b
+  Zombie: The Burnt, by CatBYTE Studio (K3NMA): sketchfab.com/3d-models/zombie-the-burnt-263514e15f3c4ef792796399876ca8a8
+  GORETHAX // The Chainbound Devourer, by Atahan3D:
+    sketchfab.com/3d-models/gorethax-the-chainbound-devourer-eb3b33890c1a49e48518ff5728de2c39
+  Bloodthirsty Zombie Monster, by ItsKrish7:
+    sketchfab.com/3d-models/bloodthirsty-zombie-monster-313d82df029e49afb6d4ebc6ac00bc16

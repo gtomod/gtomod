@@ -164,4 +164,30 @@ return {
         { "karen_draws" },
         { "karen_bites" },
     },
-} :: { names: { string }, middle: string, values: { { any } } }
+
+    -- Infection combat: no difficulty sets it, but the codes have it. New ones go AT THE END, as above
+    shared = {
+        "combat",
+        "inf_hit",
+        "inf_bite",
+        "inf_scratch",
+        "inf_scratch_harm",
+        "inf_harm",
+        "inf_deadly",
+        "inf_grapple",
+        "inf_rest",
+        "inf_hold",
+        "inf_escape",
+        "inf_behind",
+        "inf_crowd",
+        "inf_armor",
+        "inf_time",
+        "inf_saves",
+        "inf_leaps",
+        "inf_says",
+        "struggle_way",
+        "struggle_wait",
+        "inf_blows",
+        "inf_every",
+    },
+} :: { names: { string }, middle: string, values: { { any } }, shared: { string } }

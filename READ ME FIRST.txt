@@ -1,5 +1,5 @@
-GRAND THEFT OXYGEN alpha 1.5, a zombie mod for GTA VI story mode
-Made by The GTO Team. The windows and the logs call it version 93w.
+GRAND THEFT OXYGEN alpha 1.6, a zombie mod for GTA VI story mode
+Made by The GTO Team. The windows and the logs call it version 96v.
 Official page: https://github.com/gtomod/gtomod
 Downloaded it somewhere else? Please get it from the official page instead.
 
@@ -23,7 +23,13 @@ INSTALL OR UPDATE
 Your settings and scores stay. After a game update, run it once more.
 
 PLAY
-Load your story save, find a crowd and press HOME. HOME again ends the outbreak. END opens the settings.
+Load your story save. A page asks where you want to go: pick The story, find a crowd and press HOME. HOME
+again ends the outbreak. END opens the settings. More modes, Holdout and the quests are there and in the GTO
+app on the in-game phone.
+- Save by hand before you start a quest. "Take me back now" ends one: settings, Extras, Detour.
+- New since alpha 1.6: a blow or a bite can infect you, and then you have lost. For the old way, open the
+  settings and choose Difficulty, Combat and infection, Combat: Classic.
+- "Use my own backdrop" in this folder puts a picture of yours behind the page that comes up after loading.
 
 IF THE CHARACTERS DON'T WORK
 The mod works without them. Start "Install or update" again to retry. For only the mod, press a key while
@@ -54,7 +60,7 @@ GOOD TO KNOW
 - To load the characters, it adds two small loader files to "mods". One of them turns off the game's check
   that its archives are unchanged.
 - The open wounds of the torn bellies are made on your PC in the same way. They come with the characters and are
-  off until you turn them on in the settings.
+  off until you turn them on in the settings. The five rare zombies lose limbs without that.
 - Don't share the finished .character, .skin, .zdr and .ztyp files. They contain parts of the game.
 - Windows may ask if you want to run these files, because they came from the internet. The .cmd and .ps1
   files are plain text: open them in Notepad to see what they do. The programs in setup\characters aren't

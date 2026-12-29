@@ -15,8 +15,9 @@ local Bones = require("@/core/joined")("core/bones")
 local Host = require("@/host")
 local Events = require("@/core/events")
 local Game = require("@/core/game")
-local Moves = require("@/core/moves")
+local Moves = require("@/core/joined_screens")("core/moves")
 local Notices = require("@/ui/notices")
+local OwnPrompt = require("@/core/joined_rare")("core/own_prompt")
 local Rules = require("@/core/rules")
 local Settings = require("@/core/settings")
 local Throws = require("@/core/joined_2")("core/throws")
@@ -37,6 +38,7 @@ local SHOVE, SHOVE_UP = 3.5, 1.0 -- metres a second it goes backward when you br
 local NOT_WHILE_HELD = { "JUMP", "SPRINT", "ENTER", "COVER" }
 local FIGHTING = { "ATTACK", "ATTACK2", "AIM", "RELOAD", "MELEE_ATTACK", "MELEE_ATTACK_LIGHT", "MELEE_ATTACK_HEAVY", "MELEE_BLOCK", "MELEE_GRAPPLE", "DUCK" } -- with the game's own moves
 local WALKING = { "MOVE_LR", "MOVE_UD" }
+local USUAL_PRESSES = 6 -- the default of that setting; a harder difficulty has more, and holds you longer even with one press
 local TELL_TIMES = 2 -- how often an outbreak explains how to get away
 local HEAD_UP = 0.6 -- metres from the middle of somebody standing up to the head bone, as the game told it
 local CROUCHES, LOWEST = 0.2, 0.7 -- metres lower than that: from here on it is a crouch, and this counts at most
@@ -110,9 +112,14 @@ export type Grab = {
     survives: boolean, -- the target gets away in the end, as you do
     moves: Moves.Pair?, -- the game's own moves, while they play
     freed: boolean?, -- it is on its way off you: true because you mashed, false because it has had enough
+    brief: Brief?,
     on_teeth: () -> (),
     on_done: () -> (),
 }
+
+-- A short hold of you with nothing to press, for core/infection.luau. It ends in a bite, or you get away.
+-- `on_free` runs as you push it off, `on_broken` when something else ended the hold: true when it was hurt or fell.
+export type Brief = { bites: boolean, seconds: number, on_free: () -> (), on_broken: ((boolean) -> ())? }
 
 -- How you are kept in place.
 local AUTO, BACK, CONTROLS = "Automatic", "Put back", "No controls"
@@ -126,14 +133,16 @@ local took_control = false
 local pinned_at = 0.0
 
 local cfg = Rules.values -- zombies.luau adds the other settings, next to the biting ones
-Settings.choice({ tab = "Keys", key = "struggle_key", label = "Shove it off", help = "Mash this when a zombie has you.", default = "SPACE", options = { "SPACE", "E", "F", "G", "X", "B" } })
+Settings.choice({ tab = "Keys", key = "struggle_key", label = "Shove it off", help = "Press this when a zombie has you.", default = "SPACE", options = { "SPACE", "E", "F", "G", "X", "B" } })
 Settings.switch({ tab = "Grabs", key = "grab_holds", label = "They hold you in place", help = "Off lets you walk while one has you. It still hangs on and bites.", default = true })
 Settings.choice({ tab = "Grabs", key = "hold_way", label = "How they hold you", help = "Automatic uses No controls, which stops shooting too, only when Put back fails.", default = AUTO, options = { AUTO, BACK, CONTROLS } })
 Settings.number({ tab = "Grabs", key = "hold_seconds", label = "They hold you for", help = "It bites twice in that time, for half the damage each.", unit = " s", default = 3, min = 1, max = 8, step = 1, presets = { 2, 3, 4, 6 } })
 Settings.number({ tab = "Grabs", key = "hold_rest", label = "Rest between holds", help = "How long nothing can grab you after one let go. Shorter in later rounds.", unit = " s", default = 4, min = 1, max = 15, step = 1, presets = { 2, 4, 6, 10 } })
 Settings.choice({ tab = "Keys", key = "struggle_button", label = "Shove it off, controller", help = "The same on a controller, with its PlayStation and Xbox name.", default = "Circle / B", options = { "Circle / B", "Cross / A", "Square / X", "Triangle / Y" } })
-Settings.number({ tab = "Grabs", key = "struggle_presses", label = "Presses to break free", help = "How often you press the key to shove off one that has you.", default = 6, min = 1, max = 20, step = 1, presets = { 3, 6, 8, 12 } })
+Settings.number({ tab = "Grabs", key = "struggle_presses", label = "Presses to break free", help = "For mashing. With one press, more of them make you wait longer.", default = 6, min = 1, max = 20, step = 1, presets = { 3, 6, 8, 12 } })
 
+Settings.choice({ tab = "Grabs", key = "struggle_way", label = "How you break free", help = "One press of the button, or mash it as before.", default = "One press", options = { "One press", "Mash" } })
+Settings.number({ tab = "Grabs", key = "struggle_wait", label = "It holds on at least", help = "With one press. Pressing sooner counts, but it lets go after this.", unit = " s", default = 0.5, min = 0, max = 3, step = 0.1, presets = { 0, 0.5, 1, 2 } })
 Settings.choice({ tab = "Grabs", key = "grab_style", label = "How they grab", help = "The game's own wrestling moves, or ours: face to face, from behind, or arms out. Compare them in Testing.", default = REAL, was = WRESTLE, options = { REAL, WRESTLE, MIX, BEHIND, ARMS_OUT } })
 Settings.switch({ tab = "Grabs", key = "grab_turns", label = "They turn you round", help = "When one gets you from behind, you end up face to face. The game's own moves always do that.", default = true })
 Settings.number({ tab = "Grabs", key = "wrestle_seconds", label = "Wrestle before the bite", help = "How long their victims can struggle, and you can still save them.", unit = " s", default = 1, min = 0, max = 5, step = 0.5, presets = { 0, 1, 2, 3 } })
@@ -177,15 +186,30 @@ function Grab.withered(ped: string, health: number)
     end
 end
 
+-- Whether one press is enough to get away.
+function Grab.one_press(): boolean
+    return cfg.struggle_way == "One press"
+end
+
 -- For the sign on the screen: how far you are with breaking free, from 0 to 1, and the zombie that has you.
 -- Nothing when no zombie has you.
 function Grab.on_you(): (number?, string?)
     for _, g in grabs do
         if g.player and g.freed == nil then
-            return math.min(1, g.presses / cfg.struggle_presses), g.ped
+            return if Grab.one_press() then 0 else math.min(1, g.presses / cfg.struggle_presses), g.ped
         end
     end
     return nil, nil
+end
+
+-- Whether the one that has you holds you only for a moment, with nothing to press.
+function Grab.is_brief(): boolean
+    for _, g in grabs do
+        if g.player and g.brief ~= nil then
+            return true
+        end
+    end
+    return false
 end
 
 local function health_of(ped: string): number
@@ -199,7 +223,7 @@ function Grab.how(): string
     if Host.has_playstation_pad() then
         button = string.match(button, "^%a+") or button
     end
-    return "Mash " .. cfg.struggle_key .. " or " .. button
+    return (if Grab.one_press() then "Press " else "Mash ") .. cfg.struggle_key .. " or " .. button
 end
 
 -- True when `ped` is at the back of `target`.
@@ -230,7 +254,7 @@ end
 -- A `stubborn` one hangs on while it is being hurt. `pinned` is for when it has knocked you down. `how` picks one of
 -- Grab.styles in place of the setting, and `close` does the same for "Hold them closer". `survives` is for somebody who
 -- only takes a bite and goes on.
-function Grab.start(ped: string, target: string, player: boolean, bites: number, on_teeth: () -> (), on_done: () -> (), stubborn: boolean?, pinned: boolean?, how: string?, close: boolean?, survives: boolean?)
+function Grab.start(ped: string, target: string, player: boolean, bites: number, on_teeth: () -> (), on_done: () -> (), stubborn: boolean?, pinned: boolean?, how: string?, close: boolean?, survives: boolean?, brief: Brief?)
     if not logged then
         logged = true
         Host.log("first grab") -- the last line in the log if the game does not like any of this
@@ -247,7 +271,7 @@ function Grab.start(ped: string, target: string, player: boolean, bites: number,
     local zx, zy = Game.position(ped)
     Game.call("TASK::TASK_STAND_STILL", "h,i32->", ped, ms)
     if player then
-        if told < TELL_TIMES then
+        if told < TELL_TIMES and brief == nil then
             told += 1
             Notices.say(Grab.how() .. " to shove a zombie off" .. (if style == REAL then "" else ", or shoot it"))
         end
@@ -294,6 +318,7 @@ function Grab.start(ped: string, target: string, player: boolean, bites: number,
         freed = nil,
         x = x or 0,
         y = y or 0,
+        brief = brief,
         on_teeth = on_teeth,
         on_done = on_done,
     })
@@ -351,6 +376,9 @@ local function let_go(g: Grab, got_away: boolean, saved: boolean?, why: string?)
         end
         local moved = if x ~= nil then math.sqrt((x - g.x) ^ 2 + (y - g.y) ^ 2) else -1
         Host.log(string.format("%s you for %.1f s, %d of %d bites, %d presses, you moved %.1f m (%s): %s", if g.pinned then "pinned" else "held", Game.now - g.since, g.teeth, if g.pinned then #PINNED_TEETH else #HOLD_TEETH, g.presses, moved, if g.pinned or not cfg.grab_holds then "not kept in place" elseif cfg.hold_way == AUTO then WAYS[way] else cfg.hold_way, why or (if saved then "it was hurt or fell" elseif got_away then "apart, or somebody died" else "it had enough")))
+        if g.brief ~= nil and g.brief.on_broken ~= nil and got_away and why == nil then
+            g.brief.on_broken(saved == true)
+        end
         return
     end
     if not Game.exists(g.target) or Game.dead(g.target) then
@@ -633,17 +661,29 @@ end
 
 -- True once you have pressed often enough.
 local function shoved_off(g: Grab): boolean
+    if g.brief ~= nil then
+        return not g.brief.bites and Game.now - (if g.moves ~= nil then g.moves.since else g.since) >= g.brief.seconds and (g.moves == nil or g.moves.doing == "hold")
+    end
     if Host.screens ~= nil and Host.screens.busy() then
         return false
     end
     if Host.key_pressed(cfg.struggle_key) or Host.button_pressed(string.sub(cfg.struggle_button, -1)) then
         g.presses += 1
     end
+    if Grab.one_press() then
+        if OwnPrompt.free() then
+            g.presses += 1
+        end
+        return g.presses >= 1 and Game.now - g.since >= cfg.struggle_wait * cfg.struggle_presses / USUAL_PRESSES
+    end
     return g.presses >= cfg.struggle_presses
 end
 
 local function shove(g: Grab, dx: number, dy: number)
-    let_go(g, true, true, "you shoved it off")
+    let_go(g, true, true, if g.brief ~= nil then "it was a short one" else "you shoved it off")
+    if g.brief ~= nil then
+        g.brief.on_free()
+    end
     Throws.throw(g.ped, -dx * SHOVE, -dy * SHOVE, SHOVE_UP)
 end
 
@@ -663,13 +703,16 @@ local function with_moves(g: Grab, pair: Moves.Pair, dx: number, dy: number)
         pin(g)
         if g.freed == nil and shoved_off(g) then
             g.freed = true
+            if g.brief ~= nil then
+                g.brief.on_free()
+            end
             if not Moves.break_free(pair) then
                 shove(g, dx, dy)
                 return
             end
         end
     end
-    local hold_for = if g.player then cfg.hold_seconds - Moves.bite_takes(pair) elseif g.bitten == 0 then g.extra else 0
+    local hold_for = if g.brief ~= nil then (if g.brief.bites then g.brief.seconds else math.huge) elseif g.player then cfg.hold_seconds - Moves.bite_takes(pair) elseif g.bitten == 0 then g.extra else 0
     local what = Moves.run(pair, math.max(hold_for, HOLDS_ON))
     if what == "failed" then
         if g.freed == true then
@@ -812,9 +855,9 @@ local function update(g: Grab)
         end
     end
     if g.player then
-        local lasts = if g.pinned then PINNED else cfg.hold_seconds
+        local lasts = if g.brief ~= nil then g.brief.seconds + 1 elseif g.pinned then PINNED else cfg.hold_seconds
         local at = (if g.pinned then PINNED_TEETH else HOLD_TEETH)[g.teeth + 1]
-        if at ~= nil and into >= at * lasts then
+        if at ~= nil and into >= at * lasts and (g.brief == nil or g.brief.bites) then
             g.teeth += 1
             g.on_teeth()
         end

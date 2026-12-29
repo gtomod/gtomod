@@ -66,7 +66,7 @@ end
 
 -- `into` is for the testing mode, which wants one particular look.
 function BigForm.grow(z: Zombies.Zombie, into: Kinds.Kind?)
-    if growing[z] ~= nil then
+    if growing[z] ~= nil or (z :: any).rare ~= nil then
         return
     end
     local kind, size = BigForm.pick()
@@ -121,7 +121,9 @@ Events.on("tick", function()
             cloud(z, z.size, 12, 2.0 + z.size)
             Sounds.at("stomp", z.ped)
             if z.size > 1 and Settings.values.hunt_brain > 0 then
-                Notices.say("Shoot him in the brain")
+                if Zombies.you == nil then
+                    Notices.say("Shoot him in the brain")
+                end
             end
         end
         if z.size > 1 then -- the weak spot glows
@@ -227,7 +229,7 @@ parts["core/blows"] = function()
 
 local Events = require("@/core/events")
 local Game = require("@/core/game")
-local Hits = require("@/core/hits")
+local Hits = require("@/core/joined_screens")("core/hits")
 local Host = require("@/host")
 local Rules = require("@/core/rules")
 local Zombies = require("@/core/zombies")
@@ -285,7 +287,7 @@ local vehicle: string? = nil
 local swinging = false
 
 local function wanted(): boolean
-    return (cfg.limbs or cfg.guts) and cfg.blood == "Gory"
+    return (cfg.limbs or cfg.guts or cfg.rare_limbs) and cfg.blood == "Gory"
 end
 
 local function player_ped(): string
@@ -459,13 +461,13 @@ end
 -------------------------------------------------------------------------------------------------------
 
 Events.on("lost_health", function(z, lost)
-    if wanted() and z.gruesome and not blast(z, lost, false) then
+    if wanted() and (z.gruesome or z.rare ~= nil) and not blast(z, lost, false) then
         hit_by_vehicle(z)
     end
 end)
 
 Events.on("died", function(z)
-    if not wanted() or not z.gruesome or not Game.exists(z.ped) then
+    if not wanted() or not (z.gruesome or z.rare ~= nil) or not Game.exists(z.ped) then
         return
     end
     local player = player_ped()
@@ -514,8 +516,9 @@ parts["core/body_parts"] = function()
 
 local Bones = require("@/core/joined")("core/bones")
 local Game = require("@/core/game")
-local Hits = require("@/core/hits")
+local Hits = require("@/core/joined_screens")("core/hits")
 local Host = require("@/host")
+local Settings = require("@/core/settings")
 local Kinds = require("@/core/kinds")
 
 local BELLY, WIDEST = { -0.12, 0.5 }, 0.32 -- parts of the way from the hips to the neck, and metres from that line
@@ -553,6 +556,7 @@ type Hit = { limb: Limb?, piece: number, belly: boolean, within: Spot?, chest: b
 type Ball = { x: number, y: number, z: number, radius: number, limb: Limb?, piece: number, belly: boolean }
 
 local Bodies = { LIMBS = LIMBS }
+local wide: { [string]: number } = {} -- by character: how thick its parts are, times a person's
 
 local bones: { [string]: { [string]: number } } = {} -- by character
 local grown: { [string]: boolean } = {}
@@ -629,6 +633,26 @@ function Bodies.may_break(z: any): boolean
     return z.size == 1 and not z.boss and not Kinds.is_ours(z.ped) and is_grown(z.ped, model_of(z.ped))
 end
 
+-- For a character of ours with thicker arms and legs than people have.
+function Bodies.wider(name: string, times: number)
+    wide[string.upper(tostring(Host.model_hash(name)))] = times
+end
+
+-- Whether this is one of rare.luau, in its own body, which is cut for limbs to come off; see addons/cuts.luau.
+function Bodies.has_cuts(z: any): boolean
+    return z.rare ~= nil and z.own_body and Settings.values.rare_limbs == true and wide[model_of(z.ped)] ~= nil
+end
+
+-- The bone above the cut of a part.
+function Bodies.cut_at(part: number): string
+    for _, limb in LIMBS do
+        if part > limb.first and part < limb.first + 3 then
+            return limb.bones[limb.first + 3 - part]
+        end
+    end
+    return HIPS
+end
+
 -- How far a point is from the line between two others.
 local function off_line(x: number, y: number, z: number, a: Spot, b: Spot): number
     local ux, uy, uz = b.x - a.x, b.y - a.y, b.z - a.z
@@ -641,6 +665,7 @@ end
 -- 3 a hand or a foot. Nil when it hit the body.
 function Bodies.hit_limb(ped: string, x: number, y: number, z: number): (Limb?, number)
     local model = model_of(ped)
+    local times = wide[model] or 1
     local best, best_piece, nearest = nil, 0, 1.0
     for _, limb in LIMBS do
         local at: { Spot } = {}
@@ -657,7 +682,7 @@ function Bodies.hit_limb(ped: string, x: number, y: number, z: number): (Limb?, 
         local on = limb.tip / math.max(0.05, apart(at[2], at[3])) -- a hand goes on the way the forearm points
         at[4] = { x = at[3].x + (at[3].x - at[2].x) * on, y = at[3].y + (at[3].y - at[2].y) * on, z = at[3].z + (at[3].z - at[2].z) * on }
         for i = 1, 3 do
-            local off = off_line(x, y, z, at[i], at[i + 1]) / limb.thick[i]
+            local off = off_line(x, y, z, at[i], at[i + 1]) / (limb.thick[i] * times)
             if off < nearest then
                 best, best_piece, nearest = limb, i, off
             end
@@ -665,7 +690,7 @@ function Bodies.hit_limb(ped: string, x: number, y: number, z: number): (Limb?, 
     end
     if best ~= nil then
         local hips, neck = spot_of(ped, model, HIPS), spot_of(ped, model, NECK)
-        if hips ~= nil and neck ~= nil and off_line(x, y, z, hips, neck) / CHEST < nearest then
+        if hips ~= nil and neck ~= nil and off_line(x, y, z, hips, neck) / (CHEST * times) < nearest then
             return nil, 0
         end
     end
@@ -841,6 +866,7 @@ end
 -- than the parts are taken to be elsewhere, so that a pellet in the chest is not one in the arm beside it.
 function Bodies.balls(ped: string): { Ball }
     local model = model_of(ped)
+    local times = wide[model] or 1
     local balls: { Ball } = {}
     local function row(limb: Limb?, piece: number, a: Spot, b: Spot, from: number, to: number, radius: number)
         if apart(a, b) > LONGEST then
@@ -856,14 +882,14 @@ function Bodies.balls(ped: string): { Ball }
         local top, middle, last = spot_of(ped, model, limb.bones[1]), spot_of(ped, model, limb.bones[2]), spot_of(ped, model, limb.bones[3])
         if top ~= nil and middle ~= nil and last ~= nil then
             local on = 1 + limb.tip / math.max(0.05, apart(middle, last))
-            row(limb, 1, top, middle, 0.25, 1, limb.thick[1] * BALL) -- the first of it is in the shoulder or the hip
-            row(limb, 2, middle, last, 0, 1, limb.thick[2] * BALL)
-            row(limb, 3, middle, last, 1, on, limb.thick[3] * BALL)
+            row(limb, 1, top, middle, 0.25, 1, limb.thick[1] * BALL * times) -- the first of it is in the shoulder or the hip
+            row(limb, 2, middle, last, 0, 1, limb.thick[2] * BALL * times)
+            row(limb, 3, middle, last, 1, on, limb.thick[3] * BALL * times)
         end
     end
     local hips, neck = Bodies.trunk(ped)
     if hips ~= nil and neck ~= nil then
-        row(nil, 0, hips, neck, TRUNK_FROM, 1, TRUNK)
+        row(nil, 0, hips, neck, TRUNK_FROM, 1, TRUNK * times)
     end
     return balls
 end
@@ -1414,6 +1440,7 @@ type Person = {
     says: { [string]: { string } },
     bites: number, -- how many they survive
     down_for: number, -- seconds you have to help them up
+    rest: number?, -- seconds after a bite in which the next one does not count
     talks: boolean,
 }
 
@@ -1437,6 +1464,9 @@ local behind_since: number? = nil
 local wants_in_since: number? = nil
 local next_try, next_think, next_task, next_spray, next_fall, next_words = 0.0, 0.0, 0.0, 0.0, 0.0, 0.0
 local game = 0
+local LIES_FOR = 6.0 -- seconds
+local fell_at: number? = nil
+local spot_now: any = nil -- where they lay
 
 local spawner = Host.new_spawner()
 local marks = Host.new_map_marks()
@@ -1457,6 +1487,10 @@ function Companion.distance(x: number, y: number, z: number): number
     end
     local px, py, pz = Game.position(ped)
     return if px == nil then math.huge else Game.distance(px, py, pz, x, y, z)
+end
+
+function Companion.body(): string?
+    return ped
 end
 
 -- In the world, and not only on their way.
@@ -1513,9 +1547,12 @@ on_bite = function(z)
         z.target = nil
         return
     end
+    z.target = nil
+    if Game.now - bitten_at < ((who :: Person).rest or 0) then
+        return
+    end
     bites += 1
     bitten_at = Game.now
-    z.target = nil
     next_task = Game.now
     if bites >= (who :: Person).bites then
         go_down()
@@ -1544,7 +1581,7 @@ local function arrived(new: string)
     Game.call("PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", new, true)
     Game.call("PED::SET_PED_FLEE_ATTRIBUTES", "h,i32,b->", new, 0, false)
     Game.call("PED::SET_PED_CONFIG_FLAG", "h,i32,b->", new, 634, true) -- no chatting
-    mark = marks:add_entity_blip(new, { color = Host.MARK_GOAL, scale = 1.1 })
+    mark = marks:add_entity_blip(new, { color = Host.MARK_GOAL, scale = 1.1, who = (who :: Person).name })
     next_task = Game.now
     set_target()
 end
@@ -1566,7 +1603,12 @@ local function bring(player: string)
     if Companion.state == "following" or Companion.state == "down" then
         x, y, z = Spots.near(player, CATCHES_UP_AT, true)
     end
-    local model = Kinds.character(person.name, person.stand_ins)
+    if spot_now ~= nil then
+        x, y, z = spot_now.x, spot_now.y, spot_now.z
+        spot_now = nil
+    end
+    local looks = if (person :: any).looks ~= nil then (person :: any).looks() else nil
+    local model = if looks ~= nil then Kinds.character(person.name .. ", as one of the game's people", looks) else Kinds.character(person.name, person.stand_ins)
     if x == nil or model == nil then
         return
     end
@@ -1616,6 +1658,16 @@ function Companion.follow()
     set_target()
 end
 
+-- Zombies leave them alone for now, or no longer. They still come with you.
+function Companion.spare(on: boolean)
+    safe = on
+    set_target()
+end
+
+function Companion.name(): string
+    return if who ~= nil then who.name else "Nobody"
+end
+
 -- Goes to a place and stays there. `out_of_reach` keeps zombies off them.
 function Companion.stay(x: number, y: number, z: number, out_of_reach: boolean?)
     spot = { x = x, y = y, z = z }
@@ -1640,8 +1692,13 @@ function Companion.place(x: number, y: number, z: number)
     end
 end
 
-function Companion.close()
+-- With `gone` they do not stay behind as somebody who walks the streets.
+function Companion.close(gone: boolean?)
     game += 1
+    if gone == true and ped ~= nil and Game.exists(ped) then
+        Game.delete_ped(ped)
+        forget()
+    end
     if ped ~= nil and Game.exists(ped) then
         Game.call("ENTITY::SET_ENTITY_INVINCIBLE", "h,b->", ped, false)
         Game.call("PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", ped, false)
@@ -1792,6 +1849,30 @@ local function lie_there(player: string)
     end
 end
 
+-- Hit by you or by a car they go down although they are not hurt, and some never get up by themselves.
+local function lies(player: string): boolean
+    if Game.call("PED::IS_PED_RAGDOLL", "h->b", ped) ~= true and Game.call("PED::IS_PED_INCAPACITATED", "h->b", ped) ~= true then
+        fell_at = nil
+        return false
+    end
+    fell_at = fell_at or Game.now
+    if Game.now - (fell_at :: number) < LIES_FOR then
+        return false
+    end
+    fell_at = nil
+    local x, y, z = Game.position(ped :: string)
+    if x == nil then
+        return false
+    end
+    Host.log("companion: did not get up, so somebody new comes")
+    local old = ped :: string
+    forget()
+    Game.delete_ped(old)
+    spot_now = { x = x, y = y, z = z }
+    next_try = Game.now
+    return true
+end
+
 local function think(player: string)
     if ped ~= nil and (not Game.exists(ped) or Game.dead(ped)) then
         forget() -- the game took them away; they come back, no harm done
@@ -1817,6 +1898,10 @@ local function think(player: string)
         bitten_at = Game.now
     end
     if Grab.is_held(ped) then
+        fell_at = nil
+        return
+    end
+    if lies(player) then
         return
     end
     Game.call("PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", ped, true) -- a grab switches it off
@@ -1847,7 +1932,9 @@ Events.on("tick", function(step)
         think(player)
     end
 end)
-Events.on("ended", Companion.close)
+Events.on("ended", function()
+    Companion.close()
+end)
 Events.on("unload", function()
     Companion.close()
     marks:cleanup()
@@ -2086,7 +2173,7 @@ local function arrive(ped: string)
     Game.call("PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", ped, true)
     Game.call("PED::SET_PED_CONFIG_FLAG", "h,i32,b->", ped, 634, true) -- no chatting
     Game.call("TASK::TASK_STAND_STILL", "h,i32->", ped, -1)
-    mark = marks:add_entity_blip(ped, { color = Host.MARK_YELLOW, scale = 1.0 })
+    mark = marks:add_entity_blip(ped, { color = Host.MARK_YELLOW, scale = 1.0, who = "Bob" })
     prompt = Host.new_prompt(ped, "BUY FROM " .. string.upper(Bob.name))
     look_at = Game.now + LANDS
     if moved == 0 then
@@ -2246,7 +2333,7 @@ local cans = require("@/cans")
 local Events = require("@/core/events")
 local Game = require("@/core/game")
 local Gear = require("@/core/joined")("core/gear")
-local Hits = require("@/core/hits")
+local Hits = require("@/core/joined_screens")("core/hits")
 local Host = require("@/host")
 local Look = require("@/core/joined_screens")("ui/look")
 local Notices = require("@/ui/notices")
@@ -2568,7 +2655,7 @@ local Game = require("@/core/game")
 local Host = require("@/host")
 local Rules = require("@/core/rules")
 local Settings = require("@/core/settings")
-local Skins = require("@/core/skins")
+local Skins = require("@/core/joined_tricks")("core/skins")
 local Spots = require("@/core/joined_2")("core/spots")
 
 local TELL, SAYS = "gto.pieces", "gto.pieces.says"
@@ -2788,7 +2875,8 @@ end
 -- The part of a stand-in that is drawn, in its own space: along its bones, how thick it is there, where its weight is,
 -- which way it is long, and which of its sides ends up on top.
 local HEAD_TOP = 0.2
-local function shape_of(part: number, bones: { Vec }, ended: boolean): Shape? -- ended: nothing is on the last bone any more
+local UPPER_HALF, LOWER_HALF = 15, 16 -- only of our own models
+local function shape_of(part: number, bones: { Vec }, ended: boolean, wide: number?): Shape? -- ended: nothing is on the last bone any more
     local points, thick = {}, {}
     local up: Vec
     if part <= 1 then
@@ -2811,6 +2899,15 @@ local function shape_of(part: number, bones: { Vec }, ended: boolean): Shape? --
             thick[i] = if #points == 2 then to + 0.01 else from + (to - from) * (i - 1) / (#points - 1)
         end
         up = { 0, 0, 0 }
+    end
+    if part >= UPPER_HALF then
+        points, thick, up = table.clone(bones), {}, { 0, 1, 0 }
+        for i = 1, #points do
+            thick[i] = 0.11
+        end
+    end
+    for i = 1, #points do
+        thick[i] *= wide or 1
     end
     local middle, weight = { 0.0, 0.0, 0.0 }, 0.0
     for i = 1, #points - 1 do
@@ -2992,7 +3089,12 @@ end
 local file_asked = false
 local asked_leans = false -- of our plugin that bends bodies, once
 local function can_be(): boolean
-    return ready and cfg.limb_stay
+    return ready and (cfg.limb_stay or cfg.rare_limbs)
+end
+
+-- The rare zombies have a setting of their own, and models that are cut already; see addons/cuts.luau.
+local function falls_from(z: any): boolean
+    return can_be() and (cfg.limb_stay or z.rare ~= nil)
 end
 
 -- Whether it moves by itself, as people do who stand about.
@@ -3007,7 +3109,7 @@ local function hold(s: StandIn)
     local ped = s.ped
     if ped == nil then
         return
-    elseif s.kind ~= "head" then
+    elseif s.kind ~= "head" or s.ours ~= nil then
         if s.held ~= nil then -- it is for an arm or a leg now, and those hang as they do on somebody who stands
             s.held, s.hair = nil, nil
             Host.stop_clip(ped, HELD_FILE, HELD_CLIP, 0.01)
@@ -3061,6 +3163,7 @@ local function make(z: any): StandIn?
     end
     place = place % 16 + 1
     local s: StandIn = { z = z, of = z.ped, model = tostring(model), ped = nil, state = "comes", since = Game.now, collection = nil, look = nil, puts_on = {}, kind = nil, wanted = Game.now, part = nil, gone = nil, lost_at = 0, from = nil, points = nil, goes = nil, shape = nil, way = nil, bounced = false, spot = nil, axes = nil, floor = nil, strayed = 0, base = nil, stands = nil, rest = nil, moves = 0, trace = nil, shift = nil, told = nil, bled = nil, held = nil, hair = nil, cold = nil, told_to_stand = { down = -math.huge, moved = true, next = 0, wait = STANDS_LOOK, looks = 0, forgot = 0, times = 0 }, sway = nil, long = nil, up = nil }
+    s.ours = z.rare
     table.insert(all, s)
     local px, py = x + ((place - 1) % 4) * ASIDE, y + ((place - 1) // 4) * ASIDE
     spawner:spawn_async({ model = s.model, x = px, y = py, z = height - BELOW, snap_ground = false, search_radius = NEAR, behavior = "none", timeout_ms = COMES_WITHIN_MS }, function(ped: string?, problem: string?)
@@ -3120,7 +3223,7 @@ end
 -- With a head the game takes everything that belongs to it out of what somebody wears, the face, the hair and all. So this
 -- has to be copied before, or the stand-in has no head either.
 function Fallen.remember(z: any)
-    if not can_be() or not Game.exists(z.ped) then
+    if not falls_from(z) or z.rare ~= nil or not Game.exists(z.ped) then
         return
     end
     local before = worn[z.ped]
@@ -3137,7 +3240,7 @@ end
 -- One of the zombie's kind, for when the next hit takes something off. `kind`: "arm", "leg" or "head", when it is known what
 -- was hit: then it also puts on what the zombie wears.
 function Fallen.prepare(z: any, kind: string?)
-    if not can_be() then
+    if not falls_from(z) then
         return
     end
     local s = of(z)
@@ -3165,12 +3268,16 @@ end
 -- A head falls with its neck, whether the zombie lost that too or not: the skin of a face hangs on bones of both, and
 -- without the neck the face would be drawn into the cut.
 local HEAD_AND_NECK = 1
+local OURS = 20 -- on top of the part, for a model that is cut already
 local BONES: { [number]: { string } } = { [HEAD_AND_NECK] = { "SKEL_Neck1", "SKEL_Head" } }
 for _, limb in Bodies.LIMBS do
     for piece = 1, 3 do
         BONES[limb.first + 3 - piece] = table.move(limb.bones, piece, 3, 1, {})
     end
 end
+
+BONES[UPPER_HALF] = { "SKEL_Spine1", "SKEL_Spine3", "SKEL_Neck1", "SKEL_Head" }
+BONES[LOWER_HALF] = { "SKEL_Pelvis", "SKEL_L_Calf", "SKEL_L_Foot" }
 
 -- Where the bones of a part are in the world. `gone`: from that part on it was off before.
 local function bones_at(ped: string, part: number, gone: number?): { Vec }?
@@ -3194,7 +3301,7 @@ end
 
 -- Called when the game has taken a part off. (gx, gy): the way it goes. `gone`: the part of the same limb that was off before.
 function Fallen.fall(z: any, part: number, gx: number, gy: number, gone: number?)
-    if not can_be() then
+    if not falls_from(z) then
         return
     end
     if part <= HEAD_AND_NECK then
@@ -3220,6 +3327,7 @@ function Fallen.fall(z: any, part: number, gx: number, gy: number, gone: number?
     end
     local first, last = bones[1], bones[#bones]
     s.part, s.gone, s.lost_at = part, gone, Game.now
+    s.missing = z.cut_off
     s.from = if part <= HEAD_AND_NECK then add(last, { 0, 0, 0.05 }) else { (first[1] + last[1]) / 2, (first[2] + last[2]) / 2, (first[3] + last[3]) / 2 }
     s.points = if part <= 1 then { 0, 0, 1 } else unit(add(last, first, -1), { 0, 0, -1 })
     s.goes = unit({ gx, gy, 0 }, { 1, 0, 0 })
@@ -3425,7 +3533,7 @@ local function bleed(s: StandIn, middle: Vec, axes: Axes, size: number)
 end
 
 -- Blood on the skin and the clothes round the cut. The game paints them only for an effect that is on a bone.
-local function paint(ped: string, part: number)
+function Fallen.paint(ped: string, part: number)
     local bone = Game.call("ENTITY::GET_ENTITY_BONE_INDEX_BY_NAME", "h,i32->i32", ped, Host.signed_hash(BONES[part][1]))
     if type(bone) ~= "number" or bone < 0 or Game.call("STREAMING::HAS_NAMED_PTFX_ASSET_LOADED", "u32->b", Host.hash(EFFECT_FILE)) ~= true then
         return
@@ -3445,12 +3553,12 @@ local function set_off(s: StandIn): boolean
     for i, bone in bones do
         bones[i] = add(bone, { x, y, z }, -1)
     end
-    local shape = shape_of(part, bones, s.gone ~= nil)
+    local shape = shape_of(part, bones, s.gone ~= nil, if s.ours ~= nil then s.ours.thick else 1)
     if shape == nil then
         return false
     end
     s.shape = shape
-    if part == HEAD_AND_NECK then
+    if part == HEAD_AND_NECK and s.ours == nil then
         s.base = shape
     end
     -- Turned from how the stand-in has it to how the zombie had it.
@@ -3482,7 +3590,7 @@ local function set_off(s: StandIn): boolean
     move(s, way.from, now)
     bleed(s, way.from, now, 0.25)
     s.bled = way.from
-    paint(ped, part)
+    Fallen.paint(ped, part)
     note(string.format("part %d falls, %.0f ms after it came off, %.1f m in %.1f s%s", part, (Game.now - s.lost_at) * 1000, length({ way.speed[1] * way.ends, way.speed[2] * way.ends, 0 }), way.ends, if way.wall then ", a wall is there" else ""))
     return true
 end
@@ -3535,6 +3643,10 @@ end)
 
 -- The zombie's own things, skin and wounds of the skin too, less what doesn't belong to that limb.
 local function dress(s: StandIn): boolean
+    if s.ours ~= nil then -- it comes with all it has
+        to_state(s, "settles")
+        return true
+    end
     local before = if s.kind == "head" then worn[s.of] else nil
     if before ~= nil then
         worn[s.of] = nil -- it belongs to the stand-in now
@@ -3702,7 +3814,7 @@ local function fly(s: StandIn, dt: number)
         end
     end
     to_state(s, "lies")
-    if s.part == HEAD_AND_NECK then
+    if s.part == HEAD_AND_NECK and s.ours == nil then
         s.floor = Spots.under(spot[1], spot[2], spot[3] + 0.3)
         note(string.format("the head lies, its middle %s above the ground, %s", if s.floor ~= nil then string.format("%.2f m", spot[3] - s.floor) else "nobody knows how far", if s.shift ~= nil then "and it is kept still" else "and the plugin does not say where the game has it"))
         lay(s, spot)
@@ -3761,8 +3873,11 @@ local function go_on(s: StandIn, dt: number): boolean
     elseif s.state == "waits" then
         if s.part ~= nil then
             to_state(s, "shows")
-            Host.tell_plugin(TELL, string.format("only %s %d %d", in_hex(s.ped), s.part, s.gone or GONE_BEFORE_NOT))
-            if s.kind == "head" and FROZEN[s.hair or ""] then
+            Host.tell_plugin(TELL, string.format("only %s %d %d", in_hex(s.ped), s.part + (if s.ours ~= nil then OURS else 0), s.gone or GONE_BEFORE_NOT))
+            for _, off in if s.part >= UPPER_HALF then s.missing or {} else {} do
+                Host.tell_plugin("gto.cuts", string.format("off %s %d", in_hex(s.ped), off))
+            end
+            if s.kind == "head" and s.ours == nil and FROZEN[s.hair or ""] then
                 Host.tell_plugin(TELL, "cold " .. in_hex(s.ped))
             end
         elseif Game.now - s.wanted > KEPT or not Game.exists(s.of) then
@@ -3797,7 +3912,7 @@ Events.on("tick", function(dt)
         asked_leans = true
         Host.ask_leans()
     end
-    if not asked and (cfg.limb_stay or cfg.testing_tools) and Game.exists(Game.call("PLAYER::PLAYER_PED_ID", "->h")) then
+    if not asked and (cfg.limb_stay or cfg.rare_limbs or cfg.testing_tools) and Game.exists(Game.call("PLAYER::PLAYER_PED_ID", "->h")) then
         asked = true
         Host.tell_plugin(TELL, "hello")
         Game.call("STREAMING::REQUEST_NAMED_PTFX_ASSET", "u32->", Host.hash(EFFECT_FILE))
@@ -4088,7 +4203,7 @@ parts["core/fresh_air"] = function()
 
 local Events = require("@/core/events")
 local Game = require("@/core/game")
-local Hits = require("@/core/hits")
+local Hits = require("@/core/joined_screens")("core/hits")
 local Look = require("@/core/joined_screens")("ui/look")
 local Objects = require("@/core/joined_2")("core/objects")
 local Puffs = require("@/core/joined_screens")("ui/puffs")
@@ -4214,7 +4329,7 @@ local Events = require("@/core/events")
 local FreshAir = require("@/core/joined")("core/fresh_air")
 local Game = require("@/core/game")
 local Grab = require("@/core/grab")
-local Hits = require("@/core/hits")
+local Hits = require("@/core/joined_screens")("core/hits")
 local Host = require("@/host")
 local Look = require("@/core/joined_screens")("ui/look")
 local Puffs = require("@/core/joined_screens")("ui/puffs")
@@ -4639,7 +4754,7 @@ parts["core/goal"] = function()
 -- What you have to do to win. A mode says it with `goal`, and it shows large when the mode begins. A mode that goes on
 -- after you have won calls Goal.win, and you pick whether you take the win or play on.
 
-local Cue = require("@/ui/cue")
+local Cue = require("@/core/joined_base")("ui/cue")
 local Events = require("@/core/events")
 local Game = require("@/core/game")
 local Host = require("@/host")
@@ -5112,6 +5227,7 @@ return function(name: string): any
     if part == nil then
         part = parts[name]()
         made[name] = part
+        parts[name] = nil -- it ran, so what only that needed can go
     end
     return part
 end
