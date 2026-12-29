@@ -94,7 +94,7 @@ Everything else is in the [release notes](RELEASE-NOTES.md).
 You need to use VODKA, Vodka Continued, Tequila or LarpCity. [VISE](https://github.com/letilav0/VISE) by letilav0, which runs the mod, comes with the
 download. If you already have version 0.9.5 or newer, yours stays. Tequila needs 1.1.0, so an older one is updated there. Keep about 4 GB free.
 
-1. [Download the zip](https://github.com/gtomod/gtomod/archive/refs/heads/download.zip) (about 350 MB). Right-click it, choose **Extract All**, and open the new folder.
+1. [Download the zip](https://github.com/gtomod/gtomod/archive/refs/heads/download.zip) (about 390 MB). Right-click it, choose **Extract All**, and open the new folder.
 2. Close the game.
 3. Double-click **Install or update**. It finds your game folder, counts down from 8 and starts. If it can't be sure which
    folder to use, it asks.
