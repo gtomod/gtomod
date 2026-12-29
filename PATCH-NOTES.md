@@ -4,7 +4,7 @@ Alpha 1.7, builds 1 to 97.
 
 Grand Theft Oxygen went from one test script to twelve game modes and three quests in 97 builds. This page covers all of them, newest first.
 
-**Build 97 is the newest, and it is still an alpha. Test versions ran for up to 48 minutes on Vodka Continued, without a crash. Expect rough edges, and make a manual save before you play.**
+**Build 97 is the newest, and it is still an alpha. Test versions ran for up to 66 minutes on Vodka Continued, without a crash. Expect rough edges, and make a manual save before you play.**
 
 ## Highlights of builds 1 to 97
 
@@ -115,7 +115,7 @@ A bad batch of Vice Breeze canned air turned people into zombies. The germ behin
 A fix is marked confirmed only once somebody has seen it work in the real game: 98 of 201 so far. The rest passed our simulated game only.
 
 ### Build 97: Bob keeps the change
-_Newest. Test versions ran for up to 48 minutes on Vodka Continued, without a crash. If it gives you trouble, go back to 96._
+_Newest. Test versions ran for up to 66 minutes on Vodka Continued, without a crash. If it gives you trouble, go back to 96._
 
 An infection meter, upgrades that last, a base on wheels, and zombies that go after whoever shoots.
 

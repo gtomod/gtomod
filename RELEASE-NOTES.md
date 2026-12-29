@@ -75,7 +75,7 @@ When it starts, the game says "Alpha 1.7, version 97a".
 
 ### Not seen in the real game yet
 
-Test versions ran for up to 48 minutes on Vodka Continued, without a crash. We haven't checked these yet, so tell us how they go:
+Test versions ran for up to 66 minutes on Vodka Continued, without a crash. We haven't checked these yet, so tell us how they go:
 
 - This version on VODKA, Tequila and LarpCity, and with AMD cards
 - The new hint box with pictures of the buttons, and the RV's new hints
