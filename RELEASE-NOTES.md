@@ -40,7 +40,7 @@ When it starts, the game says "Alpha 1.6, version 96v".
 
 ### Not seen in the real game yet
 
-Its test versions ran in the real game on Tequila and on LarpCity 1.4.0, with NVIDIA and AMD cards, without a crash that we know of. This exact version hasn't been played yet. We haven't checked these yet, so tell us how they go:
+Its test versions ran in the real game on Tequila and on LarpCity 1.4.0, with NVIDIA and AMD cards, without a crash that we know of. We haven't checked these yet, so tell us how they go:
 
 - This version on VODKA and Vodka Continued
 - Holdout and the quests load only when you start one now

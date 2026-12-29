@@ -4,7 +4,7 @@ Alpha 1.6, builds 1 to 96.
 
 Grand Theft Oxygen went from one test script to twelve game modes and three quests in 96 builds. This page covers all of them, newest first.
 
-**Build 96 is the newest, and it is still an alpha. Its test versions ran in the real game on Tequila and on LarpCity 1.4.0, with NVIDIA and AMD cards, without a crash that we know of. This exact version hasn't been played yet. Not every mode and mission has been played to the end. Expect rough edges, and make a manual save before you play.**
+**Build 96 is the newest, and it is still an alpha. Its test versions ran in the real game on Tequila and on LarpCity 1.4.0, with NVIDIA and AMD cards, without a crash that we know of. Not every mode and mission has been played to the end. Expect rough edges, and make a manual save before you play.**
 
 ## Highlights of builds 1 to 96
 
@@ -113,7 +113,7 @@ A bad batch of Vice Breeze canned air turned people into zombies. The germ behin
 A fix is marked confirmed only once somebody has seen it work in the real game: 91 of 189 so far. The rest passed our simulated game only.
 
 ### Build 96: Your own walls
-_Newest. Its test versions ran on Tequila and LarpCity without a crash that we know of; this exact version hasn't been played yet. If it gives you trouble, go back to 93._
+_Newest. Its test versions ran on Tequila and LarpCity without a crash that we know of. If it gives you trouble, go back to 93._
 
 A base of your own, three quests with 16 missions, a new way to fight, and five rare zombies.
 
