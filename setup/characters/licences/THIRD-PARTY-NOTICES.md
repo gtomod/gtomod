@@ -288,3 +288,16 @@ triangles, cut for lost limbs):
     sketchfab.com/3d-models/gorethax-the-chainbound-devourer-eb3b33890c1a49e48518ff5728de2c39
   Bloodthirsty Zombie Monster, by ItsKrish7:
     sketchfab.com/3d-models/bloodthirsty-zombie-monster-313d82df029e49afb6d4ebc6ac00bc16
+
+
+## The gruesome gang
+
+Gruesome gang: built on the MakeHuman base body, skins, hair and clothes (MakeHuman project, CC0 1.0,
+https://github.com/makehumancommunity/makehuman), changed and rebuilt by The GTO Team. Also in them:
+- Winter coat, by punkduck, CC BY 4.0 (Vacuum Viv; recolored, torn, bloodied)
+- Short jeans (female), by punkduck, CC BY 4.0 (Whistle Wendy; recolored, bloodied)
+- F One-piece Swimsuit 01, by Mindfront, CC BY 4.0 (Whistle Wendy; recolored, torn)
+- Moustache, by grinsegold, CC BY 4.0 (Taxi Terry; recolored)
+- Junglebook hair, by sonntag78, CC0 (Snorkel Sid; recolored)
+All from the MakeHuman community assets, https://static.makehumancommunity.org/assets/assetpacks/
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/

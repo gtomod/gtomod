@@ -1,4 +1,4 @@
-"""Builds our models (torn bellies, guts on the ground, holes through a chest, pieces that fly) from a small camera of the player's own
+"""Builds our models (torn bellies, guts on the ground, holes through a chest, pieces that fly, bare bones) from a small camera of the player's own
 game and puts them where VISE looks for models. The game must be closed.
 
     python build_guts.py add <game folder> <characters-setup folder> <folder with vodka.exe, vodka-continued.exe, larp.exe or tequila.exe> <folder for the report>
@@ -24,6 +24,8 @@ MODELS = {
     "belly": "gto_torn_belly", "rib": "gto_torn_belly_rib", "pile": "gto_guts",
     "hole": "gto_chest_hole", "hole_b": "gto_chest_hole_b", "hole_big": "gto_chest_hole_big", "hole_big_b": "gto_chest_hole_big_b",
     "chunk": "gto_flesh_chunk", "strand": "gto_gut_strand",
+    "gash": "gto_belly_gash", "open": "gto_belly_open", "link": "gto_gut_link",
+    "arm_l": "gto_bone_arm_l", "arm_r": "gto_bone_arm_r", "leg_l": "gto_bone_leg_l", "leg_r": "gto_bone_leg_r",
 }
 SEEN_FROM = [5.0, 12.0, 30.0, 9998.0]  # metres up to which each of the four levels of detail is drawn
 TINT = 0x2C8D7182  # the palette that this camera multiplies its colours with

@@ -126,6 +126,11 @@ local function refused(key: string)
     end
 end
 
+-- The names of all short values, such as settings and scores.
+function Keep.short_keys(): { string }
+    return table.clone(order)
+end
+
 function Keep.load(key: string): any
     if short[key] ~= nil then
         return short[key]

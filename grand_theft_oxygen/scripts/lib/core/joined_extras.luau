@@ -5,19 +5,436 @@
 local parts: { [string]: () -> any } = {}
 local made: { [string]: any } = {}
 
+parts["core/room"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Whether a vehicle has room where it is to be put. It feels along and across the place at the height of a bumper and of a
+-- windscreen. When something stands there it takes another spot close by, best one that you don't look at. Only when there is
+-- none do parked cars go, and it waits for those that drive past. core/vehicles asks before it makes any vehicle.
+
+local Game = require("@/core/joined_base")("core/game")
+local Host = require("@/host")
+local Spots = require("@/core/joined_2")("core/spots")
+
+local BESIDE, BEFORE = 0.3, 1.0 -- metres that stay free at the sides and at the ends
+local HEIGHTS = { 0.45, 1.1 }
+local ACROSS_AT = 0.7 -- how high it feels from side to side
+local LONG, BROAD = { 3.5, 14.0 }, { 1.6, 3.2 } -- metres that a vehicle can be
+local STEEP = 1.2 -- metres that the ground may differ under an end
+local FROM_YOU = 2.5 -- metres between you and it
+local UNSEEN_FROM = 90.0 -- metres from which it may appear before your eyes
+local LOOK_AWAY = 2.5 -- seconds it waits for you to look somewhere else
+local PARKED_AFTER, DRIVEN_AFTER = 1.0, 6.0 -- seconds until those in the way are taken away
+local GIVES_UP = 9.0
+local ROUND_EVERY = 0.5
+
+export type Wish = { within: number, clear: boolean, must: boolean }
+
+local Room = {}
+
+local function feel(player: string, ax: number, ay: number, az: number, bx: number, by: number, bz: number): (boolean, string?)
+    local test = Game.call("SHAPETEST::START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE", "v3,v3,i32,h,i32->i32", ax, ay, az, bx, by, bz, -1, player, 7)
+    if type(test) ~= "number" or test == 0 then
+        return false, nil
+    end
+    local hit, at, normal, entity = buffer.create(16), buffer.create(16), buffer.create(16), buffer.create(16)
+    if Game.call("SHAPETEST::GET_SHAPE_TEST_RESULT", "i32,buf,buf,buf,buf,b->u32", test, hit, at, normal, entity, false) ~= 2 or buffer.readi32(hit, 0) == 0 then
+        return false, nil
+    end
+    return true, buffer.readstring(entity, 0, 16)
+end
+
+local function is_vehicle(handle: string?): boolean
+    return handle ~= nil and Game.exists(handle) and Game.call("ENTITY::IS_ENTITY_A_VEHICLE", "h->b", handle) == true
+end
+
+local function is_somebody(handle: string?): boolean
+    return handle ~= nil and Game.exists(handle) and Game.call("ENTITY::IS_ENTITY_A_PED", "h->b", handle) == true
+end
+
+-- What stands there: "free", "solid" for a wall or a slope, "busy" with the vehicles that it found, or "both". `but` is one that does
+-- not count.
+function Room.look(x: number, y: number, z: number, heading: number, long: number, broad: number, but: string?): (string, { string })
+    local player = Game.call("PLAYER::PLAYER_PED_ID", "->h") or Game.NOBODY
+    local fx, fy = -math.sin(heading), math.cos(heading)
+    local ahead, aside = long / 2 + BEFORE, broad / 2 + BESIDE
+    local px, py, pz = Game.position(player)
+    local found: { string } = {}
+    local busy = false
+    if px ~= nil and math.abs(pz - z) < 6 and not (but ~= nil and Game.in_vehicle(player)) then
+        local dx, dy = px - x, py - y
+        if math.abs(dx * fx + dy * fy) < long / 2 + FROM_YOU and math.abs(dx * fy - dy * fx) < broad / 2 + FROM_YOU then
+            busy = true
+        end
+    end
+    local front = Spots.under(x + fx * ahead, y + fy * ahead, z + 2) or z
+    local back = Spots.under(x - fx * ahead, y - fy * ahead, z + 2) or z
+    if math.abs(front - z) > STEEP or math.abs(back - z) > STEEP then
+        return "solid", found
+    end
+    local solid = false
+    local function line(ax: number, ay: number, az: number, bx: number, by: number, bz: number)
+        local hit, handle = feel(player, ax, ay, az, bx, by, bz)
+        if not hit or (but ~= nil and handle == but) then
+            return
+        end
+        if is_vehicle(handle) then
+            busy = true
+            if table.find(found, handle :: string) == nil then
+                table.insert(found, handle :: string)
+            end
+        elseif is_somebody(handle) then
+            busy = true
+        else
+            solid = true
+        end
+    end
+    local lines = math.ceil(aside * 2 / 0.5)
+    for i = 0, lines do
+        local off = -aside + i * aside * 2 / lines
+        local ox, oy = x + fy * off, y - fx * off
+        for _, up in HEIGHTS do
+            line(ox - fx * ahead, oy - fy * ahead, back + up, ox + fx * ahead, oy + fy * ahead, front + up)
+        end
+    end
+    local rows = math.ceil(ahead * 2 / 1.4)
+    for i = 0, rows do -- one that begins inside of something does not feel it, so from side to side too
+        local share = i / rows
+        local along = -ahead + share * ahead * 2
+        local mx, my, mz = x + fx * along, y + fy * along, back + (front - back) * share + ACROSS_AT
+        line(mx - fy * aside, my + fx * aside, mz, mx + fy * aside, my - fx * aside, mz)
+    end
+    return if solid and busy then "both" elseif solid then "solid" elseif busy then "busy" else "free", found
+end
+
+local function unseen(x: number, y: number, z: number, long: number): boolean
+    local px, py = Game.position(Game.call("PLAYER::PLAYER_PED_ID", "->h") or Game.NOBODY)
+    return px == nil or Game.distance(x, y, 0, px, py, 0) > UNSEEN_FROM or Game.call("CAMERA::IS_SPHERE_VISIBLE", "v3,f32->b", x, y, z + 1, long / 2) ~= true
+end
+
+-- How long and how broad a model is, from its two corners.
+function Room.size(low: buffer, high: buffer): (number, number)
+    return math.clamp(buffer.readf32(high, 4) - buffer.readf32(low, 4), LONG[1], LONG[2]), math.clamp(buffer.readf32(high, 0) - buffer.readf32(low, 0), BROAD[1], BROAD[2])
+end
+
+local function on_road(x: number, y: number, z: number): boolean
+    return Game.call("PATH::IS_POINT_ON_ROAD", "v3->b", x, y, z) == true
+end
+
+-- The spots to try, the wished one first: further along the same street, then at the side of others close by. The last ones
+-- are looked up only when it comes to them.
+local function spots_for(o: any, within: number, long: number, floor: number): { any }
+    local list: { any } = { { x = o.x, y = o.y, z = floor, heading = o.heading } }
+    local fx, fy = -math.sin(o.heading), math.cos(o.heading)
+    local road = on_road(o.x, o.y, floor)
+    local step = long + 1.5
+    for i = 1, math.floor(within / step) do
+        for _, way in { 1, -1 } do
+            table.insert(list, function(): any
+                local x, y = o.x + fx * step * i * way, o.y + fy * step * i * way
+                local ground = Spots.under(x, y, floor + 3)
+                if (ground ~= nil and math.abs(ground - floor) > 2) or (road and not on_road(x, y, ground or floor)) then
+                    return nil
+                end
+                return { x = x, y = y, z = ground or floor, heading = o.heading }
+            end)
+        end
+    end
+    if within >= 15 then
+        for i = 0, 3 do
+            table.insert(list, function(): any
+                local turn = o.heading + i * math.pi / 2
+                local x, y, z, heading = Spots.parking(o.x + math.cos(turn) * within * 0.7, o.y + math.sin(turn) * within * 0.7, floor, within * 0.7)
+                if x == nil or math.abs(z - floor) > 5 or Game.distance(x, y, 0, o.x, o.y, 0) > within then
+                    return nil
+                end
+                return { x = x, y = y, z = z, heading = heading }
+            end)
+        end
+    end
+    return list
+end
+
+-- One that nobody needs: not of a mission, not yours, and without a driver when it says so.
+local function can_go(vehicle: string, parked: boolean): boolean
+    if not Game.exists(vehicle) then
+        return true
+    end
+    local player = Game.call("PLAYER::PLAYER_PED_ID", "->h") or Game.NOBODY
+    if Game.call("ENTITY::IS_ENTITY_A_MISSION_ENTITY", "h->b", vehicle) == true or Game.call("PLAYER::GET_PLAYERS_LAST_VEHICLE", "->h") == vehicle then
+        return false
+    elseif Game.in_vehicle(player) and Game.call("PED::GET_VEHICLE_PED_IS_USING", "h,b->h", player, false) == vehicle then
+        return false
+    end
+    return not parked or Game.call("VEHICLE::IS_VEHICLE_SEAT_FREE", "h,i32->b", vehicle, -1) ~= false
+end
+
+local function take_away(vehicle: string)
+    if not Game.exists(vehicle) then
+        return
+    end
+    Game.call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", vehicle, true, true)
+    local handle = buffer.create(16)
+    buffer.writestring(handle, 0, vehicle, 16)
+    Game.gone[vehicle] = true
+    Game.call("VEHICLE::DELETE_VEHICLE", "buf->", handle)
+end
+
+local function settle(o: any, spot: any): string
+    local far = Game.distance(o.x, o.y, 0, spot.x, spot.y, 0)
+    if far > 0.5 then
+        Host.log(string.format("room: something stood at %.0f %.0f, so the %s goes %.0f m on, to %.0f %.0f", o.x, o.y, o.model, far, spot.x, spot.y))
+    end
+    o.x, o.y, o.z, o.heading = spot.x, spot.y, spot.z + (o.found :: any).lift, spot.heading
+    return "go"
+end
+
+-- Asked again and again for one order until it says "go", with the order's place changed when another spot is better, or
+-- "no". "wait" in between. One spot each time, so that it never costs much at once.
+function Room.ready(o: any, low: buffer, high: buffer): string
+    local wish: Wish = o.wish or { within = 0, clear = true, must = true }
+    local f = o.found
+    if f == nil then
+        local long, broad = Room.size(low, high)
+        local floor = Spots.under(o.x, o.y, o.z + 1.5)
+        if floor == nil or math.abs(floor - o.z) > 2 then
+            floor = o.z - 0.5
+        end
+        f = { since = Game.now, long = long, broad = broad, lift = math.clamp(o.z - floor, 0.3, 1.0), at = 1, next = 0.0, spots = spots_for(o, wish.within, long, floor), seen = nil, taken = nil, busy = false, first = nil }
+        o.found = f
+    end
+    local waited = Game.now - f.since
+    if Game.now < f.next then
+        return "wait"
+    end
+    local spot = f.spots[f.at]
+    if type(spot) == "function" then
+        spot = spot() or false
+        f.spots[f.at] = spot
+    end
+    if spot then
+        local what, cars = Room.look(spot.x, spot.y, spot.z, spot.heading, f.long, f.broad)
+        f.first = f.first or what
+        if what == "free" then
+            if waited > LOOK_AWAY or unseen(spot.x, spot.y, spot.z, f.long) then
+                return settle(o, spot)
+            end
+            f.seen = true
+        elseif what == "busy" or (what == "both" and f.at == 1) then
+            f.busy = true
+            local all = #cars > 0
+            for _, car in cars do
+                all = all and can_go(car, waited < DRIVEN_AFTER)
+            end
+            if all and f.taken == nil then
+                f.taken = { spot = spot, cars = cars }
+            end
+        end
+    end
+    f.at += 1
+    if f.at <= #f.spots then
+        return "wait"
+    end
+    -- All were looked at, and none is right as it is.
+    if not wish.clear then
+        return if f.seen then "wait" else "no"
+    end
+    local first, taken, seen, busy = f.first, f.taken, f.seen, f.busy
+    f.at, f.next, f.taken, f.seen, f.busy, f.first = 1, Game.now + ROUND_EVERY, nil, nil, false, nil
+    if seen then
+        return "wait"
+    elseif taken ~= nil and waited > PARKED_AFTER then
+        for _, car in taken.cars do
+            take_away(car)
+        end
+        Host.log(string.format("room: %d in the way of the %s at %.0f %.0f, taken away", #taken.cars, o.model, taken.spot.x, taken.spot.y))
+        f.next = Game.now + 0.1
+        return if waited > GIVES_UP then "no" else "wait"
+    elseif not busy and first ~= "free" then
+        Host.log(string.format("room: narrow at %.0f %.0f, the %s is put there all the same", o.x, o.y, o.model))
+        return "go" -- walls and trees everywhere: they won't go away, and the place was picked with care
+    elseif waited > GIVES_UP then
+        Host.log(string.format("room: none for the %s at %.0f %.0f", o.model, o.x, o.y))
+        return if wish.must then "go" else "no"
+    end
+    return "wait"
+end
+
+return Room
+end
+
+parts["ui/keys"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- The line that says which button does what: a picture of each key or button with its word beside it, and a soft round box
+-- that is as wide as they are. The buttons are drawn here, from circles and lines.
+
+local Host = require("@/host")
+local Look = require("@/core/joined_screens")("ui/look")
+local Settings = require("@/core/joined_base")("core/settings")
+
+local BY_ITSELF, PLAYSTATION, XBOX = "By itself", "PlayStation", "Xbox"
+Settings.choice({ tab = "Keys", key = "pad_look", label = "Buttons shown for", help = "Which controller the button pictures are of. By itself: PlayStation, as in the game, unless yours is known to be an Xbox one.", default = BY_ITSELF, options = { BY_ITSELF, PLAYSTATION, XBOX } })
+
+local SIGNS = { accept = "cross", back = "circle", alt = "square", extra = "triangle" }
+local LETTERS = { accept = "A", back = "B", alt = "X", extra = "Y" }
+local SHOULDERS = { tab_left = { "L1", "LB" }, tab_right = { "R1", "RB" } }
+local GAP, BETWEEN = 0.5, 1.5 -- from a button to its word, and between two pairs, in letter heights
+local HIGH = 1.55 -- how high a button is
+local AROUND, ABOVE = 1.15, 0.55 -- what stays free in the box beside and above
+local BOX = { Look.INK[1], Look.INK[2], Look.INK[3], 0.72 }
+
+local Keys = {}
+
+local function is_playstation(): boolean
+    local look = Settings.values.pad_look
+    if look ~= BY_ITSELF then
+        return look == PLAYSTATION
+    end
+    -- Most runners pass a controller on without a name, and the game itself shows the signs of a PlayStation.
+    return Host.has_playstation_pad() or not Host.has_xbox_pad()
+end
+
+local function on_pad(input: any): boolean
+    return input.device ~= nil and input.device() == "pad"
+end
+
+local function name_of(input: any, action: string): string
+    if action == "back" and not on_pad(input) then
+        return tostring(Settings.values.panel_key) -- Backspace closes too, but some runners open a window of their own with it
+    elseif on_pad(input) and SHOULDERS[action] ~= nil then
+        return SHOULDERS[action][if is_playstation() then 1 else 2]
+    end
+    return input.name(action)
+end
+
+-- A box with round corners, or a plain one when this VISE has none.
+function Keys.round(draw: any, x: number, y: number, w: number, h: number, r: number, color: any)
+    if draw.round_rect ~= nil then
+        draw.round_rect(x, y, w, h, r, color)
+    else
+        draw.rect(x, y, w, h, color)
+    end
+end
+
+-- Letters in the middle of a height.
+local function middle(draw: any, text: string, x: number, mid: number, size: number, face: string, color: any, align: string?)
+    if draw.cap_height ~= nil then
+        draw.text(text, x, mid - draw.cap_height(size, face) / 2, { size = size, face = face, color = color, align = align, capline = true })
+    else
+        draw.text(text, x, mid - size * 0.6, { size = size, face = face, color = color, align = align })
+    end
+end
+
+local function button_width(draw: any, input: any, action: string, size: number): number
+    local high = size * HIGH
+    if on_pad(input) and SIGNS[action] ~= nil then
+        return high
+    end
+    return math.max(high, draw.measure(name_of(input, action), size * 0.85, "heavy") + size * 0.8)
+end
+
+local function draw_button(draw: any, input: any, action: string, x: number, mid: number, size: number, color: any, ground: any, plain: boolean?)
+    local high, wide = size * HIGH, button_width(draw, input, action, size)
+    local top = mid - high / 2
+    if not on_pad(input) or SIGNS[action] == nil then
+        if plain and not on_pad(input) then
+            ground = color -- only the name of the key
+        elseif plain then
+            draw.rect(x, top + high * 0.06, wide, high * 0.88, color)
+        elseif on_pad(input) then
+            Keys.round(draw, x, top + high * 0.1, wide, high * 0.8, high * 0.3, color)
+        else
+            Keys.round(draw, x, top, wide, high, high * 0.22, color)
+        end
+        middle(draw, name_of(input, action), x + wide / 2, mid, size * 0.85, "heavy", ground, "center")
+        return
+    end
+    draw.shape("circle", x, top, high, high, color)
+    local cx, r, thick = x + high / 2, high * 0.23, math.max(1.6, high * 0.085)
+    local sign = SIGNS[action]
+    if not is_playstation() or draw.line == nil then
+        middle(draw, if is_playstation() then string.upper(string.sub(sign, 1, 1)) else LETTERS[action], cx, mid, size, "heavy", ground, "center")
+    elseif sign == "cross" then
+        draw.line(cx - r, mid - r, cx + r, mid + r, thick, ground)
+        draw.line(cx - r, mid + r, cx + r, mid - r, thick, ground)
+    elseif sign == "circle" then
+        local out, inner = r * 1.18, r * 1.18 - thick
+        draw.shape("circle", cx - out, mid - out, out * 2, out * 2, ground)
+        draw.shape("circle", cx - inner, mid - inner, inner * 2, inner * 2, color)
+    elseif sign == "square" then
+        draw.frame(cx - r, mid - r, r * 2, r * 2, thick, ground)
+    else
+        local low = mid + r * 0.72
+        draw.line(cx, mid - r * 1.15, cx + r * 1.15, low, thick, ground)
+        draw.line(cx + r * 1.15, low, cx - r * 1.15, low, thick, ground)
+        draw.line(cx - r * 1.15, low, cx, mid - r * 1.15, thick, ground)
+    end
+end
+
+-- How wide a line of these is. `list` is of { action, word }, or { { action, action }, word } for two buttons with one word.
+function Keys.width(draw: any, input: any, list: { any }, size: number): number
+    local wide = 0
+    for i, pair in list do
+        local actions = if type(pair[1]) == "table" then pair[1] else { pair[1] }
+        for n, action in actions do
+            wide += button_width(draw, input, action, size) + (if n > 1 then size * 0.3 else 0)
+        end
+        wide += size * GAP + draw.measure(pair[2], size, "bold") + (if i > 1 then size * BETWEEN else 0)
+    end
+    return wide
+end
+
+-- The line itself, from `x` on, or up to it with `align` "right", or around it with "center". `mid` is the middle of its height.
+-- `plain` leaves out the round corners, and the picture of a key, for screens that have many letters: the game draws only so much at once.
+function Keys.line(draw: any, input: any, list: { any }, x: number, mid: number, size: number, color: any, ground: any, align: string?, plain: boolean?)
+    local wide = Keys.width(draw, input, list, size)
+    if align == "right" then
+        x -= wide
+    elseif align == "center" then
+        x -= wide / 2
+    end
+    for i, pair in list do
+        if i > 1 then
+            x += size * BETWEEN
+        end
+        local actions = if type(pair[1]) == "table" then pair[1] else { pair[1] }
+        for n, action in actions do
+            if n > 1 then
+                x += size * 0.3
+            end
+            draw_button(draw, input, action, x, mid, size, color, ground, plain)
+            x += button_width(draw, input, action, size)
+        end
+        x += size * GAP
+        middle(draw, pair[2], x, mid, size, "bold", color)
+        x += draw.measure(pair[2], size, "bold")
+    end
+end
+
+-- The same in its box, around `x`.
+function Keys.boxed(draw: any, input: any, list: { any }, x: number, mid: number, size: number)
+    local wide, high = Keys.width(draw, input, list, size) + size * AROUND * 2, size * (HIGH + ABOVE * 2)
+    Keys.round(draw, x - wide / 2, mid - high / 2, wide, high, high / 2, BOX)
+    Keys.line(draw, input, list, x, mid, size, Look.CREAM, Look.INK, "center")
+end
+
+return Keys
+end
+
 parts["addons/about"] = function()
 -- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
 --
 -- Who made this and where to find us, under Options, About. A game can't open a link, so they are short enough to type.
 
 local Makers = require("@/makers")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 
 local LINES = {
     { "Made by", Makers },
     { "Discord", "discord.gg/hfgmspRxZB", "Tell us what broke and what you want next. Type it in your browser." },
     { "TikTok", "tiktok.com/@gtomod", "Our clips. Type it in your browser." },
-    { "Version", require("@/version").number .. require("@/version").letter .. " (alpha 1.6)" },
+    { "Version", require("@/version").number .. require("@/version").letter .. " (alpha 1.7)" },
     { "Zombie sounds", "khaosm0nst3r", "The heartbeat, and the growls, screams and bites of their sound set." },
     { "Feeding sound", "Colodical", "ZombieEatingSFX, freesound.org, CC BY 4.0, changed by us. All recordings: licenses/Sounds.txt." },
     { "Rare zombies", "5 Sketchfab artists", "LxNazarov, AspectStudios, K3NMA, Atahan3D, ItsKrish7. CC BY 4.0, changed by us. Titles and links: licenses/Sounds.txt." },
@@ -45,11 +462,11 @@ parts["addons/coughs"] = function()
 -- Add-on: you can hear them. Whoever turns coughs, and zombies near you wheeze, more often as the air gets
 -- to them. Only one at a time and with a rest in between, so a crowd does not turn into noise.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
-local Rules = require("@/core/rules")
-local Settings = require("@/core/settings")
+local Rules = require("@/core/joined_base")("core/rules")
+local Settings = require("@/core/joined_base")("core/settings")
 local Sounds = require("@/core/joined_screens")("ui/sounds")
 local Zombies = require("@/core/zombies")
 
@@ -148,13 +565,18 @@ parts["addons/counts"] = function()
 -- Add-on: writes every five minutes to vise.log how fast the game runs and what there is of ours, so that a game that gets
 -- slower the longer it runs shows what is piling up. While something burns near the player it says every half minute how much.
 
-local Events = require("@/core/events")
+local Events = require("@/core/joined_base")("core/events")
 local Fallen = require("@/core/joined")("core/fallen")
-local Game = require("@/core/game")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
-local Rules = require("@/core/rules")
+local Rules = require("@/core/joined_base")("core/rules")
 local Vehicles = require("@/core/joined_2")("core/vehicles")
 local Zombies = require("@/core/zombies")
+
+local Notices = require("@/core/joined_base")("ui/notices")
+local Settings = require("@/core/joined_base")("core/settings")
+
+Settings.switch({ tab = "Options", key = "asks_less", label = "Ask the game less", help = "Less work for the script each frame, looks the same. Turn it off if something seems wrong.", default = true })
 
 local EVERY = 300.0 -- seconds
 local HALT = 0.25 -- a frame that took this long, as when a place loads, doesn't count
@@ -162,6 +584,7 @@ local FIRES_EVERY, FIRES_WITHIN = 30.0, 100.0 -- seconds and metres
 local DEAREST = 4 -- how many scripts are named
 
 local seconds, frames, calls = 0.0, 0, 0
+local frames_timed = 0
 local since = Host.seconds()
 local before: { [string]: { ticks: number, ms: number } } = {}
 
@@ -252,6 +675,97 @@ local function watch_crowd(dt: number)
     crowd_seconds, crowd_frames = 0.0, 0
 end
 
+-- The cost, measured: some seconds with the savings and some without, three times over, so that a street that fills up or
+-- empties counts for both. Then the same few seconds for the parts by name.
+local COST_TURNS, COST_FOR, COST_SETTLES, DEAREST_PARTS = 6, 8.0, 1.0, 12
+local cost: { turn: number, since: number, begun: boolean, was: { ms: number }?, sums: { any } }? = nil
+
+local function our_cost(): { ms: number }?
+    for _, one in Host.costs() do
+        if string.find(one.name, "grand_theft_oxygen", 1, true) ~= nil then
+            return { ms = one.total_ms }
+        end
+    end
+    return nil
+end
+
+Settings.action({ tab = "Testing", key = "cost_now", label = "Measure what the mod costs", help = "Takes a minute. Stand still and don't open the menu. The numbers go into the log.", run = function()
+    cost = { turn = 0, since = 0.0, begun = false, was = nil, sums = { { frames = 0, seconds = 0.0, calls = 0, ms = 0.0, zombies = 0 }, { frames = 0, seconds = 0.0, calls = 0, ms = 0.0, zombies = 0 } } }
+    Host.log("cost: it begins")
+    Notices.say("Measuring for a minute. Close the menu and stand still")
+end })
+
+local function tell_cost(sums: { any })
+    for i, with in { "with the savings", "without them" } do
+        local s = sums[i]
+        local n = math.max(1, s.frames)
+        Host.log(string.format("cost: %s %.1f frames a second, our scripts %.2f ms a frame, %.0f calls into the game a frame, %.0f zombies, %d frames", with, s.frames / math.max(s.seconds, 0.001), s.ms / n, s.calls / n, s.zombies / n, s.frames))
+    end
+end
+
+local function tell_parts(parts: { [string]: any })
+    local all, whole = {}, 0.0
+    local n = math.max(1, frames_timed)
+    for name, one in parts do
+        table.insert(all, { name = name, ms = one.seconds * 1000 / n, calls = one.calls / n })
+        whole += one.seconds * 1000 / n
+    end
+    table.sort(all, function(a, b)
+        return a.ms > b.ms
+    end)
+    Host.log(string.format("cost: the parts take %.2f ms a frame in all, the dearest:", whole))
+    for i = 1, math.min(DEAREST_PARTS, #all) do
+        Host.log(string.format("cost: %.3f ms, %.0f calls: %s", all[i].ms, all[i].calls, all[i].name))
+    end
+end
+
+local function measure_cost(dt: number)
+    local c = cost
+    if c == nil then
+        Game.saves_work = Settings.values.asks_less
+        return
+    end
+    c.since += dt
+    if c.turn >= 1 and c.turn <= COST_TURNS then
+        local s = c.sums[(c.turn - 1) % 2 + 1]
+        if c.since > COST_SETTLES then
+            if not c.begun then
+                c.begun, c.was = true, our_cost()
+                Game.calls_now = Game.calls
+            else
+                s.frames += 1
+                s.seconds += dt
+                s.zombies += #Zombies.list
+                s.calls += Game.calls - Game.calls_now
+                Game.calls_now = Game.calls
+            end
+        end
+    elseif c.turn > COST_TURNS then
+        frames_timed += 1
+    end
+    if c.turn > 0 and c.since < COST_FOR then
+        return
+    end
+    local now = our_cost()
+    if c.was ~= nil and now ~= nil then
+        local s = c.sums[(c.turn - 1) % 2 + 1]
+        s.ms += now.ms - c.was.ms
+    end
+    c.turn += 1
+    c.since, c.begun, c.was = 0.0, false, nil
+    if c.turn <= COST_TURNS then
+        Game.saves_work = c.turn % 2 == 1
+    elseif c.turn == COST_TURNS + 1 then
+        tell_cost(c.sums)
+        Game.saves_work = Settings.values.asks_less
+        frames_timed, Events.timed = 0, {}
+    else
+        tell_parts(Events.timed or {})
+        Events.timed, cost = nil, nil
+        Notices.say("Measured. The numbers are in the log")
+    end
+end
+
 local fire_at, fire_seconds, fire_frames, burned = 0.0, 0.0, 0, false
 
 local function tell_of_fires(always: boolean)
@@ -269,6 +783,7 @@ local function tell_of_fires(always: boolean)
 end
 
 Events.on("tick", function(dt)
+    measure_cost(dt)
     watch_crowd(dt)
     if dt < HALT then
         fire_seconds += dt
@@ -300,14 +815,14 @@ parts["addons/finder"] = function()
 -- Add-on: an arrow toward the nearest zombie while none is in view, so that nobody runs around looking for the last
 -- one. Only in modes that say so with `finder = true`: in some of the others, finding them is the game.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 local Look = require("@/core/joined_screens")("ui/look")
 local Outbreak = require("@/core/joined_2")("core/outbreak")
-local Rules = require("@/core/rules")
-local Settings = require("@/core/settings")
-local Stage = require("@/ui/stage")
+local Rules = require("@/core/joined_base")("core/rules")
+local Settings = require("@/core/joined_base")("core/settings")
+local Stage = require("@/core/joined_base")("ui/stage")
 local Zombies = require("@/core/zombies")
 
 local EVERY = 0.2 -- seconds between two looks around
@@ -397,15 +912,15 @@ parts["addons/fog"] = function()
 -- Tried in the real game and dropped: the game's timecycle has no fog values that VISE can hold (24 names), a gray wall
 -- drawn over the picture looks painted on, and the smoke of a plane's engine can't be seen.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
-local Notices = require("@/ui/notices")
+local Notices = require("@/core/joined_base")("ui/notices")
 local Outbreak = require("@/core/joined_2")("core/outbreak")
-local Rules = require("@/core/rules")
-local Settings = require("@/core/settings")
+local Rules = require("@/core/joined_base")("core/rules")
+local Settings = require("@/core/joined_base")("core/settings")
 local Spots = require("@/core/joined_2")("core/spots")
-local Stage = require("@/ui/stage")
+local Stage = require("@/core/joined_base")("ui/stage")
 
 local TAB = "Nights"
 local WEATHER = "fog" -- one of the game's
@@ -806,11 +1321,11 @@ parts["addons/god_mode_note"] = function()
 -- Add-on: a message, once per game, and a line in the log when bites do not take any health from you, because of god mode in a trainer, say. How
 -- hard a mode felt then says nothing about its difficulty.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
-local Notices = require("@/ui/notices")
-local Settings = require("@/core/settings")
+local Notices = require("@/core/joined_base")("ui/notices")
+local Settings = require("@/core/joined_base")("core/settings")
 
 local LOOK_AFTER = 0.3 -- seconds: long enough for the bite to count, too short to heal
 local SURE_AFTER = 4 -- bites without any harm
@@ -877,15 +1392,15 @@ parts["addons/home"] = function()
 -- Add-on: at a home, one key opens a list that takes you to the other Vice City, where the zombies are winning. It is the
 -- same map: Free Roam without a winner, with land of its own; see modes/free_roam.luau. At any home you can go back.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 local Look = require("@/core/joined_screens")("ui/look")
-local Notices = require("@/ui/notices")
+local Notices = require("@/core/joined_base")("ui/notices")
 local Outbreak = require("@/core/joined_2")("core/outbreak")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 local Shop = require("@/core/joined_screens")("ui/shop")
-local Stage = require("@/ui/stage")
+local Stage = require("@/core/joined_base")("ui/stage")
 local UseKey = require("@/core/joined_2")("core/use_key")
 
 local MODE = "Free Roam"
@@ -1140,12 +1655,12 @@ parts["addons/hospital_bill"] = function()
 -- Add-on: when a game of ours kills you, the hospital still sends its bill, out of the money of your story. This gives
 -- back what went missing between your last moments and the time you are up again, once, and never more than that.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
-local Notices = require("@/ui/notices")
+local Notices = require("@/core/joined_base")("ui/notices")
 local Outbreak = require("@/core/joined_2")("core/outbreak")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 
 local PLACES = { { name = "wallet", key = 0x96F2DE61 }, { name = "bank", key = 0x545AA73A } }
 local LOOK_EVERY = 1.0
@@ -1251,23 +1766,194 @@ end)
 return true
 end
 
+parts["addons/start_over"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Add-on: everything you have reached in the mod goes back to 0: your Holdout base, the quests, land, Bob Bucks and Keepers,
+-- best scores, the daily challenge and what you have unlocked. Settings, your own presets and the game's own saves are not
+-- touched, and neither are the notes of a quest that was cut short, because those bring you back to your story.
+--
+-- Something new that is kept from game to game goes into LONG, or its key starts with one of STARTS.
+
+local Detour = require("@/core/joined_quests")("addons/detour")
+local Events = require("@/core/joined_base")("core/events")
+local Host = require("@/host")
+local Notices = require("@/core/joined_base")("ui/notices")
+local Outbreak = require("@/core/joined_2")("core/outbreak")
+local Quests = require("@/core/joined_quests")("quests/all")
+local Settings = require("@/core/joined_base")("core/settings")
+local Shop = require("@/core/joined_screens")("ui/shop")
+local Unlocks = require("@/core/joined_2")("core/unlocks")
+
+local LONG = { "holdout", "upgrades", "land", "roam_land", "roam_land_free", "roam_land_other", "daily" }
+local STARTS = { "best_", "won_", "beat_", "escort_won_", "evolved_yourself" }
+
+local asked = false
+local before: { [string]: any }? = nil -- what there was, until you play again
+
+local function is_score(key: string): boolean
+    for _, start in STARTS do
+        if string.sub(key, 1, #start) == start then
+            return Settings.item(key) == nil
+        end
+    end
+    return false
+end
+
+-- Everything there is to forget, with what it is now.
+local function progress(): { [string]: any }
+    local keys = table.clone(LONG)
+    for _, quest in Quests.list do
+        table.insert(keys, "quest_" .. quest.key)
+    end
+    for _, unlock in Unlocks.list do
+        table.insert(keys, unlock.goal)
+    end
+    for _, key in Host.short_keys() do
+        if is_score(key) then
+            table.insert(keys, key)
+        end
+    end
+    local found = {}
+    for _, key in keys do
+        local value = Host.load(key)
+        if value ~= nil and value ~= "" then
+            found[key] = value
+        end
+    end
+    return found
+end
+
+-- Those that keep it in mind as well read it again. Everything else reads it when a game starts.
+local function read_again()
+    local ok, upgrades = pcall(function(): any
+        return require("@/core/joined_tricks")("core/upgrades")
+    end)
+    if ok and type(upgrades) == "table" and upgrades.load ~= nil then
+        upgrades.load()
+    end
+    Unlocks.refresh()
+end
+
+local function busy(): boolean
+    if Outbreak.phase == "off" and Detour.phase() == "off" then
+        return false
+    end
+    Notices.say("End the game or the quest you are in first")
+    return true
+end
+
+local function forget()
+    if busy() then
+        return
+    end
+    local found, count = progress(), 0
+    for key in found do
+        Host.save(key, nil)
+        count += 1
+    end
+    read_again()
+    if count > 0 then
+        before = found
+    end
+    Host.log(string.format("start over: %d things forgotten", count))
+    Notices.say(if count > 0 then "You are back at 0. If that was a mistake: Options, \"Bring my progress back\"" else "You are at 0 already")
+end
+
+local function bring_back()
+    if busy() then
+        return
+    elseif before == nil then
+        Notices.say("There is nothing to bring back")
+        return
+    end
+    local lost = 0
+    for key, value in before :: { [string]: any } do
+        if not Host.save(key, value) then
+            lost += 1
+        end
+    end
+    if lost == 0 then
+        before = nil
+    end
+    read_again()
+    Host.log(string.format("start over: taken back, %d could not be saved", lost))
+    Notices.say(if lost == 0 then "Your progress is back" else "Not all of it could be saved. Try it again")
+end
+
+Settings.action({
+    tab = "Options",
+    key = "start_over",
+    label = "Start over at 0",
+    help = "Forgets your progress in all modes and quests. It asks first. Your settings and your story stay.",
+    run = function()
+        asked = not busy()
+    end,
+    closes = true,
+    everyday = true,
+})
+Settings.action({
+    tab = "Options",
+    key = "start_over_undo",
+    label = "Bring my progress back",
+    help = "Takes back \"Start over at 0\". Works until you play again or close the game.",
+    run = bring_back,
+    everyday = true,
+})
+
+Events.on("starting", function()
+    before = nil
+end)
+
+Events.on("tick", function()
+    if not asked then
+        return
+    end
+    asked = false
+    local opened = Shop.open({
+        title = "Start over at 0?",
+        fresh = true, -- on the first line, which changes nothing
+        items = {
+            { name = "No, keep everything", help = "Nothing changes." },
+            { name = "Yes, back to 0", help = "Holdout, quests, land, Bob Bucks, Keepers, best scores and unlocks. Settings and your story stay.", yes = true },
+        },
+        price = function(): string
+            return ""
+        end,
+        buy = function(item: any): string
+            Shop.close()
+            if item.yes then
+                forget()
+            end
+            return ""
+        end,
+    })
+    if not opened then
+        Notices.say("This VISE cannot show the question, so nothing was changed")
+    end
+end)
+
+return true
+end
+
 parts["addons/loaded_message"] = function()
 -- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
 --
 -- Add-on: slides in once you can play, to show that the mod has loaded and which keys it uses.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 local Look = require("@/core/joined_screens")("ui/look")
 local Makers = require("@/makers")
-local Notices = require("@/ui/notices")
-local Settings = require("@/core/settings")
-local Stage = require("@/ui/stage")
+local Notices = require("@/core/joined_base")("ui/notices")
+local Settings = require("@/core/joined_base")("core/settings")
+local Stage = require("@/core/joined_base")("ui/stage")
 
 local WAIT = 1.0 -- seconds between the game being ready and the message
 local STAY = 10.0
 local SLIDE = 0.35
+local WAITS_FOR_PAGE = 6.0 -- seconds; when the page that asks where to go takes longer, this comes before it
 local W, H = 640, 226
 local LEFT, SECOND = 226, 426 -- where the words start, and the second key
 
@@ -1276,14 +1962,22 @@ Settings.switch({ tab = "Display", key = "show_loaded", label = "Show a message 
 local kit = Host.screens
 local shown_for = -WAIT
 local done = not Settings.values.show_loaded
+local waited = 0.0
+local under_page = false -- that page is up, so nobody could read this
+local in_scene = false
+local known = done
 
 local function playing(): boolean
     return Game.exists(Game.call("PLAYER::PLAYER_PED_ID", "->h"))
         and Game.call("DLC::GET_IS_LOADING_SCREEN_ACTIVE", "->b") ~= true
         and Game.call("CAMERA::IS_SCREEN_FADED_OUT", "->b") ~= true
+        and Game.call("ANIMSCENE::_IS_CUTSCENE_PLAYING", "->b") ~= true
 end
 
 local function keys(): (string, string)
+    if require("@/core/joined_2")("core/use_key").on_pad() then
+        return "LB + D-pad down", "opens the menu"
+    end
     return Settings.values.start_key .. "  start", (Settings.values.panel_key or "VISE Menu") .. "  settings"
 end
 
@@ -1301,24 +1995,53 @@ local function draw()
         draw.text("Grand Theft Oxygen", x + LEFT, y + 66, { size = 34, face = "heavy", color = Look.INK })
     end
     local outbreak, settings = keys()
-    draw.text(string.format("Alpha 1.6, version %d%s", require("@/version").number, require("@/version").letter), x + LEFT, y + 109, { size = 23, face = "bold", color = Look.INK })
+    draw.text(string.format("Alpha 1.7, version %d%s", require("@/version").number, require("@/version").letter), x + LEFT, y + 109, { size = 23, face = "bold", color = Look.INK })
     draw.text("(by " .. Makers .. ")", x + LEFT, y + 137, { size = 17, face = "bold", color = Look.INK })
     draw.text(outbreak, x + LEFT, y + 169, { size = 24, face = "heavy", color = Look.INK })
-    draw.text(settings, x + SECOND, y + 169, { size = 24, face = "heavy", color = Look.INK })
+    draw.text(settings, x + SECOND + (if require("@/core/joined_2")("core/use_key").on_pad() then 18 else 0), y + 169, { size = 24, face = "heavy", color = Look.INK })
 end
 
 Events.on("started", function() -- the keys are known by now
-    done = true
+    done, known = true, true
 end)
 
 Events.on("tick", function(dt)
-    if done or (shown_for < 0 and not playing()) then
+    if kit ~= nil and not known and not under_page and require("@/core/joined_quests")("addons/choose").showing() then
+        done, under_page = false, true
+    end
+    if done then
         return
+    end
+    in_scene = not playing()
+    if in_scene then
+        return
+    end
+    if kit ~= nil then
+        local quests = require("@/core/joined_quests")
+        local choose = quests("addons/choose")
+        if quests("addons/detour").phase() ~= "off" then -- you picked a quest, where the keys do nothing
+            done = true
+            return
+        elseif choose.showing() then
+            under_page = true
+            return
+        elseif under_page then -- all of its time, from here on
+            under_page, shown_for, known = false, -0.3, true
+            Host.log("loaded: the card with the keys comes up after the page")
+        elseif shown_for < 0 and choose.coming() and waited < WAITS_FOR_PAGE then
+            waited += dt
+            return
+        elseif shown_for >= 0 and kit.busy() then -- something else is over it
+            return
+        end
+    end
+    if shown_for < 0 and shown_for + dt >= 0 then
+        Host.log("loaded: the card with the keys is up")
     end
     shown_for += dt
     if shown_for >= 0 and kit == nil then
         local outbreak, settings = keys()
-        Notices.say("Loaded. " .. outbreak .. ", " .. settings)
+        Notices.say("Loaded. " .. outbreak .. (if require("@/core/joined_2")("core/use_key").on_pad() then " " else ", ") .. settings)
         done = true
     elseif shown_for >= STAY then
         done = true
@@ -1327,7 +2050,7 @@ end)
 
 if kit ~= nil then
     Stage.hud(function()
-        if not done and shown_for >= 0 and not kit.busy() then
+        if not done and shown_for >= 0 and not in_scene and not kit.busy() then
             draw()
         end
     end)
@@ -1342,9 +2065,9 @@ parts["addons/map_marks"] = function()
 -- Add-on: red marks on the minimap, larger for evolved zombies.
 
 local Host = require("@/host")
-local Events = require("@/core/events")
-local Rules = require("@/core/rules")
-local Settings = require("@/core/settings")
+local Events = require("@/core/joined_base")("core/events")
+local Rules = require("@/core/joined_base")("core/rules")
+local Settings = require("@/core/joined_base")("core/settings")
 local Zombies = require("@/core/zombies")
 
 local OURS = "Our own"
@@ -1449,10 +2172,10 @@ parts["addons/missing_note"] = function()
 -- Add-on: says once per session that the Gruesome look cannot show, when the skins for it are not in the game. Without
 -- them those zombies look like anybody else, and it seems as if the look does nothing.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
-local Kinds = require("@/core/kinds")
-local Notices = require("@/ui/notices")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
+local Kinds = require("@/core/joined_base")("core/kinds")
+local Notices = require("@/core/joined_base")("ui/notices")
 
 local AFTER = 8.0 -- seconds; the start has a message of its own
 
@@ -1488,13 +2211,13 @@ parts["addons/nights"] = function()
 -- Add-on: after dark the zombies are faster, notice you from further off, and more of them run. At sunrise they calm down
 -- again. An idea by khaosm0nst3r.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
-local Notices = require("@/ui/notices")
+local Notices = require("@/core/joined_base")("ui/notices")
 local Outbreak = require("@/core/joined_2")("core/outbreak")
-local Rules = require("@/core/rules")
-local Settings = require("@/core/settings")
+local Rules = require("@/core/joined_base")("core/rules")
+local Settings = require("@/core/joined_base")("core/settings")
 local Zombies = require("@/core/zombies")
 
 local TAB = "Nights"
@@ -1608,17 +2331,17 @@ end
 parts["addons/noise"] = function()
 -- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
 --
--- Add-on: every shot you fire draws the zombies around you. Blades, bats and fists are quiet. An idea by khaosm0nst3r.
+-- Add-on: every shot draws the zombies around to whoever fired it: you, an officer or anyone else. Blades, bats and fists are quiet. An idea by khaosm0nst3r.
 -- Where all of them come for you anyway, as in Rounds, it makes no difference.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Hits = require("@/core/joined_screens")("core/hits")
 local Host = require("@/host")
-local Notices = require("@/ui/notices")
+local Notices = require("@/core/joined_base")("ui/notices")
 local Outbreak = require("@/core/joined_2")("core/outbreak")
-local Rules = require("@/core/rules")
-local Settings = require("@/core/settings")
+local Rules = require("@/core/joined_base")("core/rules")
+local Settings = require("@/core/joined_base")("core/settings")
 local Zombies = require("@/core/zombies")
 
 local TAB = "Nights"
@@ -1629,6 +2352,7 @@ Settings.switch({ tab = TAB, key = "noise", label = "Gunshots draw them", help =
 Settings.number({ tab = TAB, key = "noise_range", label = "They hear shots within", help = "How far a shot can be heard.", unit = " m", default = 70, min = 10, max = 200, step = 10, presets = { 30, 50, 70, 100, 150, 200 } })
 Settings.number({ tab = TAB, key = "noise_seconds", label = "They keep coming for", help = "Counted from your last shot.", unit = " s", default = 15, min = 5, max = 60, step = 5, presets = { 5, 10, 15, 30, 60 } })
 Settings.switch({ tab = TAB, key = "noise_silencer", label = "Silencers keep it quiet", help = "With one on your gun nobody hears it.", default = true })
+Settings.switch({ tab = TAB, key = "noise_others", label = "Others' shots draw them too", help = "They go after whoever is shooting, such as the police. Off: only after you.", default = true })
 
 local cfg = Rules.values
 local next_noise, next_log = 0.0, 0.0
@@ -1647,8 +2371,67 @@ local function is_loud(player: string): boolean
     return not cfg.noise_silencer or Game.call("WEAPON::_IS_PED_CURRENT_WEAPON_SILENCED", "h->b", player) ~= true
 end
 
+-- The others with a gun, looked for among a few people a frame, and what they fired.
+local UNARMED = 0xA2719263
+local LOOKS_AT, MOST_GUNS = 3, 8 -- people a frame, and people with a gun we listen to
+local KEEPS_TO, KEEPS_GUN = 3.0, 4.0 -- seconds a zombie keeps to the one it heard, and until somebody's gun is looked at again
+local guns: { [string]: number } = {} -- who has one, and until when we take that for granted
+local fired: { [string]: number } = {} -- when their next shot counts
+local turn, others_heard = 0, 0
+
+local function find_guns()
+    local people = Zombies.people()
+    for _ = 1, math.min(LOOKS_AT, #people) do
+        turn = turn % #people + 1
+        local ped = people[turn]
+        if guns[ped] == nil and Game.exists(ped) and not Game.dead(ped) and not Zombies.is_zombie(ped) then
+            local weapon = Hits.weapon(ped)
+            if weapon ~= 0 and weapon ~= UNARMED and is_loud(ped) then
+                guns[ped] = Game.now + KEEPS_GUN
+            end
+        end
+    end
+end
+
+local function listen()
+    find_guns()
+    local count = 0
+    for ped, till in guns do
+        count += 1
+        if Game.now > till or count > MOST_GUNS or not Game.exists(ped) or Game.dead(ped) or Zombies.is_zombie(ped) then
+            guns[ped], fired[ped] = nil, nil
+        elseif Game.now >= (fired[ped] or 0) and Game.call("PED::IS_PED_SHOOTING", "h->b", ped) == true then
+            fired[ped], guns[ped] = Game.now + AGAIN_EVERY, Game.now + KEEPS_GUN
+            local x, y, z = Game.position(ped)
+            for _, one in Zombies.list do
+                local busy = Game.now < one.called_until and (one.called_only or (one.called_to ~= ped and Game.now < one.called_until - cfg.noise_seconds + KEEPS_TO))
+                if x ~= nil and not busy and Game.exists(one.ped) then
+                    local zx, zy, zz = Game.position(one.ped)
+                    if zx ~= nil and Game.distance(x, y, z, zx, zy, zz) <= cfg.noise_range then
+                        if one.called_to ~= ped or Game.now >= one.called_until then
+                            others_heard += 1
+                        end
+                        one.called_to, one.called_until, one.called_only = ped, Game.now + cfg.noise_seconds, false
+                    end
+                end
+            end
+        end
+    end
+    if others_heard > 0 and Game.now >= next_log then
+        next_log = Game.now + LOG_EVERY
+        Host.log(string.format("noise: %d of them turned to somebody else who was shooting", others_heard))
+        others_heard = 0
+    end
+end
+
 Events.on("tick", function()
-    if Outbreak.phase == "off" or not cfg.noise or cfg.hunt_you or Game.now < next_noise or #Zombies.list == 0 then
+    if Outbreak.phase == "off" or not cfg.noise or cfg.hunt_you or #Zombies.list == 0 then
+        return
+    end
+    if cfg.noise_others then
+        listen()
+    end
+    if Game.now < next_noise then
         return
     end
     local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
@@ -1672,7 +2455,9 @@ Events.on("tick", function()
 end)
 
 Events.on("starting", function()
-    told = false
+    told, others_heard = false, 0
+    table.clear(guns)
+    table.clear(fired)
 end)
 
 return true
@@ -1685,15 +2470,15 @@ parts["addons/phone"] = function()
 -- one line of it opens those. It is on the screen of the phone (phone_screen.luau). Where that does not work, or when it
 -- is switched off, our own list opens. That one waits until the phone is put away, because both read the same keys.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Home = require("@/core/joined_extras")("addons/home")
 local Host = require("@/host")
 local Input = require("@/core/joined_extras")("addons/phone_input")
-local Notices = require("@/ui/notices")
+local Notices = require("@/core/joined_base")("ui/notices")
 local Outbreak = require("@/core/joined_2")("core/outbreak")
 local Screen = require("@/core/joined_extras")("addons/phone_screen")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 local Shop = require("@/core/joined_screens")("ui/shop")
 local modes = require("@/modes")
 
@@ -1914,7 +2699,7 @@ parts["addons/phone_input"] = function()
 -- What is pressed on the phone. VISE reads the keyboard and most controllers. On some runners it sees no controller although the game
 -- does (bug 254), so the game's own controls for its menus are asked as well.
 
-local Game = require("@/core/game")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 
 type What = "pick" | "back" | "up" | "down" | "left" | "right"
@@ -1993,8 +2778,8 @@ parts["addons/phone_page"] = function()
 -- A page is a picture for every line that can be the picked one: assets/phone/<page>_<line>.png, made from
 -- art/phone_pages.html. Its lines are here and there, in the same order.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 
 local TELL, SAYS = "gto.phone", "gto.phone.says"
@@ -2250,14 +3035,14 @@ parts["addons/phone_screen"] = function()
 -- The words of that picture are in assets/phone_screen.png, made from art/phone_screen.html. A row that is not in there is left out: add
 -- it to both lists.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 local Input = require("@/core/joined_extras")("addons/phone_input")
 local Cards = require("@/core/joined_extras")("addons/phone_cards")
 local Page = require("@/core/joined_extras")("addons/phone_page")
-local Settings = require("@/core/settings")
-local Stage = require("@/ui/stage")
+local Settings = require("@/core/joined_base")("core/settings")
+local Stage = require("@/core/joined_base")("ui/stage")
 
 local ROWS = { "Outbreak", "Rounds", "Swarm", "Play as the zombie", "Scavenger hunt", "Last Breath", "Escort", "Clean-Up Crew", "Safehouse", "Last Bus Out", "Free Roam", "The other Vice City", "All settings", "End this game", "Go back home", "Where to?", "Holdout" }
 local EMPTY = 18 -- the row without words
@@ -2684,8 +3469,8 @@ parts["addons/rising_tip"] = function()
 --
 -- Add-on: says once in every outbreak that a victim on the ground may not stay there.
 
-local Events = require("@/core/events")
-local Notices = require("@/ui/notices")
+local Events = require("@/core/joined_base")("core/events")
+local Notices = require("@/core/joined_base")("ui/notices")
 
 local told = false
 
@@ -2695,7 +3480,7 @@ end)
 Events.on("stirs", function()
     if not told then
         told = true
-        Notices.say("That one is getting up again. Finish them off")
+        Notices.say("Somebody they bit is getting up. Stop them before they stand")
     end
 end)
 
@@ -2709,11 +3494,11 @@ parts["addons/strain"] = function()
 -- in a long evening, one kind after the other, and writes the frames a second before and after each to vise.log.
 
 local Bleeds = require("@/core/joined")("core/bleeds")
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
-local Notices = require("@/ui/notices")
-local Settings = require("@/core/settings")
+local Notices = require("@/core/joined_base")("ui/notices")
+local Settings = require("@/core/joined_base")("core/settings")
 local Skins = require("@/core/joined_tricks")("core/skins")
 
 local MODEL = "gto_skin_rot_subtle_man"
@@ -2996,12 +3781,12 @@ parts["addons/unlocks"] = function()
 -- Add-on: the Unlocks group, and a word on the scorecard when you have earned something. What there is to
 -- earn is in unlocks.luau.
 
-local Events = require("@/core/events")
+local Events = require("@/core/joined_base")("core/events")
 local Host = require("@/host")
-local Kinds = require("@/core/kinds")
-local Notices = require("@/ui/notices")
+local Kinds = require("@/core/joined_base")("core/kinds")
+local Notices = require("@/core/joined_base")("ui/notices")
 local Outbreak = require("@/core/joined_2")("core/outbreak")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 local Unlocks = require("@/core/joined_2")("core/unlocks")
 
 local TAB = "Unlocks"
@@ -3078,10 +3863,10 @@ parts["addons/wardrobe"] = function()
 -- Add-on: what you have unlocked to wear, on you. It is put on while you stand still, because it can only be
 -- lined up then, and it is out of the way in vehicles and cutscenes.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 local Unlocks = require("@/core/joined_2")("core/unlocks")
 local Wear = require("@/core/joined_2")("core/wear")
 
@@ -3246,8 +4031,8 @@ return {
     merle = { "20192af794745ffe5e5558fcc4492fff1f1430204c3335ffe0a57cff271c3061efe4cefe5e824bffb34930ffa3978efd614b35ffd8cbb7fea48b6fff00006102d9b08efe271c30a78f392eff4d3b43fe3e3442ff3d473aff550055030055000300000000795939ff1a122afefefae2ff241a2efb5b7e49fffdf4dbfe322532fe", "Y24PY14PY45PY4E3H6E3Y4PY43E2HRc2a8c2RHEY43ERAa2AafUC6UfaAa2AHEY38HAca2fCLQNIe2b2e2INQLCfa2cRHY34ERcAcCLIb4e8b4ILCcAcREY31RcacCNb2e2b3eI6eb3e2b2NCcacRY26PYEAcaCNb2eb2INQO2B2Z2B2O2QNIb2eb2NCAcAEYPY23HcafLb2ebeNOBZ2MZ8MZ2BLNebeb2LfacHY23HcACIbebeNBZ20BNebebICAcHY19EYHcACebebNOZ24ONbebeCAcHYEY15PYHcaBbe3LZ28Le3bBacHYPY13PYHcABbebIOZ30OIbebBAcHYPY13EcACbebIBZ32BIbebCAcEY12PEAaCe2bIBZ34BIbe2CaAYPY9PYHcfIbeIBZ15M6Z15BIebIfcHYEY9EcaLbebOMZ11MFfca6cfFMZ12ObebLacEY8WYRaCbebQZ12Fca2cfF4fca2cFZ12QbebCaRYWY7Ec2Nb2IZ11McacFSK3D2K3SFa2fMZ11Ib2Nc2EY6PYRACbebOZ10McacSD12ScacMZ10ObebCARYPY5Ec2Nb2NZ11fafKDK5D2K5DKfafZ11Nb2Nc2EY4PYHaCe3OZ10FacKDKD12KDScaFZ10Obe2CaHYPY3EA2Lb2NZ11faFDKD14KDFafZ11Nb2LA2EY2PYEcfIebLMZ9MafKD18KfaMZ10LbeIfcEYPEYHaCbeIBZ10FaFDK18DFaFKZ9BIebCaHYEY2RALb2NZ11faSD20SacFZ10Nb2LARY3XAaQb2QZ11fcFS20Fc4FMZ7Qb2QaAXY2EcfNb2OZ11ca24c2a3MZ6Ob2NfcEY2EaTIbeBZ11Ff2cfF16fcf7Z7BebIUaEY2HaCe2IBZ12KFABQG14QBAFKZ12BIe2CaHY2HaCe2IBZ13faBQG14QBafZ13BIe2CaHY2HaCbeICZ13faBG3CTBG4BTCG3BafZ14IebCaHY2HaCbeICZ13faBGQBAaFG4FaABQGBafZ13CIebCaHY2HaCe2IBZ13faBG2BA2TG4TA2BG2BafZ13BIe2CaHY2HaCe2IBZ13faBQG2B2GQG2QGB2G2QBafZ13BIe2CaHY2EaUIbeBZ13faBQGQGOBCT2CBOQ2GQBafZ13BebIUaEY2EcfNb2OZ13faBQGBFaAa4AaFBGQBafZ13Ob2Nc2EY2EAaQb2QZ13FABGFAacfF4fca2FQBAFZ13Qb2QA2Y4RALb2NZ13MaFGFafMZMZ2MZFfaFGFaMZ13Nb2LARY2EYHaCbeIBZ13caBGacfF6fcaGBacZ13BIebCaHYEPYEcfIebLZ13FafGBc10BGfaFZ13LbeIfcEYPY2EA2Lb2NZ14faFGOAa6AOGFafZ14Nb2LA2EY3PYHaCbebOZ14fAfB10fafZ14ObebCaHYPY4Ec2Nb2NZ14Mfa2CB2O2B2Ca2fMZ14Nb2Nc2EY5PYRACbebOZ13KZFca8cFZKZ13ObebCARYPY6Ec2Nb2IZ13MFfc10fFMZ13Ib2Nc2EY7WYRaCe2bQZ10MfcaAcfA6fcAacfMZ10Qbe2CaRYWY8EcALbIbOZ8FcacAMCdJ6dCMAcacFZ8ObIbLAcEY9PYRcfNbeIBZ6FacACJ4d6J4CAcaFZ6BIebNfcHYPY9PEAaCe2bIBZ4FacMJ2d14J2VcaFZ4BIbe2CaAEPY12EcACbebIBMKMacVJd18JVcaMKMBIbebCAcEY13PYHcABbebeOZfaAJd20JAafZOebebBAcHYPY13PYHcaBbe2bOAcCJd20JCcAObe2bBacHYPY15EYHcACe2bCAVJd22JVABbe2CAcHYEY19HcACIefACJd22JCAfeICAcHY21EYHcafLBfMJ2d20J2MfBLfacHYEY23EAcaCLOJd2J18d2JOLCacAEY28HcAfCLOCAfA14fACOLCfAcHY31ERcAfCLBC2caA8acC2BLCfAcREY31EY2ERca2TCBL12BCTa2cREY2EY35ERAaAacfC7TfcaAaAREY42EH2Rc2aA6ac2RH2EY43PY4E3H6E3Y4PY44EPY14PEY23" },
     force = { "e1e3e2fe615863fd241a2df81f1430209c979bfeeac9abfe271c306133324effd2b096fe7189b8ffa2aec5ff00006102271c30a7897773fe516594ffab8b79ff394571ffaacee1ff463945fe550055033e5081ff00550003827d8bffc1bfcaff000000004b6db2fffefdf5ff4f71b5fffdf5dbfe23192dfb1c1127fe170d23fe", "Y24LY14LY45LY4D3G6D3Y4LY43D2GMd2e8d2MGDY43DMCe2feCHB6HCefe2CGDY38GCde2CBEIFAc2a2c2AFIEBCe2dMGY34DMdfdBEAa4c8a4AEBdfdMDY31MdedBFa2c6A6c6a2FBdedMY26LYDCdeBFa2c4AK2J2b4J2K2Ac4a2FBfdCDYLY23GdeCEa2c3AKJZ14JKAc3a2ECedGY23GdfBAac3AJZ4b5Z2b5Z4JAc3aABfdGY19DYGdfBcac2AJZ2b3Z14b2Z3JAc2acBfdGYDY15LYGdeNac3KbZb2Z20b2ZbKc3aNedGYLY13LYGdfNac2AEZ2bZ9bZ6bZ7bZ2EAc2aNfdGYLY13DdfBac2AJZb2Z11b5Z2bZ7b2ZJAc2aBfdDY12LDCeBc3AJZbZ5b6HdHZ3OHdObZ8bZJAc3BeCYLY9LYGdCAacAJZbZ5bZQOZ2QdeCdC2dCdCOb5Z4bZJc2aACdGYDY9DdeEaAcKZbZ6bHd2C2dCB2de2COHfdHQ3ZbZ4bZKc2aEedDY8TYMeBac2KZbZ6bZHd2e2dBA3E2AaKHfC2d2ObZ5bZKc2aBeMYTY7Dd2FacAbZbZ4bZ2UdCAKEA5aA5EB2CdObZ5bZbAcaFd2DY6LYMfBac2EZbZ4bZHC3EaA13a2ACdObZ6bZEc2aBfMYLY5Dd2FacAZbZ5bUdfeBA18HeObZ7bZAcaFd2DY4LYGeBc3JZbZ5bHfBXA19BCHbZ7bZJc2aBeGYLY3DCfEacAZ7bZCdAaA4aA4KA4aA3aEedQbZ9AcaEfCDY2LYDdCAacKZbZ5bZd2A3aAKEBCd2ed2CBEKAaA2BC2ZbZ6bZKcaACdDYLDYGeBac2JZbZ6bHCWaAOSeC2edC3d2C2dBEA2BfHbZ7bZJc2aBeGYDY2MfEacAZ9bQeCBCf2CBNI7NBdC2B2fdZbZ10AcaEfMY3VCeIacKZbZ8bHefdeBF12INCfedQbZ9bZKcaIeCVY2DdCFacKZbZ8bZHCdCI2PNPIF4IPNPI2CdHbZ10bZKcaFCdDY2DeSAc2JZbZ9b2QfB2eC2fCPF2PCfC2eNBfQbZ10bZJc2AHeDY2GeBc2AJZbZ10bHdCfdB2Hf2P2f2HB2dfCdHbZ10bZJAc2BeGY2GeBacAbZbZ11Hd2CKA3OeC2eOA3KCd2HZ11bZbAc2BeGY2GeBacAbZ11bZHdeJAJBRABe2BARBJAJedHZbZ11bAcaBeGY2GeBacAbZ11bZHd2R2dCBAOf2OABCdR2d2HZbZ11bAcaBeGY2GeBc2AbZbZ9bZHd2KRHCBABe2BABCHRKd2HZbZ9bZbAc2BeGY2GeBc2AOZbZ9bZHdeBAREARCe2HRAERABedHZbZ9bZOAc2BeGY2DeHAc2JZbZ9bZHd2eBR2EHfB2fHER2Bed2HZbZ9bZJcaAHeDY2DdCFacKZbZ10bHdSdCeCf2CI2Cf2CeCdSdHbZ10bZKcaFd2DY2DCeIacKZbZ10bHCNESC3BIF2IBC3SENCHbZ10bZKcaIfCY4MfEacAZ12bQfSF2I3F6I3F2SfUbZ12AcaEfMY2DYGeBac2JZbZ9bZdePF14PedZbZ9bZJc2aBeGYDLYDdCAacKZbZ10bQeCIFINB6NIFICeQbZ10bZKcaACdDYLY2DCfEacAZ12bZHfSI2Cf6CI2SfHZbZ12AcaEfCDY3LYGeBac2JZbZ10bZCfCPEP6EPCfCZbZ10bZJc2aBeGYLY4Dd2FacAZbZ11bOHfeBNPI2PNBe2HObZ11bZAcaFd2DY5LYMfBac2EZbZ11b2Qde8dQb2Z11bZEc2aBfMYLY6Dd2FacAbZbZ8b2OH2Ce8CH2Ob2Z8bZbAcaFd2DY7TYMeBc3KZbZ7bOHdC2dHB6HdC2dHObZ7bZKc3BeMYTY8DdfEaAcKZbZ4bZQdCdBEAa8AEBdCdQZbZ4bZKcAaEfdDY9LYMdCFacAJZbZ3bHdfBAa14ABfdHbZ3bZJAcaFCdGYLY9LDCeBc3AJZbZbHdeEa18EedQbZbZJAc3BeCDLY12DdfBac2AJZbOdeEa20EedObZJAc2aBfdDY13LYGdfNac3KZHCBa22BCHZKc3aNfdGYLY13LYGdeNac2aEfCAa22ACfEac2aNedGYLY15DYGdfBca2NCBa24BCNa2cBfdGYDY19GdfBAaC2Ka24EC2cABfdGY21DYGdeCENHAa24AHNECedGYDY23DCdeBEa26EBedCDY28GdfCBIFEB18EFIBCfdGY31DMdfdBENBSdfC8fdSBNEBdfdMDY31DY2DMde2SBNE12NBSe2dMDY2DY35DMCefedCB7SCdefeCMDY42DG2Md2ef6ed2MG2DY43LY4D3G6D3Y4LY44DLY14LDY23" },
     dot = { "23182cfae4daddfe945a96ff62515dfd9b6c4efe1f143020a4939efe271c306155365cfe2f9386ff342e44ff4c3436ff000061026c493dff2a565aff271c30a77b5382ffd2c8b8fec7adb4feb9b4c6ff5500550373a296ff0055000321847affc1bbcdff00000000894c8eff241a2efc1b1228fefdf5dcfe2e8e82fffefbe2ff", "Z24MZ14MZ45MZ4F3H6F3Z4MZ43F2HPb2c8b2PHFZ43FPAc2AcAKD6KAcAc2AHFZ38HAbc2ADGSRBd2f2d2BRSGDAc2bPHZ34FPbAbDGBf4d8f4BGDbAbPFZ31PbcbDRf2d6B6d6f2RDbcbPZ26MZFAbcDRf2d3B2SGC8GSB2d3f2RDAbAFZMZ23HbcAGf2d3BGCa14CGBd3f2GAcbHZ23HbADBfd3BCa5Ca8Ca5CBd3fBDAbHZ19FZHbADdfdfBCa3Ca5CaQ2aCa5Ca3CBfdfdDAbHZFZ15MZHbcEfd3Sa11IKb2KIa10CSd3fEcbHZMZ13MZHbAEfd2BCa2Ca7QAcAb2AcKQa7Ca2CBd2fEAbHZMZ13FbADfd2BCaCa9KcAGT2GAcKa9CaCBd2fDAbFZ12MFAcDd3BCaCa8CIcbGB4GbcIa9CaCBd3DcAZMZ9MZHbABfdBCaCa9CIADB6DAICa9CaCBdfBAbHZFZ9FbcGfd2GaCa9CQKAGB6GAKQCa9CaGd2fGcbFZ8UZPcDfdfSaCa8CaIb2cQB6Qcb2IaCa10SfdfDcPZUZ7Fb2RfdBCa10IAc2AcKB6KcAc2AIa10CBdfRb2FZ6MZPADfd2CaCa7CIbcIGTA2DTB2TDA2TGIcbICa7CaGd2fDAPZMZ5Fb2RfdBa10DbADB3GbA2D2bAbGB3DAbDa10BdfRb2FZ4MZHcDfd2Ca10KADB5GDbA2bDGB5DAKa8CaCd2fDcHZMZ3FA2GfdBa9CIcAYB7TG2TB7YAcICa9BdfGA2FZ2MZFbABfdGaCa7CIAQB20QAICa9SdfBAbFZMFZHcDfdBCa10AcGB4TGQD2I2D2QGTB4GcAa10CBdfDcHZFZ2PAGfdBa9CDcKB3GDA5c2A5DGB3KcDa10BdfGAPZ3WAcSfdSa9CIADBTIA2bL2NDE2DNL2bA2DTBIAICa9SdfScAWZ2FbARfdGa9CIADGbAbNE12NbAbGDAICa9GdfRAbFZ2FcIBd2Ca9CIcKAcAE16AcAKcICa9Cd2BKcFZ2HcDd2BCa9CIcb2cNE2Ab2ANE2NAb2AE2Ncb2cICa9CBd2DcHZ2HcDfdBCa10Db3cE2c2A2bcN2cbA2c2E2cb3Da10CBd2DcHZ2HcDfdBCa10Qb4EAcL4b4L4cLEb4Qa10CBdfDcHZ2HcDfdBCa11KA2bNbALc2L2c2L2c2LAbNbA2Ka11CBdfDcHZ2HcDd2BCa13KbLbLNc2LNc2NLc2NLbLbKa13CBd2DcHZ2HcDd2BCa13AbNb2EDNELc2LENDEb2NbAa13CBd2DcHZ2FcKBd2Ca13KcELcANDLcA2cLDNAcLEcKa13CdfBKcFZ2FbARfdGa13KcDELcAc2AE2Ac2AcLEDcKa13GdfRb2FZ2FAcSfdSa12CIcNE3L2NE4NL2E3NcICa12SdfSA2Z4PAGfdBa12CIcLE16AcICa12BdfGAPZ2FZHcDfdBCa12QbcDE2NE8NE2DcbQa12CBdfDcHZFMZFbABfdGaCa10CIcAE2cbLE4LbcE2AcICa10CaGdfBAbFZMZ2FA2GfdBa14AcAENbAcb2cAbNEAcKa14BdfGA2FZ3MZHcDfd2CaCa11QbcAE2NLA2LNE2AcbQa11CaCd2fDcHZMZ4Fb2RfdBa14QAc2LNDN2DNLc2AQa14BdfRb2FZ5MZPADfd2GaCa11CaIbc8bIaCa11CaGd2fDAPZMZ6Fb2RfdBCa10CaDIKb10KIDa12CBdfRb2FZ7UZPcDd2fSaCa7CDKbcAbAK2O2K2AbAcbKDCa7CaSfd2DcPZUZ8FbAGfBdGaCa6IbcbKO2eJ6eO2KbcbIa6CaGdBfGAbFZ9MZPbARfdBCaCa4IcbKOJ4e6J4OKbcIa4CaCBdfRAbHZMZ9MFAcDd3BCaCa2IcbOJ2e14J2ObcIa2CaCBd3DcAFMZ12FbADfd2BCaCIcbOJe18JObcICaCBd2fDAbFZ13MZHbAEfd2BGaKbKJe20JKbKaGBd2fEAbHZMZ13MZHbcEfd2fGAbOJe20JObAGfd2fEcbHZMZ15FZHbADdf2DAOJe22JOAEf2dDAbHZFZ19HbADBfA2OJe22JOA2dBDAbHZ21FZHbcAGEAOJ2e20J2OAEGAcbHZFZ23FAbcDGVJXeJ18eXJVGDcbAFZ28HbA2DGVOKAKO12KAKOVGDA2bHZ31FPbA2DGED2b2A8b2IDEGDA2bPFZ31FZ2FPbc2IDEG12EDIc2bPFZ2FZ35FPAcAcbAD7IAbcAcAPFZ42FH2Pb2cA6cb2PH2FZ43MZ4F3H6F3Z4MZ44FMZ14MFZ23" },
-    dale = { "1c1229fafd6592ff5d535bfcf4dfccfef29f5cff9c928efe1e143020271c305feacfb0feca7539ff472b39ff784935ff00006202896f77fefb903dff271c30a9a36036ffd7b89cfe63334cff3c3241ff88395aff550055038b807fffd3507bff0055000300000000f0893bfffefbe4fffdf3dbfe1a1329fe251a2efafa5b8cff", "Z24MZ14MZ45MZ4G3H6G3Z4MZ43G2HPe2d8e2PHGZ43GPAd2AdATC6TAdAd2AHGZ38HPed2ACFRIDc2b2c2DIRFCAd2ePHZ34GPeAeCFDb4c8b4DFCeAePGZ31PedeCIb2c2b3cD6cb3c2b2ICedePZ28GAeACIb2cb2cI2E10I2cb2cb2ICAeAGZMZ21GZHedAFcbcbcIREa14ERIcbcb2FAdeHZ23HeACDbcb2IEa20EIcbcbDCAeHZ19GZHeACDbcbIEa24EIbcbcCAeHZGZ15MZHedNbc2bIa28Ic3bNdeHZMZ13MZHeANbc3Ea30EDbcbNAeHZMZ13GeACbcbDEa32EDbcbCAeGZ12MZAdCc2bDEa34EDbc2CdAZMZ9MZHeADbc2Ea9O2a14O2a9Ec2bDAeHZGZ9GedFbcbEa10Q2L14Q2a10EbcbFdeGZ8VZPdCbcbIa9JKdA16dKJa9IbcbCdPZVZ7Ge2Ib2Da10KA2CW2F10W2CA2Ka9EDb2Ie2GZ6MZPACbcbEa8OLASDb16DSALOa5J2aEbcbCAPZMZ5Ge2Ib2Ia10AdFbc16bFdKa5LAeKQIb2Ie2GZ4MZHdCc3Ea9JeADb18DAeJa3KAeA2eEbc2CdHZMZ3GA2Fb2Ia10JdTDbc16bDTdJa2JdTRDCALIb2FA2GZ2MZGeADcbRa9OJdAC20AeJaOQACb2RAKRbcDAeGZMGZHdCbc2Ea9OQdeA20edQa2QeAFDCALEc2bCdHZGZ2PAFb2Ia4LAQOa3JeAF20AeJa3Ad2eAeJaIb2FAPZ3YAdRb2Ia4KAeQOa2JdTb20TdJa2LdeA2KJOaIb2RdAYZ2GeAIb2Ea5Ld2QaOJdAD20AdJOQd2QaJa4Eb2IAeGZ2GdSDbcEa6Ld2LOJdKBf18BKdJQd2QOa6EcbDTdGZ2HdCc2DEa7Qd2LQeKBfB16fBKeQedLOa7EDc2CdHZ2HdCc2DEa7OQedKeKBf2B2f2Bf4Bf2B2f2BKe2dLa9EDc2CdHZ2HdCbcDEa8OQAd2KBfBfSeKXBf2BXKeSfBfBKd2Ka10EDcbCdHZ2HdCbcDEa9OJKdABfBXe2dSBf2BSde2XBfBAdKa11EDcbCdHZ2HdCc2DEa10OJdABfBfed2UBf2BUd2efBfBAdJOa10EDc2CdHZ2HdCc2DEa11JdKBf2BNS2fBf2BfS2NBf2BKdJa11EDc2CdHZ2GdTDbcEa11JdKBf3B4f4B4f3BKdJa11EcbDTdGZ2GeAIb2Ea11JdKBf2Bf2Bf6Bf2Bf2BKdJa11Eb2Ie2GZ2GAdRb2Ia11JdKBfBfeKB3f2B3KAfBfBKdJa11Ib2RA2Z4PAFb2Ia11JdKBfBfKdANfB2fNAdKfBfBKdJa11Ib2FAPZ2GZHdCbc2Ea10JdKBf2BfSd2AS2Ad2SfBf2BKdJa10Ec2bCdHZGMZGeADb2Ra10JdKBf3BfUed4eUfBf3BKdJa10RbcDAeGZMZ2GA2Fb2Ia10JdKBfB2fB2fNU2NfB2fB2fBKdJa10Ib2FA2GZ3MZHdCbcbEa9JdKBf8B2f8BKdJa9EbcbCdHZMZ4Ge2Ib2Ia9JdKB20KdJa9Ib2Ie2GZ5MZPACbcbEa8JdTDb18DTdJa8EbcbCAPZMZ6Ge2Ib2DEa7JeANF18NAeJa7EDb2Ie2GZ7VZPdCc2bIa6OQdeA20edQOa6Ibc2CdPZVZ8GeAFbcbEa5OJdACN18CAdJOa5EbcbFAeGZ9MZPeAIbc2Ea5JeADb18DAeJa5Ec2bIAeHZMZ9MGAdCc2bDEa5AdRbDc14DbRdKa5EDc3CdAGMZ12GeACbcbDEa3OLACDb16DSAQOa3EDbcbCAeGZ13MZHeANbcbDEa4KA2CF14CA2Ka4EcbcbNAeHZMZ13MZHedNbc2bIEa2JKdA16dKJa2EIbc2bNdeHZMZ15GZHeACcbDbDEa3Q2L14Q2a3EDbcbcCAeHZGZ19HeACDbc2bIEa4O3a6O3a4EIb2cbDCAeHZ21GZHedAFb2cb2IE2a14E2Ib2cb2FAdeHZGZ23GPeACIb2cb2cIRE10RIcb2cb2ICdeAGZ28HedeCIb2c2b2c2D6c2b2c2b2ICedeHZ31GPeAeCFDb5c6b5DFCeAePGZ31MZ2HPedA2CFRIDc2b2c2DIRFCA2dePGZ2GZ35GPAedAdATC6TAdAdeAPGZ42GH2Pe2d8e2PH2GZ43MZ4G3H6G3Z4MZ44GMZ14MGZ23" },
-    zero = { "f1e7e1fefc6090ff1e1426f9662e97ffd0b3ecff5b4f5ffc1f1430204e2962ff73598fff271c30619f8ba5fe9164aeff382648ff0000610240263eff271c30a7d2c8b9fe9c5b71feba9fcbffcf4f79ff8d3b5dffb26af5ffc1b6abfd5500550300550003c172ffff00000000682d9cfffef6dcfe251a2ffb1b1327fe6d31a2ff", "a24Na14Na45Na4G3J6G3a4Na43G2JPd2e8d2PJGa43GPCe2CeCMF6MCeCe2CJGa38JCde2CFKWQAc2A2c2AQWKFCe2dPJa34GPdCdFKA5c8A5KFdCdPGa31PdedFQA2c6A6c6A2QFdedPa26NaGCdeFQA2c3A2EKLIf4ILKEA2c3A2QFCdCGaNa23JdeCKA2c3EKIb2DbD2b5Db2IKAc3A2KCedJa23JdCFA2c3ELb4D2fDHb2D5b4LEc3A2FCdJa19GaJdCFcAc2ALb2D3b2fHdeHfb6D3b2LAc2AcFCdJaGa15NaJdeRAc3KDbD2b4fHe2dHf6b4D2bDKc3ARedJaNa13NaJdCRAc2ALb2Db5fHedHedHbDHMDfb5Db2LAc2ARCdJaNa13GdCFAc2ALbD2b6fMCIVHCed2Cedb7D2bLAc2AFCdGa12NGCeFc3ALbDb8DMCLV2IMd2HMeHfb7DbLAc3FeCaNa9NaJdCA2cALbDb7f3HCHV2ZV3ZHCHf2b7DbLAcA2CdJaGa9GdeKA2cLbDb6fbH3Md2HD3I2DMdMH2bfb6DbLcA2KedGa8XaPeFAc2SbDb6fbMdC3e2C8eC2dMbfb6DbEc2AFePaXa7Gd2QAcADbDb5DbdC2FI3F10IFC2MbDb5DbfAcAQd2Ga6NaPCFAc2LbDb6fHeMSA16SMeHfb6DbLc2AFCPaNa5Gd2QAcEbDb6DbdeKAE16AKedb8DbEcAQd2Ga4NaJeFc3LbDb6fDdCSE18SCdDfb6DbLc2AFeJaNa3GC2KAcAb9fDdME20MdDfb9AcAKC2Ga2NaGdCA2cKbDb7fDd2HF18Hd2Dfb7DbKcA2CdGaNGaJeFAcAIbDb7fDd2C20d2Dfb7DbIAcAFeJaGa2PCKAcAb2Db7fDdCLKLK14LKLCdDfb10AcAKCPa3YCeWAcSbDb8fDdMEA18EMdDfb8DbScAWeCYa2GdCQAcLbDb8fDeME20MeDfb8DbLcAQCdGa2GeHAc2LbDb8fDeOB20OeDfb8DbLc2AMeGa2JeFc2AIbDb8fDeOB20OeDfb8DbIAc2FeJa2JeFAcAIbDb8fDeOB20OeDfb8DbIAc2FeJa2JeFAcAfb10fbeOB4HdOTB4TOdHB4Oebfb10fAcAFeJa2JeFAcAfb9f2HeCB3Td2eHB4Hed2TB3CeHf2b9fAcAFeJa2JeFc2AfbDb6fbMdeCB4de2UB4Ue2dB4CedMbfb6DbfAc2FeJa2JeFc2AIbDb4DfHdedeOB4RH2B6H2RB4OededHfDb4DbIAc2FeJa2GeMAc2LbDb3fbMdeMHeOB20OeHMedMbfb3DbLcA2MeGa2GdCQAcLbDb2fDdedHfbeOB5TCRB2TOUB2RCTB2OebfHdedDfb2DbLcAQd2Ga2GCeWAcSbDb2HdedHf2DeOB5CedTBOe2TBdeRB2OeDf2HdedHb2DbScAWC2a4PCKAcAb2fHedMbfbfDeOB4HedeOHedeCHeHB3OeDfbfbMdCHfb2AcAKCPa2GaJeFAcAIbfHdHf2b2fDeOB3UedROe2dRHed2TB3OeDfb2f2HdHfbIAcAFeJaGNaGdCA2cKbD2bfb4fDeOB3deRBTdeUBTdeUB4OeDfb4fbD2bKcA2CdGaNa2GC2KAcAb9fDeOB3RUB3RUB3RUB5OeDfb9AcAKC2Ga3NaJeFAc2LbDb6fDeOB20OeDfb6DbLc2AFeJaNa4Gd2QAcEbDb6fDeCB20CeDfb6DbEcAQd2Ga5NaPCFAc2LbDb5fDdME20MdDfb5DbLc2AFCPaNa6Gd2QAcAfbDb4fDdCI20CdDfb4DbfAcAQd2Ga7XaPeFc3EbDb4fDd2C20d2Dfb4DbSc3FePaXa8GdCKAc2LbDb3fDdCFI18FCdDfb3DbLcA2KCdGa9NaPdCQAcALbDb2fDdCE18AECdDfb2DbLAcAQCdJaNa9NGCeFc3ALbDb3deKAE16AKedb3DbLAc3FeCGNa12GdCFAc2ALbD2fHeHSAE15SHeHfD2bLAc2AFCdGa13NaJdCRAc2ALb2fbMC2FI14FC2Mbfb2LAc2ARCdJaNa13NaJdeRAc3SfbfbMeC16eMbfbfSc3ARedJaNa15GaJdCFcA2cALb2DH18Db2LAcA2cFCdJaGa19JdCFA2c3ALbD2f14D2bLAc3A2FCdJa21GaJdeCKA2c3EKIb14IKEc3A2KCedJaGa23GCdeFQA2c3A2KL2If4IL2KA2c3A2QFedCGa28JdedFQA3c5A6c5A3QFdedJa31GPdCdFKA5c7A6KFdCdPGa31Ga2GPdeC2FKWQAc2A2c2AQWKFC2edPGa2Ga35GPCdeCeCMF6MCeCedCPGa42GJ2Pd2e8d2PJ2Ga43Na4G3J6G3a4Na44GNa14NGa23" },
+    dale = { "23192efaf8ecd5fef7a53cff0fa9a3ffac6a37fff29f5cff5d525bfc1e143020e8ceb1fe271c305f9b9395fe593931fffd598cff000062021f505affe4b4a6fe271c30a9724932ffcf7739ff54939dff393543ff4a3849ff8f777bfe5500550300550003797a8eff87837fffb98039ff00000000f0893bfffefae2ff1a1129fe", "c24Nc14Nc45Nc4H3J6H3c4Nc43H2JQA2f8A2QJHc43HQAf2AfAUG6UAfAf2AJHc38JQAf2AGKPIB3e2B3IPKGAf2AQJc34HQA3GKBe4B8e4BKGA3QHc31QAfAGIe2B2e3B8e3B2e2IGAfAQc28HA3GIe2Be2BI2F10I2Be2Be2IGA3HcNc21HcJAfAKBeBeBIPFd14FPIBeBe2KAfAJc23JA2GBeBe2IFd20FIBeBeBGA2Jc19HcJA2GBeBeIFd24FIeBeBGA2JcHc15NcJAfWeB2eId28IB3eWfAJcNc13NcJA2WeB3Fd30FBeBeWA2JcNc13HA2GeBeBFd32FBeBeGA2Hc12NcAfGB2eBFd34FBeB2GfAcNc9NcJA2BeB2Fd9C2d14C2d9FB2eBA2JcHc9HAfKeBeFd10E2L13RE2d10FeBeKfAHc8XcQfGeBeId9SLfA16fLSd9IeBeGfQcXc7HA2Ie2Bd9SAfAO16AfASd8FBe2IA2Hc6NcQAGeBeFd9LfAD18AfLd6S2dFeBeGAQcNc5HA2Ie2Id9SA2OD18OA2Sd4RA2LEIe2IA2Hc4NcJfGB3Fd8CEfAD20AfECd2LA5FeB2GfJcNc3HA2Ke2Id9CEfAD20AfEd2SfUPBGARIe2KA2Hc2NcHA2B2ePd9CEfAD20AfEdCEAGe2PALPeB2A2HcNHcJfGeB2Fd9CEfAT20AfEd2EA2KBGARFB2eGfJcHc2QAKe2Id4RAECd2CEfAM20AfEd3Af2A3SdIe2KAQc3YAfPe2Id4LA2ECd2EfAP6WVA4VWP6AfECdRfA3LSCdIe2PfAYc2HA2Ie2Fd5Rf2EdCEfABeBeIGAfL4fAGBeBeBAfECEf2EdSd4Fe2IA2Hc2HfVBeBFd6Rf2RCSA2B2eKAfEC6EA2KeB2A2SEf2ECd6FBeBUfHc2JfGB3Fd7Ef2REfABePfAC10AfPeBAfRAfRCd7FB3GfJc2JfGB3Fd7CEAfA3B2A2C12A2B2A3fRd9FB3GfJc2JfGeB2Fd8CEAfA2BKAEC12EAKBA2fLd10FB2eGfJc2JfGeB2Fd9CSLfAIUAC3RLC4L2C3AVIAfLd11FB2eGfJc2JfGB3Fd10CEAUKfEC2RA2RC2RA2RC2EfKUAECd10FB3GfJc2JfGB3Fd11EAVKfEC2Ef2EC2Ef2EC2EfKVAEd11FB3GfJc2HfUBeBFd10CEAVKfEC14EfKVAECd10FBeBUfHc2HA2Ie2Fd10CEAUKfEC14EfKUAECd10Fe2IA2Hc2HAfPe2Id10CEAUKfRC2RAEC4EARC2RfKUAECd10Ie2PA2c4QAKe2Id10CEA2BVAC3LALE2LALC3AGBA2ECd10Ie2KAQc2HcJfGeB2Fd9CEfABKAEC3EA4EC3EAKBAfECd9FB2eGfJcHNcHA2Be2Pd9CEfAB2VAEC4E2C4EAGB2AfECd9PeB2A2HcNc2HA2Ke2Id9CEfABeBA2EC8EA2BeBAfECd9Ie2KA2Hc3NcJfGeBeFd8CEfAB2eIVALbC4ELAVIeB2AfECd8FeBeGfJcNc4HA2Ie2Id8CEfABeBeBaA8aBeBeBAfECd8Ie2IA2Hc5NcQAGeBeFd7CEfAB6IKGV2GKIB5IAfECd7FeBeGAQcNc6HA2Ie2BFd6CEfAM20AfECd6FBe2IA2Hc7XcQfGB2eId6CEfAZK18ZAfECd6IeB2GfQcXc8HA2KeBeFd5CEfAD20AfECd5FeBeKA2Hc9NcQA2IeB2Fd4CEfAD20AfSCd4FB2eIA2JcNc9NHAfGB2eBFd4SA2OD18OA2Sd4FB4GfAHNc12HA2GeBeBFd3CRfAD18AfRCd3FBeBeGA2Hc13NcJA2WeBeBFd3SA3UO14UA3Cd3FBeBeWA2JcNc13NcJAfWeB2eIFd2SLfA16fLSd2FIeB2eWfAJcNc15HcJA2GBeBeBFd3ERL14REd3FBeBeBGA2JcHc19JA2GBeB2eIFd20FIe2BeBGA2Jc21HcJAfAKe2Be2IF2d14F2Ie2Be2KAfAJcHc23HQA2GIe2Be2BIPF10PIBe2Be2IGfA2Hc28JAfAGIe2B2e2B10e2B2e2IGAfAJc31HQA3GKBe5B6e5BKGA3QHc31Nc2JQAfA2GKPIB3e2B3IPKGA2fAQHc2Hc35HQA2fAfAUG6UAfAfA2QHc42HJ2QA2f8A2QJ2Hc43Nc4H3J6H3c4Nc44HNc14NHc23" },
+    zero = { "f5edd9fe231a2df90fa9a3ff642e94ffcb9ff3ff5d515dfc1f1430209065acff9d909cfe271c306137274aff4b2c63fffd598dff00006102764f99ff1d4e5affd4c8b9fe271c30a7b38dd0ffe0b2b2fe54939dffac70e6ff867b7bfe5500550300550003c172ffff00000000682d9cfffdf6dcfe24192dfc1c1326fe6d31a3ff", "a24Na14Na45Na4G3J6G3a4Na43G2JRd2e8d2RJGa43GRBe2BeBKF6KBeBe2BJGa38JBde2BFITQAc2A2c2AQTIFBe2dRJa34GRdBdFIA5c8A5IFdBdRGa31RdedFQA2c6A6c6A2QFdedRa26NaGBdeFQA2c3A2EIHOf4OHIEA2c3A2QFBdBGaNa23JdeBIA2c3EIOb2DbD2b5Db2OIAc3A2IBedJa23JdBFA2c3EHb4D2fDLb2D5b4HEc3A2FBdJa19GaJdBFcAc2AHb2D3b2fLdeLfb6D3b2HAc2AcFBdJaGa15NaJdeWAc3IDbD2b4fLe2dLf6b4D2bDIc3AWedJaNa13NaJdBWAc2AHb2Db5fLedLedLbDLKDfb5Db2HAc2AWBdJaNa13GdBFAc2AHbD2b6fKBOVLBed2Bedb7D2bHAc2AFBdGa12NGBeFc3AHbDb8DKBHV2OKd2LKeDfb7DbHAc3FeBaNa9NaJdBA2cAHbDb7f3LBLV2ZV3ZLBLf2b7DbHAcA2BdJaGa9GdeIA2cHbDb6fbL2K2d2LD3O2DKdKL2bfb6DbHcA2IedGa8XaReFAc2SbDb6fDKeB2d3B8d2BeKDfb6DbEc2AFeRaXa7Gd2QAcADbDb5Dbd3P16d3bfb5DbfAcAQd2Ga6NaRBFAc2HbDb6DKdBC18BdKfb6DbHc2AFBRaNa5Gd2QAcEbDb6fbd2PC18Pd2bfb6DbEcAQd2Ga4NaJeFc3HbDb6fDd2C20d2Dfb6DbHc2AFeJaNa3GB2IAcAb9fDdBC20BdDfb9AcAIB2Ga2NaGdBA2cIbDb7fDdBC20BdDfb7DbIcA2BdGaNGaJeFAcAObDb7fDeBU20BdDfb7DbOAcAFeJaGa2RBIAcAb2Db7fDeBM20BeDfb10AcAIBRa3YBeTAcSbDb8fDeBT6HLd4LHT6BeDfb8DbScATeBYa2GdBQAcHbDb8fDeBA2cA2FBeKL2KeBFA2cA2BeDfb8DbHcAQBdGa2GeLAc2HbDb8fDeBAcAIdBOSE4SOBdIAcABeDfb8DbHc2AKeGa2JeFc2AObDb8fDeBA2TeBSE8SdeTA2BeDfb8DbOAc2FeJa2JeFAcAObDb8fDeBA2BdSE10SdBA2BeDfb8DbOAc2FeJa2JeFAcAfb10fDeBAIBHE12HBIABeDfb10fAcAFeJa2JeFAcAfb9f2LeBAK2E2SL2SE2SL2SE2KLABeLf2b9fAcAFeJa2JeFc2AfbDb6fbKdeKIeOE2FB2FE2FB2FE2OeIKedKbfb6DbfAc2FeJa2JeFc2AObDb4DfLdedeKIeHE2HeBOE2OBeHE2HeIKededLfDb4DbOAc2FeJa2GeKAc2HbDb3fbKdeKLeKIeHE3VSE4SVE3HeIKeLKedKbfb3DbHcA2KeGa2GdBQAcHbDb2fDdedLfDeKIeHE4OHE2HOE4HeIKeDfLdedDfb2DbHcAQd2Ga2GBeTAcSbDb2LdedLf2DeKIeFE3OBeH2eBOE3FeIKeDf2LdedLb2DbScATB2a4RBIAcAb2fLedKbfbfDeBALBE2HeBdB2dBeHESdFABeDfbfbKdBLfb2AcAIBRa2GaJeFAcAObfLdLf2b2fDeBAIBOEeBSHe2HSBdEOBIABeDfb2f2LdLfbOAcAFeJaGNaGdBA2cIbD2bfb4fDeBAcLBH2VE2H2E2VH2BFcABeDfb4fbD2bIcA2BdGaNa2GB2IAcAb9fDeBA3BeHE8HB2A3BeDfb9AcAIB2Ga3NaJeFAc2HbDb6fDeBAcAQLBLHS4HLBLQAcABeDfb6DbHc2AFeJaNa4Gd2QAcEbDb6fDeBA2cA2IB2dK2dB2IA2cA2BeDfb6DbEcAQd2Ga5NaRBFAc2HbDb5fDeBA6QIFL2FIQA5QBeDfb5DbHc2AFBRaNa6Gd2QAcAfbDb4fDeBM20BeDfb4DbfAcAQd2Ga7XaReFc3EbDb4fDeBOI18OBeDfb4DbSc3FeRaXa8GdBIAc2HbDb3fDdBC20BdDfb3DbHcA2IBdGa9NaRdBQAcAHbDb2fDd2C20d2Dfb2DbHAcAQBdJaNa9NGBeFc3AHbDbfbd2PC18Pd2bfbDbHAc3FeBGNa12GdBFAc2AHbD2fKdBC18BdKfD2bHAc2AFBdGa13NaJdBWAc2AHb2fbd3KP14Kd3bfb2HAc2AWBdJaNa13NaJdeWAc3SfbfbKed16eKbfbfSc3AWedJaNa15GaJdBFcA2cAHbDbLK15L2D2bHAcA2cFBdJaGa19JdBFA2c3AHbD2f14D2bHAc3A2FBdJa21GaJdeBIA2c3EIOb14OIEc3A2IBedJaGa23GBdeFQA2c3A2IH2Of4OH2IA2c3A2QFedBGa28JdedFQA3c5A6c5A3QFdedJa31GRdBdFIA5c7A6IFdBdRGa31Ga2GRdeB2FITQAc2A2c2AQTIFB2edRGa2Ga35GRBdeBeBKF6KBeBedBRGa42GJ2Rd2e8d2RJ2Ga43Na4G3J6G3a4Na44GNa14NGa23" },
     mirror = { "595b67fedaebe9fe9a9a9afefcce4cff2c2233f394753eff1f143020393444ff271c30616a5438ff00006102d1c9bafe271c30a7d6ab46ffb18d41ff737b85ffb3ccd5ff8d7b67fe7c838bff463633ffc1b6abfd403c4cff5500550300550003a2b6c0ff000000005b6470ff241a2efc150b25fefdf4dcfefefbe4ff1b1128fe", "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" },
     karen = { "1f152afadd4379ff63585ffdefc8aafef3ddcffe1f143020fad75dffdb3b74ff271c3061e7608bffdfa1a2fe582e46fea29592fe8d7667fe00006102d0b153ffa73863ff271c30a7472c39ffac8f5bff63503cff3e3444ff5500550300550003bfbbc1ff00000000e0457bfffefdf3ff1a1228fefdf5dcfe251a2efbf0cd5aff", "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" },
     otis = { "21192cfc5d5d5afde6e6dffea7c47cff1e143020639063ff271c30619c9b93fe3d824bff543431ffaecb85ffd1cfb8fe000062028aa170ff271c30a7366543ff2f4e3cffc73a2bff867a7bfeb2362bff3c3343ff433947fec1b6aafd550055037b7784ff00550003827e8bff000000003b7c49ff24192dfcfcf9e7fffcf3dbfe", "b24Mb14Mb45Mb4E3G6E3b4Mb43E2GOd2A8d2OGEb43EOA6UB6UA6GEb38GAdA3BHWLCf2e2f2CLWHBA3dOGb34EOdAdBHCe4f8e4CHBdAdOEb31OdAdBLe2f3e2fC6fe2f3e2LBdAdOb26MbEAdABLe2fe2fLKHF8HKLfe2fe2LBAdAEbMb23GdA2He2fefLHFc2Qc8Qc2FHLfefe2HA2dGb23GdABCefefLFc20FLfefeCBAdGb19EbGdABfefeCFc24FCefefBAdGbEb15MbGdASef3Hc28Hf3eSAdGbMb13MbGdASefeCFc30FCefeSAdGbMb13EdABefeCFc32FCefeBAdEb12MbA2Bf3CFcBc30BcFCf3BA2bMb9MbGdACefCFc28I2c6Ff2eCAdGbEb9EdAHeCeFcBc26IQ2c5BcFeCeHAdEb8XbOABefeKc15I3c4I3c2IcQd2PIc6KefeBAObXb7Ed2LefCIc12I2cPQA6QPcIcAd2Qc8FCfeLd2Eb6MbOABefeFc12IPA2d10A3d2PIc9FefeBAObMb5Ed2Le2Lc12IQd4A8d4APIc11Le2Ld2Eb4MbGABf3Fc11IQd2A2J10Ad3PIc11Ff2eBAGbMb3EA2He2Lc11Icd2AJ14Ad2c13Le2HA2Eb2MbEdACfeHc11IQd2J4A8J4d2QIc11HefCAdEbMEbGABef2Fc12AdAJAd2A8d2AJAdAc12Ff2eBAGbEb2OAHe2Lc11IPd2AdA3B3F2B3A3dAd2PIc11Le2HAOb3ZA2We2Hc11IPd4BN2DK6DN2Bd4PIc11Ke2WA2Zb2EdALe2Nc11IPd2ANKD12KNd3PIc11Ne2LAdEb2EAVCefFc13A2BKD14KBA2c13FfeCUAEb2GABf2CFc12IA2BKD14KBA2Ic12FCf2BAGb2GABf2CFc13A2FKD14KFA2c13FCf2BAGb2GABefCFc13AdND2NB2ND4NB2ND2NdAc13FCfeBAGb2GABefCFc13AdNDKBA3D4A3BKDNdAc13FCfeBAGb2GABf2CFc13AdND2BA2BD4BA2BD2NdAc13FCf2BAGb2GABf2CFc13AdNKDNB2ND4NB2D2KNdAc13FCf2BAGb2EAUCefFc13AdNKD2K2D6K2D2KNdAc13FfeCUAEb2EdALe2Nc13A2FKD14KFA2c13Ne2Ld2Eb2EA2We2Kc12IA2BKD14KBA2Ic12Ke2WA2b4OAHe2Lc12IQA2D2K12D2A2PIc12Le2HAOb2EbGABef2Fc11IcdAFDB4FB2FB4DFAdcIc11Ff2eBAGbEMbEdACe2Hc12IQA2NBA10BNA2QIc12He2CAdEbMb2EA2He2Lc14A3NBAd3Ad2ABNA3c14Le2HA2Eb3MbGABefeFc12IPA3FBd2B2d2BFA3PIc12FefeBAGbMb4Ed2Le2Lc13IPA2dAdAN2AdAdA2PIc13Le2Ld2Eb5MbOABefeFc13IcQd4A2d4QcIc13FefeBAObMb6Ed2LefCFc10IcPQA2d3A2d3A2QPcIc10FCfeLd2Eb7XbOABf2eKc9IPAdA2dAd2J2d2AdA2dAPIc9Kef2BAObXb8EdAHefeFcBc6QdAdBHCYAJR2JAYCHBdAdQc6BcFefeHAdEb9MbOdALefCFcBc4AdABC2e2BAJR2JABe2C2BAdAc4BcFCfeLAdGbMb9MEA2Bf3CFcBcIQdAHe2C3BATR2TABC3e2HAdQIcBcFCf3BA2EMb12EdABef2CFcIPdAHeC3eCAdTR2TdUCeC3eaAdPIcFCefeBAdEb13MbGdASef3NcA2BeC4eCAdTR2TdACeC4eBA2cNf3eSAdGbMb13MbGdASef2eHA2CeC4eHAJRT2RJAHeC4eCA2Hef2eSAdGbMb15EbGdABf2eSABeC5eHAJRT2RJAHeC5eBASe2fBAdGbEb19GdABCeA2HeC5eBAJRT2RJABeC5eHA2fCBAdGb21EbGdA2HSUCeC6VAJRT2RJAVC6eCUSHA2dGbEb23EAdABHe2C2e4YAdJR2JdAYe4C2e2HBAdAEb28GdA2BH3B5AdAJ2AdAB5H3BA2dGb31EOdAdBHSBVdA10dVBSHBdAdOEb31Eb2EOdA2VBSH4NB2NH4SBVA2dOEb2Eb35EOA4dAB7VAdA4OEb42EG2Od2A8d2OG2Eb43Mb4E3G6E3b4Mb44EMb14MEb23" },
@@ -3272,11 +4057,11 @@ parts["quests/voice"] = function()
 -- quest is which moment is in STEPS. The game is asked first whether this voice has such a line. If not, the next one in the
 -- list is tried, and in the end nothing is said.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
-local Notices = require("@/ui/notices")
-local Settings = require("@/core/settings")
+local Notices = require("@/core/joined_base")("ui/notices")
+local Settings = require("@/core/joined_base")("core/settings")
 
 local TAB = "Your voice"
 local MODELS = {

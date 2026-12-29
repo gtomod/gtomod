@@ -47,8 +47,8 @@ parts["colors/sleeper"] = function()
 --
 -- Gray: nothing gives it away until it is close to you or to the one it is after. Then it goes for them.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Zombies = require("@/core/zombies")
 
 local WAKES = 5.0 -- metres
@@ -101,11 +101,11 @@ parts["mutators/big_heads"] = function()
 --
 -- Zombies with a head too big for them.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
-local Grab = require("@/core/grab")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
+local Grab = require("@/core/joined_extras_2")("core/grab")
 local Host = require("@/host")
-local Notices = require("@/ui/notices")
+local Notices = require("@/core/joined_base")("ui/notices")
 local Zombies = require("@/core/zombies")
 
 local SIZE = 2.1
@@ -167,8 +167,8 @@ parts["mutators/moon_gravity"] = function()
 -- Low gravity. The game only knows on and off, so this pushes back against it while someone is in the air. There
 -- is nothing to put back afterwards.
 
-local Game = require("@/core/game")
-local Grab = require("@/core/grab")
+local Game = require("@/core/joined_base")("core/game")
+local Grab = require("@/core/joined_extras_2")("core/grab")
 local Zombies = require("@/core/zombies")
 
 local LIFT = 7.0 -- metres a second gained back every second, out of the 9.8 that gravity takes
@@ -231,7 +231,7 @@ parts["mutators/night_shift"] = function()
 --
 -- Night for as long as the mode lasts. Your own time of day comes back afterwards.
 
-local Game = require("@/core/game")
+local Game = require("@/core/joined_base")("core/game")
 
 local DARK_FROM, DARK_TO = 22, 4 -- hours
 local EVERY = 5.0
@@ -274,8 +274,8 @@ parts["mutators/one_hit"] = function()
 --
 -- Whatever you do to a zombie finishes it. Bosses only feel it more.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Hits = require("@/core/joined_screens")("core/hits")
 
 local BOSS_HARM = 100
@@ -303,8 +303,8 @@ parts["mutators/poppers"] = function()
 --
 -- A dying zombie goes off like a party popper.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Look = require("@/core/joined_screens")("ui/look")
 local Puffs = require("@/core/joined_screens")("ui/puffs")
 local Sounds = require("@/core/joined_screens")("ui/sounds")
@@ -345,8 +345,8 @@ parts["mutators/slapstick"] = function()
 --
 -- Every hit sends a zombie flying, bullets too.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Sounds = require("@/core/joined_screens")("ui/sounds")
 local Throws = require("@/core/joined_2")("core/throws")
 
@@ -392,7 +392,7 @@ parts["mutators/storm"] = function()
 --
 -- A thunderstorm for as long as the mode lasts. The game picks its own weather again afterwards.
 
-local Game = require("@/core/game")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 
 local AGAIN_EVERY = 10.0 -- seconds; story scripts may change it
@@ -428,7 +428,7 @@ parts["powers/belly_bounce"] = function()
 --
 -- Gator Gus: flops forward and sends everyone around the landing flying.
 
-local Game = require("@/core/game")
+local Game = require("@/core/joined_base")("core/game")
 local Look = require("@/core/joined_screens")("ui/look")
 local Puffs = require("@/core/joined_screens")("ui/puffs")
 
@@ -472,7 +472,7 @@ parts["powers/belly_slide"] = function()
 --
 -- Snorkel Sid: throws himself on his belly and slides along on his own puddle, bowling people over.
 
-local Game = require("@/core/game")
+local Game = require("@/core/joined_base")("core/game")
 local Look = require("@/core/joined_screens")("ui/look")
 local Puffs = require("@/core/joined_screens")("ui/puffs")
 
@@ -532,7 +532,7 @@ parts["powers/dust_cloud"] = function()
 --
 -- Vacuum Viv: empties the bag. For a few seconds the zombies inside the cloud use up no air.
 
-local Game = require("@/core/game")
+local Game = require("@/core/joined_base")("core/game")
 local Look = require("@/core/joined_screens")("ui/look")
 local Puffs = require("@/core/joined_screens")("ui/puffs")
 local Zombies = require("@/core/zombies")
@@ -588,10 +588,10 @@ parts["powers/fire_burp"] = function()
 --
 -- Barbecue Barry: a short burst of fire out of his mouth. Rain puts it out.
 
-local Game = require("@/core/game")
+local Game = require("@/core/joined_base")("core/game")
 local Look = require("@/core/joined_screens")("ui/look")
 local Puffs = require("@/core/joined_screens")("ui/puffs")
-local Rules = require("@/core/rules")
+local Rules = require("@/core/joined_base")("core/rules")
 
 local REACH = 7.0
 local WIDTH = 0.8 -- how squarely in front of him you have to be; 1 is dead ahead
@@ -668,7 +668,7 @@ parts["powers/road_rage"] = function()
 --
 -- Taxi Terry: honks, then charges in a straight line and knocks over whatever is in the way.
 
-local Game = require("@/core/game")
+local Game = require("@/core/joined_base")("core/game")
 local Look = require("@/core/joined_screens")("ui/look")
 local Puffs = require("@/core/joined_screens")("ui/puffs")
 
@@ -718,11 +718,11 @@ parts["powers/stomp"] = function()
 
 local Look = require("@/core/joined_screens")("ui/look")
 local Puffs = require("@/core/joined_screens")("ui/puffs")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 local Sounds = require("@/core/joined_screens")("ui/sounds")
 
 local Host = require("@/host")
-local Rules = require("@/core/rules")
+local Rules = require("@/core/joined_base")("core/rules")
 local AROUND = 1.3 -- metres for every person he is tall
 local LEAST = 3.5
 local FLING, UP = 8.0, 6.0
@@ -768,7 +768,7 @@ parts["powers/water_burst"] = function()
 --
 -- Overtime Otis: his water jug glugs, then a blast of water knocks people down.
 
-local Game = require("@/core/game")
+local Game = require("@/core/joined_base")("core/game")
 local Look = require("@/core/joined_screens")("ui/look")
 local Puffs = require("@/core/joined_screens")("ui/puffs")
 
@@ -827,7 +827,7 @@ parts["powers/whistle"] = function()
 -- Whistle Wendy: blows her whistle, and every zombie that hears it runs at whoever she has her eye on.
 
 local Look = require("@/core/joined_screens")("ui/look")
-local Notices = require("@/ui/notices")
+local Notices = require("@/core/joined_base")("ui/notices")
 local Puffs = require("@/core/joined_screens")("ui/puffs")
 local Zombies = require("@/core/zombies")
 
@@ -877,13 +877,13 @@ parts["core/photo"] = function()
 -- Photo mode: the world all but stops and you fly a camera around it. Everything on the screen goes away, and there
 -- are frames to put around the picture. Take it with your usual screenshot key.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 local Look = require("@/core/joined_screens")("ui/look")
-local Notices = require("@/ui/notices")
-local Settings = require("@/core/settings")
-local Stage = require("@/ui/stage")
+local Notices = require("@/core/joined_base")("ui/notices")
+local Settings = require("@/core/joined_base")("core/settings")
+local Stage = require("@/core/joined_base")("ui/stage")
 
 local SLOWEST = 0.05 -- how fast time goes; the game locks up at 0
 local AGAIN_EVERY = 1.0 -- seconds; the game's own menus put time back
@@ -1096,11 +1096,17 @@ local draw_frame: { [string]: (number) -> () } = {
         words("GRAND THEFT OXYGEN", width - 64, 966, 40, Look.INK, "right")
     end,
     ["Vice Breeze ad"] = function(width)
-        border(width, 24, 170, Look.TEAL)
-        kit.draw.rect(0, 910, width, 10, Look.YELLOW)
-        words("VICE BREEZE", 56, 934, 72, Look.CREAM)
-        words("Air so fresh, you will never need another breath", 58, 1018, 32, Look.YELLOW, nil, "bold")
-        words("Side effects may include biting", width - 56, 1022, 24, Look.CREAM, "right", "plain")
+        border(width, 24, 170, { 18, 169, 164 })
+        kit.draw.rect(0, 900, width, 10, Look.CREAM)
+        kit.draw.rect(0, 910, width, 10, { 255, 95, 143 })
+        local sheet = kit.draw.picture("@/assets/can.png")
+        if sheet ~= nil then
+            kit.draw.image(sheet, 40, 872, 448, 196, nil, { 0, 270 / 512, 0.5, 494 / 512 })
+        else
+            words("VICE BREEZE", 56, 934, 50, Look.CREAM)
+        end
+        words("Air so fresh, you will never need another breath", 524, 944, 38, Look.CREAM, nil, "bold")
+        words("Side effects may include biting", 524, 1004, 26, Look.INK, nil, "bold")
     end,
     ["Wide screen"] = function(width)
         local bar = math.max(0, (1080 - width / 2.39) / 2)
@@ -1128,8 +1134,9 @@ if kit ~= nil then
         if hints and last - opened < HINTS_FOR then
             local middle = kit.draw.width() / 2
             kit.draw.rect(middle - 560, 60, 1120, 84, Look.INK)
-            words("WASD and Q E move, I J K L look, Z X zoom, Shift is faster", middle, 68, 26, Look.CREAM, "center", "bold")
-            words("F frame,  H hides this,  " .. cfg.photo_key .. " leaves", middle, 104, 26, Look.YELLOW, "center", "bold")
+            local pad = require("@/core/joined_2")("core/use_key").on_pad()
+            words(if pad then "Sticks move and look, LB RB down and up, LT RT zoom, left stick pressed is faster" else "WASD and Q E move, I J K L look, Z X zoom, Shift is faster", middle, 68, 26, Look.CREAM, "center", "bold")
+            words(if pad then "X frame,  Y hides this,  B leaves" else "F frame,  H hides this,  " .. cfg.photo_key .. " leaves", middle, 104, 26, Look.YELLOW, "center", "bold")
         end
     end)
 end
@@ -1145,13 +1152,13 @@ parts["core/daily"] = function()
 -- The daily challenge: one mode with a goofy and a realistic mutator, worked out from the date, so that everyone in
 -- the world plays the same one without anything going over the internet. A new one starts at midnight UTC.
 
-local Events = require("@/core/events")
+local Events = require("@/core/joined_base")("core/events")
 local Host = require("@/host")
-local Mutators = require("@/core/mutators")
-local Notices = require("@/ui/notices")
+local Mutators = require("@/core/joined_base")("core/mutators")
+local Notices = require("@/core/joined_base")("ui/notices")
 local Outbreak = require("@/core/joined_2")("core/outbreak")
 local Score = require("@/core/joined_2")("core/score")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 
 local TAB = "Daily"
 local DAY = 86400 -- seconds
@@ -1420,11 +1427,11 @@ parts["core/your_skin"] = function()
 --
 -- One step a frame at most.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
-local Rules = require("@/core/rules")
-local Settings = require("@/core/settings")
+local Rules = require("@/core/joined_base")("core/rules")
+local Settings = require("@/core/joined_base")("core/settings")
 local Skins = require("@/core/joined_tricks")("core/skins")
 local Zombies = require("@/core/zombies")
 
@@ -1897,17 +1904,17 @@ parts["core/trial"] = function()
 --
 -- The questions are in trial_checks.luau.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
-local Kinds = require("@/core/kinds")
+local Kinds = require("@/core/joined_base")("core/kinds")
 local Look = require("@/core/joined_screens")("ui/look")
-local Notices = require("@/ui/notices")
+local Notices = require("@/core/joined_base")("ui/notices")
 local Outbreak = require("@/core/joined_2")("core/outbreak")
-local Rules = require("@/core/rules")
+local Rules = require("@/core/joined_base")("core/rules")
 local Score = require("@/core/joined_2")("core/score")
-local Settings = require("@/core/settings")
-local Stage = require("@/ui/stage")
+local Settings = require("@/core/joined_base")("core/settings")
+local Stage = require("@/core/joined_base")("ui/stage")
 local Travel = require("@/core/joined_2")("core/travel")
 local UseKey = require("@/core/joined_2")("core/use_key")
 local Zombies = require("@/core/zombies")
@@ -2437,7 +2444,7 @@ function Trial.build()
         closes = true,
     })
     Settings.switch({ tab = TAB, key = "test_short", label = "Short distances and timers", help = "Off uses your own settings. From the next start.", default = true })
-    Settings.switch({ tab = TAB, key = "test_safe", label = "Nothing bites through", help = "Bites and powers do not hurt you, or whoever is with you, in a test run.", default = true })
+    Settings.switch({ tab = TAB, key = "test_safe", label = "Nothing bites through", help = "Bites, infection and powers do nothing to you or yours in a test run. In a mission once you skip a part of it.", default = true })
     Settings.action({ tab = TAB, key = "guide_forget", label = "Start over", help = "Forgets the answers about what is picked above.", run = Trial.forget })
     Settings.choice({ tab = "Keys", key = "yes_key", label = "Test: it works", help = "Only while the guided test asks you something.", default = "Y", options = { "Y", "U", "J" } })
     -- These two got new names in version 27: N and K were saved as their old defaults, and those are the horn and a camera key.
@@ -2464,12 +2471,12 @@ parts["core/skins"] = function()
 --
 -- One step a frame at most, and one zombie at a time.
 
-local Colors = require("@/core/colors")
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Colors = require("@/core/joined_base")("core/colors")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
-local Rules = require("@/core/rules")
-local Settings = require("@/core/settings")
+local Rules = require("@/core/joined_base")("core/rules")
+local Settings = require("@/core/joined_base")("core/settings")
 local Spots = require("@/core/joined_2")("core/spots")
 local Zombies = require("@/core/zombies")
 
@@ -2510,6 +2517,30 @@ if Host.load("worn_clothes") == false and Host.load("torn_clothes") == nil then 
     Settings.set("torn_clothes", NOBODY)
 end
 
+-- The skins are of a standard build, and they come with a body of that build. Clothes cut for a heavier body stand off it
+-- like a tube. So those who are built differently keep their own body and clothes, and only their eyes change.
+local EVERYONE_GETS_IT, WHERE_IT_FITS, ONLY_EVOLVED = "Everyone", "Where it fits", "Only the evolved"
+Settings.choice({ tab = "Colors", key = "skin_body", label = "New skin on the body", help = "Where it fits: heavier people keep their own body until they evolve. Only the evolved: everyone does. For the Gruesome look.", default = WHERE_IT_FITS, options = { WHERE_IT_FITS, ONLY_EVOLVED, EVERYONE_GETS_IT } })
+local OTHER_BUILD = {
+    "x_aa_fitness_sport_xxl_mid_00", "x_aa_genpoprural_casual_xxl_low_00", "x_aa_genpoprural_casual_xxl_mid_00",
+    "x_aa_mudpark_casual_heavy_mid_00", "x_aa_tourist_casual_xxl_low_00", "x_aa_tourist_swim_xxl_low_00",
+    "x_aa_tourist_swim_xxl_mid_00", "x_aa_touristbeachwear_casual_xxl_low_00", "x_aa_trailerpark_casual_xxl_low_00",
+    "y_aa_touristglam_sexy_heavy_mid_00", "y_aa_touristglam_casual_heavy_mid_00", "x_aa_promotergirl_swim_athletic_mid_00",
+    "y_aa_localsexy_swim_athletic_mid_00", "y_aa_touristsexy_swim_athletic_mid_00",
+}
+local other_build: { [string]: string } = {} -- their names, by what the game calls them
+
+local function model_of(ped: string): string
+    if next(other_build) == nil then
+        for _, name in OTHER_BUILD do
+            for _, sex in { "a_f_", "a_m_" } do
+                other_build[string.upper(tostring(Host.model_hash(sex .. name)))] = sex .. name
+            end
+        end
+    end
+    return string.upper(tostring(Game.call("ENTITY::GET_ENTITY_MODEL", "h->u64", ped)))
+end
+
 type Item = { id: string, tags: { [string]: boolean } }
 type Source = {
     state: string, -- "coming", "dressing", "ready" or "none"
@@ -2521,8 +2552,8 @@ type Source = {
     spare: { [string]: { string } }, -- its own hair and shoes, by kind
     held: string?, -- what keeps its clothes loaded
 }
-type Job = { z: any, ped: string, name: string, collection: number, look: string?, since: number, repair: number, must: { string }? }
-type Check = { z: any, ped: string, name: string, item: string, at: number, wants: { string }, must: { string }, repair: number }
+type Job = { z: any, ped: string, name: string, collection: number, look: string?, since: number, repair: number, must: { string }?, mark: string }
+type Check = { z: any, ped: string, name: string, mark: string, item: string, at: number, wants: { string }, must: { string }, repair: number }
 
 -- Clothes, by the names of their slots. The game answers to these words.
 local KINDS = {
@@ -3004,6 +3035,16 @@ end
 local function start(z: any, ped: string, name: string, source: Source, torn: Source?)
     local before = wears(ped)
     local own = learn_clothes(ped)
+    local model = model_of(ped)
+    local differs = other_build[model] ~= nil
+    -- Torn clothes are of the same build as the skin, so with those on, the new body fits everybody.
+    local dressed = torn ~= nil and ((#of_kind(own, "top") > 0 and #of_kind(own, "bottom") > 0) or #of_kind(own, "dress") > 0)
+    local keeps = not dressed and ((differs and cfg.skin_body ~= EVERYONE_GETS_IT) or (z.gruesome and not z.evolved and cfg.skin_body == ONLY_EVOLVED))
+    Host.log(string.format("skin: this one is %s, %s", other_build[model] or model, if keeps then "and keeps its own body" else "and gets a new body"))
+    if keeps and differs and not (z.gruesome and cfg.dead_eyes) then -- nothing to change; a colored one glows instead
+        done[z] = { ped = ped, name = name, fine = z.gruesome == true }
+        return
+    end
     local collection = Game.call("MISC::_REQUEST_OUTFIT_COLLECTION", "->i32")
     if collection == nil then
         missed(z, ped, name, "no room for a new look")
@@ -3015,14 +3056,15 @@ local function start(z: any, ped: string, name: string, source: Source, torn: So
         return
     end
     local swapped, face = {}, false
-    local places = { FACE, "hands", "legs", BARE }
+    local places = if not keeps then { FACE, "hands", "legs", BARE } elseif differs then {} else { FACE } -- their neck is another one too
     if z.gruesome and cfg.dead_eyes then
         table.insert(places, EYES)
     end
+    local mark = if keeps and differs then EYES else FACE
     for _, place in places do
         local old, new = at_place(before, place), at_place(source.items, place)
         local put = #old > 0 and (place ~= BARE or #old == #new) and swap(collection, old, new)
-        face = face or (put and place == FACE)
+        face = face or (put and place == mark)
         table.insert(swapped, string.format("%s %d of %d for %d", place, if put then #new else 0, #new, #old))
     end
     local tops, bottoms, dresses = of_kind(own, "top"), of_kind(own, "bottom"), of_kind(own, "dress")
@@ -3065,6 +3107,10 @@ local function start(z: any, ped: string, name: string, source: Source, torn: So
             end
             return
         end
+        if mark == EYES then -- it is fine as it is
+            done[z] = { ped = ped, name = name, fine = true }
+            return
+        end
         missed(z, ped, name, words)
         return
     end
@@ -3074,7 +3120,7 @@ local function start(z: any, ped: string, name: string, source: Source, torn: So
         missed(z, ped, name, "the game would not load it")
         return
     end
-    job = { z = z, ped = ped, name = name, collection = collection, look = nil, since = Game.now, repair = 0 }
+    job = { z = z, ped = ped, name = name, collection = collection, look = nil, since = Game.now, repair = 0, mark = mark }
 end
 
 local function drop_job()
@@ -3114,7 +3160,7 @@ local function go_on(j: Job)
         end
         drop_job()
         done[j.z] = { ped = j.ped, name = j.name, fine = nil }
-        check = { z = j.z, ped = j.ped, name = j.name, item = at_place(sources[j.name].items, FACE)[1].id, at = Game.now + CHECK_AFTER, wants = wants, must = must, repair = j.repair }
+        check = { z = j.z, ped = j.ped, name = j.name, mark = j.mark, item = at_place(sources[j.name].items, j.mark)[1].id, at = Game.now + CHECK_AFTER, wants = wants, must = must, repair = j.repair }
     elseif Game.now - j.since > LOADS then
         drop_job()
         missed(j.z, j.ped, j.name, "it did not load in time")
@@ -3145,7 +3191,7 @@ local function repair(c: Check, lost: { string }): boolean
         end
         if Game.call("VISE::_LOAD_OUTFIT_COLLECTION", "i32->b", collection) == true then
             Host.log("skin: " .. (if step == ONCE_MORE then "putting that on once more" else "hair or shoes that go with the new skin instead"))
-            job = { z = c.z, ped = c.ped, name = c.name, collection = collection, look = nil, since = Game.now, repair = step, must = c.must }
+            job = { z = c.z, ped = c.ped, name = c.name, collection = collection, look = nil, since = Game.now, repair = step, must = c.must, mark = c.mark }
             check = nil
             return true
         end
@@ -3384,15 +3430,16 @@ parts["addons/limbs"] = function()
 --
 -- After an idea of Enhanced Gore by HowardTW (MIT).
 
+local Bare = require("@/core/joined_rare")("core/bare_bones")
 local Bodies = require("@/core/joined")("core/body_parts")
-local Events = require("@/core/events")
+local Events = require("@/core/joined_base")("core/events")
 local Fallen = require("@/core/joined")("core/fallen")
-local Game = require("@/core/game")
-local Grab = require("@/core/grab")
+local Game = require("@/core/joined_base")("core/game")
+local Grab = require("@/core/joined_extras_2")("core/grab")
 local Hits = require("@/core/joined_screens")("core/hits")
 local Host = require("@/host")
-local Rules = require("@/core/rules")
-local Settings = require("@/core/settings")
+local Rules = require("@/core/joined_base")("core/rules")
+local Settings = require("@/core/joined_base")("core/settings")
 local Skins = require("@/core/joined_tricks")("core/skins")
 local Zombies = require("@/core/zombies")
 require("@/core/joined_2")("core/landed") -- which says where a shot really landed
@@ -3428,13 +3475,14 @@ Settings.switch({ tab = "Limbs", key = "limb_blasts", label = "Explosions take t
 Settings.switch({ tab = "Limbs", key = "limb_cars", label = "Fast cars take them off", help = "Yours and those of others.", default = true })
 Settings.number({ tab = "Limbs", key = "limb_car_speed", label = "How fast a car has to be", help = "The faster it is, the more comes off.", unit = " mph", default = 40, min = 20, max = 120, step = 5, presets = { 30, 40, 60, 80 } })
 Settings.number({ tab = "Limbs", key = "limb_shots", label = "Shots to take one off", help = "A hand or a foot takes half as many. A shotgun counts double.", unit = "", default = 2, min = 1, max = 10, step = 1, presets = { 1, 2, 3, 5, 8 } })
+Settings.switch({ tab = "Limbs", key = "limb_any", label = "Hits on other limbs help", help = "Each hit on another arm or leg counts half, so a few pistol hits always take one off.", default = true })
 Settings.number({ tab = "Limbs", key = "limb_most", label = "Most limbs from one", help = "How many arms and legs one zombie can lose.", unit = "", default = 2, min = 1, max = 4, step = 1, presets = { 1, 2, 3, 4 } })
 Settings.choice({ tab = "Limbs", key = "limb_leg", label = "Without a leg", help = "What a lost leg does to a zombie.", default = DOWN, options = { DOWN, DIES, STAYS_ON } })
 Settings.number({ tab = "Limbs", key = "limb_lasts", label = "Then it lasts", help = "How long one lives that is down without a leg.", unit = " s", default = 20, min = 5, max = 120, step = 5, presets = { 10, 20, 40, 60 } })
 Settings.choice({ tab = "Limbs", key = "limb_head", label = "Shot in the head", help = "Finishes it as set under Difficulty, or takes the head off and it keeps coming.", default = FINISHES, options = { FINISHES, COMES } })
 
-type Lost = { ped: string, shots: { [Limb]: number }, off: { [Limb]: number }, count: number, waits: boolean, refused: number, shot_at: number, cuts: number, down_until: number?, again_at: number }
-type Asked = { z: any, limb: Limb, part: number, at: number, gx: number, gy: number, by_blade: boolean, again: boolean? }
+type Lost = { ped: string, shots: { [Limb]: number }, off: { [Limb]: number }, count: number, waits: boolean, refused: number, shot_at: number, cuts: number, down_until: number?, again_at: number, bare: { [Limb]: boolean } }
+type Asked = { z: any, limb: Limb, part: number, at: number, gx: number, gy: number, by_blade: boolean, again: boolean?, bare: boolean? }
 type Bare = { z: any, ped: string, since: number, bare_at: number?, times: number, waits: boolean }
 
 local cfg = Rules.values
@@ -3443,7 +3491,7 @@ local waiting: { Asked } = {} -- what the plugin has not answered yet, the oldes
 local bare: { Bare } = {} -- those without a head, also once they are dead, the oldest first
 local asked_at: number? = nil
 local ready, others = false, false
-local next_look, next_limb = 0.0, 0
+local next_look, next_limb, next_bone = 0.0, 0, 0
 local lines, taken = 0, 0
 
 Settings.info({
@@ -3467,7 +3515,7 @@ end
 local function record(z: any): Lost
     local r = lost[z]
     if r == nil or r.ped ~= z.ped then
-        r = { ped = z.ped, shots = {}, off = {}, count = 0, waits = false, refused = 0, shot_at = -math.huge, cuts = 0, down_until = nil, again_at = 0.0 }
+        r = { ped = z.ped, shots = {}, off = {}, count = 0, waits = false, refused = 0, shot_at = -math.huge, cuts = 0, down_until = nil, again_at = 0.0, bare = {} }
         lost[z] = r
     end
     return r
@@ -3485,7 +3533,7 @@ local function player_ped(): string
     return Game.call("PLAYER::PLAYER_PED_ID", "->h")
 end
 
-local function take(z: any, limb: Limb, piece: number, dx: number?, dy: number?, by_blade: boolean?)
+local function take(z: any, limb: Limb, piece: number, dx: number?, dy: number?, by_blade: boolean?, bare: boolean?)
     local r = record(z)
     local x, y = Game.position(z.ped)
     local px, py = Game.position(player_ped())
@@ -3502,8 +3550,35 @@ local function take(z: any, limb: Limb, piece: number, dx: number?, dy: number?,
     if limb == HEAD then
         Fallen.remember(z)
     end
-    table.insert(waiting, { z = z, limb = limb, part = part, at = Game.now, gx = ax, gy = ay, by_blade = by_blade == true })
+    table.insert(waiting, { z = z, limb = limb, part = part, at = Game.now, gx = ax, gy = ay, by_blade = by_blade == true, bare = bare })
     Host.tell_plugin(TELL, string.format("take %s %d %d %d %d", in_hex(z.ped), part, math.round(ax * PUSH), math.round(ay * PUSH), LIFT))
+end
+
+-- The same, but for some of them only the flesh goes, from the elbow or the knee down, and the bare bones stay on. They have to be
+-- in the limb before the game takes it off. Where they don't get in, it comes off as ever.
+local function lose(z: any, limb: Limb, piece: number, dx: number?, dy: number?, always: boolean?)
+    if piece == 3 and not always or not (if always then Bare.can(z, limb) else Bare.wanted(z, limb)) then
+        take(z, limb, piece, dx, dy)
+        return
+    end
+    local r, ped = record(z), z.ped
+    r.waits = true
+    Bare.spray(ped, limb, 0.35)
+    if not z.lame and z.still_until - Game.now < 0.5 and not Game.dead(ped) then
+        Zombies.hold(z, 0.6) -- what is left of it makes it stop for a moment
+    end
+    Bare.put(z, limb, function(worn: boolean)
+        if lost[z] ~= r or z.ped ~= ped or not Game.exists(ped) then
+            Bare.drop(ped, limb) -- it died meanwhile, whole
+            return
+        end
+        r.waits = false
+        if worn then
+            take(z, limb, 2, dx, dy, false, true)
+        else
+            take(z, limb, piece, dx, dy)
+        end
+    end)
 end
 
 local function without_a_leg(z: any, r: Lost)
@@ -3523,7 +3598,16 @@ local function came_off(a: Asked)
     if r == nil then
         return
     end
-    Fallen.fall(a.z, a.part, a.gx, a.gy, r.off[a.limb])
+    if a.bare then
+        Fallen.paint(a.z.ped, a.part)
+        Bare.spray(a.z.ped, a.limb, 0.5)
+    else
+        if r.bare[a.limb] then -- the rest of it goes, and the bones with it
+            r.bare[a.limb] = nil
+            Bare.drop(a.z.ped, a.limb)
+        end
+        Fallen.fall(a.z, a.part, a.gx, a.gy, r.off[a.limb])
+    end
     if a.limb == HEAD then
         a.z.headless = true
         table.insert(bare, { z = a.z, ped = a.z.ped, since = Game.now, bare_at = nil, times = 0, waits = false })
@@ -3540,7 +3624,13 @@ local function came_off(a: Asked)
     r.off[a.limb] = a.part
     r.shots[a.limb] = nil
     taken += 1
-    if a.limb.leg and r.down_until == nil then
+    if a.bare then
+        r.bare[a.limb] = true
+        note("down to the bone")
+        if a.limb.leg and cfg.limb_leg == DIES then
+            without_a_leg(a.z, r)
+        end
+    elseif a.limb.leg and r.down_until == nil then
         without_a_leg(a.z, r)
     end
 end
@@ -3599,6 +3689,9 @@ Host.on_plugin(SAYS, function(text: string)
         came_off(a)
     elseif r ~= nil then
         r.refused += 1
+        if a.bare then
+            Bare.drop(a.z.ped, a.limb)
+        end
         note(string.format("a %s stays on, part %s: %s", a.limb.name, number, rest))
     end
 end)
@@ -3621,6 +3714,20 @@ Events.on("struck", function(z, head)
     z.headproof = head and cfg.limb_head == COMES and not cfg.head_only
 end)
 
+-- How far a limb is: its own hits, and half of those on the other arms and legs.
+local function hits_on(r: Lost, limb: Limb): number
+    local sum = r.shots[limb] or 0
+    if cfg.limb_any then
+        for _, other in LIMBS do
+            if other ~= limb then
+                sum += (r.shots[other] or 0) / 2
+            end
+        end
+    end
+    return sum
+end
+
+local told_hits = 0
 -- What a shot that landed there counts for, and whether it takes the part off.
 local function count(z: any, r: Lost, what: Bodies.Hit, counted: { [Limb]: boolean })
     local limb, piece = what.limb, what.piece
@@ -3628,6 +3735,20 @@ local function count(z: any, r: Lost, what: Bodies.Hit, counted: { [Limb]: boole
         return
     end
     local part = limb.first + 3 - piece
+    if r.bare[limb] and part <= r.off[limb] then -- bare bones: as many shots again, and they are gone too
+        counted[limb] = true
+        r.shots[limb] = (r.shots[limb] or 0) + Bodies.shot_weight()
+        if r.shots[limb] >= cfg.limb_shots then
+            r.shots[limb], r.bare[limb] = nil, nil
+            Bare.spray(z.ped, limb, 0.2)
+            Bare.drop(z.ped, limb)
+            note("bare bones are shot off")
+            if limb.leg and r.down_until == nil then
+                without_a_leg(z, r)
+            end
+        end
+        return
+    end
     if r.off[limb] ~= nil and part <= r.off[limb] then
         return -- what was there is gone
     elseif r.off[limb] == nil and r.count >= cfg.limb_most then
@@ -3636,8 +3757,13 @@ local function count(z: any, r: Lost, what: Bodies.Hit, counted: { [Limb]: boole
     counted[limb] = true
     r.shots[limb] = (r.shots[limb] or 0) + Bodies.shot_weight()
     local needed = if piece == 3 then math.ceil(cfg.limb_shots / 2) else cfg.limb_shots
-    if r.shots[limb] >= needed and not r.waits then
-        take(z, limb, piece)
+    local have = hits_on(r, limb)
+    told_hits += 1
+    if told_hits <= 60 then
+        Host.log(string.format("limbs: a hit on the %s, part %d, counts %d: %.1f of %d", limb.name, part, Bodies.shot_weight(), have, needed))
+    end
+    if have >= needed and not r.waits then
+        lose(z, limb, piece)
     else
         Fallen.prepare(z, if limb.leg then "leg" else "arm")
     end
@@ -3749,7 +3875,12 @@ Events.on("blow", function(z, blow)
         if #from == 0 then
             break
         end
-        take(z, table.remove(from, math.random(1, #from)) :: Limb, math.random(1, 2), blow.dx, blow.dy)
+        local limb, piece = table.remove(from, math.random(1, #from)) :: Limb, math.random(1, 2)
+        if blow.how == "blast" then
+            lose(z, limb, piece, blow.dx, blow.dy)
+        else -- what is cut or torn off goes with its bones
+            take(z, limb, piece, blow.dx, blow.dy)
+        end
     end
 end)
 
@@ -3890,6 +4021,28 @@ Settings.action({
 
 Settings.action({
     tab = "Testing",
+    key = "bone_now",
+    label = "Shoot a limb to the bone",
+    help = "Of the zombie nearest to you. Each time the next one, arms and legs in turn.",
+    run = function()
+        local best = nearest_grown()
+        if best == nil then
+            return
+        end
+        for i = 1, #LIMBS do
+            local limb = LIMBS[(next_bone + i - 1) % #LIMBS + 1]
+            if record(best).off[limb] == nil and Bare.can(best, limb) then
+                next_bone += i
+                lose(best, limb, 2, nil, nil, true)
+                return
+            end
+        end
+        Host.log("limbs: no limb of this one can be shot to the bone, or the models are not in this game")
+    end,
+})
+
+Settings.action({
+    tab = "Testing",
     key = "head_now",
     label = "Take a head off",
     help = "Off the zombie nearest to you. It keeps coming.",
@@ -3918,24 +4071,31 @@ parts["addons/guts"] = function()
 -- Never from a child, see core/body_parts.luau. After an idea of Enhanced Gore by HowardTW (MIT).
 
 local Bleeds = require("@/core/joined")("core/bleeds")
+require("@/core/joined_rare")("core/rests")
 local Bodies = require("@/core/joined")("core/body_parts")
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Heads = require("@/core/joined_screens")("core/heads")
 local Hits = require("@/core/joined_screens")("core/hits")
 local Holes = require("@/core/joined_2")("core/holes")
 local Hollows = require("@/core/joined_2")("core/hollows")
 local Host = require("@/host")
 local Objects = require("@/core/joined_2")("core/objects")
-local Rules = require("@/core/rules")
-local Settings = require("@/core/settings")
+local Rules = require("@/core/joined_base")("core/rules")
+local Settings = require("@/core/joined_base")("core/settings")
+local Strands = require("@/core/joined_rare")("core/strands")
 local Zombies = require("@/core/zombies")
 require("@/core/joined_2")("core/wound_colors") -- or they can stay gray
 require("@/core/joined_2")("core/landed") -- which says where a shot really landed
 
 -- Metres. The wound faces ahead, and its middle is on the skin. The guts start at the body and go ahead from there.
 local WOUND, WOUND_RIB, PILE = "gto_torn_belly", "gto_torn_belly_rib", "gto_guts"
-local MODELS = { WOUND, WOUND_RIB, PILE }
+local BEGUN = { "gto_belly_gash", "gto_belly_open" } -- before it is torn, a first small wound and one half open
+local MODELS = { WOUND, WOUND_RIB, PILE, BEGUN[1], BEGUN[2], Strands.LINK }
+-- The blood that soaks the clothes: how far from the middle of a wound to the sides and up and down, for the two above and a torn
+-- belly, and how many spots.
+local SOAKS = { { 0.042, 0.036, 4 }, { 0.082, 0.066, 6 }, { 0.125, 0.110, 9 } }
+local SOAKS_EVERY, SPOT_LEAST, SPOT_MOST = 0.18, 0.16, 0.5 -- seconds between two spots, and how large they are
 
 local FULL = 100000
 local SHOT_EVERY = 0.05 -- seconds; core/landed.luau already tells each shot only once
@@ -3966,6 +4126,8 @@ Settings.number({ tab = "Guts", key = "gut_shots", label = "Shots to tear one", 
 Settings.switch({ tab = "Guts", key = "gut_blades", label = "Blades tear one too", help = "Of the dead as well.", default = true })
 Settings.number({ tab = "Guts", key = "gut_stabs", label = "Stabs to tear one", help = "With a knife, a machete or a cleaver.", unit = "", default = 2, min = 1, max = 10, step = 1, presets = { 1, 2, 3, 5 } })
 Settings.switch({ tab = "Guts", key = "gut_blasts", label = "Explosions tear one too", help = "Of whoever is close to one.", default = true })
+Settings.switch({ tab = "Guts", key = "gut_stages", label = "Wounds open bit by bit", help = "A small wound first, then a larger one, until the belly tears. Off: all at once.", default = true, everyday = true })
+Settings.number({ tab = "Guts", key = "gut_soak", label = "Blood soaks the clothes", help = "A ring of it around a wound, which spreads for a second or two. 0 is none.", unit = "%", default = 60, min = 0, max = 100, step = 5, presets = { 0, 30, 60, 100 }, everyday = true })
 Settings.choice({ tab = "Guts", key = "gut_kills", label = "A torn belly", help = "What it does to a zombie.", default = COMES, options = { COMES, DIES } })
 Settings.number({ tab = "Guts", key = "gut_rib", label = "A rib sticks out", help = "In how many of the wounds.", unit = "%", default = 35, min = 0, max = 100, step = 5, presets = { 0, 20, 35, 50, 100 } })
 Settings.switch({ tab = "Guts", key = "gut_ground", label = "Guts on the ground", help = "Beside one that lies there with its belly open.", default = true })
@@ -3992,6 +4154,10 @@ type Open = {
     check_at: number,
     again: number, -- how often the wound was put on again
     rests: Bodies.Settled,
+    stage: number?, -- which of the two before it is torn
+    before: any?, -- the smaller wound, until this one is on
+    soaked: number, -- spots of blood round it so far
+    soaks_at: number,
 }
 type Lying = { object: Objects.Object, at: number, heading: number }
 
@@ -4000,6 +4166,7 @@ local shots: { [any]: { ped: string, count: number, at: number } } = {}
 local stabs: { [string]: number } = {} -- by body
 local torn: { [string]: boolean } = {} -- by body: once is enough
 local open: { Open } = {}
+local begun: { Open } = {} -- those whose belly is not torn yet
 local leaving: { { prop: any, ped: string, gone_at: number } } = {}
 local lying: { Lying } = {}
 local here: { [string]: boolean } = {} -- the models that this game has
@@ -4025,7 +4192,7 @@ Settings.info({
     help = "The wound and the guts, which the setup of the characters builds.",
     has_help = true,
     text = function()
-        return if here[WOUND] and here[PILE] then "Ready" elseif not wanted() then "Switch it on first" elseif looked_for_models < 0 then "Once a zombie comes" else "Not in this game"
+        return if here[WOUND] and here[PILE] and not here[BEGUN[1]] then "Ready, but not the newest ones" elseif here[WOUND] and here[PILE] then "Ready" elseif not wanted() then "Switch it on first" elseif looked_for_models < 0 then "Once a zombie comes" else "Not in this game"
     end,
 })
 
@@ -4136,8 +4303,8 @@ local function spine_of(ped: string): number?
     return nil
 end
 
-local function wound_on(ped: string, inside: boolean): any?
-    local model = if here[WOUND_RIB] and math.random() * 100 < cfg.gut_rib then WOUND_RIB else WOUND
+local function wound_on(ped: string, inside: boolean, begins: string?): any?
+    local model = if begins ~= nil then begins elseif here[WOUND_RIB] and math.random() * 100 < cfg.gut_rib then WOUND_RIB else WOUND
     if not here[model] then
         return nil
     end
@@ -4165,12 +4332,36 @@ local function wound_on(ped: string, inside: boolean): any?
     return prop
 end
 
+-- The smaller wound goes once the larger one is there, or has failed.
+local function without_before(one: Open)
+    if one.before ~= nil then
+        table.insert(leaving, { prop = one.before, ped = one.ped, gone_at = Game.now + TIDY })
+        one.before = nil
+    end
+end
+
 local function take_off(one: Open)
+    without_before(one)
     if one.prop ~= nil then
         table.insert(leaving, { prop = one.prop, ped = one.ped, gone_at = Game.now + TIDY })
         one.prop = nil
-        Hollows.close(one.ped)
+        if one.stage == nil then
+            Hollows.close(one.ped)
+            Strands.let_go(one.ped)
+        end
     end
+end
+
+-- Takes the smaller wound of this one over, for the larger one that comes.
+local function taken_over(ped: string): any?
+    for i, one in begun do
+        if one.ped == ped then
+            table.remove(begun, i)
+            without_before(one)
+            return one.prop
+        end
+    end
+    return nil
 end
 
 -- New clothes or a new skin can move the wound to another bone, and then it sits askew. While the body is still, it is
@@ -4182,6 +4373,14 @@ local function check(one: Open)
         return -- a body that falls bends, so it says nothing about the wound, and one that lies has it lined up below
     end
     if one.again >= AGAIN or type(prop.still_s) ~= "number" or prop.still_s < 0.6 then
+        return
+    end
+    if prop.at_rest then -- bent is right for this one, only another bone is not
+        if spine_of(one.ped) ~= prop.bone then
+            one.again += 1
+            note("the wound's bone has another number now, so it is put on again")
+            Host.wear_again(prop, spine_of(one.ped))
+        end
         return
     end
     local off, turned = Host.worn_off(prop)
@@ -4209,11 +4408,45 @@ end
 local function paint(one: Open)
     one.painted = true
     if has_effects() then
-        Bleeds.on_bone(one.ped, one.prop, { [Bleeds.FLESH] = FLESH_SIZE, [Bleeds.BLOOD] = BLOOD_SIZE }, 0, false)
+        local size = if one.stage ~= nil then one.stage * 0.3 else 1
+        Bleeds.on_bone(one.ped, one.prop, { [Bleeds.FLESH] = FLESH_SIZE * size, [Bleeds.BLOOD] = BLOOD_SIZE * size }, 0, false)
     end
 end
 
+-- And a ring of it further out, one spot after another, more of them below, where it runs to.
+local function soak(one: Open)
+    local ring = SOAKS[one.stage or 3]
+    if cfg.gut_soak <= 0 or one.soaked >= ring[3] or Game.now < one.soaks_at or one.prop == nil or not Bleeds.ready() then
+        return
+    end
+    one.soaks_at = Game.now + SOAKS_EVERY
+    local share = cfg.gut_soak / 100
+    local way = (one.soaked * 0.382 + math.random() * 0.08) * 2 * math.pi -- all round, never two beside each other in a row
+    local up = math.sin(way)
+    one.soaked += 1
+    Bleeds.on_bone(one.ped, one.prop, { [Bleeds.BLOOD] = SPOT_LEAST + (SPOT_MOST - SPOT_LEAST) * share }, 0, false, math.cos(way) * ring[1] * (0.75 + 0.5 * share), up * ring[2] * (0.75 + 0.5 * share) * (if up < 0 then 1.35 else 1))
+end
+
 -- Tearing ---------------------------------------------------------------------------------------------
+
+-- A belly that has been hit, but not often enough: `share` is how much of the way it is.
+local function begin(z: any, share: number)
+    local stage = if share <= 0.5 then 1 else 2
+    if not cfg.gut_stages or not here[BEGUN[stage]] then
+        return
+    end
+    for _, one in begun do
+        if one.ped == z.ped and one.stage :: number >= stage then
+            return
+        end
+    end
+    local before = taken_over(z.ped)
+    while #begun >= MOST_OPEN do
+        take_off(table.remove(begun, 1) :: Open)
+    end
+    note(if stage == 1 then "a belly has its first wound" else "the wound is half open")
+    table.insert(begun, { z = z, ped = z.ped, prop = wound_on(z.ped, false, BEGUN[stage]), at = Game.now, settled = false, painted = false, spilled = true, still = 0, check_at = 0, again = 0, rests = Bodies.unsettled(), stage = stage, before = before, soaked = 0, soaks_at = 0 })
+end
 
 local function tear(z: any, below_a_hole: boolean?)
     ask_for_everything()
@@ -4228,7 +4461,7 @@ local function tear(z: any, below_a_hole: boolean?)
     while #open >= (if cfg.hole then math.max(MOST_OPEN, cfg.hole_lined) else MOST_OPEN) do
         take_off(table.remove(open, 1) :: Open)
     end
-    table.insert(open, { z = z, ped = z.ped, prop = wound_on(z.ped, Hollows.open(z.ped, cfg.gut_side / 100, UP + cfg.gut_up / 100)), at = Game.now, settled = false, painted = false, spilled = false, still = 0, check_at = 0, again = 0, rests = Bodies.unsettled() })
+    table.insert(open, { z = z, ped = z.ped, prop = wound_on(z.ped, Hollows.open(z.ped, cfg.gut_side / 100, UP + cfg.gut_up / 100)), at = Game.now, settled = false, painted = false, spilled = false, still = 0, check_at = 0, again = 0, rests = Bodies.unsettled(), stage = nil, before = taken_over(z.ped), soaked = 0, soaks_at = 0 })
     if cfg.gut_kills == DIES and not below_a_hole and not Game.dead(z.ped) then
         Hits.bonus(z, FULL, Game.call("PLAYER::PLAYER_PED_ID", "->h"))
     end
@@ -4274,6 +4507,8 @@ Events.on("landed", function(z, hits, head)
     if r.count >= cfg.gut_shots then
         shots[z] = nil
         tear(z)
+    else
+        begin(z, r.count / cfg.gut_shots)
     end
 end)
 
@@ -4283,6 +4518,7 @@ Events.on("blow", function(z, blow)
     elseif blow.how == "blade" then
         stabs[z.ped] = (stabs[z.ped] or 0) + 1
         if stabs[z.ped] < cfg.gut_stabs then
+            begin(z, stabs[z.ped] / cfg.gut_stabs)
             return
         end
     end
@@ -4313,10 +4549,17 @@ local function follow(one: Open, dt: number)
         return
     end
     local alive = one.z.ped == one.ped and not Game.dead(one.ped)
+    if one.before ~= nil then
+        Host.update_worn_prop(one.before, dt, true, one.ped)
+    end
+    if one.stage ~= nil and not one.settled and type(prop.still_s) == "number" then
+        prop.still_s = math.max(prop.still_s, 1) -- small ones need no careful look, so they are there at once
+    end
     local fine, problem = Host.update_worn_prop(prop, dt, true, one.ped)
     if not fine then
         Host.problem("guts: " .. tostring(problem))
         one.prop, one.settled = nil, true
+        without_before(one)
         return
     end
     if one.settled then
@@ -4327,11 +4570,16 @@ local function follow(one: Open, dt: number)
         if text ~= nil then
             note("the wound is " .. text)
         end
+        soak(one)
         return
     elseif prop:is_worn() then
         one.settled = true
+        without_before(one)
+        if one.stage == nil and here[Strands.LINK] then
+            Strands.hang(one.ped, prop)
+        end
         local off, turned = Host.worn_off(prop)
-        if off ~= nil and turned ~= nil then
+        if off ~= nil and turned ~= nil and not prop.at_rest then
             note(string.format("the wound is on, %.0f cm and %.0f degrees from where it should be", off * 100, turned))
         end
         if not one.painted then
@@ -4341,7 +4589,7 @@ local function follow(one: Open, dt: number)
         one.settled = true
         note("the wound did not get on")
         take_off(one)
-    elseif alive and not one.z.lame and one.z.still_until - Game.now < 0.5 then
+    elseif one.stage == nil and alive and not one.z.lame and one.z.still_until - Game.now < 0.5 then
         Zombies.hold(one.z, 1.0) -- it stands there and looks down at itself
     end
 end
@@ -4373,10 +4621,14 @@ Events.on("tick", function(dt)
         for i = #open, 1, -1 do
             take_off(open[i])
         end
+        for i = #begun, 1, -1 do
+            take_off(begun[i])
+        end
         for i = #lying, 1, -1 do
             take_away(lying[i])
         end
         table.clear(open)
+        table.clear(begun)
         table.clear(lying)
     end
     was_on = wanted()
@@ -4392,6 +4644,16 @@ Events.on("tick", function(dt)
             follow(one, dt)
         end
     end
+    for i = #begun, 1, -1 do
+        local one = begun[i]
+        if not wanted() and not cfg.testing_tools or not cfg.gut_stages or not Game.exists(one.ped) then
+            take_off(one)
+            table.remove(begun, i)
+        else
+            follow(one, dt)
+        end
+    end
+    Strands.tick(dt, Heads.is_down)
     for i = #leaving, 1, -1 do
         local one = leaving[i]
         Host.update_worn_prop(one.prop, dt, false, if Game.exists(one.ped) then one.ped else Game.NOBODY)
@@ -4417,9 +4679,14 @@ Events.on("started", function()
 end)
 
 Events.on("unload", function()
-    for _, one in open do
-        if one.prop ~= nil then
-            one.prop:remove("unload")
+    for _, list in { open, begun } do
+        for _, one in list do
+            if one.prop ~= nil then
+                one.prop:remove("unload")
+            end
+            if one.before ~= nil then
+                one.before:remove("unload")
+            end
         end
     end
     for _, one in leaving do
@@ -4429,12 +4696,54 @@ Events.on("unload", function()
         take_away(one)
     end
     table.clear(open)
+    table.clear(begun)
     table.clear(leaving)
     table.clear(lying)
     let_go_of_everything()
 end)
 
+-- The nearest one that is still whole.
+local function nearest(): any
+    local x, y, height = Game.position(Game.call("PLAYER::PLAYER_PED_ID", "->h"))
+    local best, far = nil, math.huge
+    for _, z in Zombies.list do
+        if x ~= nil and not torn[z.ped] and Game.exists(z.ped) and not Game.dead(z.ped) and Bodies.may_break(z) then
+            local zx, zy, zz = Game.position(z.ped)
+            if zx ~= nil and Game.distance(x, y, height, zx, zy, zz) < far then
+                best, far = z, Game.distance(x, y, height, zx, zy, zz)
+            end
+        end
+    end
+    return best
+end
+
 -- For testers: whatever the look and the settings, but never from anybody who is not grown.
+Settings.action({
+    tab = "Testing",
+    key = "gut_next",
+    label = "One more shot in the belly",
+    help = "Of the zombie nearest to you: a small wound, then a larger one, then it tears.",
+    run = function()
+        ask_for_everything()
+        local best = nearest()
+        if best == nil or not here[BEGUN[1]] then
+            Host.log("guts: " .. (if best == nil then "no zombie near whose belly can tear" else "the smaller wounds are not in this game"))
+            return
+        end
+        for _, one in begun do
+            if one.ped == best.ped then
+                if one.stage == 2 then
+                    tear(best)
+                else
+                    begin(best, 1)
+                end
+                return
+            end
+        end
+        begin(best, 0)
+    end,
+})
+
 Settings.action({
     tab = "Testing",
     key = "gut_now",
@@ -4442,16 +4751,7 @@ Settings.action({
     help = "Of the zombie nearest to you, if it is still whole.",
     run = function()
         ask_for_everything()
-        local x, y, height = Game.position(Game.call("PLAYER::PLAYER_PED_ID", "->h"))
-        local best, far = nil, math.huge
-        for _, z in Zombies.list do
-            if x ~= nil and not torn[z.ped] and Game.exists(z.ped) and not Game.dead(z.ped) and Bodies.may_break(z) then
-                local zx, zy, zz = Game.position(z.ped)
-                if zx ~= nil and Game.distance(x, y, height, zx, zy, zz) < far then
-                    best, far = z, Game.distance(x, y, height, zx, zy, zz)
-                end
-            end
-        end
+        local best = nearest()
         if best == nil or not here[WOUND] then
             Host.log("guts: " .. (if best == nil then "no zombie near whose belly can tear" else "the models are not in this game"))
             return
@@ -4459,6 +4759,506 @@ Settings.action({
         tear(best)
     end,
 })
+
+return true
+end
+
+parts["core/upgrades"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Keepers: what Bob sells for good. Every mode earns Bob Bucks, and what you buy with them is still yours in the next
+-- game. The list is `keeps` in bob.luau; this file knows what you have. What the ones that need a moment of their own
+-- do is in addons/upgrades.luau. The others are a question here, asked by whoever it concerns.
+--
+-- Upgrades.level("skin") is how many levels of one count now: none in a test run, in the daily challenge, which is the
+-- same for everyone, or while they are switched off.
+
+local Bob = require("@/bob")
+local Host = require("@/host")
+local Settings = require("@/core/joined_base")("core/settings")
+
+local KEY = "upgrades" -- one short line: the Bob Bucks, then a letter and a level for each
+local TAB = "Keepers"
+local MOST = 999999
+
+local Upgrades = {}
+
+Upgrades.GROUP = "Keepers"
+Upgrades.UNIT = "Bob Bucks"
+
+-- Set by the add-on. Says whether they are out of this game.
+function Upgrades.barred(): boolean
+    return false
+end
+
+local asked = false
+
+Settings.action({
+    tab = TAB,
+    key = "keepers_shop",
+    label = "See what Bob keeps for you",
+    help = "Upgrades that stay yours in every game. In Rounds, Bob has them in his shop too.",
+    run = function()
+        asked = true
+    end,
+    closes = true,
+})
+Settings.info({
+    tab = TAB,
+    key = "bucks_now",
+    label = "Your Bob Bucks",
+    text = function()
+        return tostring(Upgrades.bucks())
+    end,
+})
+Settings.switch({ tab = TAB, key = "upgrades_on", label = "Keepers work", help = "Off: you play without them. They stay yours. The daily challenge never has them.", default = true })
+Settings.number({ tab = TAB, key = "bucks_rate", label = "Bob Bucks you earn", help = "For kills, people saved, time and wins, in every mode.", unit = "%", default = 100, min = 0, max = 500, step = 25, presets = { 0, 50, 100, 200, 500 } })
+
+local cfg = Settings.values
+
+local by_key: { [string]: any } = {}
+local rows: { any } = {}
+for _, entry in (Bob :: any).keeps do
+    by_key[entry.key] = entry
+    table.insert(rows, { group = Upgrades.GROUP, keeper = entry, name = entry.name, help = entry.help })
+end
+
+local bucks = 0
+local levels: { [string]: number } = {}
+
+local function read()
+    bucks = 0
+    table.clear(levels)
+    local text = Host.load(KEY)
+    if type(text) ~= "string" then
+        return
+    end
+    bucks = math.clamp(tonumber(string.match(text, "^%d+")) or 0, 0, MOST)
+    for _, entry in by_key do
+        local saved = tonumber(string.match(text, entry.mark .. "(%d)"))
+        levels[entry.key] = math.clamp(saved or 0, 0, #entry.prices)
+    end
+end
+
+local function write()
+    local text = tostring(bucks) .. " "
+    for _, row in rows do
+        local entry = row.keeper
+        if (levels[entry.key] or 0) > 0 then
+            text ..= entry.mark .. levels[entry.key]
+        end
+    end
+    Host.save(KEY, text)
+end
+
+local function name_rows()
+    for _, row in rows do
+        local entry = row.keeper
+        row.name = if #entry.prices > 1 then string.format("%s  %d/%d", entry.name, levels[entry.key] or 0, #entry.prices) else entry.name
+    end
+end
+
+-- Reads what is saved. Runs by itself when this file loads.
+function Upgrades.load()
+    read()
+    name_rows()
+end
+Upgrades.load()
+
+function Upgrades.bucks(): number
+    return bucks
+end
+
+function Upgrades.earn(amount: number)
+    if amount > 0 then
+        bucks = math.min(bucks + math.floor(amount), MOST)
+        write()
+    end
+end
+
+-- How many levels you have bought, whether they count now or not.
+function Upgrades.owned(key: string): number
+    return levels[key] or 0
+end
+
+function Upgrades.level(key: string): number
+    return if not cfg.upgrades_on or Upgrades.barred() then 0 else levels[key] or 0
+end
+
+-- What all levels of one come to: its `each` in bob.luau, times the levels.
+function Upgrades.sum(key: string): number
+    local entry = by_key[key]
+    return if entry == nil then 0 else Upgrades.level(key) * (entry.each or 1)
+end
+
+-- What is left of something that one makes less, 0 to 1.
+function Upgrades.leaves(key: string): number
+    return math.clamp(1 - Upgrades.sum(key) / 100, 0, 1)
+end
+
+function Upgrades.entry(key: string): any
+    return by_key[key]
+end
+
+-- For the shop -------------------------------------------------------------------------------------------
+
+function Upgrades.price(item: any): number | string
+    local entry = item.keeper
+    return entry.prices[(levels[entry.key] or 0) + 1] or "Yours"
+end
+
+function Upgrades.buy(item: any): string
+    local entry = item.keeper
+    local cost = Upgrades.price(item)
+    if type(cost) ~= "number" then
+        return "You have all of it. Bob is proud of you"
+    elseif bucks < cost then
+        return string.format("You are %d Bob Bucks short. Every game earns you some", cost - bucks)
+    end
+    bucks -= cost
+    levels[entry.key] = (levels[entry.key] or 0) + 1
+    write()
+    name_rows()
+    Host.log(string.format("keepers: bought %s, level %d, %d Bob Bucks left", entry.name, levels[entry.key], bucks))
+    if not cfg.upgrades_on then
+        return "Yours for good, once you switch \"Keepers work\" on again"
+    end
+    return if entry.starts then "Yours for good, from the next game on" else "Yours for good"
+end
+
+function Upgrades.rows(): { any }
+    return rows
+end
+
+-- These things for sale, and the keepers on a page after them. What the shop asks for with `points` and `unit` goes by
+-- the page it shows.
+function Upgrades.beside(items: { any }): { any }
+    local all = table.clone(items)
+    table.move(rows, 1, #rows, #all + 1, all)
+    return all
+end
+
+function Upgrades.unit(group: string?): string
+    return if group == Upgrades.GROUP then Upgrades.UNIT else "points"
+end
+
+-- Whether somebody has just asked for the shop in the settings.
+function Upgrades.asked(): boolean
+    local was = asked
+    asked = false
+    return was
+end
+
+-- Everything goes back, for what it cost.
+function Upgrades.sell_all(): number
+    local back = 0
+    for _, row in rows do
+        local entry = row.keeper
+        for i = 1, levels[entry.key] or 0 do
+            back += entry.prices[i]
+        end
+    end
+    table.clear(levels)
+    bucks = math.min(bucks + back, MOST)
+    write()
+    name_rows()
+    return back
+end
+
+return Upgrades
+end
+
+parts["addons/upgrades"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Add-on: pays you Bob Bucks for every game, and gives you what your keepers are for. The list is in bob.luau.
+
+local Bob = require("@/bob")
+local Daily = require("@/core/joined_tricks")("core/daily")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
+local Gear = require("@/core/joined")("core/gear")
+local Host = require("@/host")
+local Infection = require("@/core/joined_rare")("core/infection")
+local Notices = require("@/core/joined_base")("ui/notices")
+local Outbreak = require("@/core/joined_2")("core/outbreak")
+local Score = require("@/core/joined_2")("core/score")
+local Settings = require("@/core/joined_base")("core/settings")
+local Shop = require("@/core/joined_screens")("ui/shop")
+local Shots = require("@/core/joined_2")("core/shots")
+local Sounds = require("@/core/joined_screens")("ui/sounds")
+local Upgrades = require("@/core/joined_tricks")("core/upgrades")
+local UseKey = require("@/core/joined_2")("core/use_key")
+
+-- What a game pays, before the setting has its say.
+local FOR_A_KILL, FOR_AN_EVOLVED = 1, 3
+local FOR_SOMEBODY_SAVED = 2
+local FOR_A_MINUTE, MINUTES = 5, 20 -- no more than that many of them, so that standing about does not pay
+local FOR_A_WIN = 50
+
+local PAYS_EVERY = 60.0 -- seconds; what you have earned until then is yours whatever happens to the game
+local SAYS_AFTER = 7.0 -- seconds after the end, when the words about that have been read
+local GAVE_AFTER = 9.0 -- seconds into a game
+local LOOKS_EVERY = 0.5
+local STAMINA = 540 -- ped config flag: never out of breath
+local HURT = 0.25 -- of your health, under which the can opens
+local SICK = 85 -- how full the infection meter is then
+local CAN_HEALS = 0.5 -- of your health
+local CAN_REST = 8.0 -- seconds until the next one
+local ARMOR_LEVELS = 3
+local OWN_KIT = { ["Play as the zombie"] = true, ["Testing"] = true } -- no use for a gun or a can there
+
+local cfg = Settings.values
+
+function Upgrades.barred(): boolean
+    return Score.practice or Daily.playing ~= nil
+end
+
+local paying = false -- this game pays
+local equipped = false -- this game gives you your things
+local gave = false
+local evolved, wins, paid = 0, 0, 0
+local next_pay, next_look, next_can = 0.0, 0.0, 0.0
+local cans = 0
+local runner: string? = nil -- who never gets out of breath
+local words, words_at = "", math.huge
+
+local function you(): string
+    return Game.call("PLAYER::PLAYER_PED_ID", "->h")
+end
+
+local function say_later(text: string, after: number)
+    words, words_at = text, Game.now + after
+end
+
+-- In one of the modes to pick from. The quests hand out what they need themselves.
+local function is_listed(name: string?): boolean
+    for _, entry in Outbreak.modes do
+        if entry.name == name then
+            return not OWN_KIT[entry.name]
+        end
+    end
+    return false
+end
+
+local function earned(): number
+    local minutes = math.min(Score.seconds() // 60, MINUTES)
+    local sum = Score.kills * FOR_A_KILL + evolved * (FOR_AN_EVOLVED - FOR_A_KILL) + Score.saved * FOR_SOMEBODY_SAVED + minutes * FOR_A_MINUTE + wins * FOR_A_WIN
+    return math.floor(sum * cfg.bucks_rate / 100 + 0.5)
+end
+
+local function pay()
+    next_pay = Game.now + PAYS_EVERY
+    local more = if paying and not Score.practice then earned() - paid else 0
+    if more > 0 then
+        paid += more
+        Upgrades.earn(more)
+    end
+end
+
+-- Your gun and your vest.
+local function equip(player: string)
+    local got = {}
+    local guns = Upgrades.level("gun")
+    if guns > 0 then
+        local weapon = Upgrades.entry("gun").gives[guns]
+        for _, item in Bob.sells :: { any } do
+            if item.weapon == weapon then
+                -- Where a bullet in the body does not kill them, it is the plain gun without what Bob has done to it.
+                local mine = if Shots.proof() then { name = item.name, weapon = item.weapon, gun = item.gun } else item
+                local given, answer = Gear.give(mine, player)
+                Host.log(string.format("keepers: %s, %s", item.name, answer))
+                if given then
+                    gave = true
+                    table.insert(got, item.name)
+                end
+            end
+        end
+    end
+    local vest = math.floor(cfg.armor_strength * Upgrades.level("vest") / ARMOR_LEVELS)
+    if vest > Gear.armor then
+        gave = true
+        Gear.armor = vest
+        table.insert(got, "body armor")
+    end
+    if #got > 0 then
+        say_later("From Bob, as always: " .. table.concat(got, " and "), GAVE_AFTER)
+    end
+end
+
+local function catch_breath()
+    if runner ~= nil and Game.exists(runner) and Gear.rush() <= 0 then
+        Game.call("PED::SET_PED_CONFIG_FLAG", "h,i32,b->", runner, STAMINA, false)
+    end
+    runner = nil
+end
+
+local function keep_running(player: string)
+    if runner ~= nil and (runner ~= player or Upgrades.level("shoes") == 0) then
+        catch_breath()
+    end
+    if Upgrades.level("shoes") > 0 then
+        runner = player
+        Game.call("PED::SET_PED_CONFIG_FLAG", "h,i32,b->", player, STAMINA, true) -- again and again: adrenaline takes it off when it is over
+    end
+end
+
+-- Opens by itself when it is nearly over for you.
+local function watch_over(player: string)
+    if cans >= Upgrades.level("can") or Game.now < next_can then
+        return
+    end
+    local most = Game.call("ENTITY::GET_ENTITY_MAX_HEALTH", "h->i32", player)
+    local now = Game.call("ENTITY::GET_ENTITY_HEALTH", "h->i32", player)
+    if type(most) ~= "number" or type(now) ~= "number" or most <= 0 or now <= 0 then
+        return
+    end
+    local sick = Infection.metered() and Infection.level() >= SICK
+    if now >= most * HURT and not sick then
+        return
+    end
+    local cleaned = Gear.cleans ~= nil and Gear.cleans()
+    local after = math.min(most, now + math.ceil(most * CAN_HEALS))
+    if after <= now and not cleaned then
+        return
+    end
+    cans += 1
+    next_can = Game.now + CAN_REST
+    if after > now then
+        Game.call("ENTITY::SET_ENTITY_HEALTH", "h,i32,h,b,b->", player, after, Game.NOBODY, false, false)
+    end
+    Sounds.at("pop", player)
+    local left = Upgrades.level("can") - cans
+    Notices.say(if left > 0 then "Your Emergency Can went off. One more in this game" else "Your Emergency Can went off. That was the last one in this game")
+    Host.log(string.format("keepers: emergency can, health %d to %d of %d, infection taken off: %s", now, after, most, tostring(cleaned)))
+end
+
+local function open_shop()
+    local opened = Shop.open({
+        title = Bob.name,
+        items = Upgrades.rows(),
+        points = Upgrades.bucks,
+        unit = function()
+            return Upgrades.UNIT
+        end,
+        price = Upgrades.price,
+        buy = Upgrades.buy,
+    })
+    if not opened then
+        Notices.say("This VISE cannot show the shop")
+    end
+end
+
+Settings.action({
+    tab = "Keepers",
+    key = "keepers_refund",
+    label = "Sell them all back",
+    help = "For all the Bob Bucks they cost, so you can pick others. Not while a game is on.",
+    run = function()
+        if Outbreak.phase ~= "off" then
+            Notices.say("End this game first")
+            return
+        end
+        local back = Upgrades.sell_all()
+        Host.log(string.format("keepers: sold back for %d", back))
+        Notices.say(if back > 0 then string.format("%d Bob Bucks back. No hard feelings", back) else "You have nothing to sell back")
+    end,
+})
+Settings.action({
+    tab = "Keepers",
+    key = "bucks_gift",
+    label = "Get 1,000 Bob Bucks",
+    help = "For testing.",
+    shown = function()
+        return cfg.testing_tools
+    end,
+    run = function()
+        Upgrades.earn(1000)
+    end,
+})
+
+Events.on("starting", function()
+    local mode = Outbreak.mode :: any
+    paying = mode ~= nil and mode.name ~= "Testing"
+    equipped = mode ~= nil and is_listed(mode.name)
+    gave, evolved, wins, paid, cans = false, 0, 0, 0, 0
+    next_pay, next_look, next_can = Game.now + PAYS_EVERY, 0, 0
+    words_at = math.huge
+end)
+
+Events.on("started", function()
+    local player = you()
+    if equipped and Game.exists(player) and not Game.dead(player) then
+        equip(player)
+    end
+end)
+
+Events.on("killed", function(z)
+    if z.evolved then
+        evolved += 1
+    end
+end)
+
+-- Something was done that counts for good; see Score.did.
+Events.on("did", function(key)
+    if string.find(key, "won_", 1, true) == nil or Score.practice then
+        return
+    elseif paying then
+        wins += 1
+    else
+        Upgrades.earn(FOR_A_WIN * cfg.bucks_rate / 100) -- a quest can be over before it says so
+    end
+end)
+
+Events.on("ended", function()
+    pay()
+    if paying and paid > 0 then
+        say_later(UseKey.fill(string.format("You earned %d Bob Bucks and have %d. Spend them: {settings}, Extras, Bob's keepers", paid, Upgrades.bucks())), SAYS_AFTER)
+        Host.log(string.format("keepers: earned %d Bob Bucks, %d in all", paid, Upgrades.bucks()))
+    end
+    paying, equipped = false, false
+    catch_breath()
+    if gave then
+        gave = false
+        Gear.clear()
+    end
+end)
+
+Events.on("result", function(result)
+    if paid > 0 then
+        result.paid = string.format("+%d BOB BUCKS", paid)
+    end
+end)
+
+Events.on("tick", function()
+    if Upgrades.asked() then
+        open_shop()
+    end
+    if Game.now >= words_at then
+        words_at = math.huge
+        Notices.say(words)
+    end
+    if Outbreak.phase == "off" or Game.now < next_look then
+        return
+    end
+    next_look = Game.now + LOOKS_EVERY
+    if Game.now >= next_pay then
+        pay()
+    end
+    if not equipped then
+        return
+    end
+    local player = you()
+    if Game.exists(player) and not Game.dead(player) then
+        keep_running(player)
+        watch_over(player)
+    end
+end)
+
+Events.on("unload", function()
+    pay()
+    catch_breath()
+end)
 
 return true
 end

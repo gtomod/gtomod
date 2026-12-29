@@ -117,6 +117,10 @@ local function with_spares(add: ((any) -> ()) -> (), name: string, fn: (any) -> 
     end
 end
 
+-- core/game.luau keeps what the game has answered until this is called: with true when a part of a frame begins, with false when it
+-- is over, and with nothing when somebody may be gone or new.
+function Host.moment(_on: boolean?) end
+
 -- For what the parts below can leave to later in the same frame. One of these has no spare: when it is stopped, `later` stays full,
 -- which is how the one that fills it finds out.
 Host.later = {} :: { [number]: (() -> ())? }
@@ -128,7 +132,9 @@ function Host.add_later(many: number)
             local fn = Host.later[i]
             Host.later[i] = nil
             if fn ~= nil then
+                Host.moment(true)
                 fn()
+                Host.moment(false)
             end
         end)
         Host.has_later = Host.has_later and ok
@@ -137,7 +143,11 @@ end
 
 -- Two of these at most, with two for later: VISE takes 8 functions per script.
 function Host.every_frame(name: string, fn: (number) -> (), stopped: () -> ())
-    with_spares(vise.on_tick, name, fn, stopped)
+    with_spares(vise.on_tick, name, function(dt: number)
+        Host.moment(true)
+        fn(dt)
+        Host.moment(false)
+    end, stopped)
 end
 
 function Host.on_draw(fn: () -> ())
@@ -202,6 +212,22 @@ local spawners: { any } = {}
 function Host.new_spawner(): any
     local spawner = NpcDirector.Director.new({ default_cleanup_mode = "delete" })
     table.insert(spawners, spawner)
+    for _, what in { "tick", "cleanup" } do
+        local real = spawner[what]
+        spawner[what] = function(...: any): ...any
+            Host.moment()
+            local answer = real(...)
+            Host.moment()
+            return answer
+        end
+    end
+    local ask = spawner.spawn_async
+    spawner.spawn_async = function(self: any, spec: any, done: any): any
+        return ask(self, spec, done and function(...: any)
+            Host.moment()
+            done(...)
+        end)
+    end
     return spawner
 end
 
@@ -515,7 +541,7 @@ local function searched(at: any, model: string): string
     return "asked for " .. tostring(model) .. ", " .. table.concat(words, ", ") .. (if donor ~= nil then ", but there is one of what it was built from" else "")
 end
 
-local function on_the_body(prop: any, body: () -> any?)
+local function on_the_body(prop: any, body: () -> any?, own_frame: boolean?)
     local find, hold, told = prop.find, prop.hold, false
     prop.find = function(self: any, at: any, radius: number, model: string?): string?
         local handle = find(self, at, radius, model)
@@ -552,8 +578,25 @@ local function on_the_body(prop: any, body: () -> any?)
     prop.frame = function(self: any, entity: string): any?
         return if entity == self.ped then body() else frame(self, entity)
     end
+    -- By how the bone sits in a body that stands straight, where that is known (core/rests). Asked once for each object.
+    prop.sparing, prop.own_frame = true, own_frame
     prop.kept_place = function(): (any, any)
-        return nil, nil
+        if prop.own_frame and prop.rest_for ~= nil and prop.fit ~= nil then
+            local rest = prop.rest_for()
+            if rest ~= nil then
+                return prop:target(rest)
+            end
+        end
+        if Host.rest_of == nil or prop.own_frame or prop.fit == nil or prop.rest_asked == prop.obj then
+            return nil, nil
+        end
+        prop.rest_asked, prop.at_rest = prop.obj, false
+        local rest = Host.rest_of(prop.ped, prop.bone, frame(prop, prop.obj), body())
+        if rest == nil then
+            return nil, nil
+        end
+        prop.at_rest = true
+        return prop:target(rest)
     end
     prop.keep = function(self: any)
         self.kept = true
@@ -615,20 +658,22 @@ end
 -- Puts it on again from the start, on this bone.
 function Host.wear_again(prop: any, bone: number?)
     prop.bone = bone or prop.bone
-    prop.looks, prop.look_s, prop.kept = {}, 0, false
+    prop.looks, prop.look_s, prop.kept, prop.rest_asked = {}, 0, false, nil
     if prop:pin({ 0, 0, 0 }, { 0, 0, 0 }, 2) then
         prop.stage = "zero"
     end
 end
 
 -- With `spec.head` it goes on that bone, which need not be the head, and `spec.is_straight` tells whether the body stands straight now.
+Host.rest_of = nil :: any -- set by core/rests
+
 function Host.new_worn_prop(spec: any): any
     local prop = require("body_prop").new(spec)
     if spec.head ~= nil and type(prop.target) == "function" then
         prop.want_bone = spec.head
         on_the_head(prop, spec.head, spec.is_straight)
     elseif spec.body ~= nil then
-        on_the_body(prop, spec.body)
+        on_the_body(prop, spec.body, spec.own_frame) -- own_frame: `body` gives something else than the trunk
     end
     local pick = prop.pick_bone
     if type(pick) == "function" then
@@ -653,9 +698,30 @@ function Host.may_search_bones(): boolean
     return true
 end
 
--- Call every frame. False when it broke, and why.
+-- Call every frame. False when it broke, and why. A wound that is on hangs there by itself, so it is only looked after a few times a second.
+local CARE_EVERY = 0.25
+local let_go = 0
+
 function Host.update_worn_prop(prop: any, dt: number, wanted: boolean, ped: string): (boolean, string?)
+    if wanted and prop.sparing and prop.stage == "worn" and prop.kept and prop.ped == ped then
+        prop.owed = (prop.owed or 0) + dt
+        if prop.owed < CARE_EVERY then
+            return true, nil
+        end
+        dt, prop.owed = prop.owed, 0
+        if not prop.watched and prop.obj ~= nil and type(prop.attached) == "function" and prop:exists(prop.obj) and not prop:attached(prop.obj, ped) then
+            prop:pin_at(prop.off_b, prop.loc) -- the game let go of it, as it does when a limb comes off
+            let_go += 1
+            if let_go <= 10 then
+                Host.log("wounds: the game let go of one that was on, so it is put on again")
+            end
+        end
+    end
+    local had = prop.obj
     local fine, problem = pcall(prop.update, prop, dt, wanted, ped)
+    if prop.obj ~= had then
+        Host.moment()
+    end
     if fine or problem == NOT_NOW then
         return true, nil
     end
@@ -677,6 +743,10 @@ function Host.new_prompt(ped: string, words: string): (number?, string?)
 end
 
 -- The same at a place in the world.
+function Host.has_place_prompts(): boolean
+    return has_prompts and type(Prompts.at) == "function"
+end
+
 function Host.new_prompt_at(x: number, y: number, z: number, words: string): (number?, string?)
     if not has_prompts or type(Prompts.at) ~= "function" then
         return nil, "this VISE has no prompts for a place"
@@ -1004,22 +1074,34 @@ function Host.save(key: string, value: any): boolean
     return Keep.save(key, value)
 end
 
+Host.short_keys = Keep.short_keys
+
 -- Every frame: writes what was saved since the last one.
 Host.flush = Keep.flush
 
+Host.asked = false -- a key or button that we look for was pressed; ui/notices.luau takes it back
+local function noted(pressed: boolean): boolean
+    Host.asked = Host.asked or pressed
+    return pressed
+end
+
 function Host.key_pressed(key: string): boolean
-    return vise.input.just_pressed(key)
+    return noted(vise.input.just_pressed(key))
 end
 
 -- The same for a controller, with names such as "RB" and "DPAD_UP".
 function Host.button_pressed(button: string): boolean
-    return vise.input.pad_just_pressed(button)
+    return noted(vise.input.pad_just_pressed(button))
 end
 
 -- Only when VISE is sure. A runner can pass one off as an Xbox controller, and then this is false.
 function Host.has_playstation_pad(): boolean
     local kind = if vise.input.pad_type ~= nil then vise.input.pad_type() else nil
     return kind == "dualsense" or kind == "dualshock"
+end
+
+function Host.has_xbox_pad(): boolean
+    return vise.input.pad_type ~= nil and vise.input.pad_type() == "xbox"
 end
 
 -- What VISE knows of the controller, for the log.
@@ -1122,6 +1204,12 @@ local SMALL = 13 -- the size of VISE's own text
 local function grown(): number
     local ok, _, high = pcall(vise.ui.viewport_size)
     return if ok and type(high) == "number" and high > 0 then high / 1080 else 1
+end
+
+-- How wide the screen is on that scale.
+function Host.screen_width(): number
+    local ok, wide = pcall(vise.ui.viewport_size)
+    return if ok and type(wide) == "number" and wide > 0 then wide / grown() else 1920
 end
 
 -- How wide a line of this size is.

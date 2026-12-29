@@ -20,16 +20,16 @@ parts["core/holes"] = function()
 
 local Bleeds = require("@/core/joined")("core/bleeds")
 local Bodies = require("@/core/joined")("core/body_parts")
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Heads = require("@/core/joined_screens")("core/heads")
 local Hits = require("@/core/joined_screens")("core/hits")
 local Hollows = require("@/core/joined_2")("core/hollows")
 local Host = require("@/host")
 local Landed = require("@/core/joined_2")("core/landed")
 local Objects = require("@/core/joined_2")("core/objects")
-local Rules = require("@/core/rules")
-local Settings = require("@/core/settings")
+local Rules = require("@/core/joined_base")("core/rules")
+local Settings = require("@/core/joined_base")("core/settings")
 local Spots = require("@/core/joined_2")("core/spots")
 local Throws = require("@/core/joined_2")("core/throws")
 local Zombies = require("@/core/zombies")
@@ -1099,12 +1099,12 @@ parts["core/hollows"] = function()
 -- up and how a hollow is written down is after Enhanced Gore 1.2 by HowardTW (MIT, see licenses/Enhanced-Gore.txt).
 
 local Bodies = require("@/core/joined")("core/body_parts")
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
-local Notices = require("@/ui/notices")
-local Rules = require("@/core/rules")
-local Settings = require("@/core/settings")
+local Notices = require("@/core/joined_base")("ui/notices")
+local Rules = require("@/core/joined_base")("core/rules")
+local Settings = require("@/core/joined_base")("core/settings")
 
 local TELL, SAYS = "gto.depth", "gto.depth.says"
 local ASK_AGAIN, TIMES = 5.0, 4 -- seconds, and how often at most
@@ -1510,10 +1510,10 @@ parts["core/landed"] = function()
 -- is worked out right away, because a body moves on until the event comes.
 
 local Bodies = require("@/core/joined")("core/body_parts")
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
-local Rules = require("@/core/rules")
+local Rules = require("@/core/joined_base")("core/rules")
 local Zombies = require("@/core/zombies")
 
 local AFTER = 0.3 -- seconds from the shot in which a bullet lands
@@ -1625,6 +1625,9 @@ local function on_line(balls: { Ball }): Hit?
     if cx == nil then
         return nil
     end
+    -- One bullet stops in what it meets first: an arm held out in front of the chest, not the chest behind it.
+    local first: Ball?, front = nil, math.huge
+    local single = Bodies.shot_weight() == 1
     local best: Ball?, nearest = nil, LINE_WIDER
     for _, ball in balls do
         local along = (ball.x - cx) * dx + (ball.y - cy) * dy + (ball.z - cz) * dz
@@ -1632,7 +1635,11 @@ local function on_line(balls: { Ball }): Hit?
         if along > 0 and off < nearest then
             best, nearest = ball, off
         end
+        if single and along > 0 and off < 1 and along - ball.radius < front then
+            first, front = ball, along - ball.radius
+        end
     end
+    best = first or best
     return if best ~= nil then { limb = best.limb, piece = best.piece, belly = best.belly } else nil
 end
 
@@ -1856,7 +1863,7 @@ parts["core/objects"] = function()
 --
 -- Puts the game's own objects in the world and takes them away again.
 
-local Game = require("@/core/game")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 
 local FIND_FOR = 5.0 -- seconds to wait for one to appear
@@ -1865,6 +1872,9 @@ local NEAR = 2.0 -- metres from where it was put, unless `find` is told otherwis
 type Object = { model: string, x: number, y: number, z: number, handle: string?, since: number }
 
 local Objects = {}
+
+local BRANDS = { prop_am_beer_logger_can_01a = "can", prop_am_energy_blackdragon_can_01a = "can", prop_am_icebox_01a = "sign" }
+Objects.branded = setmetatable({}, { __mode = "k" }) :: any -- what is Vice Breeze, and which picture it gets: see addons/vice_breeze.luau
 
 -- The game does not hand over what it makes, so it has to be looked for.
 function Objects.find(object: Object, within: number?): string?
@@ -1879,7 +1889,9 @@ end
 
 function Objects.create(model: string, x: number, y: number, z: number): Object
     Game.call("VISE::_CREATE_OBJECT", "u64,v3,b->i32", Host.model_hash(model), x, y, z, false)
-    return { model = model, x = x, y = y, z = z, handle = nil, since = Game.now }
+    local object: Object = { model = model, x = x, y = y, z = z, handle = nil, since = Game.now }
+    Objects.branded[object] = BRANDS[model]
+    return object
 end
 
 -- Every frame until it has a handle: stands it on the ground once it has appeared.
@@ -1893,6 +1905,7 @@ function Objects.settle(object: Object)
 end
 
 function Objects.remove(object: Object)
+    Objects.branded[object] = nil
     -- One that took so long that it was never found is looked for once more.
     local handle = object.handle or Objects.find(object) or Objects.find(object, 4.0) -- it can have rolled off
     if handle ~= nil and Game.exists(handle) then
@@ -1925,11 +1938,11 @@ parts["core/outbreak"] = function()
 -- Runs whichever mode is picked, from start to finish. What a mode does is up to its file in lib/modes.
 
 local Host = require("@/host")
-local Events = require("@/core/events")
-local Game = require("@/core/game")
-local Notices = require("@/ui/notices")
-local Rules = require("@/core/rules")
-local Settings = require("@/core/settings")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
+local Notices = require("@/core/joined_base")("ui/notices")
+local Rules = require("@/core/joined_base")("core/rules")
+local Settings = require("@/core/joined_base")("core/settings")
 
 local THINK_EVERY = 0.25
 local SCAN_EVERY = 1.0
@@ -2103,6 +2116,7 @@ function Outbreak.finish(reason: string, called_off: boolean?)
         end
     end
     Rules.use({})
+    Notices.clear() -- what still waits is about a game that is over
     Notices.say(reason)
     Events.fire("ended")
     if result ~= nil then
@@ -2230,7 +2244,10 @@ function Outbreak.decide(player: string)
     end
     if Game.now >= next_scan then
         next_scan = Game.now + SCAN_EVERY
-        Zombies.scan(player)
+        if Zombies.scan(player, true) then
+            run("scanned", player)
+        end
+    elseif Zombies.is_scanning() and Zombies.scan_on(player) then
         run("scanned", player)
     end
     if Outbreak.phase ~= "off" and Game.now >= next_think then
@@ -2251,9 +2268,9 @@ parts["core/pantry"] = function()
 -- Vending machines sell water and snacks for points while a mode with a shop is on. Each one has a single
 -- thing left per round.
 
-local Game = require("@/core/game")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
-local Notices = require("@/ui/notices")
+local Notices = require("@/core/joined_base")("ui/notices")
 
 local MACHINES = {
     { model = "prop_am_vending_water_01a", does = "water" },
@@ -2356,10 +2373,10 @@ parts["core/pause"] = function()
 -- The game waits while the settings are open: its time all but stops, you do not act on what you press, and our own
 -- clock stands still too. Whatever closes the settings, or stops them, puts it all back.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 local View = require("@/core/joined_2")("core/view")
 
 local SLOWEST = 0.01 -- how fast time goes; the game locks up at 0
@@ -2551,8 +2568,8 @@ parts["core/pickups"] = function()
 --
 -- Things lying about for you to walk over. Each one gives off a little cloud and has a mark on the map.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 local Objects = require("@/core/joined_2")("core/objects")
 local Puffs = require("@/core/joined_screens")("ui/puffs")
@@ -2668,10 +2685,10 @@ parts["core/planks"] = function()
 -- Nails wooden planks across a door or window. It feels for the wall, the glass or the closed door in front of you, or for
 -- both sides of an open doorway, and works out from the size of the model how a plank has to be turned to lie across it.
 
-local Game = require("@/core/game")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 local Objects = require("@/core/joined_2")("core/objects")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 
 local MODELS = { "prop_am_wood_plank_01a", "prop_am_wood_plank_01b", "prop_am_wood_plank_ky35_01a", "prop_am_wood_plank_ky35_02a", "prop_am_ld_mission_plank_01a", "prop_am_wood_plank_ky35_01b" }
 local SHORTEST, LONGEST = 1.1, 3.2 -- metres that a plank may be long
@@ -3074,13 +3091,30 @@ function Planks.ready(): boolean
 end
 
 -- Puts them up in front of you. Returns them and where they are, or nothing when the game has no plank that fits.
-function Planks.put_up(player: string, x: number, y: number, z: number, heading: number): ({ Plank }?, number, number)
+-- With `at`, { x, y }, that is their middle.
+function Planks.put_up(player: string, x: number, y: number, z: number, heading: number, at: any?): ({ Plank }?, number, number)
     local w = choose()
     if w == nil then
         return nil, 0, 0
     end
     local cx, cy, fx, fy, how = opening(player, x, y, z, -math.sin(heading), math.cos(heading))
+    if at ~= nil then
+        cx, cy, fx, fy, how = at.x, at.y, -math.sin(heading), math.cos(heading), "right in the doorway"
+    end
     fx, fy = straight(player, x, y, z, cx, cy, fx, fy)
+    local Doors = require("@/core/joined_rare")("core/doors")
+    local door, back, spread = Doors.at(player, cx, cy, z, fx, fy), 0.0, 0.0
+    if door ~= nil then
+        cx, cy = door.x, door.y
+        door.nx, door.ny = Doors.outward(cx, cy, z, door.nx, door.ny)
+        fx, fy, back = door.nx, door.ny, Doors.clear(player, door, z)
+        spread = math.max(0, (door.wide + 0.2 - w.size[w.long]) / 2) -- a wide one gets them by turns to the left and right
+        how = string.format("inside a door of %d, %.2f m wide", #door.leaves, door.wide)
+    elseif how ~= "on something solid" and how ~= "in the open" then
+        fx, fy = Doors.outward(cx, cy, z, fx, fy)
+        local deep = Doors.depth(player, cx, cy, z, fx, fy)
+        cx, cy = cx - fx * deep, cy - fy * deep
+    end
     local planks: { Plank } = {}
     local many = cfg.house_planks
     for i = 1, many do
@@ -3092,8 +3126,9 @@ function Planks.put_up(player: string, x: number, y: number, z: number, heading:
         end
         local along = { fy * math.cos(tilt), -fx * math.cos(tilt), math.sin(tilt) }
         local turn, axes = Planks.turn(w.long, w.thin, along, { fx, fy, 0 })
-        local out = OFF_THE_WALL + w.size[w.thin] / 2 + (i % 2) * 0.01
-        local spot = { cx - fx * out, cy - fy * out, z + up }
+        local out = back + OFF_THE_WALL + w.size[w.thin] / 2 + (i % 2) * 0.01
+        local aside = if i % 2 == 0 then spread else -spread
+        local spot = { cx - fx * out + fy * aside, cy - fy * out - fx * aside, z + up }
         for axis = 1, 3 do -- the game places a model by its own zero point, which need not be its middle
             for n = 1, 3 do
                 spot[n] -= axes[axis][n] * w.middle[axis]
@@ -3106,6 +3141,7 @@ function Planks.put_up(player: string, x: number, y: number, z: number, heading:
         plank.object = Objects.create(w.model, plank.x, plank.y, plank.z)
         waiting[plank] = Game.now
     end
+    Doors.hold(planks, cx, cy, z, fx, fy, door)
     Host.log(string.format("safehouse: %d planks %s, %s", many, how, w.model))
     return planks, cx, cy
 end
@@ -3171,6 +3207,7 @@ function Planks.keep(planks: { Plank })
 end
 
 function Planks.take_down(planks: { Plank })
+    require("@/core/joined_rare")("core/doors").let_go(planks)
     for _, plank in planks do
         local object = plank.object
         local handle = object.handle or loose_at(object.model, plank.x, plank.y, plank.z, FALLS)
@@ -3198,17 +3235,17 @@ parts["core/pocket"] = function()
 -- scorecard with the time it has left.
 
 local Drops = require("@/core/joined")("core/drops")
-local Events = require("@/core/events")
+local Events = require("@/core/joined_base")("core/events")
 local Fit = require("@/core/joined_screens")("ui/fit")
-local Game = require("@/core/game")
+local Game = require("@/core/joined_base")("core/game")
 local Gear = require("@/core/joined")("core/gear")
 local Host = require("@/host")
 local Look = require("@/core/joined_screens")("ui/look")
-local Notices = require("@/ui/notices")
-local Settings = require("@/core/settings")
+local Notices = require("@/core/joined_base")("ui/notices")
+local Settings = require("@/core/joined_base")("core/settings")
 local Shop = require("@/core/joined_screens")("ui/shop")
 local Sounds = require("@/core/joined_screens")("ui/sounds")
-local Stage = require("@/ui/stage")
+local Stage = require("@/core/joined_base")("ui/stage")
 local UseKey = require("@/core/joined_2")("core/use_key")
 
 local KEEPS = { adrenaline = true, fan = true, breath = true } -- what is worth waiting with
@@ -3255,7 +3292,7 @@ function Pocket.give(item: any, player: string): (boolean, string)
         return false, "Your pockets are full of those"
     end
     mine.count += 1
-    return true, string.format("In your pocket. %s or D-pad left to use it", Settings.values.use_key)
+    return true, string.format("In your pocket. %s to use it", UseKey.name())
 end
 
 -- One that would be wasted stays in your pocket.
@@ -3348,8 +3385,8 @@ parts["core/ride"] = function()
 -- map, and becomes yours when you get in. When the game has none of its models, the next vehicle you get into
 -- will do.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 local Vehicles = require("@/core/joined_2")("core/vehicles")
 
@@ -3645,11 +3682,20 @@ function bring()
     for _, model in o.models do
         if Game.call("STREAMING::IS_MODEL_VALID", "u64->b", Host.model_hash(model)) == true then
             made_model = model
-            Vehicles.create(model, o.x, o.y, o.z + 0.5, o.heading, function(made)
-                if not made then
+            Vehicles.create(model, o.x, o.y, o.z + 0.5, o.heading, function(made, now)
+                if order ~= o then
+                    return
+                elseif made and now ~= nil then
+                    o.x, o.y, o.z, o.heading = now.x, now.y, now.z - 0.5, now.heading
+                    if mark ~= nil then
+                        marks:set_blip_coords(mark, o.x, o.y, o.z)
+                    end
+                elseif now ~= nil and now.blocked then
+                    made_at = nil -- once more, something drives away or you do
+                elseif not made then
                     any_will_do = true
                 end
-            end)
+            end, { within = 30, clear = true, must = false })
             return
         end
     end
@@ -3750,7 +3796,7 @@ parts["core/route"] = function()
 --
 -- Version 49 drew a second route, as missions do (VISE's start_gps_route). That crashed the game: don't go back to it.
 
-local Game = require("@/core/game")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 
 local SAME = 30.0 -- meters; the game may move a mark a little, to a road
@@ -3852,13 +3898,13 @@ parts["core/score"] = function()
 --
 -- What the scorecards count for every mode: your kills, the people you save, the time, and best scores.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Hits = require("@/core/joined_screens")("core/hits")
 local Host = require("@/host")
-local Notices = require("@/ui/notices")
+local Notices = require("@/core/joined_base")("ui/notices")
 local Presets = require("@/core/joined_screens")("core/presets")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 local Zombies = require("@/core/zombies")
 
 local Score = {}
@@ -3933,7 +3979,7 @@ function Score.beat_it()
     if Score.easy or Score.practice then
         return
     end
-    local on = string.gsub(Score.level(), ", Infection$", "")
+    local on = string.gsub(string.gsub(Score.level(), ", Infection$", ""), ", Meter$", "")
     if on == "Hardcore" or on == "Have Fun Dyin" then
         Host.save("beat_hardcore", true)
     end
@@ -3944,6 +3990,7 @@ end
 
 -- Remembers for good that something was done, such as "won_hunt". unlocks.luau goes by these.
 function Score.did(key: string)
+    Events.fire("did", key)
     if not Score.easy and not Score.practice then
         Host.save(key, true)
         if string.find(key, "won_", 1, true) ~= nil then
@@ -4018,11 +4065,11 @@ parts["core/shield"] = function()
 -- hit like any bullet, with the game's own blood, and takes nearly all of its harm away. If that turns out not to work
 -- in a game, the hard way comes back by itself; "Bullets really hit" on the Display page switches it off by hand.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
-local Rules = require("@/core/rules")
-local Settings = require("@/core/settings")
+local Rules = require("@/core/joined_base")("core/rules")
+local Settings = require("@/core/joined_base")("core/settings")
 local Shots = require("@/core/joined_2")("core/shots")
 
 local PROOF_BULLET, PROOF_FIRE = 0x1, 0x2 -- the game's bits for bullets and for fire
@@ -4154,8 +4201,8 @@ parts["core/shots"] = function()
 -- What bullets do to zombies: yours, and those of the police. A mode or a mutator that has its own idea sets the
 -- rule `bulletproof` (nobody's bullets kill, or everybody's do), and `head_only` on top of the first.
 
-local Rules = require("@/core/rules")
-local Settings = require("@/core/settings")
+local Rules = require("@/core/joined_base")("core/rules")
+local Settings = require("@/core/joined_base")("core/settings")
 
 local HEAD, ALL, NONE = "Headshots kill", "All kill", "Only slow them"
 
@@ -4210,7 +4257,7 @@ parts["core/spots"] = function()
 --
 -- Finds places in the world: where someone can stand near you, and streets further off.
 
-local Game = require("@/core/game")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 
 local Spots = {}
@@ -4558,10 +4605,10 @@ parts["core/spurts"] = function()
 -- "blood_animal_maul" most likely crashed the game (bug 101). The logs show that the two here ran in the
 -- real game: Big for 14 minutes, Small for 44 seconds.
 
-local Game = require("@/core/game")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
-local Rules = require("@/core/rules")
-local Settings = require("@/core/settings")
+local Rules = require("@/core/joined_base")("core/rules")
+local Settings = require("@/core/joined_base")("core/settings")
 
 local ASSET = "core"
 local BIG, SMALL, NONE = "Big", "Small", "None"
@@ -4712,9 +4759,9 @@ return {
     -- The place to come to, by the name it has in core/land_map.luau.
     come = {
         ["Ambrosia"] = { "come_ambrosia", "Any survivors out there, come to Ambrosia." },
-        ["Balsero"] = { "come_balsero", "Any survivors out there, come to Balsero." },
+        ["Balsero"] = { "come_mark", "Any survivors out there, come to Balsero." },
         ["Belville"] = { "come_belville", "Any survivors out there, come to Belville." },
-        ["Buckskin Swamp"] = { "come_buckskin_swamp", "Any survivors out there, come to Buckskin Swamp." },
+        ["Buckskin Swamp"] = { "come_mark", "Any survivors out there, come to Buckskin Swamp." },
         ["Capri"] = { "come_capri", "Any survivors out there, come to Capri." },
         ["Crosstown"] = { "come_crosstown", "Any survivors out there, come to Crosstown." },
         ["Decor District"] = { "come_decor_district", "Any survivors out there, come to the Decor District." },
@@ -4723,29 +4770,29 @@ return {
         ["Gloriana Key"] = { "come_gloriana_key", "Any survivors out there, come to Gloriana Key." },
         ["Grayson"] = { "come_grayson", "Any survivors out there, come to Grayson." },
         ["Hamlet"] = { "come_hamlet", "Any survivors out there, come to Hamlet." },
-        ["Kelly County"] = { "come_kelly_county", "Any survivors out there, come to Kelly County." },
+        ["Kelly County"] = { "come_mark", "Any survivors out there, come to Kelly County." },
         ["Key Lento"] = { "come_key_lento", "Any survivors out there, come to Key Lento." },
         ["La Perle"] = { "come_la_perle", "Any survivors out there, come to La Perle." },
-        ["Leonard County"] = { "come_leonard_county", "Any survivors out there, come to Leonard County." },
+        ["Leonard County"] = { "come_mark", "Any survivors out there, come to Leonard County." },
         ["Little Cuba"] = { "come_little_cuba", "Any survivors out there, come to Little Cuba." },
-        ["Lummox County"] = { "come_lummox_county", "Any survivors out there, come to Lummox County." },
-        ["Mariana County"] = { "come_mariana_county", "Any survivors out there, come to Mariana County." },
-        ["Millport"] = { "come_millport", "Any survivors out there, come to Millport." },
+        ["Lummox County"] = { "come_mark", "Any survivors out there, come to Lummox County." },
+        ["Mariana County"] = { "come_mark", "Any survivors out there, come to Mariana County." },
+        ["Millport"] = { "come_mark", "Any survivors out there, come to Millport." },
         ["Ocean Beach"] = { "come_ocean_beach", "Any survivors out there, come to Ocean Beach." },
         ["Peregrine Bay"] = { "come_peregrine_bay", "Any survivors out there, come to Peregrine Bay." },
         ["Port Gellhorn"] = { "come_port_gellhorn", "Any survivors out there, come to Port Gellhorn." },
         ["Rockridge"] = { "come_rockridge", "Any survivors out there, come to Rockridge." },
-        ["Salton"] = { "come_salton", "Any survivors out there, come to Salton." },
+        ["Salton"] = { "come_mark", "Any survivors out there, come to Salton." },
         ["Southside"] = { "come_southside", "Any survivors out there, come to Southside." },
         ["Southwind"] = { "come_southwind", "Any survivors out there, come to Southwind." },
         ["Stockyard"] = { "come_stockyard", "Any survivors out there, come to Stockyard." },
         ["Tequesta"] = { "come_tequesta", "Any survivors out there, come to Tequesta." },
         ["Vice Beach"] = { "come_vice_beach", "Any survivors out there, come to Vice Beach." },
         ["Vice City Airport"] = { "come_vice_city_airport", "Any survivors out there, come to Vice City Airport." },
-        ["Vice-Dale County"] = { "come_vice_dale_county", "Any survivors out there, come to Vice-Dale County." },
-        ["Waning Sands"] = { "come_waning_sands", "Any survivors out there, come to Waning Sands." },
+        ["Vice-Dale County"] = { "come_mark", "Any survivors out there, come to Vice-Dale County." },
+        ["Waning Sands"] = { "come_mark", "Any survivors out there, come to Waning Sands." },
         ["Washington Beach"] = { "come_washington_beach", "Any survivors out there, come to Washington Beach." },
-        ["Watson Bay"] = { "come_watson_bay", "Any survivors out there, come to Watson Bay." },
+        ["Watson Bay"] = { "come_mark", "Any survivors out there, come to Watson Bay." },
     },
 }
 end
@@ -4755,8 +4802,8 @@ parts["core/throws"] = function()
 --
 -- Sends people flying: off their feet, with a push for a moment.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 
 local PUSHED_FOR = 0.2 -- seconds
 local DOWN_MS = 1800 -- how long they stay down
@@ -4796,8 +4843,8 @@ parts["core/travel"] = function()
 -- Takes you somewhere at once, with the vehicle you are in. The place is loaded first, so that you do not fall
 -- through the ground. Only the test runs use it.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 local Spots = require("@/core/joined_2")("core/spots")
 
@@ -4952,7 +4999,7 @@ parts["core/unlocks"] = function()
 -- Unlocks.each, and their choices in the panel only offer what is there.
 
 local Host = require("@/host")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 
 type Unlock = {
     name: string,
@@ -5031,10 +5078,10 @@ parts["core/use_key"] = function()
 --
 -- One key for whatever a mode has for you to do, such as putting up a board.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 
 Settings.choice({ tab = "Keys", key = "use_key", label = "Do it", help = "Boards in Safehouse, the list in Last Bus Out, what you keep in Rounds. D-pad left on a controller.", default = "Z", was = { "B", "X" }, unless = { "power_key" }, options = { "Z", "B", "G", "X", "MOUSE4", "NUMPAD4" } })
 
@@ -5046,12 +5093,14 @@ local UseKey = {}
 -- and the first one was not, so that a nudge or a controller that is only plugged in changes nothing. A key counts more than
 -- the controller, because some programs turn keys into presses of a controller. The right stick does not count at all,
 -- because they turn a mouse into that.
-local KEYS = { "W", "A", "S", "D", "E", "SPACE", "LMB", "RMB" }
+local KEYS = { "W", "A", "S", "D", "E", "SPACE", "LMB", "RMB", "UP", "DOWN", "LEFT", "RIGHT", "RETURN", "BACK", "SHIFT", "CTRL", "TAB", "F", "Q", "R", "END", "HOME" }
+local KEY_COUNTS_FOR = 3.0 -- seconds in which a key you pressed says that you play with the keyboard
+local key_at = -math.huge
 local BUTTONS = { "DPAD_LEFT", "DPAD_UP", "DPAD_DOWN", "DPAD_RIGHT", "A", "B", "X", "Y", "LT", "RT" }
 local STICKS = { "LX", "LY" }
-local PUSHED, LOOKS_EVERY = 0.4, 0.1
+local PUSHED, LOOKS_EVERY = 0.5, 0.1
 local CHANGES_AFTER, FORGETS_AFTER, STAYS = 0.6, 2.0, 5.0 -- seconds: in use, not in use, and the least between two changes
-local on_pad, next_look = false, 0.0
+local on_pad, next_look = Host.load("on_pad") == true, 0.0
 local other_for, other_at, changed_at = 0.0, 0.0, -math.huge
 
 local function in_use(): (boolean, boolean) -- keys, controller
@@ -5075,6 +5124,10 @@ Events.on("tick", function()
     end
     next_look = Game.now + LOOKS_EVERY
     local key, pad = in_use()
+    if key then
+        key_at = Game.now
+    end
+    pad = pad and Game.now - key_at > KEY_COUNTS_FOR
     local same, other = if on_pad then pad else key, if on_pad then key else pad
     if same or Game.now - other_at > FORGETS_AFTER then
         other_for = 0.0
@@ -5085,6 +5138,7 @@ Events.on("tick", function()
     other_for, other_at = other_for + LOOKS_EVERY, Game.now
     if other_for >= CHANGES_AFTER and Game.now - changed_at >= STAYS then
         on_pad, other_for, changed_at = not on_pad, 0.0, Game.now
+        Host.save("on_pad", on_pad)
         Host.log("keys: the words now name " .. (if on_pad then "the controller" else "the keyboard"))
     end
 end)
@@ -5104,6 +5158,20 @@ function UseKey.picture(words: string, rect: (...any) -> (), x: number, y: numbe
     rect(x + from, y + from + arm, arm, arm, lit, 2)
 end
 
+-- A button as people call it, for one of VISE's names such as "DPAD_LEFT".
+function UseKey.button(name: string): string
+    local way = string.match(name, "^DPAD_(%a+)$")
+    return if way ~= nil then "D-pad " .. string.lower(way) else UseKey.on_it(name)
+end
+
+local PLAYSTATION = { A = "Cross", B = "Circle", X = "Square", Y = "Triangle", LB = "L1", RB = "R1", LT = "L2", RT = "R2" }
+
+-- The name that is on the button, by the setting "Buttons shown for" in ui/keys.
+function UseKey.on_it(name: string): string
+    local look = Settings.values.pad_look
+    return if on_pad and look ~= "Xbox" and (look == "PlayStation" or not Host.has_xbox_pad()) then PLAYSTATION[name] or name else name
+end
+
 function UseKey.on_pad(): boolean
     return on_pad
 end
@@ -5111,9 +5179,14 @@ end
 -- Words with {do it}, {bite} and {settings} in them, for what you play with right now.
 function UseKey.fill(words: string): string
     local cfg = Settings.values
+    if OwnPrompt.covers("here") then
+        words = string.gsub(words, ": {do it}$", "") -- the game's own prompt says which button
+    end
+    -- The sign on a thing has the game's own button on it, which is another one than ours.
+    words = string.gsub(words, "{there}", if cfg.own_prompts and Host.has_place_prompts() then "the button shown" else UseKey.name())
     words = string.gsub(words, "{do it}", UseKey.name())
     words = string.gsub(words, "{bite}", if on_pad then "the button on them" else tostring(cfg.bite_key))
-    return (string.gsub(words, "{settings}", if on_pad then "LB + D-pad down" else tostring(cfg.panel_key)))
+    return (string.gsub(words, "{settings}", if on_pad then UseKey.on_it("LB") .. " + D-pad down" else tostring(cfg.panel_key)))
 end
 
 function UseKey.pressed(): boolean
@@ -5124,7 +5197,20 @@ function UseKey.pressed(): boolean
         OwnPrompt.key_used()
         return true
     end
+    Host.asked = Host.asked or OwnPrompt.pressed()
     return OwnPrompt.pressed()
+end
+
+-- The key that closes a screen of ours. Backspace does too, but some runners open a window of their own with it.
+function UseKey.closes(input: any): string
+    return if input.device ~= nil and input.device() == "pad" then UseKey.on_it(input.name("back")) else tostring(Settings.values.panel_key)
+end
+
+-- Before a screen names its buttons: VISE takes a very short key for a controller, because the game passes it on as one.
+function UseKey.settle(input: any)
+    if input.set_device ~= nil and input.device() == "pad" and not on_pad and Game.now - key_at < KEY_COUNTS_FOR then
+        input.set_device("keyboard")
+    end
 end
 
 function UseKey.name(): string
@@ -5139,29 +5225,30 @@ parts["core/vehicles"] = function()
 --
 -- Puts one of the game's vehicles in the world.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 
 local LOADS_WITHIN = 10.0 -- seconds
 local WHEELS = 0.4 -- metres that the middle of a vehicle may be up without a lift
 local KEEP_FOR = 3.0 -- the model stays loaded this long after the game took the request
 
-type Order = { model: string, x: number, y: number, z: number, heading: number, since: number, made_at: number?, on_done: (boolean) -> () }
+type Order = { model: string, x: number, y: number, z: number, heading: number, since: number, made_at: number?, on_done: (boolean, any?) -> (), wish: any?, blocked: boolean? }
 
 local Vehicles = {}
 
 local orders: { Order } = {}
 
 -- `on_done` hears whether the game took the request. It appears a moment later, and the game does not say
--- which vehicle it is. The heading is in radians.
-function Vehicles.create(model: string, x: number, y: number, z: number, heading: number, on_done: (boolean) -> ())
+-- which vehicle it is. The heading is in radians. `wish` is for core/room: how many metres it may go aside when something
+-- stands there. `on_done` also gets the order with the place it has now, `blocked` when there was no room at all.
+function Vehicles.create(model: string, x: number, y: number, z: number, heading: number, on_done: (boolean, any?) -> (), wish: any?)
     if Game.call("STREAMING::IS_MODEL_VALID", "u64->b", Host.model_hash(model)) ~= true then
         on_done(false)
         return
     end
     Game.call("STREAMING::REQUEST_MODEL", "u64->", Host.model_hash(model))
-    table.insert(orders, { model = model, x = x, y = y, z = z, heading = heading, since = Game.now, on_done = on_done })
+    table.insert(orders, { model = model, x = x, y = y, z = z, heading = heading, since = Game.now, on_done = on_done, wish = wish })
 end
 
 local function release(index: number)
@@ -5178,11 +5265,20 @@ local function step(o: Order): boolean
     if Game.call("STREAMING::HAS_MODEL_LOADED", "u64->b", hash) == true then
         local low, high = buffer.create(16), buffer.create(16)
         Game.call("MISC::GET_MODEL_DIMENSIONS", "u64,buf,buf->", hash, low, high)
+        local room = require("@/core/joined_extras")("core/room").ready(o, low, high)
+        if room == "wait" then
+            o.since = Game.now
+            return false
+        elseif room == "no" then
+            o.blocked = true
+            o.on_done(false, o)
+            return true
+        end
         local z = o.z + math.clamp(-buffer.readf32(low, 8) - WHEELS, 0, 3) -- so that a tall one is not made in the road
         local taken = Game.call("VISE::_CREATE_VEHICLE", "u64,v3,f32->i32", hash, o.x, o.y, z, o.heading)
         if taken == 1 then
             o.made_at = Game.now
-            o.on_done(true)
+            o.on_done(true, o)
             return false
         elseif taken ~= 0 then -- 0 means its queue is full, so ask again
             o.on_done(false)
@@ -5371,11 +5467,11 @@ parts["core/view"] = function()
 -- pointer, and you look through a still camera of our own; the game's camera goes on listening to the mouse behind it.
 -- On a runner where it does not, the game's camera is put back every frame instead. That works too, but the view shakes.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
-local Grab = require("@/core/grab")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
+local Grab = require("@/core/joined_extras_2")("core/grab")
 local Host = require("@/host")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 
 local CAMERA = Host.hash("DEFAULT_SCRIPTED_CAMERA")
 local ORDER = 2 -- of the turns; the game's own camera uses the same
@@ -5683,7 +5779,7 @@ parts["core/wave"] = function()
 --
 -- Keeps zombies coming at you until there are so many of them, for the modes where the fight comes to you.
 
-local Game = require("@/core/game")
+local Game = require("@/core/joined_base")("core/game")
 local Spots = require("@/core/joined_2")("core/spots")
 local Zombies = require("@/core/zombies")
 
@@ -5765,8 +5861,8 @@ parts["core/wear"] = function()
 --
 -- Lines a prop of the game up with someone's body. For the zombies' silly hats and for what you wear yourself.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 
 -- `bottom` is how far above the middle of the body its underside goes, in metres. For the back it is the
@@ -5928,12 +6024,12 @@ parts["core/wound_colors"] = function()
 -- as wounds are on, one such camera is kept close: inside the player's chest, where it is in the picture without being seen, or under
 -- the ground.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 local Objects = require("@/core/joined_2")("core/objects")
-local Rules = require("@/core/rules")
-local Settings = require("@/core/settings")
+local Rules = require("@/core/joined_base")("core/rules")
+local Settings = require("@/core/joined_base")("core/settings")
 
 local CAMERA = "prop_am_camera_action_01a"
 local LOOK_EVERY = 0.5 -- seconds

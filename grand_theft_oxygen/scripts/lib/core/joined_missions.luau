@@ -24,11 +24,11 @@ parts["quests/run"] = function()
 local City = require("@/core/joined_quests")("quests/city")
 local Voice = require("@/core/joined_extras")("quests/voice")
 local Companion = require("@/core/joined")("core/companion")
-local Game = require("@/core/game")
+local Game = require("@/core/joined_base")("core/game")
 local Gear = require("@/core/joined")("core/gear")
 local Host = require("@/host")
 local Kit = require("@/core/joined_quests")("quests/kit")
-local Notices = require("@/ui/notices")
+local Notices = require("@/core/joined_base")("ui/notices")
 
 local THINK_EVERY = 0.1
 local CALLS_EVERY = 8.0 -- seconds between two calls that somebody needs help
@@ -138,7 +138,7 @@ function Run.new(spec: any): any
         end
         if friend == "down" and Game.now >= call_at then
             call_at = Game.now + CALLS_EVERY
-            Notices.say(string.format("%s is down! Stand next to them for 3 seconds", Companion.name()))
+            Notices.warn(string.format("%s is down! Stand next to them for 3 seconds", Companion.name()))
         end
         if spec.think ~= nil and spec.think(m, player, step) == true then
             return -- it is over
@@ -271,8 +271,8 @@ parts["quests/infected"] = function()
 local Body = require("@/core/joined_modes")("modes/zombie") :: any
 local City = require("@/core/joined_quests")("quests/city")
 local Voice = require("@/core/joined_extras")("quests/voice")
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Kit = require("@/core/joined_quests")("quests/kit")
 local Look = require("@/core/joined_screens")("ui/look")
 local Zombies = require("@/core/zombies")
@@ -424,7 +424,7 @@ parts["quests/wrong_city"] = function()
 -- on the front door, with a cross. Bob the Dealer has your number and says that you are dead. Find him, and prove that you
 -- breathe. addons/detour.luau takes you there and back, and hands over `trip`: what it says there is all this can do.
 
-local Game = require("@/core/game")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 local FreshAir = require("@/core/joined")("core/fresh_air")
 local Look = require("@/core/joined_screens")("ui/look")
@@ -714,9 +714,10 @@ local Boards = require("@/core/joined_quests")("quests/boards")
 local Bob = require("@/bob")
 local City = require("@/core/joined_quests")("quests/city")
 local Companion = require("@/core/joined")("core/companion")
-local Game = require("@/core/game")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
-local Kinds = require("@/core/kinds")
+local Infection = require("@/core/joined_rare")("core/infection")
+local Kinds = require("@/core/joined_base")("core/kinds")
 local Kit = require("@/core/joined_quests")("quests/kit")
 local Run = require("@/core/joined_quests")("quests/run")
 local Spots = require("@/core/joined_2")("core/spots")
@@ -724,7 +725,7 @@ local Stores = require("@/core/joined_2")("core/stores")
 local Zombies = require("@/core/zombies")
 
 local STORE_WITHIN = 9000.0 -- metres
-local HOLDS = 35 -- seconds against one zombie
+local HOLDS = 60 -- seconds against one zombie
 local PLANKS, PLANK = 3, "prop_am_wood_planks_01a"
 local WORKS_WITHIN = 20.0 -- metres from the store
 local GIVE_UP_DOOR = 35.0 -- seconds at a store that cannot be entered
@@ -740,10 +741,37 @@ end
 
 -- He has to be in there with you before you nail it shut.
 local function bob_in_here()
-    local you = Kit.you()
-    if you ~= nil and Companion.is_here() and Companion.distance(you.x, you.y, you.z) > 9 then
-        local at = Kit.beside(you, 2.5)
-        Companion.place(at.x, at.y, at.z + 0.2)
+    local you, player = Kit.you(), Game.call("PLAYER::PLAYER_PED_ID", "->h")
+    local bob = Companion.body()
+    if you == nil or bob == nil or not Companion.is_here() then
+        return
+    end
+    local out = Boards.shut_out(player, bob)
+    if out or Companion.distance(you.x, you.y, you.z) > 9 then
+        local x, y, z = nil, 0.0, 0.0
+        if Kit.inside(player) then
+            x, y, z = Boards.next_to(player)
+        end
+        if x ~= nil then
+            Companion.place(x, y, z + 0.1)
+        else
+            local at = Kit.beside(you, 2.5)
+            Companion.place(at.x, at.y, at.z + 0.2)
+        end
+        Host.log("quest: Bob is brought in" .. (if out then ", he was outside" else ""))
+    end
+end
+
+local SHUT_OUT = 3.0 -- seconds that he may be on the other side of a board
+
+-- He can't get through a board, wherever he was when it went up.
+local function keep_bob_in(m: any, player: string, dt: number)
+    local bob = Companion.body()
+    local out = Boards.count() > 0 and bob ~= nil and Companion.is_here() and Companion.state == "following" and Kit.away(m.places.store) <= WORKS_WITHIN and Boards.shut_out(player, bob)
+    m.data.bob_out = if out then (m.data.bob_out or 0) + dt else 0
+    if m.data.bob_out >= SHUT_OUT then
+        m.data.bob_out = -5 -- the game may need a moment to know that he is in
+        bob_in_here()
     end
 end
 
@@ -764,7 +792,10 @@ end
 
 local function use_board(m: any, player: string, may_take: boolean?)
     local at = if may_take then nil else m.data.shown
-    if at ~= nil and Kit.away(at) <= 2.5 then
+    local board = Boards.way_in(player)
+    if board ~= nil then
+        OwnPrompt.offer({ text = "Climb in", x = board.x, y = board.y, z = board.z })
+    elseif at ~= nil and Kit.away(at) <= 2.5 then
         OwnPrompt.offer({ text = "Board it up", x = at.x, y = at.y, z = at.z })
     end
     if Kit.used() then
@@ -774,6 +805,8 @@ local function use_board(m: any, player: string, may_take: boolean?)
             local what = Boards.use(player, may_take)
             if what == "down" then
                 m.data.opened = true
+            elseif what == "up" or what == "in" then
+                bob_in_here()
             end
         end
     end
@@ -835,15 +868,20 @@ return Run.new({
         return { x = start.x, y = start.y, z = start.z, heading = Kit.way(start, at) }
     end,
 
-    think = function(m)
+    think = function(m, player, dt)
         if Companion.state == "gone" then
             m.trip.fail("BOB IS GONE", "You can't hold a store without a salesman")
             return true
         end
+        keep_bob_in(m, player, dt)
+        Infection.stay_in = if m.data.mist ~= nil and m.data.mist.on and not m.data.opened then "Stale air. Take a board down" else "Stale air clears it slowly" -- you are to hold the store
         return false
     end,
     frame = Boards.frame,
-    stop = Boards.close,
+    stop = function()
+        Infection.stay_in = nil
+        Boards.close()
+    end,
     card = function(m)
         return { { "It is", Kit.clock_words() }, { "Boards up", string.format("%d, %d spare", Boards.count(), Boards.spare) }, { "Bob", Companion.health() }, { "Still to come", Kit.left() } }
     end,
@@ -1014,6 +1052,7 @@ return Run.new({
             end,
         }),
         Run.talk("six", "Bob", { "Six AM. We're open." }, 4, function(m)
+            Boards.open(0, HOLDS)
             Kit.passes(6, 7.6, 25) -- at six it is still dark, so the sun hurries
             Zombies.gasp()
             Kit.sound("gust", nil)
@@ -1029,6 +1068,9 @@ return Run.new({
                 Kit.calm()
                 Kit.sound("horn", m.data.bus or store(m), 90)
                 m.trip.say("", { "A bus with nobody at the wheel rolls past the store and stops." }, 5)
+            end,
+            skip = function(m, player) -- beside it, not in it
+                m.trip.jump(player, Kit.beside(m.data.bus or store(m), 7))
             end,
         }),
         Run.talk("ride", "Bob", { "That's our ride." }, 3),
@@ -1053,8 +1095,8 @@ parts["quests/last_seat"] = function()
 
 local Bob = require("@/bob")
 local Companion = require("@/core/joined")("core/companion")
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 local Kit = require("@/core/joined_quests")("quests/kit")
 local Passengers = require("@/core/joined_screens")("core/passengers")
@@ -1477,7 +1519,7 @@ local Kit = require("@/core/joined_quests")("quests/kit")
 local Ways = require("@/core/joined_quests")("quests/ways")
 local Places = require("@/core/joined_modes")("escort/places")
 local Run = require("@/core/joined_quests")("quests/run")
-local Scientist = require("@/scientist")
+local Scientist = require("@/core/joined_base")("scientist")
 
 local LAB_WITHIN = 9000.0
 local SHOP_LEAST, SHOP_MOST = 150.0, 900.0
@@ -1892,7 +1934,7 @@ return Run.new({
         Kit.thing(TAPE, m.places.tape)
         Kit.thing(SUIT, m.places.suit, 0)
         Kit.mist(m.places.suit, 2.5)
-        Kit.car(BUSES, m.places.bus)
+        Kit.car(BUSES, m.places.bus, 14)
         Kit.lamp(m.places.bus, { 255, 214, 150 }, 12)
         m.places.dot = m.places.dot or Kit.beside(m.places.bus, 6)
         Kit.person("dot", DOT, m.places.dot)
@@ -2019,14 +2061,14 @@ local OwnPrompt = require("@/core/joined_rare")("core/own_prompt")
 local BigForm = require("@/core/joined")("core/big_form")
 local Bob = require("@/bob")
 local City = require("@/core/joined_quests")("quests/city")
-local Events = require("@/core/events")
+local Events = require("@/core/joined_base")("core/events")
 local FreshAir = require("@/core/joined")("core/fresh_air")
-local Game = require("@/core/game")
+local Game = require("@/core/joined_base")("core/game")
 local Gear = require("@/core/joined")("core/gear")
-local Kinds = require("@/core/kinds")
+local Kinds = require("@/core/joined_base")("core/kinds")
 local Kit = require("@/core/joined_quests")("quests/kit")
 local Look = require("@/core/joined_screens")("ui/look")
-local PatientZero = require("@/patient_zero") :: any
+local PatientZero = require("@/core/joined_base")("patient_zero") :: any
 local Places = require("@/core/joined_modes")("escort/places")
 local Run = require("@/core/joined_quests")("quests/run")
 local Spots = require("@/core/joined_2")("core/spots")
@@ -2495,17 +2537,17 @@ local OwnPrompt = require("@/core/joined_rare")("core/own_prompt")
 local City = require("@/core/joined_quests")("quests/city")
 local Voice = require("@/core/joined_extras")("quests/voice")
 local Companion = require("@/core/joined")("core/companion")
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 local Karen = require("@/karen")
-local Kinds = require("@/core/kinds")
+local Kinds = require("@/core/joined_base")("core/kinds")
 local Kit = require("@/core/joined_quests")("quests/kit")
-local Notices = require("@/ui/notices")
+local Notices = require("@/core/joined_base")("ui/notices")
 local Places = require("@/core/joined_modes")("escort/places")
 local Run = require("@/core/joined_quests")("quests/run")
-local Scientist = require("@/scientist")
-local Settings = require("@/core/settings")
+local Scientist = require("@/core/joined_base")("scientist")
+local Settings = require("@/core/joined_base")("core/settings")
 local UseKey = require("@/core/joined_2")("core/use_key")
 local Zombies = require("@/core/zombies")
 
@@ -2635,7 +2677,7 @@ local function stop_van(m: any, van: any, dt: number, once: boolean?): boolean
     if away <= ASK_WITHIN and speed < SLOW then
         if van.asked == 0 and not van.told then
             van.told = true
-            Notices.say(UseKey.fill(Kit.key("Ask nicely")))
+            Notices.say(if require("@/core/joined_base")("core/settings").values.own_prompts then "Ask nicely" else UseKey.fill(Kit.key("Ask nicely")))
         end
         OwnPrompt.offer({ text = "Ask the driver nicely", ped = vehicle })
         if Kit.used() and not m.trip.saying() then
@@ -3508,19 +3550,19 @@ parts["quests/other_side"] = function()
 -- in here. infected.luau has your body.
 
 local OwnPrompt = require("@/core/joined_rare")("core/own_prompt")
-local Game = require("@/core/game")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 local Infected = require("@/core/joined_quests")("quests/infected")
 local Voice = require("@/core/joined_extras")("quests/voice")
-local Kinds = require("@/core/kinds")
+local Kinds = require("@/core/joined_base")("core/kinds")
 local Kit = require("@/core/joined_quests")("quests/kit")
 local Look = require("@/core/joined_screens")("ui/look")
-local Notices = require("@/ui/notices")
-local PatientZero = require("@/patient_zero") :: any
+local Notices = require("@/core/joined_base")("ui/notices")
+local PatientZero = require("@/core/joined_base")("patient_zero") :: any
 local Places = require("@/core/joined_modes")("escort/places")
 local Puffs = require("@/core/joined_screens")("ui/puffs")
 local Run = require("@/core/joined_quests")("quests/run")
-local Scientist = require("@/scientist")
+local Scientist = require("@/core/joined_base")("scientist")
 local Zombies = require("@/core/zombies")
 
 local OF = 5

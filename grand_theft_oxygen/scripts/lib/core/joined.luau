@@ -13,15 +13,15 @@ parts["core/big_form"] = function()
 --
 -- The size is that of the character: a script cannot make a body bigger.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
-local Kinds = require("@/core/kinds")
+local Kinds = require("@/core/joined_base")("core/kinds")
 local Look = require("@/core/joined_screens")("ui/look")
-local Notices = require("@/ui/notices")
-local PatientZero = require("@/patient_zero") :: any
+local Notices = require("@/core/joined_base")("ui/notices")
+local PatientZero = require("@/core/joined_base")("patient_zero") :: any
 local Puffs = require("@/core/joined_screens")("ui/puffs")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 local Sounds = require("@/core/joined_screens")("ui/sounds")
 local Spots = require("@/core/joined_2")("core/spots")
 local Zombies = require("@/core/zombies")
@@ -150,7 +150,7 @@ parts["core/bleeds"] = function()
 -- The effects and their file, by name, as Enhanced Gore by HowardTW plays them (MIT). At its own size the largest piece of
 -- FLESH is as long as a hand. BLOOD paints the clothes around it red, but only when it is played on a bone.
 
-local Game = require("@/core/game")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 
 local FILE = "core_blood"
@@ -190,7 +190,8 @@ end
 -- The effect goes along its own first axis, which has to be the way the wound faces, the second axis of it as its bone has
 -- them. Of the two ways to turn it so, the one is taken that is further from pointing straight up, where the game's three
 -- angles say nothing.
-function Bleeds.on_bone(ped: string, prop: any, sizes: { [string]: number }, ahead: number, back: boolean)
+-- `aside` and `up`: metres from the middle of the wound along it.
+function Bleeds.on_bone(ped: string, prop: any, sizes: { [string]: number }, ahead: number, back: boolean, aside: number?, up: number?)
     local off, axes = prop.off_b, prop.loc
     if type(off) ~= "table" or type(axes) ~= "table" or type(prop.bone) ~= "number" then
         return
@@ -198,7 +199,7 @@ function Bleeds.on_bone(ped: string, prop: any, sizes: { [string]: number }, ahe
     local way = if back then -1 else 1
     local at, m = {}, {}
     for row = 1, 3 do
-        at[row] = off[row] + axes[row][2] * ahead * way
+        at[row] = off[row] + axes[row][2] * ahead * way + axes[row][1] * (aside or 0) + axes[row][3] * (up or 0)
         m[row] = { axes[row][1] * way, axes[row][2] * way, axes[row][3] }
     end
     local second, third = 3, 1 -- columns
@@ -227,11 +228,11 @@ parts["core/blows"] = function()
 -- cleaver, "cuts" one of the big knives, and force is 1 for what is just enough, more for more. dx and dy say which way it goes, where that
 -- is known.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Hits = require("@/core/joined_screens")("core/hits")
 local Host = require("@/host")
-local Rules = require("@/core/rules")
+local Rules = require("@/core/joined_base")("core/rules")
 local Zombies = require("@/core/zombies")
 
 type Blow = { how: string, force: number, heavy: boolean, neck: string?, dx: number?, dy: number? }
@@ -515,11 +516,11 @@ parts["core/body_parts"] = function()
 -- those of a grown person. There is no setting for that.
 
 local Bones = require("@/core/joined")("core/bones")
-local Game = require("@/core/game")
+local Game = require("@/core/joined_base")("core/game")
 local Hits = require("@/core/joined_screens")("core/hits")
 local Host = require("@/host")
-local Settings = require("@/core/settings")
-local Kinds = require("@/core/kinds")
+local Settings = require("@/core/joined_base")("core/settings")
+local Kinds = require("@/core/joined_base")("core/kinds")
 
 local BELLY, WIDEST = { -0.12, 0.5 }, 0.32 -- parts of the way from the hips to the neck, and metres from that line
 local CHEST_FROM, CHEST_TO, CHEST_WIDE = 0.35, 1.1, 0.17 -- on the way from the hips to the neck, and metres from the middle
@@ -777,6 +778,9 @@ end
 
 -- Call every frame for one that is on. `lies` is whether the body is down. Says for the log what it did.
 function Bodies.settle(s: Settled, prop: any, ped: string, lies: boolean): string?
+    if prop.at_rest then
+        return nil -- it sits as on a straight body already
+    end
     if s.from ~= nil then
         local t = math.clamp((Game.now - s.at) / SLIDES_FOR, 0, 1)
         Host.wear_between(prop, s.from, s.to, t * t * (3 - 2 * t))
@@ -914,7 +918,7 @@ parts["core/bones"] = function()
 --
 -- How a bone of somebody is turned, and tipping them over at one. It needs no other part of the mod, so that every part can use it.
 
-local Game = require("@/core/game")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 
 local Bones = {}
@@ -935,7 +939,7 @@ local function axes_of(order: { number }, angles: { number }): { { number } }
     return axes
 end
 
-local function add_turns(out: { [string]: { { number } } }, way: string, x: any, y: any, z: any)
+local function add_turns(out: { [string]: { { number } } }, only: string?, way: string, x: any, y: any, z: any)
     if type(x) ~= "number" or type(y) ~= "number" or type(z) ~= "number" or x ~= x or y ~= y or z ~= z then
         return
     end
@@ -943,18 +947,22 @@ local function add_turns(out: { [string]: { { number } } }, way: string, x: any,
         x, y, z = math.rad(x), math.rad(y), math.rad(z)
     end
     for name, order in ORDERS do
-        out[way .. name] = axes_of(order, { x, y, z })
+        if only == nil or only == way .. name then
+            out[way .. name] = axes_of(order, { x, y, z })
+        end
     end
 end
 
 -- How the game says a bone is turned: its three axes in the world, by the ways to read its answer. "now xyz" is the right one,
 -- as the arms of people show.
-function Bones.turns(ped: string, bone: string): { [string]: { { number } } }
+function Bones.turns(ped: string, bone: string, only: string?): { [string]: { { number } } }
     local out = {}
     local number = Game.call("ENTITY::GET_ENTITY_BONE_INDEX_BY_NAME", "h,i32->i32", ped, Host.signed_hash(bone))
     if type(number) == "number" and number >= 0 then
-        add_turns(out, "now ", Game.call("ENTITY::_GET_WORLD_ROTATION_OF_ENTITY_BONE", "h,i32,i32->v3", ped, number, 2))
-        add_turns(out, "drawn ", Game.call("ENTITY::_GET_LAST_DRAWN_ROTATION_OF_ENTITY_BONE", "h,i32,b,i32->v3", ped, number, false, 2))
+        add_turns(out, only, "now ", Game.call("ENTITY::_GET_WORLD_ROTATION_OF_ENTITY_BONE", "h,i32,i32->v3", ped, number, 2))
+        if only == nil then
+            add_turns(out, nil, "drawn ", Game.call("ENTITY::_GET_LAST_DRAWN_ROTATION_OF_ENTITY_BONE", "h,i32,b,i32->v3", ped, number, false, 2))
+        end
     end
     return out
 end
@@ -962,7 +970,7 @@ end
 -- With VISE. Tips somebody forward at a bone by so many degrees, or back below 0, for a moment. Which way a bone's own axes point is not taken
 -- on trust: it turns about the line from the body's left to its right, as the bone has it now. False with a reason when it failed.
 local function tip(ped: string, bone: string, degrees: number, ms: number): (boolean, string?)
-    local axes = Bones.turns(ped, bone)["now xyz"]
+    local axes = Bones.turns(ped, bone, "now xyz")["now xyz"]
     local heading = Game.call("ENTITY::GET_ENTITY_HEADING", "h->f32", ped)
     if axes == nil or type(heading) ~= "number" then
         return false, "no answer how a bone is turned"
@@ -994,18 +1002,18 @@ parts["core/breeze"] = function()
 -- or a bad one with zombies in it. After a few goes it is empty and another one is on, somewhere else.
 
 local Bob = require("@/bob")
-local Events = require("@/core/events")
+local Events = require("@/core/joined_base")("core/events")
 local Drops = require("@/core/joined")("core/drops")
-local Game = require("@/core/game")
+local Game = require("@/core/joined_base")("core/game")
 local Gear = require("@/core/joined")("core/gear")
 local Host = require("@/host")
 local Look = require("@/core/joined_screens")("ui/look")
-local Notices = require("@/ui/notices")
+local Notices = require("@/core/joined_base")("ui/notices")
 local Objects = require("@/core/joined_2")("core/objects")
 local Pantry = require("@/core/joined_2")("core/pantry")
 local Pocket = require("@/core/joined_2")("core/pocket")
 local Puffs = require("@/core/joined_screens")("ui/puffs")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 local Sounds = require("@/core/joined_screens")("ui/sounds")
 local Spots = require("@/core/joined_2")("core/spots")
 local UseKey = require("@/core/joined_2")("core/use_key")
@@ -1306,6 +1314,7 @@ function Breeze.tick(player: string, points: () -> number, spend: (number) -> ()
     end
     if m.object == nil and away < APPEARS_AT then
         m.object = Objects.create(model :: string, m.x, m.y, m.z)
+        Objects.branded[m.object] = "sign"
     elseif m.object ~= nil and m.object.handle == nil and Game.now - m.object.since > STANDS_FOR then
         Host.log("breeze: the machine did not appear, so another place")
         take_away()
@@ -1321,7 +1330,7 @@ function Breeze.tick(player: string, points: () -> number, spend: (number) -> ()
         m.prompt = Host.new_prompt(handle, string.format("VICE BREEZE: %d POINTS", cfg.breeze_price))
         if not m.told then
             m.told = true
-            Notices.say(string.format("Vice Breeze, %d points a go. Press F or %s", cfg.breeze_price, UseKey.name()))
+            Notices.say(string.format("Vice Breeze, %d points a go. Press %s%s", cfg.breeze_price, if UseKey.on_pad() then "" else "F or ", UseKey.name()))
         end
     elseif not near then
         forget_prompt(m)
@@ -1401,15 +1410,15 @@ parts["core/companion"] = function()
 -- Someone who comes with you: walks behind you, rides in your vehicle, sprays zombies that get too close, and
 -- goes down when bitten too often. Get them back up in time or they are gone.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
-local Grab = require("@/core/grab")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
+local Grab = require("@/core/joined_extras_2")("core/grab")
 local Host = require("@/host")
-local Kinds = require("@/core/kinds")
+local Kinds = require("@/core/joined_base")("core/kinds")
 local Look = require("@/core/joined_screens")("ui/look")
-local Notices = require("@/ui/notices")
+local Notices = require("@/core/joined_base")("ui/notices")
 local Puffs = require("@/core/joined_screens")("ui/puffs")
-local Rules = require("@/core/rules")
+local Rules = require("@/core/joined_base")("core/rules")
 local Spots = require("@/core/joined_2")("core/spots")
 local Zombies = require("@/core/zombies")
 
@@ -1949,9 +1958,9 @@ parts["core/conduct"] = function()
 -- What you do to real people during a game. A zombie, dead or alive, is not one of them. The police and the criminal
 -- profile ask here before they take something back.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
-local Grab = require("@/core/grab")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
+local Grab = require("@/core/joined_extras_2")("core/grab")
 local Host = require("@/host")
 local Zombies = require("@/core/zombies")
 
@@ -2117,10 +2126,10 @@ parts["core/dealer"] = function()
 -- Puts Bob in the world near you, marks him on the map and offers his shop when you walk up to him.
 
 local Bob = require("@/bob")
-local Game = require("@/core/game")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
-local Kinds = require("@/core/kinds")
-local Notices = require("@/ui/notices")
+local Kinds = require("@/core/joined_base")("core/kinds")
+local Notices = require("@/core/joined_base")("ui/notices")
 local Shop = require("@/core/joined_screens")("ui/shop")
 local Spots = require("@/core/joined_2")("core/spots")
 
@@ -2330,19 +2339,19 @@ parts["core/drops"] = function()
 -- cans.luau; a mode that wants them calls Drops.open, Drops.roll for every kill, and Drops.clear.
 
 local cans = require("@/cans")
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Gear = require("@/core/joined")("core/gear")
 local Hits = require("@/core/joined_screens")("core/hits")
 local Host = require("@/host")
 local Look = require("@/core/joined_screens")("ui/look")
-local Notices = require("@/ui/notices")
+local Notices = require("@/core/joined_base")("ui/notices")
 local Pickups = require("@/core/joined_2")("core/pickups")
-local Rules = require("@/core/rules")
-local Settings = require("@/core/settings")
+local Rules = require("@/core/joined_base")("core/rules")
+local Settings = require("@/core/joined_base")("core/settings")
 local Sounds = require("@/core/joined_screens")("ui/sounds")
 local Spots = require("@/core/joined_2")("core/spots")
-local Stage = require("@/ui/stage")
+local Stage = require("@/core/joined_base")("ui/stage")
 
 local MODEL = "prop_am_energy_blackdragon_can_01a"
 local MOST = 5 -- lying about at once
@@ -2610,7 +2619,7 @@ if kit ~= nil then
         local picture = if #shown > 0 then kit.draw.picture("@/assets/can.png") else nil
         for _, s in shown do
             if picture ~= nil then
-                kit.draw.image(picture, s.x - s.size / 2, s.y - s.size / 2, s.size, s.size, { s.color[1], s.color[2], s.color[3], 1 })
+                kit.draw.image(picture, s.x - s.size / 2, s.y - s.size / 2, s.size, s.size, { s.color[1], s.color[2], s.color[3], 1 }, { 0, 0, 0.25, 0.5 })
             end
             if s.name ~= nil then
                 kit.draw.text(string.upper(s.name), s.x, s.y - s.size / 2 - 30, { size = 24, face = "heavy", color = s.color, align = "center" })
@@ -2650,11 +2659,11 @@ parts["core/fallen"] = function()
 -- After an idea and with the findings of Enhanced Gore 1.2 by HowardTW (MIT).
 
 local Bodies = require("@/core/joined")("core/body_parts")
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
-local Rules = require("@/core/rules")
-local Settings = require("@/core/settings")
+local Rules = require("@/core/joined_base")("core/rules")
+local Settings = require("@/core/joined_base")("core/settings")
 local Skins = require("@/core/joined_tricks")("core/skins")
 local Spots = require("@/core/joined_2")("core/spots")
 
@@ -3984,11 +3993,11 @@ parts["core/fear"] = function()
 --
 -- In the other modes people run on sight too with "How scared people are" on that, under Victims.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
-local Grab = require("@/core/grab")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
+local Grab = require("@/core/joined_extras_2")("core/grab")
 local Host = require("@/host")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 local Zombies = require("@/core/zombies")
 
 local TAB = "Your zombie"
@@ -4201,8 +4210,8 @@ parts["core/fresh_air"] = function()
 -- Places where clean air comes in: a fan, or a window somebody has broken. Zombies in it slow down and
 -- weaken fast. Where the air can kill, it uses up theirs; in a mode where it cannot, it hurts them.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Hits = require("@/core/joined_screens")("core/hits")
 local Look = require("@/core/joined_screens")("ui/look")
 local Objects = require("@/core/joined_2")("core/objects")
@@ -4246,6 +4255,16 @@ function FreshAir.open(x: number, y: number, z: number, reach: number, seconds: 
         shut(1)
     end
     table.insert(sources, { x = x, y = y, z = z, reach = reach, until_when = Game.now + seconds, strength = strength or 1, object = if model ~= nil then Objects.create(model, x, y, z) else nil })
+end
+
+-- Whether clean air comes in here.
+function FreshAir.near(x: number, y: number, z: number): boolean
+    for _, s in sources do
+        if Game.distance(x, y, z, s.x, s.y, s.z) <= s.reach then
+            return true
+        end
+    end
+    return false
 end
 
 function FreshAir.count(): number
@@ -4325,16 +4344,16 @@ parts["core/gear"] = function()
 -- What the things Bob sells do. The list itself is in bob.luau.
 
 local Bob = require("@/bob")
-local Events = require("@/core/events")
+local Events = require("@/core/joined_base")("core/events")
 local FreshAir = require("@/core/joined")("core/fresh_air")
-local Game = require("@/core/game")
-local Grab = require("@/core/grab")
+local Game = require("@/core/joined_base")("core/game")
+local Grab = require("@/core/joined_extras_2")("core/grab")
 local Hits = require("@/core/joined_screens")("core/hits")
 local Host = require("@/host")
 local Look = require("@/core/joined_screens")("ui/look")
 local Puffs = require("@/core/joined_screens")("ui/puffs")
-local Rules = require("@/core/rules")
-local Settings = require("@/core/settings")
+local Rules = require("@/core/joined_base")("core/rules")
+local Settings = require("@/core/joined_base")("core/settings")
 local Zombies = require("@/core/zombies")
 
 local BREATH_REACH = 30.0 -- metres
@@ -4362,7 +4381,8 @@ Settings.number({ tab = "Rounds", key = "food_health", label = "Health from food
 Settings.number({ tab = "Rounds", key = "armor_strength", label = "Body armor takes", help = "How much damage it soaks up before it is worn out.", default = 150, min = 25, max = 500, step = 25, presets = { 100, 150, 250, 500 } })
 Settings.number({ tab = "Rounds", key = "adrenaline_seconds", label = "Adrenaline lasts", help = "No zombie can hold you, and bites do half the damage.", unit = " s", default = 30, min = 10, max = 120, step = 5, presets = { 20, 30, 60, 90 } })
 
-Gear.plugs = false -- bites do half the damage
+Gear.plugs = false -- bites do half the damage, and infect you less
+Gear.cleans = nil :: (() -> boolean)? -- set by core/infection: clean air takes some of it out of you
 Gear.armor = 0 -- how much harm it still takes
 
 local owned: { [number]: any } = {}
@@ -4486,7 +4506,8 @@ function Gear.second_wind(player: string): (boolean, string)
     local healed = medicine(player)
     local focus = Game.call("PLAYER::IS_SPECIAL_ABILITY_ENABLED", "h,i32->b", player, FOCUS) == true
     focus = focus and add_focus(player, 100)
-    return healed or focus, if healed or focus then "Good as new" else "you are fine as you are"
+    local cleaned = Gear.cleans ~= nil and Gear.cleans()
+    return healed or focus or cleaned, if healed or focus or cleaned then "Good as new" else "you are fine as you are"
 end
 
 -- Ammo for every gun you have used in this game, and for those that Bob sells.
@@ -4552,6 +4573,7 @@ end
 
 -- What is left of a blow from a zombie once your gear has had its share.
 function Gear.softens(damage: number): number
+    damage *= require("@/core/joined_tricks")("core/upgrades").leaves("skin")
     if rushing ~= nil then
         damage *= 0.5
     end
@@ -4584,6 +4606,9 @@ function Gear.big_breath(player: string): (boolean, string)
         return false, "Keep it until there are zombies about"
     end
     cloud(x, y, z, 9, 14)
+    if Gear.cleans ~= nil then
+        Gear.cleans()
+    end
     return true, string.format("%d of them down", dropped)
 end
 
@@ -4755,13 +4780,13 @@ parts["core/goal"] = function()
 -- after you have won calls Goal.win, and you pick whether you take the win or play on.
 
 local Cue = require("@/core/joined_base")("ui/cue")
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
-local Notices = require("@/ui/notices")
+local Notices = require("@/core/joined_base")("ui/notices")
 local Outbreak = require("@/core/joined_2")("core/outbreak")
 local Score = require("@/core/joined_2")("core/score")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 local Shop = require("@/core/joined_screens")("ui/shop")
 
 local ASK_ME, PLAY_ON, END_IT = "Ask me", "Play on", "End it"
@@ -4909,8 +4934,8 @@ parts["core/gore"] = function()
 -- To call a level something else, change its name here. To let the levels set one more thing, add its key with five values.
 
 local Host = require("@/host")
-local Notices = require("@/ui/notices")
-local Settings = require("@/core/settings")
+local Notices = require("@/core/joined_base")("ui/notices")
+local Settings = require("@/core/joined_base")("core/settings")
 
 local NAMES = { "Rated Cute", "Rated Ouch", "Rated Yikes", "Rated Gross", "Rated WTF" }
 local ABOUT = {
@@ -5180,8 +5205,8 @@ parts["core/hold"] = function()
 -- the one you look after are both there.
 
 local Companion = require("@/core/joined")("core/companion")
-local Game = require("@/core/game")
-local Notices = require("@/ui/notices")
+local Game = require("@/core/joined_base")("core/game")
+local Notices = require("@/core/joined_base")("ui/notices")
 
 local REMIND_EVERY = 8.0
 local HEIGHT = 6.0 -- metres up or down that still count as there
