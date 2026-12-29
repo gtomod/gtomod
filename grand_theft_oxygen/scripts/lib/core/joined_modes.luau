@@ -11,14 +11,14 @@ parts["escort/crop_duster"] = function()
 -- The medium ending: fly a crop duster low over the outbreak and spray every circle before the tank is empty.
 
 local Companion = require("@/core/joined")("core/companion")
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 local Look = require("@/core/joined_screens")("ui/look")
-local Notices = require("@/ui/notices")
+local Notices = require("@/core/joined_base")("ui/notices")
 local Places = require("@/core/joined_modes")("escort/places")
 local Puffs = require("@/core/joined_screens")("ui/puffs")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 local Spots = require("@/core/joined_2")("core/spots")
 local Vehicles = require("@/core/joined_2")("core/vehicles")
 
@@ -301,16 +301,16 @@ parts["escort/factory"] = function()
 -- The whole hive comes to stop you.
 
 local Companion = require("@/core/joined")("core/companion")
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Hold = require("@/core/joined")("core/hold")
 local Host = require("@/host")
 local Look = require("@/core/joined_screens")("ui/look")
-local Notices = require("@/ui/notices")
+local Notices = require("@/core/joined_base")("ui/notices")
 local Objects = require("@/core/joined_2")("core/objects")
 local Places = require("@/core/joined_modes")("escort/places")
 local Puffs = require("@/core/joined_screens")("ui/puffs")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 local Spots = require("@/core/joined_2")("core/spots")
 local Wave = require("@/core/joined_2")("core/wave")
 local Zombies = require("@/core/zombies")
@@ -475,11 +475,11 @@ parts["escort/ingredients"] = function()
 --
 -- `c` has the place (x, y, z) and is yours to keep things in. `c.offer()` puts the thing there to be picked up.
 
-local Game = require("@/core/game")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
-local Kinds = require("@/core/kinds")
+local Kinds = require("@/core/joined_base")("core/kinds")
 local Look = require("@/core/joined_screens")("ui/look")
-local Notices = require("@/ui/notices")
+local Notices = require("@/core/joined_base")("ui/notices")
 local Places = require("@/core/joined_modes")("escort/places")
 local Pickups = require("@/core/joined_2")("core/pickups")
 local Puffs = require("@/core/joined_screens")("ui/puffs")
@@ -593,7 +593,7 @@ local melting = {
             if distance < MELTS_FROM then
                 c.melts_at = Game.now + MELTS_IN
                 c.offer()
-                Notices.say(string.format("The dry ice is melting. You have %d seconds", MELTS_IN))
+                Notices.warn(string.format("The dry ice is melting. You have %d seconds", MELTS_IN))
             end
             return
         end
@@ -739,13 +739,13 @@ parts["escort/rooftop"] = function()
 -- is no roof to stand on, it is done on the street in front.
 
 local Companion = require("@/core/joined")("core/companion")
-local Game = require("@/core/game")
+local Game = require("@/core/joined_base")("core/game")
 local Hold = require("@/core/joined")("core/hold")
 local Look = require("@/core/joined_screens")("ui/look")
-local Notices = require("@/ui/notices")
+local Notices = require("@/core/joined_base")("ui/notices")
 local Objects = require("@/core/joined_2")("core/objects")
 local Puffs = require("@/core/joined_screens")("ui/puffs")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 local Spots = require("@/core/joined_2")("core/spots")
 local Wave = require("@/core/joined_2")("core/wave")
 
@@ -919,10 +919,10 @@ parts["hunt/clues"] = function()
 --
 -- `c` has the place (x, y, z) and is yours to keep things in.
 
-local Game = require("@/core/game")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 local Look = require("@/core/joined_screens")("ui/look")
-local Notices = require("@/ui/notices")
+local Notices = require("@/core/joined_base")("ui/notices")
 local Puffs = require("@/core/joined_screens")("ui/puffs")
 local Zombies = require("@/core/zombies")
 
@@ -1151,10 +1151,10 @@ parts["roam/city"] = function()
 -- A city that empties: the more land the zombies hold, the fewer people drive and walk about, and the more cars stand
 -- where somebody left them. The game takes how much traffic there is anew in every frame, so nothing has to be undone.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 local Spots = require("@/core/joined_2")("core/spots")
 local Vehicles = require("@/core/joined_2")("core/vehicles")
 
@@ -1255,19 +1255,22 @@ local function put_one(x: number, y: number, z: number)
     local car: Car = { model = MODELS[next_model], x = sx, y = sy, z = sz, since = Game.now, made = false, vehicle = nil, tries = 0, both = math.random() < 0.4 }
     table.insert(cars, car)
     local turned = if math.random() < 0.7 then (math.random() - 0.5) * 0.6 else (math.random() - 0.5) * 2.6
-    Vehicles.create(car.model, sx, sy, sz + 0.5, heading + turned, function(taken)
+    Vehicles.create(car.model, sx, sy, sz + 0.5, heading + turned, function(taken, order)
         car.made, car.since = taken, Game.now
+        if order ~= nil and order.blocked then
+            car.made = false
+        end
         if not taken then
             local at = table.find(cars, car)
             if at ~= nil then
                 table.remove(cars, at)
             end
-            if not no_cars then
+            if not no_cars and not (order ~= nil and order.blocked) then
                 no_cars = true
                 Host.log("city: the game did not make a " .. car.model)
             end
         end
-    end)
+    end, { within = 0, clear = false, must = false })
 end
 
 local function look(player: string)
@@ -1350,13 +1353,13 @@ parts["roam/haven"] = function()
 -- The place survivors are sent to when most of the land is gone. The radio names a district, it is on the map, and the air
 -- is good there for a while. Then it falls too, and there is another call.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 local Land = require("@/core/joined_screens")("core/land")
 local Map = require("@/core/joined_screens")("core/land_map")
-local Notices = require("@/ui/notices")
-local Settings = require("@/core/settings")
+local Notices = require("@/core/joined_base")("ui/notices")
+local Settings = require("@/core/joined_base")("core/settings")
 local Zombies = require("@/core/zombies")
 
 local NEAREST, FURTHEST = 600.0, 4500.0 -- metres
@@ -1490,15 +1493,15 @@ parts["modes/swarm"] = function()
 
 local Cue = require("@/core/joined_base")("ui/cue")
 local Drops = require("@/core/joined")("core/drops")
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Gear = require("@/core/joined")("core/gear")
 local Host = require("@/host")
-local Notices = require("@/ui/notices")
+local Notices = require("@/core/joined_base")("ui/notices")
 local Outbreak = require("@/core/joined_2")("core/outbreak")
-local Rules = require("@/core/rules")
+local Rules = require("@/core/joined_base")("core/rules")
 local Score = require("@/core/joined_2")("core/score")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 local Wave = require("@/core/joined_2")("core/wave")
 local Zombies = require("@/core/zombies")
 
@@ -1732,13 +1735,13 @@ parts["modes/outbreak"] = function()
 -- The open-world outbreak: a few people near you turn, and it runs until the air has had them all. The
 -- goal is to lose as few people as you can until then.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
-local Notices = require("@/ui/notices")
+local Notices = require("@/core/joined_base")("ui/notices")
 local Outbreak = require("@/core/joined_2")("core/outbreak")
 local Score = require("@/core/joined_2")("core/score")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 local Wave = require("@/core/joined_2")("core/wave")
 local Zombies = require("@/core/zombies")
 
@@ -1746,6 +1749,7 @@ local FOR_A_KILL, FOR_A_RESCUE = 100, 250 -- what counts for the score, won or l
 local FOR_THE_CITY = 1000 -- only when you save it
 local FOR_THE_REST = 1500 -- and this times the share of "People you can lose" that you did not lose
 local SEARCH_FOR = 30.0 -- seconds to look for someone to infect before giving up
+local BRING_AFTER, BRING_EVERY = 3.0, 0.7 -- seconds without anyone about until some are brought in, and between two
 
 Settings.number({ tab = "Outbreak", key = "first_zombies", label = "First zombies", help = "How many turn at the start.", default = 8, was = 3, min = 1, max = 15, step = 1, presets = { 1, 3, 5, 8, 11, 15 } })
 Settings.number({ tab = "Outbreak", key = "outbreak_size", label = "Outbreak size", help = "How far from you people can turn. Larger lasts longer.", unit = " m", default = 80, min = 30, max = 150, step = 10, presets = { 50, 80, 110, 150 } })
@@ -1772,6 +1776,7 @@ local LATE_FOR, LATE_EVERY, LATE_SOON = 120.0, 10.0, 3.0 -- seconds in which the
 local ROOM = 24 -- as far as the first ones may push "Most at once" up
 
 local search_until = 0.0
+local bring = 0 -- how many are still to be brought in, because nobody was about
 local place: { x: number, y: number, z: number }? = nil -- where it started
 local late, next_late = 0, 0.0
 local last_gone, waits_until = 0.0, 0.0
@@ -1794,8 +1799,8 @@ function Mode.start()
     rules.max_zombies = math.min(math.max(ROOM, Settings.values.max_zombies), math.max(Settings.values.max_zombies, Settings.values.first_zombies + math.floor(Settings.values.max_zombies / 2)))
     rules.scan_zombies = if Settings.values.outbreak_size > OLD_SIZE then 2 else 1 -- they are further apart
     Wave.reset()
-    search_until = Game.now + SEARCH_FOR
-    Notices.say("Somebody opened a bad can of Vice Breeze")
+    search_until, bring = Game.now + SEARCH_FOR, 0
+    Notices.say("Somebody opened a bad can of Vice Breeze", "start")
 end
 
 -- How large it is, and where; see Outbreak.zone.
@@ -1869,7 +1874,9 @@ function Mode.scanned(player: string)
     if Outbreak.phase ~= "searching" then
         return
     end
-    if Zombies.infect_near(player, Settings.values.first_zombies, if Settings.values.outbreak_size > OLD_SIZE then Settings.values.outbreak_size else nil) > 0 then
+    local brought = bring > 0 and #Zombies.list > 0
+    if brought or Zombies.infect_near(player, Settings.values.first_zombies, if Settings.values.outbreak_size > OLD_SIZE then Settings.values.outbreak_size else nil) > 0 then
+        bring = if brought then Settings.values.first_zombies else 0
         Outbreak.phase = "active"
         began = Game.now
         next_late = Game.now + LATE_EVERY
@@ -1878,7 +1885,10 @@ function Mode.scanned(player: string)
             place = { x = x, y = y, z = z }
         end
         look_around(player)
-        Notices.say(string.format("%d infected. Run", #Zombies.list))
+        Notices.say(if brought then "Nobody lives here, so they come to you. Run" else string.format("%d infected. Run", #Zombies.list), "start")
+    elseif bring == 0 and Game.now > search_until - SEARCH_FOR + BRING_AFTER then
+        bring = Settings.values.first_zombies
+        Host.log(string.format("nobody about after %.0f s, so %d are brought in", BRING_AFTER, bring))
     elseif Game.now > search_until then
         Outbreak.finish("Nobody nearby to infect. Try somewhere busier")
     end
@@ -1890,7 +1900,14 @@ function Mode.thought(player: string)
         Outbreak.finish("They got you. The city is on its own now")
         return
     end
-    if Outbreak.phase == "active" and crowd < QUIET and came < COME and Game.now - began < COME_FOR and #Zombies.list > 0 then
+    if bring > 0 then
+        if Outbreak.phase == "active" and (Zombies.stats.turned >= bring or Game.now - began > SEARCH_FOR) then
+            bring = 0
+        else
+            Wave.tick(player, math.min(#Zombies.list + bring - Zombies.stats.turned, rules.max_zombies), BRING_EVERY)
+        end
+    end
+    if Outbreak.phase == "active" and bring == 0 and crowd < QUIET and came < COME and Game.now - began < COME_FOR and #Zombies.list > 0 then
         Wave.tick(player, #Zombies.list + 1, COME_EVERY, function()
             came += 1
         end)
@@ -2049,21 +2066,22 @@ local Bob = require("@/bob")
 local Breeze = require("@/core/joined")("core/breeze")
 local Dealer = require("@/core/joined")("core/dealer")
 local Drops = require("@/core/joined")("core/drops")
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Gear = require("@/core/joined")("core/gear")
 local Goal = require("@/core/joined")("core/goal")
 local Hits = require("@/core/joined_screens")("core/hits")
 local Host = require("@/host")
-local Notices = require("@/ui/notices")
+local Notices = require("@/core/joined_base")("ui/notices")
 local Outbreak = require("@/core/joined_2")("core/outbreak")
 local Pantry = require("@/core/joined_2")("core/pantry")
 local Pocket = require("@/core/joined_2")("core/pocket")
-local Rules = require("@/core/rules")
+local Rules = require("@/core/joined_base")("core/rules")
 local Score = require("@/core/joined_2")("core/score")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 local Shop = require("@/core/joined_screens")("ui/shop")
 local Spots = require("@/core/joined_2")("core/spots")
+local Upgrades = require("@/core/joined_tricks")("core/upgrades")
 local Zombies = require("@/core/zombies")
 
 local AWAY = 35.0 -- metres from you, out of sight where possible
@@ -2213,7 +2231,7 @@ end
 
 local function price(item: any): number
     local more = if item.rises then math.max(round - 1, 0) * cfg.price_growth / 100 else math.max(round - DEARER_AFTER, 0) * cfg.price_late / 100
-    return math.floor(item.price * (1 + more) * (Rules.values.prices or 1) / 10 + 0.5) * 10
+    return math.floor(item.price * (1 + more) * (Rules.values.prices or 1) * Upgrades.leaves("discount") / 10 + 0.5) * 10
 end
 
 local function buy(item: any): (boolean, string)
@@ -2302,14 +2320,21 @@ function Mode.start()
         rest(FIRST_AFTER)
         Notices.say("They are coming for you. Get ready")
     end
+    points += Upgrades.sum("credit")
     Dealer.open({
         title = Bob.name,
-        items = Bob.sells,
-        points = function()
-            return points
+        items = Upgrades.beside(Bob.sells),
+        points = function(group)
+            return if group == Upgrades.GROUP then Upgrades.bucks() else points
         end,
-        price = price,
+        unit = Upgrades.unit,
+        price = function(item)
+            return if item.keeper ~= nil then Upgrades.price(item) else price(item)
+        end,
         buy = function(item)
+            if item.keeper ~= nil then
+                return Upgrades.buy(item)
+            end
             local _, words = buy(item)
             return words
         end,
@@ -2580,17 +2605,17 @@ parts["modes/escort"] = function()
 
 local Companion = require("@/core/joined")("core/companion")
 local Endings = require("@/core/joined_modes")("escort/endings")
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Hold = require("@/core/joined")("core/hold")
 local Host = require("@/host")
 local Ingredients = require("@/core/joined_modes")("escort/ingredients")
-local Notices = require("@/ui/notices")
+local Notices = require("@/core/joined_base")("ui/notices")
 local Outbreak = require("@/core/joined_2")("core/outbreak")
 local Places = require("@/core/joined_modes")("escort/places")
-local Scientist = require("@/scientist")
+local Scientist = require("@/core/joined_base")("scientist")
 local Score = require("@/core/joined_2")("core/score")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 local Shop = require("@/core/joined_screens")("ui/shop")
 local Spots = require("@/core/joined_2")("core/spots")
 local Travel = require("@/core/joined_2")("core/travel")
@@ -3045,7 +3070,7 @@ Events.on("died", function(z, cause)
 end)
 Events.on("companion_down", function()
     if running() then
-        Notices.say(string.format("%s is down. Get to him within %d seconds", Scientist.name, cfg.escort_down))
+        Notices.warn(string.format("%s is down. Get to him within %d seconds", Scientist.name, cfg.escort_down))
     end
 end)
 Events.on("tick", function()
@@ -3211,17 +3236,17 @@ parts["modes/last_bus"] = function()
 
 local Cue = require("@/core/joined_base")("ui/cue")
 local LINES = require("@/core/joined")("core/bus_lines")
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
-local Kinds = require("@/core/kinds")
-local Notices = require("@/ui/notices")
+local Kinds = require("@/core/joined_base")("core/kinds")
+local Notices = require("@/core/joined_base")("ui/notices")
 local Outbreak = require("@/core/joined_2")("core/outbreak")
 local Passengers = require("@/core/joined_screens")("core/passengers")
 local Ride = require("@/core/joined_2")("core/ride")
 local Route = require("@/core/joined_2")("core/route")
 local Score = require("@/core/joined_2")("core/score")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 local Shop = require("@/core/joined_screens")("ui/shop")
 local Sounds = require("@/core/joined_screens")("ui/sounds")
 local Spots = require("@/core/joined_2")("core/spots")
@@ -3865,21 +3890,21 @@ parts["modes/zombie"] = function()
 -- of Vice Breeze keep you going. Last long enough and you evolve: a second wind, and a power of your own. Your horde
 -- wins when it owns most of a district.
 
-local Events = require("@/core/events")
+local Events = require("@/core/joined_base")("core/events")
 local Fear = require("@/core/joined")("core/fear")
-local Game = require("@/core/game")
+local Game = require("@/core/joined_base")("core/game")
 local Goal = require("@/core/joined")("core/goal")
-local Grab = require("@/core/grab")
+local Grab = require("@/core/joined_extras_2")("core/grab")
 local Host = require("@/host")
 local Land = require("@/core/joined_screens")("core/land")
 local Look = require("@/core/joined_screens")("ui/look")
-local Notices = require("@/ui/notices")
+local Notices = require("@/core/joined_base")("ui/notices")
 local Outbreak = require("@/core/joined_2")("core/outbreak")
-local Kinds = require("@/core/kinds")
+local Kinds = require("@/core/joined_base")("core/kinds")
 local Pickups = require("@/core/joined_2")("core/pickups")
 local Puffs = require("@/core/joined_screens")("ui/puffs")
 local Score = require("@/core/joined_2")("core/score")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 local Sounds = require("@/core/joined_screens")("ui/sounds")
 local Spots = require("@/core/joined_2")("core/spots")
 local Zombies = require("@/core/zombies")
@@ -4216,7 +4241,7 @@ local function evolve(z: Zombies.Zombie)
         end
     end
     local who = if z.kind == nil then "You have evolved" else string.format("You are %s now", z.kind.name)
-    Notices.say(string.format("Second wind! %s%s", who, if power ~= nil then string.format(". Press %s for your power", cfg.power_key) else ""))
+    Notices.say(string.format("Second wind! %s%s", who, if power ~= nil then string.format(". Press %s for your power", if require("@/core/joined_2")("core/use_key").on_pad() then require("@/core/joined_2")("core/use_key").button(cfg.power_button) else cfg.power_key) else ""))
 end
 
 local function use_power(z: Zombies.Zombie)
@@ -4556,19 +4581,19 @@ parts["modes/free_roam"] = function()
 -- The other Vice City is the same without a winner, but much of it is theirs when you arrive, it stays dark, and its land is
 -- kept apart. You get there from a home, see addons/home.luau, or from the phone.
 
-local Events = require("@/core/events")
+local Events = require("@/core/joined_base")("core/events")
 local City = require("@/core/joined_modes")("roam/city")
-local Game = require("@/core/game")
+local Game = require("@/core/joined_base")("core/game")
 local Goal = require("@/core/joined")("core/goal")
 local Haven = require("@/core/joined_modes")("roam/haven")
 local Host = require("@/host")
 local Land = require("@/core/joined_screens")("core/land")
 local Look = require("@/core/joined_screens")("ui/look")
 local Night = require("@/core/joined_tricks")("mutators/night_shift")
-local Notices = require("@/ui/notices")
+local Notices = require("@/core/joined_base")("ui/notices")
 local Outbreak = require("@/core/joined_2")("core/outbreak")
 local Score = require("@/core/joined_2")("core/score")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 local Wave = require("@/core/joined_2")("core/wave")
 local Zombies = require("@/core/zombies")
 
@@ -5216,23 +5241,23 @@ parts["modes/testing"] = function()
 local Blood = require("@/core/joined_screens")("core/blood")
 local BigForm = require("@/core/joined")("core/big_form")
 local Bob = require("@/bob")
-local Colors = require("@/core/colors")
-local Events = require("@/core/events")
-local Game = require("@/core/game")
-local Grab = require("@/core/grab")
+local Colors = require("@/core/joined_base")("core/colors")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
+local Grab = require("@/core/joined_extras_2")("core/grab")
 local Host = require("@/host")
-local Kinds = require("@/core/kinds")
+local Kinds = require("@/core/joined_base")("core/kinds")
 local Look = require("@/core/joined_screens")("ui/look")
-local Notices = require("@/ui/notices")
+local Notices = require("@/core/joined_base")("ui/notices")
 local Outbreak = require("@/core/joined_2")("core/outbreak")
-local PatientZero = require("@/patient_zero") :: any
-local Scientist = require("@/scientist")
+local PatientZero = require("@/core/joined_base")("patient_zero") :: any
+local Scientist = require("@/core/joined_base")("scientist")
 local Score = require("@/core/joined_2")("core/score")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 local Skins = require("@/core/joined_tricks")("core/skins")
 local Spots = require("@/core/joined_2")("core/spots")
 local Sounds = require("@/core/joined_screens")("ui/sounds")
-local Stage = require("@/ui/stage")
+local Stage = require("@/core/joined_base")("ui/stage")
 local UseKey = require("@/core/joined_2")("core/use_key")
 local Wear = require("@/core/joined_2")("core/wear")
 local Zombies = require("@/core/zombies")
@@ -5369,7 +5394,7 @@ local function ask(what: () -> ()): () -> ()
 end
 
 Settings.choice({ tab = TAB, key = "test_who", label = "Zombie", help = "Who appears. All of them come eight at a time: Show it again brings the next ones.", default = names[1], options = names })
-Settings.choice({ tab = TAB, key = "test_look", label = "In which look", help = "In Gruesome they all become runners. Bob, Dr. Gale Force and Patient Zero stay as in Base.", default = EVERY_LOOK, options = { EVERY_LOOK, CARTOONY, BASE, GRUESOME }, renamed = { Realistic = BASE, Both = EVERY_LOOK } })
+Settings.choice({ tab = TAB, key = "test_look", label = "In which look", help = "Gruesome shows the rotten gang, and a runner of each. Bob and Dr. Gale Force stay as in Base.", default = EVERY_LOOK, options = { EVERY_LOOK, CARTOONY, BASE, GRUESOME }, renamed = { Realistic = BASE, Both = EVERY_LOOK } })
 Settings.action({
     tab = TAB,
     key = "test_show",
@@ -5519,7 +5544,8 @@ for i, kind in cast do
                 return if in_game("gto_skin_rot_bright_" .. (if kind.woman then "woman" else "man")) then "skin in the game" else "skin not added"
             end
             local cartoony, realistic = in_game(kind.model), in_game(kind.realistic)
-            return if cartoony and realistic then "in the game" elseif cartoony then "only Cartoony" elseif realistic then "only Base" else "not added"
+            local rotten = kind.rotten ~= nil and in_game(kind.rotten)
+            return if cartoony and realistic then (if rotten then "in the game, Gruesome too" else "in the game") elseif cartoony then "only Cartoony" elseif realistic then "only Base" else "not added"
         end,
     })
 end
@@ -5562,8 +5588,8 @@ end
 -- Only the one look, so that a missing character is not covered up by the other one.
 local function in_look(kind: Kinds.Kind, look: string): Kinds.Kind
     local one = table.clone(kind)
-    one.model = if look == CARTOONY then kind.model else kind.realistic
-    one.realistic = one.model
+    one.model = if look == CARTOONY then kind.model elseif look == GRUESOME then Kinds.rotten(kind) or kind.realistic else kind.realistic
+    one.realistic, one.rotten = one.model, nil
     return one
 end
 
@@ -5588,7 +5614,8 @@ local function looks_of(who: { Kinds.Kind }, look: string): { { kind: Kinds.Kind
     for _, kind in who do
         local evolves = table.find(Kinds.list, kind) ~= nil
         if not kind.gruesome then
-            for _, one in if look == EVERY_LOOK then { CARTOONY, BASE } elseif look ~= GRUESOME then { look } elseif evolves then {} else { BASE } do
+            local rotten = Kinds.rotten(kind) ~= nil
+            for _, one in if look == EVERY_LOOK then (if rotten then { CARTOONY, BASE, GRUESOME } else { CARTOONY, BASE }) elseif look ~= GRUESOME or rotten then { look } elseif evolves then {} else { BASE } do
                 table.insert(list, { kind = in_look(kind, one), look = one })
             end
         end
@@ -5626,7 +5653,10 @@ local function show(player: string, who: { Kinds.Kind }, look: string, fight: bo
         local side = (place - (in_row - 1) / 2) * BESIDE * room + (if row % 2 == 1 then BESIDE / 2 else 0)
         if entry.kind.name == BIG_ONE then
             ahead = BIG_AHEAD
-            side = if look ~= EVERY_LOOK then 0 elseif entry.look == CARTOONY then -BIG_BESIDE / 2 else BIG_BESIDE / 2
+            if entry.look == GRUESOME and look == EVERY_LOOK then
+                ahead += BIG_BESIDE
+            end
+            side = if look ~= EVERY_LOOK or entry.look == GRUESOME then 0 elseif entry.look == CARTOONY then -BIG_BESIDE / 2 else BIG_BESIDE / 2
         end
         local sx, sy = x + fx * ahead + fy * side, y + fy * ahead - fx * side
         local s: Shown = {
@@ -5682,7 +5712,7 @@ end
 -- One of him only: the picked look, or Cartoony when it says all three.
 local function show_boss(player: string)
     local zero = find_kind(PatientZero.name) :: Kinds.Kind
-    show(player, { zero }, if cfg.test_look == BASE then BASE else CARTOONY, true)
+    show(player, { zero }, if cfg.test_look == EVERY_LOOK then CARTOONY else cfg.test_look, true)
     Notices.say("Patient Zero is on the way. Hit him")
 end
 
@@ -5956,7 +5986,7 @@ local function closest(player: string): Shown?
     local x, y, z = Game.position(player)
     local best, away = nil, math.huge
     for _, s in shown do
-        if x ~= nil and s.zombie ~= nil and s.state ~= "changing" and not (own and s.look == GRUESOME) and Game.exists(s.zombie.ped) and not Game.dead(s.zombie.ped) then
+        if x ~= nil and s.zombie ~= nil and s.state ~= "changing" and not (own and s.kind.gruesome) and Game.exists(s.zombie.ped) and not Game.dead(s.zombie.ped) then
             local sx, sy, sz = Game.position(s.zombie.ped)
             local d = if sx ~= nil then Game.distance(x, y, z, sx, sy, sz) else math.huge
             if d < away then
@@ -6323,7 +6353,7 @@ local function add(name: string, ask: string, run: (string, number) -> boolean?)
 end
 
 for _, kind in cast do
-    add(kind.name, if kind.gruesome then kind.name .. ", for the Gruesome look. Bloody mouth and hands, with a green label?" else string.format(if table.find(Kinds.list, kind) then "%s, from the left: Cartoony, Base, and a runner for Gruesome. Do all look right, with green labels?" else "%s, Cartoony on the left and Base on the right. Do both look right, with green labels?", kind.name), function(player, try)
+    add(kind.name, if kind.gruesome then kind.name .. ", for the Gruesome look. Bloody mouth and hands, with a green label?" else string.format(if table.find(Kinds.list, kind) then "%s, from the left: Cartoony, Base, Gruesome, and a runner. Do all look right, with green labels?" else "%s, Cartoony on the left and Base on the right. Do both look right, with green labels?", kind.name), function(player, try)
         if try == 1 then
             show(player, { kind }, EVERY_LOOK)
         end

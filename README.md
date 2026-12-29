@@ -7,7 +7,7 @@ A zombie outbreak mod for VODKA, Vodka Continued, Tequila or LarpCity, where the
 A bad batch of Vice Breeze canned air turned people into zombies. Every breath is killing them, but the ones
 that last long enough evolve. Twelve modes, three quests, seven evolved zombies and one very suspicious brand of canned air.
 
-**[Download alpha 1.6](https://github.com/gtomod/gtomod/archive/refs/heads/download.zip)** · [Release notes](RELEASE-NOTES.md) · [Patch notes](PATCH-NOTES.md) · [Bugs and ideas](https://github.com/gtomod/gtomod/issues) · [Discord](https://discord.gg/hfgmspRxZB) · [TikTok](https://www.tiktok.com/@gtomod) · [Terms](LICENSE)
+**[Download alpha 1.7](https://github.com/gtomod/gtomod/archive/refs/heads/download.zip)** · [Release notes](RELEASE-NOTES.md) · [Patch notes](PATCH-NOTES.md) · [Bugs and ideas](https://github.com/gtomod/gtomod/issues) · [Discord](https://discord.gg/hfgmspRxZB) · [TikTok](https://www.tiktok.com/@gtomod) · [Terms](LICENSE)
 
 ![Our seven evolved zombies: Overtime Otis, Vacuum Viv, Gator Gus, Taxi Terry, Barbecue Barry, Whistle Wendy and Snorkel Sid](docs/images/zombies.png)
 
@@ -18,7 +18,34 @@ that last long enough evolve. Twelve modes, three quests, seven evolved zombies 
 **This is an alpha.** Outbreak and Rounds have been played the most. Holdout and the quests are brand new, and the other modes
 have mostly had one or two short test runs in the real game. Expect bugs, and make a manual save before you play.
 
-## New in alpha 1.6
+## New in alpha 1.7
+
+- **An infection meter.** Hits fill it, fresh air drains it. When it is full, you turn. A bite no longer decides everything, and the difficulty you pick changes how fast it goes
+- **Keepers, upgrades that last.** Every game earns Bob Bucks. Spend them on nine upgrades at Bob's that help in your next game, from Thick Skin to a Hand-Me-Down Gun
+- **Holdout on wheels.** Make an RV your base, drive it where you like and set up camp there. Campfires warm your people and heal you
+- **They beat on your boards.** Zombies walk up to your boards and beat on them, and you see how much each board has left. A board lasts twice as long as before
+- **The right buttons.** One sign for one thing, and it shows the button you really press, on a PlayStation or Xbox controller or on the keyboard
+- **Start over at 0.** A button under Options wipes your progress in the mod: Holdout, quests, land, Bob Bucks, keepers, best scores and unlocks. Your settings and the game's own saves stay
+- **Nastier wounds.** Bellies open bit by bit, and guts hang out and swing. Some arms and legs are shot down to the bone, and blood soaks the clothes
+- **The gang got gruesome.** Overtime Otis, Vacuum Viv, Gator Gus, Taxi Terry, Barbecue Barry, Whistle Wendy, Snorkel Sid and Patient Zero have a rotten, real-looking version now. The cute ones are still there on Rated Cute and Rated Ouch
+- **Zombies go after whoever shoots.** A cop or a gang opens fire, and the zombies turn on them. In 1.6 only your own shots drew them
+- **More to hear.** Krabby Karen has eight new complaints, and the police radio has 16 new calls
+- **One look for Vice Breeze.** The can that started it all looks the same everywhere now: a sunset, a palm and a gust of wind. The bad ones have an angry face
+- **A calmer settings menu.** It shows the everyday settings. Switch on **Advanced** under Options to see all of them. What you changed stays as it is
+- **Messages you can read.** They come one at a time now, and warnings go first. The card with the keys shows after the first page
+
+**Updating?** Your settings, scores and Holdout base stay. You get the infection meter. For the old ways, open the settings with **END** and choose Difficulty, Combat and infection.
+
+![The five rare zombies: Hazmat by LxNazarov, Torn-up by AspectStudios, Gorethax by Atahan3D, Bloodthirsty by ItsKrish7 and Burnt by CatBYTE Studio (K3NMA)](docs/images/rare-zombies.png)
+
+*Renders of the models in the mod, not gameplay. They are by five artists on Sketchfab, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and changed by us: [links and credits](CREDITS.md).*
+
+
+
+<details>
+<summary><b>New in alpha 1.6 to 1.3</b></summary>
+
+**Alpha 1.6**
 
 - **Holdout, a base of your own.** Claim a store, board it up, find supplies and people by day, and hold out at night. Your base is still there the next time you play
 - **Three quests, 16 missions.** The Bad Can, The Loop and The Other Side take you to another Vice City, and back to your story when you like
@@ -28,15 +55,6 @@ have mostly had one or two short test runs in the real game. Expect bugs, and ma
 - **No more mashing.** One press gets you free
 - **The GTO app** on the phone has big cards for every mode and quest
 - **Your own presets** keep every setting
-
-![The five rare zombies: Hazmat by LxNazarov, Torn-up by AspectStudios, Gorethax by Atahan3D, Bloodthirsty by ItsKrish7 and Burnt by CatBYTE Studio (K3NMA)](docs/images/rare-zombies.png)
-
-*Renders of the models in the mod, not gameplay. They are by five artists on Sketchfab, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and changed by us: [links and credits](CREDITS.md).*
-
-**Updating?** Your settings and scores stay, but infection is on from now on. To play as before, open the settings with **END** and choose Difficulty, Combat and infection, Combat: **Classic**.
-
-<details>
-<summary><b>New in alpha 1.5, 1.4 and 1.3</b></summary>
 
 **Alpha 1.5**
 

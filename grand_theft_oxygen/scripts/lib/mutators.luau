@@ -21,7 +21,7 @@
 --   load     a file in the mutators folder. It returns { start, tick(step), stop }, all optional. `stop` has to
 --            put everything back the way it was.
 
-local Kinds = require("@/core/kinds")
+local Kinds = require("@/core/joined_base")("core/kinds")
 
 local function silent(): string
     return "Off"

@@ -11,10 +11,10 @@ parts["quests/icons"] = function()
 -- A round picture for everybody with a name, all in one style: on the map, beside what they say, and over their heads. Marks
 -- get one with `who`, as in marks:add_coord_blip(x, y, z, { who = "Bob" }). To add somebody: art/icons.
 
-local Game = require("@/core/game")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 local Pictures = require("@/core/joined_extras")("quests/icon_pictures")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 
 local SIDE = 64 -- dots
 local SHEET = "@/assets/choose.png" -- the large ones are below the page to choose from
@@ -167,12 +167,12 @@ parts["quests/city"] = function()
 -- it is and what the zombies live by; the rest is up to the mission.
 
 local Empty = require("@/core/joined_modes")("roam/city")
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 local Outbreak = require("@/core/joined_2")("core/outbreak")
 local Score = require("@/core/joined_2")("core/score")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 local Zombies = require("@/core/zombies")
 
 local EASY, NORMAL, HARD = "Easy", "Normal", "Hard"
@@ -296,7 +296,7 @@ parts["quests/ways"] = function()
 -- Places that you can walk to. A street 600 metres off can be on the other side of a bay, so this goes along the streets
 -- from where you are, from one spot the game names to the next, and counts the metres.
 
-local Game = require("@/core/game")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 local Spots = require("@/core/joined_2")("core/spots")
 
@@ -429,18 +429,18 @@ parts["quests/kit"] = function()
 
 local City = require("@/core/joined_quests")("quests/city")
 local Companion = require("@/core/joined")("core/companion")
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 local Icons = require("@/core/joined_quests")("quests/icons")
-local Kinds = require("@/core/kinds")
+local Kinds = require("@/core/joined_base")("core/kinds")
 local Look = require("@/core/joined_screens")("ui/look")
-local Notices = require("@/ui/notices")
+local Notices = require("@/core/joined_base")("ui/notices")
 local Objects = require("@/core/joined_2")("core/objects")
 local Pickups = require("@/core/joined_2")("core/pickups")
 local Puffs = require("@/core/joined_screens")("ui/puffs")
-local Rules = require("@/core/rules")
-local Settings = require("@/core/settings")
+local Rules = require("@/core/joined_base")("core/rules")
+local Settings = require("@/core/joined_base")("core/settings")
 local Shop = require("@/core/joined_screens")("ui/shop")
 local Spots = require("@/core/joined_2")("core/spots")
 local Ways = require("@/core/joined_quests")("quests/ways")
@@ -1038,14 +1038,53 @@ function Kit.pick_up(at: Place, model: string, taken: () -> (), color: { number 
 end
 
 -- A vehicle that stands at a place, for you to take or to look at. The first of these models the game has.
-function Kit.car(models: { string }, at: Place): any
+-- It goes up to `within` metres aside when something stands there, and `at` goes along.
+function Kit.car(models: { string }, at: Place, within: number?): any
     local model = first_of(models)
-    local car: any = { model = model, at = at, vehicle = nil, next_look = 0.0, asked = false }
+    local car: any = { model = model, at = at, within = within or 30, vehicle = nil, next_look = 0.0, asked = false }
     table.insert(cars, car)
     return car
 end
 
+-- One that you stand in without a seat holds on to you, so that you cannot be brought away. Only while it is dark.
+function Kit.out_of_the_bus(player: string)
+    local you = Kit.you()
+    if you == nil or Game.in_vehicle(player) then
+        return
+    end
+    for i = #cars, 1, -1 do
+        local vehicle = cars[i].vehicle
+        if vehicle ~= nil and Game.exists(vehicle) then
+            local x, y, z = Game.position(vehicle)
+            if x ~= nil and Game.distance(x, y, z, you.x, you.y, you.z) < 9 then
+                Host.log("quest: the parked one that you stand at is taken away")
+                Game.call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", vehicle, true, true)
+                local handle = buffer.create(16)
+                buffer.writestring(handle, 0, vehicle, 16)
+                Game.gone[vehicle] = true
+                Game.call("VEHICLE::DELETE_VEHICLE", "buf->", handle)
+                table.remove(cars, i)
+            end
+        end
+    end
+end
+
+-- On its wheels, in case it came down on an edge. Only while nobody has used it.
+local function stand_up(car: any)
+    if Game.now > (car.watched_till or 0) or Game.now < car.next_look or not Game.exists(car.vehicle) then
+        return
+    end
+    car.next_look = Game.now + 0.5
+    if Kit.tipped(car.vehicle) then
+        Host.log("quest: the " .. car.model .. " lay on its side, so it is put on its wheels")
+        Game.call("VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY", "h,b,i32,b->b", car.vehicle, true, 0, true)
+    end
+end
+
 local function look_after(car: any, you: Place)
+    if car.vehicle ~= nil then
+        stand_up(car)
+    end
     if car.vehicle ~= nil or Game.now < car.next_look then
         return
     end
@@ -1054,19 +1093,26 @@ local function look_after(car: any, you: Place)
         if Kit.between(you, car.at) < 110 then
             car.asked = true
             local heading = car.at.heading or 0
-            Vehicles.create(car.model, car.at.x, car.at.y, car.at.z + 0.5, math.atan2(math.sin(heading), math.cos(heading)), function(made: boolean)
-                if not made then
+            Vehicles.create(car.model, car.at.x, car.at.y, car.at.z + 0.5, math.atan2(math.sin(heading), math.cos(heading)), function(made: boolean, now: any?)
+                if made and now ~= nil then
+                    if Game.distance(car.at.x, car.at.y, 0, now.x, now.y, 0) > 0.5 then
+                        car.at.x, car.at.y, car.at.z, car.at.heading = now.x, now.y, now.z - 0.5, now.heading
+                        car.at.moves = car.at.moves or "once" -- its mark goes along
+                    end
+                elseif now ~= nil and now.blocked then
+                    car.asked, car.next_look = false, Game.now + 2 -- something will drive away, or you will
+                elseif not made then
                     Host.log("quest: the game did not make a " .. car.model)
                     car.tries = (car.tries or 0) + 1
                     car.asked, car.next_look = car.tries >= 4, Game.now + 3 -- once more in a moment
                 end
-            end)
+            end, { within = car.within, clear = true, must = false })
         end
         return
     end
     local vehicle = Vehicles.find(car.model, car.at.x, car.at.y, car.at.z, 8)
     if vehicle ~= nil then
-        car.vehicle = vehicle
+        car.vehicle, car.watched_till = vehicle, Game.now + 8
         Game.call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", vehicle, true, true)
     end
 end
@@ -1146,6 +1192,11 @@ local function hop(d: any, vehicle: string)
     end
     if math.cos(heading - Kit.way({ x = x, y = y, z = z }, d.to)) < 0 then
         heading += math.pi
+    end
+    local what = require("@/core/joined_extras")("core/room").look(x, y, z, heading, 6.5, 2.4, vehicle)
+    if what == "busy" or what == "both" then
+        d.next_hop = Game.now + 1
+        return
     end
     Game.call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", vehicle, x, y, z + 1, false, false, false, 0.0)
     Game.call("ENTITY::SET_ENTITY_HEADING", "h,f32->", vehicle, math.atan2(math.sin(heading), math.cos(heading)))
@@ -1654,13 +1705,14 @@ parts["quests/boards"] = function()
 -- Boards on doors and windows, for a mission: you put one up in front of you or take it down, and zombies on their way to you
 -- have to get through it. The Safehouse mode does the same with more to it.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 local Look = require("@/core/joined_screens")("ui/look")
-local Notices = require("@/ui/notices")
+local Notices = require("@/core/joined_base")("ui/notices")
 local Planks = require("@/core/joined_2")("core/planks")
 local Puffs = require("@/core/joined_screens")("ui/puffs")
+local Spots = require("@/core/joined_2")("core/spots")
 local Zombies = require("@/core/zombies")
 local Voice = require("@/core/joined_extras")("quests/voice")
 
@@ -1668,10 +1720,13 @@ local APART = 1.2 -- metres between two
 local TAKE_WITHIN = 2.0
 local FEELERS, FEELS = 48, 3.6 -- how many ways it feels, and metres
 local NARROW, WIDE = 0.7, 2.8 -- metres between two ends of wall
-local BEHIND, IN_FRONT, WALL_WITHIN = 1.3, 1.1, 1.7
+local IN_FRONT, WALL_WITHIN = 1.1, 1.7
+local Pounding = require("@/core/joined_rare")("core/pounding")
 local AT_ONCE = 2 -- so many wear a board down, the others wait behind them
 local OUTSIDE_WITHIN = 3.2 -- the same as STOPS_WITHIN for one that is still outside
 local TOO_CLOSE, STEPS_BACK = 1.0, 1.2 -- metres, and metres a second
+local BEYOND = { 1.3, 2.4, 3.6, 5.0, 7.0 } -- metres behind an opening at which it can be outside
+local SHORT = 0.8 -- metres before and behind the narrowest spot of a doorway, where it has to be wider
 local STOPS_WITHIN = 2.4 -- metres from a board at which a zombie has to deal with it first
 local ASK_EVERY = 2.0 -- seconds, until the game has the boards
 local HOLDS_THEM = 0.5 -- seconds; renewed while they are at it
@@ -1682,6 +1737,10 @@ local SURE_FOR = 4.0 -- seconds in which a second press puts it up where none wa
 local Boards = {}
 
 local sure_until = 0.0
+local known: { any } = {} -- openings that were found once, for a spot from which they can't be felt
+local KNOWN_WITHIN = 4.2 -- metres
+local STEPS_IN = 1.25 -- metres behind a board that you end up at
+local CLIMBS_WITHIN = 2.6 -- metres from a board outside, at which you get back in
 
 Boards.spare = 0
 Boards.holds = 20.0 -- seconds against one zombie
@@ -1698,6 +1757,7 @@ end
 function Boards.open(spare: number, holds: number)
     clear() -- without letting go of the models, or the game drops them although they are asked for again at once
     is_open, asks_at = true, 0.0
+    table.clear(known)
     Boards.spare, Boards.holds = spare, holds
 end
 
@@ -1724,6 +1784,46 @@ local function room_of(ped: string): number
     return if type(room) == "number" then room else 0
 end
 
+-- Whether a gap this wide, along dx and dy, is narrow only right there.
+local function is_short(player: string, x: number, y: number, z: number, dx: number, dy: number, wide: number): boolean
+    for _, side in { SHORT, -SHORT } do
+        local px, py = x - dy * side, y + dx * side
+        if Planks.feel(player, px, py, z, dx, dy, wide / 2 + 0.3) ~= nil and Planks.feel(player, px, py, z, -dx, -dy, wide / 2 + 0.3) ~= nil then
+            return false
+        end
+    end
+    return true
+end
+
+-- No roof above it. False too when the game does not say.
+local function under_the_sky(x: number, y: number, z: number): boolean
+    local known_there = false
+    for _, up in { 12.0, 30.0 } do -- from inside of a tall building it finds only a floor
+        local top = Spots.under(x, y, z + up)
+        if top ~= nil and top > z + 1.2 then
+            return false
+        end
+        known_there = known_there or top ~= nil
+    end
+    return known_there
+end
+
+-- Whether it goes outside there: nothing in the way, and another room or none behind it, also when the store goes on under
+-- its awning for a bit, as long as it is a doorway of this width and not the end of an aisle.
+local function leads_out(player: string, x: number, y: number, z: number, nx: number, ny: number, yours: number, wide: number): boolean
+    local free = Planks.feel(player, x, y, z, nx, ny, BEYOND[#BEYOND]) or math.huge
+    for _, far in BEYOND do
+        if far > free then
+            return false
+        end
+        local room = room_at(x + nx * far, y + ny * far, z)
+        if room == nil or room ~= yours or (far > BEYOND[1] and under_the_sky(x + nx * far, y + ny * far, z)) then
+            return far == BEYOND[1] or is_short(player, x, y, z, ny, -nx, wide)
+        end
+    end
+    return false
+end
+
 local function boarded(x: number, y: number, z: number): boolean
     for _, board in list do
         if Game.distance(x, y, z, board.x, board.y, board.z) < APART then
@@ -1731,6 +1831,23 @@ local function boarded(x: number, y: number, z: number): boolean
         end
     end
     return false
+end
+
+-- The doorway that you stand in: something solid close on two sides, and only there, so it is no aisle between shelves.
+local function around_you(player: string, x: number, y: number, z: number, felt: { [number]: number }): any
+    local best, least = nil, NARROW + 1.5
+    for i = 0, FEELERS / 2 - 1 do
+        local a, b = felt[i], felt[i + FEELERS / 2]
+        if a ~= nil and b ~= nil and a + b >= NARROW and a + b < least then
+            local turn = i * math.pi * 2 / FEELERS
+            local dx, dy = math.cos(turn), math.sin(turn)
+            local mx, my = x + dx * (a - b) / 2, y + dy * (a - b) / 2
+            if is_short(player, mx, my, z, dx, dy, a + b) then
+                best, least = { x = mx, y = my, z = z, nx = -dy, ny = dx, away = Game.distance(mx, my, 0, x, y, 0), wide = a + b }, a + b
+            end
+        end
+    end
+    return best
 end
 
 -- The openings around you that lead outside, the closest first: it feels for the walls all around, and where two ends of
@@ -1741,12 +1858,13 @@ function Boards.openings(player: string): { any }
     if x == nil or room_of(player) == 0 then
         return found
     end
-    local ends = {}
+    local ends, felt, yours = {}, {}, room_of(player)
     for i = 0, FEELERS - 1 do
         local turn = i * math.pi * 2 / FEELERS
         local dx, dy = math.cos(turn), math.sin(turn)
         local far = Planks.feel(player, x, y, z, dx, dy, FEELS)
         if far ~= nil then
+            felt[i] = far
             table.insert(ends, { i = i, x = x + dx * far, y = y + dy * far })
         end
     end
@@ -1754,22 +1872,170 @@ function Boards.openings(player: string): { any }
         local b = ends[n % #ends + 1]
         local between = (b.i - a.i) % FEELERS
         local wide = Game.distance(a.x, a.y, 0, b.x, b.y, 0)
-        if between >= 2 and between < FEELERS / 2 and wide >= NARROW and wide <= WIDE then
+        if between >= 2 and between <= FEELERS * 0.7 and wide >= NARROW and wide <= WIDE then
             local mx, my = (a.x + b.x) / 2, (a.y + b.y) / 2
             local nx, ny = (b.y - a.y) / wide, -(b.x - a.x) / wide
-            if (mx - x) * nx + (my - y) * ny < 0 then
+            local turn = (a.i + between / 2) * math.pi * 2 / FEELERS -- the middle of the gap, also when you stand right in it
+            if math.cos(turn) * nx + math.sin(turn) * ny < 0 then
                 nx, ny = -nx, -ny
             end
-            local room = room_at(mx + nx * BEHIND, my + ny * BEHIND, z)
-            if room == nil or room == 0 or room ~= room_of(player) then
+            if leads_out(player, mx, my, z, nx, ny, yours, wide) then
                 table.insert(found, { x = mx, y = my, z = z, nx = nx, ny = ny, away = Game.distance(mx, my, 0, x, y, 0) })
+            end
+        end
+    end
+    if #found == 0 then
+        local here = around_you(player, x, y, z, felt)
+        if here ~= nil then
+            for _, side in { 1, -1 } do
+                if leads_out(player, here.x, here.y, z, here.nx * side, here.ny * side, yours, here.wide) then
+                    here.nx, here.ny = here.nx * side, here.ny * side
+                    table.insert(found, here)
+                    break
+                end
             end
         end
     end
     table.sort(found, function(a, b)
         return a.away < b.away
     end)
+    for _, o in found do
+        local new = true
+        for _, k in known do
+            new = new and Game.distance(o.x, o.y, o.z, k.x, k.y, k.z) > APART
+        end
+        if new then
+            table.insert(known, { x = o.x, y = o.y, z = o.z, nx = o.nx, ny = o.ny })
+        end
+    end
     return found
+end
+
+-- The middle between the two sides of an open doorway. Nil when it is shut, or a side cannot be felt.
+local function middle_of(player: string, z: number, o: any): any
+    if Planks.feel(player, o.x - o.nx * 0.5, o.y - o.ny * 0.5, z, o.nx, o.ny, 1.0) ~= nil then
+        return nil
+    end
+    for _, deep in { 0.05, 0.12, 0.2, 0.3, 0.0, -0.1 } do
+        local px, py = o.x + o.nx * deep, o.y + o.ny * deep
+        local right = Planks.feel(player, px, py, z, o.ny, -o.nx, SIDES)
+        local left = if right ~= nil then Planks.feel(player, px, py, z, -o.ny, o.nx, SIDES) else nil
+        if right ~= nil and left ~= nil and right + left >= NARROW then
+            local aside = (right - left) / 2
+            return { x = px + o.ny * aside, y = py - o.nx * aside }
+        end
+    end
+    return nil
+end
+
+-- How far outside of a board a point is, below 0 inside, and how far to its side.
+local function beyond(board: any, x: number, y: number): (number, number)
+    local dx, dy = x - board.x, y - board.y
+    return dx * board.nx + dy * board.ny, math.abs(dx * board.ny - dy * board.nx)
+end
+
+-- The board that has this point on its outer side. What the game calls the inside goes on under an awning, so that alone
+-- does not tell.
+local function outside_of(x: number, y: number, z: number, within: number): any
+    for _, board in list do
+        if board.nx ~= nil and math.abs(z - board.z) < 2.5 then
+            local out, aside = beyond(board, x, y)
+            if out > 0.1 and out <= within and aside <= within then
+                return board
+            end
+        end
+    end
+    return nil
+end
+
+-- Which way is out at a board: where the building ends sooner. The way you looked when the game says nothing.
+local function way_out(x: number, y: number, z: number, nx: number, ny: number, yours: number): (number, number)
+    local ahead, behind = 0, 0
+    for _, far in { 2.0, 3.5, 5.0, 6.5, 8.0 } do
+        ahead += if room_at(x + nx * far, y + ny * far, z) == yours and not under_the_sky(x + nx * far, y + ny * far, z) then 1 else 0
+        behind += if room_at(x - nx * far, y - ny * far, z) == yours and not under_the_sky(x - nx * far, y - ny * far, z) then 1 else 0
+    end
+    if yours ~= 0 and ahead > behind + 1 then
+        return -nx, -ny
+    end
+    return nx, ny
+end
+
+-- Whether somebody is out there while you are in a building, or behind the board that you are inside of.
+function Boards.shut_out(player: string, ped: string): boolean
+    local yours = room_of(player)
+    if yours == 0 then
+        return false
+    end
+    local px, py, pz = Game.position(ped)
+    local x, y, z = Game.position(player)
+    if px ~= nil and x ~= nil and outside_of(px, py, pz, 12) ~= nil and outside_of(x, y, z, 12) == nil then
+        return true
+    end
+    return room_of(ped) ~= yours
+end
+
+-- You were on the wrong side of a board, so you step in. True when you did.
+local function step_in(player: string, board: any): boolean
+    local ix, iy = -board.nx, -board.ny
+    local x, y = board.x + ix * 0.6, board.y + iy * 0.6 -- past the planks, which hang up to 0.35 m inside
+    local free = Planks.feel(player, x, y, board.z, ix, iy, STEPS_IN + 0.4)
+    local far = math.min(STEPS_IN, (free or math.huge) - 0.4)
+    if far < 0.3 then
+        Host.log("quest: no room behind the board to step in")
+        return false
+    end
+    Game.call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", player, x + ix * far, y + iy * far, board.z, false, false, false, 0.0)
+    Host.log(string.format("quest: you step in behind the board, %.1f m", far + 0.6))
+    return true
+end
+
+-- At a board from outside, the key brings you in.
+function Boards.let_in(player: string): boolean
+    local x, y, z = Game.position(player)
+    local board = if x ~= nil then outside_of(x, y, z, CLIMBS_WITHIN) else nil
+    return board ~= nil and step_in(player, board)
+end
+
+-- The board that would let you in, when you are outside and close to it.
+function Boards.way_in(player: string): any
+    local x, y, z = Game.position(player)
+    return if x ~= nil then outside_of(x, y, z, CLIMBS_WITHIN) else nil
+end
+
+-- One that was found before and is still open: close by, on the side you look at or with you just outside of it, and nothing
+-- solid between.
+local function known_ahead(player: string, x: number, y: number, z: number, fx: number, fy: number): any
+    local best, least = nil, KNOWN_WITHIN
+    for _, o in known do
+        local dx, dy = o.x - x, o.y - y
+        local away = math.sqrt(dx * dx + dy * dy)
+        if away < least and math.abs(o.z - z) < 1.5 and not boarded(o.x, o.y, o.z) and (away < 0.6 or dx * fx + dy * fy > 0.5 * away or (away < CLIMBS_WITHIN and dx * o.nx + dy * o.ny < -0.2)) then
+            if away < 0.6 or Planks.feel(player, x, y, z, dx / away, dy / away, math.max(away - 0.4, 0.1)) == nil then
+                best, least = o, away
+            end
+        end
+    end
+    return best
+end
+
+-- A free spot next to you in the same building, with no wall, board or shelf between.
+function Boards.next_to(player: string): (number?, number, number)
+    local x, y, z = Game.position(player)
+    if x == nil then
+        return nil, 0, 0
+    end
+    local yours = room_of(player)
+    for _, far in { 1.8, 1.2, 0.8 } do
+        for i = 0, 7 do
+            local dx, dy = math.cos(i * math.pi / 4), math.sin(i * math.pi / 4)
+            local px, py = x + dx * far, y + dy * far
+            if Planks.feel(player, x, y, z, dx, dy, far + 0.4) == nil and outside_of(px, py, z, 4) == nil and (yours == 0 or room_at(px, py, z) == yours) then
+                return px, py, z
+            end
+        end
+    end
+    return x, y, z
 end
 
 -- The closest one without a board, for the pointer on the screen.
@@ -1824,6 +2090,9 @@ function Boards.use(player: string, may_take: boolean?): string?
     local _, _, looks = Game.call("CAMERA::GET_FINAL_RENDERED_CAM_ROT", "i32->v3", 2) -- where you look, not where the body points
     local heading = looks or Game.call("ENTITY::GET_ENTITY_HEADING", "h->f32", player) or 0.0
     local fx, fy = -math.sin(heading), math.cos(heading)
+    if Boards.let_in(player) then
+        return "in"
+    end
     if may_take and take_down(player, x, y, z, fx, fy) then
         return "down"
     end
@@ -1832,23 +2101,29 @@ function Boards.use(player: string, may_take: boolean?): string?
         return nil
     end
     local sx, sy, where = x, y, heading
+    local right_there: any = nil
     if room_of(player) ~= 0 then
         local ax, ay = Planks.aim(player, x, y, z, fx, fy) -- what is in the middle of the screen
         local wall = Planks.feel(player, ax, ay, z, fx, fy, WALL_WITHIN)
-        local pick, any_there = nil, false
+        local pick, any_there, felt = nil, false, false
         for _, o in Boards.openings(player) do
             any_there = true
             if not boarded(o.x, o.y, o.z) and (pick == nil or (o.x - x) * fx + (o.y - y) * fy > 0.5 * o.away) then
-                pick = o -- the one you face wins from a closer one
+                pick, felt = o, true -- the one you face wins from a closer one
             end
         end
         if pick == nil and wall ~= nil then
             local px, py = ax + fx * wall, ay + fy * wall
             pick = Planks.door_at(player, x, y, z, px, py, fx, fy) or { x = px, y = py, nx = fx, ny = fy }
         end
+        if pick == nil then
+            pick = known_ahead(player, x, y, z, fx, fy)
+            felt = pick ~= nil
+        end
         local found = pick ~= nil
         if pick ~= nil then
             sx, sy, where = pick.x - pick.nx * IN_FRONT, pick.y - pick.ny * IN_FRONT, math.atan2(-pick.nx, pick.ny)
+            right_there = if felt then middle_of(player, z, pick) else nil
         elseif wall == nil then
             local ahead = doorway_ahead(player, x, y, z, fx, fy)
             if ahead ~= nil then
@@ -1858,21 +2133,31 @@ function Boards.use(player: string, may_take: boolean?): string?
         else
             found = true
         end
+        if not found and #list > 0 and Game.now < sure_until then
+            for _, board in list do
+                if Game.distance(x, y, z, board.x, board.y, board.z) < 5 then -- or it would hang in the air in front of it
+                    sure_until = 0.0
+                end
+            end
+        end
         if not found and Game.now >= sure_until then
             -- It does not know every building, so whoever is sure gets the board anyway.
             sure_until = Game.now + SURE_FOR
-            Host.log("quest: no door, window or wall here for a board")
+            Host.log(string.format("quest: no door, window or wall here for a board, at %.1f %.1f %.1f, looking %.0f degrees", x, y, z, math.deg(heading)))
             Notices.say(if any_there then "The doors here are boarded up. Press again for one more" else "I see no door here. Press again to board it up anyway")
             return nil
         end
     end
     -- Looked up before anything is made: planks of a second set would be taken for those that are there.
     local bx, by = Planks.opening(player, sx, sy, z, -math.sin(where), math.cos(where))
+    if right_there ~= nil then
+        bx, by = right_there.x, right_there.y
+    end
     if boarded(bx, by, z) then
         Notices.say("That one is boarded up already")
         return nil
     end
-    local planks, wx, wy = Planks.put_up(player, sx, sy, z, where)
+    local planks, wx, wy = Planks.put_up(player, sx, sy, z, where, right_there)
     if planks == nil then
         Notices.say("The boards are not here yet. Try again in a moment")
         return nil
@@ -1880,6 +2165,16 @@ function Boards.use(player: string, may_take: boolean?): string?
     sure_until = 0.0
     Boards.spare -= 1
     table.insert(list, { x = wx, y = wy, z = z, holds = Boards.holds, planks = planks })
+    local put = list[#list]
+    if right_there ~= nil then
+        put.nx, put.ny = -math.sin(where), math.cos(where)
+    else
+        put.nx, put.ny = way_out(wx, wy, z, -math.sin(where), math.cos(where), room_of(player))
+    end
+    local out, aside = beyond(put, x, y)
+    if room_of(player) ~= 0 and out > -0.45 and out < 2.5 and aside < 2 then
+        step_in(player, put) -- you stood in the doorway, or before it
+    end
     Voice.say("effort")
     Host.log(string.format("quest: board %d is up, %.1f m from you", #list, Game.distance(wx, wy, 0, x, y, 0)))
     Events.fire("gain", "Boarded up")
@@ -1890,6 +2185,9 @@ function Boards.frame()
     if is_open and Game.now >= asks_at and not Planks.ready() then
         asks_at = Game.now + ASK_EVERY
         Planks.load()
+    end
+    if is_open then
+        Pounding.show(list, Boards.holds)
     end
     for _, board in list do
         Planks.fix(board.planks)
@@ -1917,14 +2215,19 @@ function Boards.batter(player: string, dt: number)
         for _, board in list do
             local away = Game.distance(x, y, z, board.x, board.y, board.z)
             if (away <= STOPS_WITHIN and Game.distance(board.x, board.y, 0, px, py, 0) < yours) or (away <= OUTSIDE_WITHIN and inside and room_of(zombie.ped) == 0) then
-                Zombies.hold(zombie, HOLDS_THEM)
-                if away < TOO_CLOSE and yours > 0.1 then
+                if not Pounding.on() then
+                    Zombies.hold(zombie, HOLDS_THEM)
+                end
+                if away < (if Pounding.on() then 0.55 else TOO_CLOSE) and yours > 0.1 then
                     Game.call("ENTITY::SET_ENTITY_VELOCITY", "h,v3->", zombie.ped, (x - px) / yours * STEPS_BACK, (y - py) / yours * STEPS_BACK, 0.0)
                 end
                 at_it[board] = (at_it[board] or 0) + 1
-                if at_it[board] <= AT_ONCE then
-                    board.holds -= dt
+                local harm = if at_it[board] <= AT_ONCE then dt else 0
+                if Pounding.on() then
+                    Pounding.at(zombie, board, harm, x, y)
+                    break
                 end
+                board.holds -= harm
                 if math.random() < 0.06 then
                     Puffs.add({ x = board.x, y = board.y, z = board.z + 0.3, size = 0.6, thick = 0.6, color = Look.DUST })
                 end
@@ -1936,7 +2239,7 @@ function Boards.batter(player: string, dt: number)
         if list[i].holds <= 0 then
             Planks.take_down(list[i].planks)
             table.remove(list, i)
-            Notices.say("They broke through a board")
+            Notices.warn("They broke through a board")
         end
     end
 end
@@ -1974,7 +2277,7 @@ parts["quests/all"] = function()
 -- Our quests and their missions, in the order they are played. `key` is what your progress is saved under.
 
 -- What the missions need, in this order: the pages of the settings go by it.
-require("@/core/game")
+require("@/core/joined_base")("core/game")
 require("@/host")
 require("@/core/joined")("core/fresh_air")
 require("@/core/joined_screens")("ui/look")
@@ -1989,22 +2292,22 @@ require("@/core/joined_quests")("quests/boards")
 require("@/bob")
 require("@/core/joined_quests")("quests/city")
 require("@/core/joined")("core/companion")
-require("@/core/kinds")
+require("@/core/joined_base")("core/kinds")
 require("@/core/joined")("core/gear")
-require("@/ui/notices")
+require("@/core/joined_base")("ui/notices")
 require("@/core/joined_2")("core/spots")
 require("@/core/joined_2")("core/stores")
-require("@/core/events")
+require("@/core/joined_base")("core/events")
 require("@/core/joined_screens")("core/passengers")
 require("@/core/joined_2")("core/ride")
 require("@/core/joined")("core/hold")
 require("@/core/joined_quests")("quests/ways")
 require("@/core/joined_modes")("escort/places")
-require("@/scientist")
+require("@/core/joined_base")("scientist")
 require("@/core/joined")("core/big_form")
-require("@/patient_zero")
+require("@/core/joined_base")("patient_zero")
 require("@/karen")
-require("@/core/settings")
+require("@/core/joined_base")("core/settings")
 require("@/core/joined_extras_2")("quests/karens_looks")
 require("@/core/joined_modes")("modes/zombie")
 
@@ -2101,22 +2404,22 @@ parts["addons/detour"] = function()
 
 local OwnPrompt = require("@/core/joined_rare")("core/own_prompt")
 local Bob = require("@/bob")
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
-local Kinds = require("@/core/kinds")
+local Kinds = require("@/core/joined_base")("core/kinds")
 local Look = require("@/core/joined_screens")("ui/look")
-local Notices = require("@/ui/notices")
+local Notices = require("@/core/joined_base")("ui/notices")
 local Objects = require("@/core/joined_2")("core/objects")
 local Puffs = require("@/core/joined_screens")("ui/puffs")
 local Outbreak = require("@/core/joined_2")("core/outbreak")
 local Route = require("@/core/joined_2")("core/route")
 local Score = require("@/core/joined_2")("core/score")
 local Ride = require("@/core/joined_2")("core/ride")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 local Shop = require("@/core/joined_screens")("ui/shop")
 local Spots = require("@/core/joined_2")("core/spots")
-local Stage = require("@/ui/stage")
+local Stage = require("@/core/joined_base")("ui/stage")
 local Travel = require("@/core/joined_2")("core/travel")
 local UseKey = require("@/core/joined_2")("core/use_key")
 local Zombies = require("@/core/zombies")
@@ -2232,6 +2535,9 @@ local travelled, restored = false, false -- on the way home
 
 local function go(to: string)
     phase, since = to, 0.0
+    if to == "off" then
+        Events.fire("trying", false)
+    end
 end
 
 local function player_now(): string?
@@ -2741,6 +3047,7 @@ end
 local function set_off(player: string, q: any)
     remove_can()
     current, facts = q, recall(q)
+    Events.fire("trying", false)
     local number = next_of(q)
     local wanted = tonumber(string.match(cfg.quest_from, "%d+") or "")
     if wanted ~= nil then
@@ -3188,6 +3495,7 @@ local function think_between(player: string)
     if since < fade then
         return
     elseif Outbreak.phase ~= "off" then
+        Kit.out_of_the_bus(player)
         end_until = Game.now + END_BLACK + 1
         remove_bob()
         leave_quest()
@@ -3263,6 +3571,9 @@ local function think_there(player: string)
             marks:set_blip_coords(goal_mark, to.x, to.y, to.z)
         end
         Route.clear()
+        if (to :: any).moves == "once" then
+            (to :: any).moves = nil -- it stands still now, so there is a way to it again
+        end
     elseif to ~= nil and cfg.detour_route then
         Route.to(to.x, to.y, to.z) -- as often as you like, and it leaves a mark of your own alone
     else
@@ -3286,6 +3597,8 @@ end
 
 local GETS_OUT_WITHIN = 10.0 -- seconds, with the fade
 local next_get_out = 0.0
+local TRIPS_BACK, NOT_THERE = 2, 15.0 -- so many more tries, and metres
+local trips_back = 0
 
 local function come_back(player: string)
     local notes = before :: Notes
@@ -3298,9 +3611,10 @@ local function come_back(player: string)
         return
     end
     if not travelled then
-        travelled = true
+        travelled, trips_back = true, 0
         up_again(player)
         get_out(player)
+        Kit.out_of_the_bus(player)
         remove_bob()
         leave_quest()
         if Outbreak.phase ~= "off" then
@@ -3313,6 +3627,16 @@ local function come_back(player: string)
         Travel.to(player, notes.x, notes.y, notes.z - 1, notes.heading) -- it lands a metre above, and notes say where your middle was
         return
     elseif Travel.busy() and since < LONGEST_TRIP then
+        return
+    end
+    local x, y = Game.position(player)
+    if x ~= nil and trips_back < TRIPS_BACK and Game.distance(x, y, 0, notes.x, notes.y, 0) > NOT_THERE then
+        trips_back += 1
+        Host.log(string.format("detour: still %.0f m away, so once more", Game.distance(x, y, 0, notes.x, notes.y, 0)))
+        since = 0.0
+        Game.call("ENTITY::DETACH_ENTITY", "h,b,b->", player, false, false)
+        Game.call("TASK::CLEAR_PED_TASKS_IMMEDIATELY", "h,b,b->", player, false, false)
+        Travel.to(player, notes.x, notes.y, notes.z - 1, notes.heading)
         return
     end
     if cfg.detour_back then
@@ -3395,6 +3719,7 @@ Settings.action({ tab = MISSIONS, key = "quest_skip", label = "Skip this part", 
         Notices.say(if phase == "there" then "Not in this mission" else "You are not in a mission")
         return
     end
+    Events.fire("trying", true)
     Mission.skip(player)
 end })
 for _, q in Quests.list do
@@ -3770,6 +4095,7 @@ if kit ~= nil then
         if end_until > Game.now then
             local middle = draw.width() / 2
             local wide = math.max(Host.text_width(end_title, 46), Host.text_width(end_help, 26)) + 80
+            Stage.reaches(266)
             draw.rect(middle - wide / 2, 150, wide, 116, Look.INK)
             draw.text(end_title, middle, 162, { size = 46, face = "heavy", color = Look.YELLOW, align = "center" })
             draw.text(end_help, middle, 222, { size = 26, face = "bold", color = Look.CREAM, align = "center" })
@@ -3792,6 +4118,7 @@ if kit ~= nil then
             end
         end
         if task ~= "" and cfg.detour_task then
+            Stage.reaches(if #also > 0 then 88 + #also * 40 else 84)
             draw_task()
             draw_also()
         end
@@ -3878,18 +4205,21 @@ parts["addons/choose"] = function()
 
 local Detour = require("@/core/joined_quests")("addons/detour")
 local Voice = require("@/core/joined_extras")("quests/voice")
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Keys = require("@/core/joined_extras")("ui/keys")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 local Look = require("@/core/joined_screens")("ui/look")
-local Notices = require("@/ui/notices")
+local Notices = require("@/core/joined_base")("ui/notices")
 local Quests = require("@/core/joined_quests")("quests/all")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 local Shop = require("@/core/joined_screens")("ui/shop")
 local UseKey = require("@/core/joined_2")("core/use_key")
 
 local CALM = 2.0 -- seconds in which nothing may be in the way
 local GIVES_UP = 60.0 -- seconds after which you are playing and it leaves you alone
+local RIDES = 600.0 -- the most seconds in a vehicle that don't count for that
+local IN_VEHICLE = "Get out of the vehicle first"
 local LOOKS_EVERY = 0.25
 local W, H, TOP = 1360, 560, 120 -- the picture, on a screen 1080 high
 local CARD_X, CARD_Y, CARD_W, CARD_H, CARD_STEP = 110, 150, 264, 360, 292 -- as in the picture
@@ -3938,6 +4268,7 @@ local kit = Host.screens
 local save: number? = nil -- the load it was last asked for
 local started = false
 local waited, calm = 0.0, 0.0
+local rode = 0.0
 local asked = false -- for this load
 local cut_short = false
 local wanted = false -- from the settings
@@ -4107,13 +4438,14 @@ local function draw_page(selected: number)
             words(way.name, x + w / 2, y + h - 56 * size, 28 * size, if way.pick ~= nil then Look.CREAM else FAINT, { align = "center", face = "heavy" })
         end
     end
-    -- Nobody knows how light the picture is there, so both lines have a dark copy under them.
-    local help, keys = WAYS[selected].help, kit.input.name("accept") .. "  pick      " .. kit.input.name("back") .. "  close"
-    local help_y, keys_y = if low then 962 else 905, if low then 1016 else 968
+    -- Nobody knows how light the picture is there, so the line has a dark copy under it, and the buttons a box.
+    local help = WAYS[selected].help
+    local help_y, keys_y = if low then 952 else 905, if low then 1030 else 988 -- the middle of the buttons
     for _, by in { 2, 0 } do
         words(help, middle + by, help_y + by, 28, if by > 0 then Look.INK else Look.CREAM, { align = "center" })
-        words(keys, middle + by, keys_y + by, 20, if by > 0 then Look.INK else Look.CREAM, { align = "center" })
     end
+    UseKey.settle(kit.input)
+    Keys.boxed(draw, kit.input, { { "accept", "Pick" }, { "back", "Close" } }, middle, keys_y, 22)
 end
 
 local function open(): boolean
@@ -4138,6 +4470,8 @@ local function open(): boolean
 end
 
 -- Why it can't come up now, or nil. Everything that is in the way of a detour is in the way of this page too.
+local IN_SCENE = "a scene is playing"
+
 local function in_the_way(player: string): string?
     if Detour.phase() ~= "off" then
         return "a detour is on"
@@ -4147,7 +4481,7 @@ local function in_the_way(player: string): string?
         return "another screen is open"
     elseif not showing and not wanted and Game.call("ANIMSCENE::_IS_CUTSCENE_PLAYING", "->b") == true then
         -- Not PLAYER::IS_PLAYER_CONTROL_ON: under that name this game says whether an "interaction" is there, so always false.
-        return "a scene is playing"
+        return IN_SCENE
     end
     return Detour.refuses(player)
 end
@@ -4213,7 +4547,7 @@ Events.on("tick", function(dt: number)
         next_look = Game.now + LOOKS_EVERY
         local number = Host.save_number()
         if not started or number ~= save then
-            started, save, asked, waited, calm = true, number, false, 0.0, 0.0
+            started, save, asked, waited, calm, rode = true, number, false, 0.0, 0.0, 0.0
             logged_why = "?"
             cut_short = Detour.cut_short()
         end
@@ -4239,7 +4573,9 @@ Events.on("tick", function(dt: number)
         end
         return
     end
-    if not (wanted and Host.phone_is_out()) then -- opened from the phone: it waits until that is put away
+    if why == IN_VEHICLE and not wanted and rode < RIDES then
+        rode += dt
+    elseif not (wanted and Host.phone_is_out()) and why ~= IN_SCENE then -- opened from the phone: it waits until that is put away
         waited += dt
     end
     if (why or "") ~= logged_why then
@@ -4260,6 +4596,9 @@ Events.on("tick", function(dt: number)
         showing = open()
         Host.log("choose: the page " .. (if showing then "is open" else "could not open"))
     elseif waited >= (if wanted then 3 else GIVES_UP) then
+        if last_why == IN_VEHICLE and not wanted then -- a long drive
+            Notices.say("Our quests are on your phone: GTO, \"Where to?\"")
+        end
         give_up(last_why)
     end
 end)
@@ -4273,6 +4612,10 @@ end)
 return {
     showing = function(): boolean
         return showing
+    end,
+    -- Whether it is still to come by itself for this load.
+    coming = function(): boolean
+        return kit ~= nil and cfg.choose_ask and not asked and not cut_short
     end,
 }
 end

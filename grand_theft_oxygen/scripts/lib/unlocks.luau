@@ -18,8 +18,8 @@
 -- `not_in` lists the modes a friend or a kind stays out of. A mode with `alone = true` has no friends in it.
 
 local Bob = require("@/bob")
-local PatientZero = require("@/patient_zero")
-local Scientist = require("@/scientist")
+local PatientZero = require("@/core/joined_base")("patient_zero")
+local Scientist = require("@/core/joined_base")("scientist")
 
 return {
     { name = "City Saver Hard Hat", how = "Save the city in Outbreak.", goal = "won_outbreak", wears = { head = { { model = "prop_am_hardhat_01a", bottom = 0.67 } } } },

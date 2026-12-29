@@ -2,11 +2,137 @@
 
 Newest first.
 
+## Alpha 1.7
+
+An infection meter, upgrades that last, a base on wheels, and zombies that go after whoever shoots. **Make a manual save before you update, and another one before you start a quest.** Your settings, scores and Holdout base stay.
+
+When it starts, the game says "Alpha 1.7, version 97a".
+
+### New
+
+- **An infection meter.** Hits fill it, fresh air drains it. When it is full, you turn. A bite no longer decides everything, and the difficulty you pick changes how fast it goes
+  - A blow fills it a little, a scratch more, and a bite by half on Mid. After 4 seconds without a hit it goes down, and faster in fresh air. Stale air slows it down
+  - A Second Wind can, a Pure Oxygen can and Bob's Big Breath take half of it off. Nose Plugs and body armor halve what hits add
+  - In Holdout it shows the germs of your base, and they are kept with it
+- **Keepers, upgrades that last.** Every game earns Bob Bucks. Spend them on nine upgrades at Bob's that help in your next game, from Thick Skin to a Hand-Me-Down Gun
+  - You find them under Extras, Bob's keepers, and in Bob's shop in Rounds. Sell them back at any time for the full price, or switch them off
+  - The daily challenge is played without them. Your best scores count with them
+- **Holdout on wheels.** Make an RV your base, drive it where you like and set up camp there. Campfires warm your people and heal you
+  - Get an RV from the Radio list at your stash, or start with one: Play, Holdout, Your first base. The longer you stay in one place, the more zombies find you
+  - Build a campfire outside your base, or light one anywhere in the city
+- **Start over at 0.** A button under Options wipes your progress in the mod: Holdout, quests, land, Bob Bucks, keepers, best scores and unlocks. Your settings and the game's own saves stay
+  - It asks first. **Bring my progress back** undoes it, until you play again or close the game
+- **Nastier wounds.** Bellies open bit by bit, and guts hang out and swing. Some arms and legs are shot down to the bone, and blood soaks the clothes
+  - Bare bones show from Rated Yikes up, and torn bellies from Rated Gross up. Below that, nothing changes
+  - The new wounds are made on your PC, so take the full download and run Install or update. With the mod alone, bellies and limbs stay as they were
+  - You can switch each of them off under Looks, Torn bellies and chest holes, and Losing limbs and heads
+- **The gang got gruesome.** Overtime Otis, Vacuum Viv, Gator Gus, Taxi Terry, Barbecue Barry, Whistle Wendy, Snorkel Sid and Patient Zero have a rotten, real-looking version now. The cute ones are still there on Rated Cute and Rated Ouch
+  - They come from Rated Yikes up: about one in three that evolve, one of each at a time, with the same powers as before
+  - They are made on your PC, so take the full download and run Install or update. To switch them off: Looks, Style, blood and costumes, Gruesome gang
+- **Zombies go after whoever shoots.** A cop or a gang opens fire, and the zombies turn on them. In 1.6 only your own shots drew them
+  - To switch it off: Difficulty, Nights, gunshots and fog, Others' shots draw them too
+- **More to hear.** Krabby Karen has eight new complaints, and the police radio has 16 new calls
+
+### Better
+
+- **They beat on your boards.** Zombies walk up to your boards and beat on them, and you see how much each board has left. A board lasts twice as long as before
+  - In Holdout, Safehouse and The Bad Can. At a board that needs it, you also see in percent how bad it is before you mend it
+  - A board holds 60 seconds against one zombie, and about 40 against a crowd
+  - The boards hang on the inside, and an open door should shut first
+  - To change it: Play, Holdout, Blows at boards, They hit with, Board health, and Shut doors. With Advanced on, also A board holds for
+- **The right buttons.** One sign for one thing, and it shows the button you really press, on a PlayStation or Xbox controller or on the keyboard
+  - If the pictures are of the wrong controller: Options, Keys, Buttons shown for
+  - In Holdout, new hints tell you how to make camp with the RV and how to open the stash on board
+- **One look for Vice Breeze.** The can that started it all looks the same everywhere now: a sunset, a palm and a gust of wind. The bad ones have an angry face
+  - In the city it is a picture over the game's own cans and machines. To switch it off: Sound and screen, On the screen, Vice Breeze pictures
+- **A calmer settings menu.** It shows the everyday settings. Switch on **Advanced** under Options to see all of them. What you changed stays as it is
+- **Messages you can read.** They come one at a time now, and warnings go first. The card with the keys shows after the first page
+- **A script that does less.** The mod does less work each frame. We measured the same frames a second with and without it, so don't expect a faster game. Under Testing, **Measure what the mod costs** shows what it takes on your PC
+  - If something looks wrong, switch off Ask the game less under Options
+
+### Fixed
+
+- Nose Plugs did nothing against infection
+- The difficulty didn't change how easily you get infected
+- A new message could wipe away the infection warning
+- The Loop and The Other Side looked locked on the first page
+- The card with the keys ran out behind the first page
+- HOME on an empty street gave up. Now the first zombies come to you
+- The yellow message in quests jumped up and down
+- In the Gruesome look, some people's clothes were far too wide after they turned
+- Vehicles could appear on top of other cars
+- The Bad Can, mission 2: Bob stood outside when you boarded the store up, and the door was hard to find
+- A mission began in big purple clouds
+- After Back to your story, you could still be in the mission's bus
+
+### If you want it as before
+
+- **Infection as in alpha 1.6:** Difficulty, Combat and infection, How you get infected: Chance
+- **The old way to fight:** Combat: Classic, on the same page
+- **All settings at once:** Options, Advanced
+- **Only your shots draw them:** Difficulty, Nights, gunshots and fog, Others' shots draw them too
+- **No lasting upgrades:** Extras, Bob's keepers, Keepers work
+
+### Not seen in the real game yet
+
+Test versions ran for up to 48 minutes on Vodka Continued, without a crash. We haven't checked these yet, so tell us how they go:
+
+- This version on VODKA, Tequila and LarpCity, and with AMD cards
+- The new hint box with pictures of the buttons, and the RV's new hints
+- Start over at 0, and Bring my progress back
+- Zombies that go after cops and gangs who shoot
+- A wound on a zombie that walks bent, seen from the side, and a real shot to the belly
+- Swarm with 100 or 150 zombies
+- Holdout: people at work in the rooms, the radio, and the last night of a chapter
+- The Bad Can, missions 4 and 5, from start to end without skipping a part
+- The longer time for the vans in The Loop 5
+- Zombies that stayed without their rotten or colored skin now and then. They get up to three more tries now
+- Quitting the game right after loading. Wounds go into the body should stay on at the next start
+- How the sounds blend with the city, by ear. We measured that they play and come from the right side and distance
+- Weapons near Jason's house. A tester couldn't use one there. They work for us, and this version should help
+- The hole through the chest on a woman in a dress
+- Three of the five homes: the Bayside apartment, Pegassi Residences and the Watson Bay safehouse
+- Picking up a dropped gun
+- Bob's ammo and the Refill can
+- The whole slow fall of Leonida, in one sitting
+
+### Known issues
+
+- The first install takes about ten minutes, because the characters and skins are made on your PC.
+- The characters stop working after a game update until you run **Install or update** again.
+- A virus scanner may question the four small program files in the mod's `plugins` folder. They keep zombies out of the Criminal Profile, let limbs come off, let them lie on the ground, let wounds go into the body, and make room for our app on the phone. You can delete them, and the rest of the mod still works.
+- Before you update VODKA, Vodka Continued, Tequila or LarpCity, copy the `scripts` folder next to its .exe to a safe place. An update can empty it, and your settings and best scores are in it.
+- Outbreak and Rounds have been played the most. Holdout and the quests are brand new, and the other modes have mostly had one or two short test runs.
+- **Save before a quest.** If the game saves by itself in the middle of one and you load that save, you are still in the other city. **Take me back now**, under Extras, Detour, puts you back.
+- Some goals in the quests lie in odd places, such as beside a road or behind a fence. **Skip this part**, under Extras, Missions, gets you on.
+- More than 24 zombies at once can slow the game down, and the game may not have room for as many as you ask for.
+- Holdout's nights are hard. You can make them easier on the Play page, down to Relaxed.
+- Bare bones can sit a few centimeters off on zombies that move
+- You can't walk around inside the RV
+- Difficulty numbers are early guesses. Tell us what is too easy or too hard.
+- A small purple face can show up when you hurt a zombie. The score of your criminal profile is put back right away.
+- The Clean-Up Crew van starts in the road.
+- In Escort, Dr. Gale Force can't get into a car that is wedged against something. Get out and he carries on.
+- Breath and mist can be drawn over people standing in front of them.
+- You can see power-up cans through walls.
+- A zombie that grabs you while you crouch hardly bends down.
+- In Last Bus Out, most people stand in the aisle, because mods can only use one passenger seat.
+- Colored and rotten zombies copy the face of one man or one woman, so they look alike.
+- Backspace goes back in our menu, but another mod may react to it too. Q and END work as well.
+- Small yellow hearts can show up on some props. Our mod doesn't draw them; another mod may.
+- Wounds that go into the body start only after you restart the game.
+- Torn bellies and the red rings of shotgun holes could sit up to 14 cm off on a bent body. They should sit much closer now, but nobody has checked it in the real game.
+- The game can get slower the longer it runs, over an hour or more. We saw it on VODKA with several mods at once, also with our scripts taken out, and don't know the cause yet. Starting the game again cures it.
+- With VISE's own setting Live hover previews on, the game gets slower once you have looked through its list of weapons, until you restart it. The installer switches it off once. Switch it on again if you like it.
+- The experimental version of Tequila (tequila-native.exe) isn't supported. Play the normal one.
+- The game can halt for a split second when something plays or shows up for the first time.
+- You can carry two long guns, so a third one from the Vice Breeze machine takes the place of another.
+- The torn bellies need our characters. After a game update, run **Install or update** again to get them back.
+- On Lucia, the game's own bite sometimes doesn't start. Our own bite takes its place.
+
 ## Alpha 1.6
 
-A base of your own, three quests, a new way to fight, and five rare zombies. This is our biggest update yet. **Make a manual save before you update, and another one before you start a quest.** Your settings and scores stay.
-
-When it starts, the game says "Alpha 1.6, version 96v".
+A base of your own, three quests, infection and five rare zombies. You can still [download it](https://github.com/gtomod/gtomod/releases/tag/v1.6.0-alpha).
 
 ### New
 
@@ -37,61 +163,6 @@ When it starts, the game says "Alpha 1.6, version 96v".
 - **No page after loading:** Extras, Detour, Ask where to go after loading
 - **The app as a list:** Options, Keys, The app shows big cards
 - **Torn clothes for everyone:** Looks, How they stand out, Gruesome torn clothes
-
-### Not seen in the real game yet
-
-Its test versions ran in the real game on Tequila and on LarpCity 1.4.0, with NVIDIA and AMD cards, without a crash that we know of. We haven't checked these yet, so tell us how they go:
-
-- This version on VODKA and Vodka Continued
-- Holdout and the quests load only when you start one now
-- Zombies that strike by themselves when they stand in front of you, and the words that say how a grab ended
-- Swarm with 100 or 150 zombies
-- Holdout: people at work in the rooms, the radio, and the last night of a chapter
-- The Bad Can, missions 4 and 5, from start to end without skipping a part
-- The longer time for the vans in The Loop 5
-- Your own presets, now that they keep every setting
-- Zombies that stayed without their rotten or colored skin now and then. They get up to three more tries now
-- Quitting the game right after loading. Wounds go into the body should stay on at the next start
-- How the sounds blend with the city, by ear. We measured that they play and come from the right side and distance
-- The tip on how to get to the other Vice City
-- Weapons near Jason's house. A tester couldn't use one there. They work for us, and this version should help
-- The hole through the chest on a woman in a dress
-- Three of the five homes: the Bayside apartment, Pegassi Residences and the Watson Bay safehouse
-- Picking up a dropped gun
-- Bob's ammo and the Refill can
-- The whole slow fall of Leonida, in one sitting
-
-### Known issues
-
-- The first install takes about ten minutes, because the characters and skins are made on your PC.
-- The characters stop working after a game update until you run **Install or update** again.
-- A virus scanner may question the four small program files in the mod's `plugins` folder. They keep zombies out of the Criminal Profile, let limbs come off, let them lie on the ground, let wounds go into the body, and make room for our app on the phone. You can delete them, and the rest of the mod still works.
-- Before you update VODKA, Vodka Continued, Tequila or LarpCity, copy the `scripts` folder next to its .exe to a safe place. An update can empty it, and your settings and best scores are in it.
-- Outbreak and Rounds have been played the most. Holdout and the quests are brand new, and the other modes have mostly had one or two short test runs.
-- **Save before a quest.** If the game saves by itself in the middle of one and you load that save, you are still in the other city. **Take me back now**, under Extras, Detour, puts you back.
-- Some goals in the quests lie in odd places, such as beside a road or behind a fence. **Skip this part**, under Extras, Missions, gets you on.
-- More than 24 zombies at once can slow the game down, and the game may not have room for as many as you ask for.
-- Holdout's nights are hard. You can make them easier on the Play page, down to Relaxed.
-- Difficulty numbers are early guesses. Tell us what is too easy or too hard.
-- A small purple face can show up when you hurt a zombie. The score of your criminal profile is put back right away.
-- The Clean-Up Crew van starts in the road.
-- In Escort, Dr. Gale Force can't get into a car that is wedged against something. Get out and he carries on.
-- Breath and mist can be drawn over people standing in front of them.
-- You can see power-up cans through walls.
-- A zombie that grabs you while you crouch hardly bends down.
-- In Last Bus Out, most people stand in the aisle, because mods can only use one passenger seat.
-- Colored and rotten zombies copy the face of one man or one woman, so they look alike.
-- Backspace goes back in our menu, but another mod may react to it too. Q and END work as well.
-- Small yellow hearts can show up on some props. Our mod doesn't draw them; another mod may.
-- Wounds that go into the body start only after you restart the game.
-- On a body on the ground, a torn belly or the red ring of a shotgun hole can sit up to 13 cm off.
-- The game can get slower the longer it runs, over an hour or more. We saw it on VODKA with several mods at once, also with our scripts taken out, and don't know the cause yet. Starting the game again cures it.
-- With VISE's own setting Live hover previews on, the game gets slower once you have looked through its list of weapons, until you restart it. The installer switches it off once. Switch it on again if you like it.
-- The experimental version of Tequila (tequila-native.exe) isn't supported. Play the normal one.
-- The game can halt for a split second when something plays or shows up for the first time.
-- You can carry two long guns, so a third one from the Vice Breeze machine takes the place of another.
-- The torn bellies need our characters. After a game update, run **Install or update** again to get them back.
-- On Lucia, the game's own bite sometimes doesn't start. Our own bite takes its place.
 
 ## Alpha 1.5
 

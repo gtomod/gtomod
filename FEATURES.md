@@ -27,14 +27,22 @@ The germ behind the outbreak can't stand oxygen.
 
 ## Infection
 
-Zombies fight in a new way in every mode.
+The newly turned punch and kick, and the evolved ones grab you for a moment. You push them off, get scratched or get bitten. 🟢 Every hit fills your **infection meter**, and when it is full, you turn. 🟢
 
-- **The newly turned punch and kick.** Each blow that lands has a 4% chance to infect you. One you block or dodge doesn't count.
-- **The evolved ones grab you** for a moment. You push them off, get scratched, or get bitten: 15% bite. 🟢 The screen says which, in green, orange or red. 🟡
-- **Once infected, you have 10 seconds.** There is no cure. 🟢 In a quest you go back to the last safe point. In Holdout the first infection is a fever, and meds bring it down.
-- **Bob's armor** halves the odds. A crowd, or a blow from behind, raises them.
+| Difficulty | A blow | A scratch | A bite | Goes down a second | In fresh air |
+|---|---|---|---|---|---|
+| **Too Ez** | 5% | 10% | 35% | 1.5% | 8% |
+| **Mid** (default) | 8% | 20% | 50% | 1% | 5% |
+| **Getting Warm** | 10% | 25% | 60% | 0.75% | 4% |
+| **Hardcore** | 12% | 30% | 70% | 0.5% | 3% |
+| **Have Fun Dyin** | 15% | 35% | 90% | 0.25% | 2% |
 
-You can change every number under Difficulty, Combat and infection. **Combat: Classic** there brings back the old way, where they hold you and bite. Best scores of the two are kept apart.
+- **It drains** after 4 seconds without a hit. Fans, broken windows and the pockets in Last Breath are fresh air, and that works in a fight, too. Indoors, and in bad air, it takes four times as long.
+- **Half of it goes** with a Second Wind can, a Pure Oxygen can or Bob's Big Breath. **Nose Plugs** and **body armor** each halve what a hit adds.
+- **A crowd, or a hit from behind,** makes it worse.
+- In a quest you go back to the last safe point. In Holdout, meds and a good night bring it down.
+
+Under Difficulty, Combat and infection, **How you get infected** set to Chance brings back alpha 1.6, where one unlucky hit is enough. **Combat: Classic** is the way before that, where they hold you and bite. Best scores of the three are kept apart.
 
 ## Twelve modes
 
@@ -62,6 +70,8 @@ Claim a store by clearing it out, and pick where your stash goes. 🟢 By day yo
 - **People** at the pink marks. Invite them, walk them home, and take them along if you like. They have skills and quirks. 🟢 People at work in the rooms haven't been seen in the real game yet. 🟡
 - **Eight rooms for five places:** beds, veggies, sick bay, workbench, fan, lookout, radio and lounge. 🟡
 - **Infested places** that grow until you clear them, **outposts** that send supplies, and **tanks of bad air** with a big one guarding each. 🟢
+- **An RV as your base.** Get one for 250 cred from the Radio list at your stash, or start with one. Drive, get out, and make camp next to it. It has room for three rooms. The longer you stay, the more zombies find you. 🟢
+- **Campfires** outside your base, or anywhere in the city. They warm your people, save food and heal you while no zombie is close. 🟢
 - **Winning:** shut off all the tanks and hold one last night. Then a harder chapter begins with the same base. 🟡
 
 One key does it all: **Z**, or D-pad left on a controller. The screen says what it does where you stand.
@@ -86,6 +96,7 @@ All of it is under **Nights, gunshots and fog** on the Difficulty page. How thic
 
 - **Dangerous nights.** After dark, zombies are 20% faster and notice you from half as far again, and about a third of the ordinary ones run flat out. An idea by khaosm0nst3r. 🟢
 - **Gunshots draw them.** Zombies within 70 meters of your shot come for you for 15 seconds. Blades, bats, fists and silencers stay quiet. Also khaosm0nst3r's. 🟢
+- **Other people's shots draw them, too.** Cops, gangs and anybody else within hearing. 🟡
 - **Vice Breeze fog**, an idea by EliParker. About every 15 minutes it rolls in for 4. Subtle fog is the game's own with a touch of purple. Heavy fog adds thick smoke, and nobody sees far in it, zombies included. They last longer in it and turn more people. Pick subtle, heavy, both by chance, or off. 🟢
 
 ## The GTO app on your phone
@@ -112,6 +123,10 @@ Seven kinds, each with a power it warns you about first. All seven have been see
 
 **Patient Zero** waits at the end of the Scavenger hunt. He grows to four times the size of a person, and killing him ends the outbreak. 🟢 His stomp works too. 🟢 His weak spot, the brain, hasn't been checked in the real game yet. 🟡
 
+## The gruesome gang
+
+Our evolved zombies and Patient Zero have a rotten, real-looking version for the Gruesome looks, from Rated Yikes up. 🟢 About one in three that evolve becomes one of them, one of each at a time. On Rated Cute and Rated Ouch you meet the cute ones. **Gruesome gang**, under Looks, Style, blood and costumes, switches them off.
+
 ## Five rare zombies
 
 They turn up now and then in the Gruesome looks. They need our characters. All five have been seen in the game. 🟢
@@ -124,14 +139,14 @@ They turn up now and then in the Gruesome looks. They need our characters. All f
 | **Bloodthirsty**, big and spiky, who can be blown in half as well | ItsKrish7 |
 | **Gorethax**, a boss, in Rounds in every tenth round | Atahan3D |
 
-Arms, legs and heads can be shot off all five. 🟢 Under Extras, Rare zombies, you set how many percent of the zombies each one is, up to 100, and how many there can be at once. **Show all five** puts them in front of you, and they stand still. The models are from Sketchfab, under CC BY 4.0, and changed by us. The links are in the credits.
+Arms, legs and heads can be shot off all five. 🟢 With Advanced on, you set under Extras, Rare zombies, how many percent of the zombies each one is, up to 100, and how many there can be at once. **Show all five** puts them in front of you, and they stand still. The models are from Sketchfab, under CC BY 4.0, and changed by us. The links are in the credits.
 
 ## Looks
 
 - **Cartoony:** goofy characters, and ordinary zombies with pineapples, buckets and lobster traps on their heads. 🟢
 - **Base:** the same characters, more down-to-earth. 🟢
 - **Gruesome:** rotting skin, clouded eyes and torn clothes. They shamble, then evolve into runners that stop, scream and sprint at you. Only the runners wear torn clothes, unless you change that. No props and no powers. 🟢 Seen on VODKA and LarpCity.
-- **Gruesome + Mini-bosses:** everyone who turns is gruesome. About one in three of those that evolve becomes a Base character with its power, and the rest become runners. Only one of each at a time, unless you change that. 🟡
+- **Gruesome + Mini-bosses:** everyone who turns is gruesome. About one in three of those that evolve becomes one of the gang with its power, and the rest become runners. Only one of each at a time, unless you change that. 🟡
 
 **Mixed** gives you Cartoony, Base and Gruesome at once. Our own characters, the Gruesome look and real skin colors come with the installer. If you install only the mod, evolved zombies wear costumes made of things that are already in the game, and colored ones glow.
 
@@ -211,12 +226,12 @@ You can switch off each kind, and set how often they appear and how long they la
 ## The city reacts
 
 - **Police** come for the zombies, not for you. Officers can be bitten and turn. 🟢 Killing zombies is legal and leaves the criminal profile of Jason and Lucia alone. 🟡 A small program file in the mod is meant to keep the game from counting zombies in it, but a small purple face can still show up. 🟡
-- **Police radio** reports on the outbreak, as text on screen 🟢 and with two computer voices 🟡. You can set how often it talks, in every mode. 🟡
+- **Police radio** reports on the outbreak, as text on screen 🟢 and with two computer voices 🟡. You can set how often it talks, in every mode. 🟡 It has 33 everyday lines. 🟢
 - **The city empties** in Free Roam, with **Win and lose** switched off. The more land they hold, the fewer people and drivers are left. 🟢 Cars stand around with a door open, and you can take them. 🟢
 - **Safe places:** when half of Leonida is gone, somebody on the radio asks survivors to come to a place on your map. The air is good there for 5 minutes, and you get all your health back. 🟢 There is one in each of the 35 districts, and we have been to a few.
 - **Dropped guns:** whoever turns drops their gun. 🟢 Picking one up hasn't been checked in the real game yet. 🟡
 - **Bodies** don't pile up: above 10, the oldest vanish while you look elsewhere, and paramedics come when a game is over. 🟢
-- **Krabby Karen** walks up to the zombies now and then and tells them that they are too close. They disagree, all at once. She never turns. 🟢
+- **Krabby Karen** walks up to the zombies now and then and tells them that they are too close. They disagree, all at once. She never turns. 🟢 She has nine complaints. 🟢
 - **People run** when they see a bite. You can set how scared they are. 🟡
 - **Health bars** over evolved zombies and Patient Zero show how much more they can take. Set them to Always, Once hurt or Off. 🟢
 - **Signs to watch for:** purple breath and marks on the map 🟢, and an arrow to the nearest zombie when you can't see any 🟡.
@@ -239,6 +254,24 @@ You can save up to eight presets of your own. They keep every setting, not only 
 
 **Most at once** sets how many zombies there can be, up to 150. It starts at 20, and more than 24 can slow the game down. 🟡
 
+## Bob's keepers
+
+Every game earns **Bob Bucks**: for kills, people you save, the minutes you last and a win. Spend them on upgrades you keep, under Extras, Bob's keepers, or in Bob's shop in Rounds. 🟢
+
+| Upgrade | Levels | What it does |
+|---|---|---|
+| **Thick Skin** | 3 | Zombies hurt you 10% less a level |
+| **Strong Stomach** | 3 | Hits infect you 8% less a level |
+| **Good Sneakers** | 1 | You never run out of breath |
+| **Emergency Can** | 2 | Opens by itself when you are nearly done for |
+| **Hand-Me-Down Gun** | 3 | You start with a pistol, then an SMG, then a shotgun |
+| **Hand-Me-Down Vest** | 3 | You start with some body armor |
+| **Store Credit** | 4 | More points at the start of Rounds |
+| **Regular's Discount** | 3 | 5% off at Bob's a level |
+| **Full Pantry** | 3 | More in the stash at every new base in Holdout |
+
+You can sell them back for the full price, set how fast you earn, or switch them all off. The daily challenge is played without them.
+
 ## Twists and the daily challenge
 
 Add any of 16 twists to a game. Highly contagious has been played with. 🟢 The others are built and in the game. 🟡
@@ -257,7 +290,9 @@ Add any of 16 twists to a game. Highly contagious has been played with. 🟢 The
 
 ## Settings and testing
 
-- **Our own settings screen** on END. Six simple pages, and time nearly stops while you are in it. 🟢 There is a mouse pointer too. 🟢 It hasn't been checked on LarpCity yet. 🟡
+- **Our own settings screen** on END. Six simple pages, and time nearly stops while you are in it. 🟢 It shows the everyday settings. **Advanced**, under Options, shows all of them. 🟢 There is a mouse pointer too. 🟢 It hasn't been checked on LarpCity yet. 🟡
+- **Start over at 0**, under Options, wipes your progress in the mod. It asks first, and you can take it back until you play again. 🟡
+- **Measure what the mod costs**, under Testing, shows what our script takes on your PC. 🟢
 - **Testing tools** you switch on under Options: a mode that puts any character in front of you, in any look, with any power. 🟢
 - **A guided test** that sets things up, asks whether they work and writes a report. 🟢
 - **An installer** that adds or updates the mod and collects the logs for a bug report. 🟢 It finds VODKA, Vodka Continued, Tequila and LarpCity. It can also take you back to an older version, and put your settings and scores back if an update of VODKA or LarpCity removed them. 🟡

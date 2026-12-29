@@ -70,7 +70,7 @@ parts["ui/menu"] = function()
 -- long for VISE, which then showed no page at all.
 
 local Host = require("@/host")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 
 local Menu = {}
 
@@ -181,10 +181,10 @@ parts["ui/mouse"] = function()
 -- turn, so that moves a pointer of our own. pause.luau and view.luau keep the camera itself still. When neither says
 -- how the mouse moves, there is no pointer and the keys do everything.
 
-local Game = require("@/core/game")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 local Look = require("@/core/joined_screens")("ui/look")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 local View = require("@/core/joined_2")("core/view")
 
 local DEAD_ZONE = 0.02
@@ -376,7 +376,7 @@ parts["ui/puffs"] = function()
 -- Soft clouds drawn in the world: breath, bites and special powers. They all share one limit, because the
 -- game draws only so many pieces a frame. Drops and splashes, for blood and goo, have a limit of their own.
 
-local Game = require("@/core/game")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 
 local MOST = 60
@@ -439,6 +439,15 @@ local shown: { { x: number, y: number, size: number, high: number, color: { numb
 type Face = { x: number, y: number, z: number, size: number, frame: number, sx: number?, sy: number, wide: number }
 local faces: { [any]: Face } = {}
 local frame = 0
+
+local spare: typeof(shown) = {} -- records of the frame before, to be used again
+local function put_down(x: number, y: number, size: number, high: number, color: { number }, seen: number, picture: string)
+    local s = table.remove(spare) or { x = 0.0, y = 0.0, size = 0.0, high = 0.0, color = { 0.0, 0.0, 0.0, 0.0 }, picture = "" }
+    s.x, s.y, s.size, s.high, s.picture = x, y, size, high, picture
+    local c = s.color
+    c[1], c[2], c[3], c[4] = color[1], color[2], color[3], seen
+    table.insert(shown, s)
+end
 
 local Puffs = {}
 
@@ -520,6 +529,7 @@ function Puffs.clear()
     table.clear(puffs)
     table.clear(drops)
     table.clear(shown)
+    table.clear(spare)
 end
 
 -- Where you are on the screen, and how far from the camera. The clouds are drawn over the picture, so what is behind
@@ -587,7 +597,7 @@ local function clear_of_face(from: any, sx: number, sy: number, size: number, wi
     return math.clamp(away / (size * CORE), 0, 1)
 end
 
-local function show(x: number, y: number, z: number, wide: number, color: { number }, width: number, from: any)
+local function show(x: number, y: number, z: number, wide: number, color: { number }, thick: number, width: number, from: any)
     local sx, sy = Game.on_screen(x, y, z)
     local _, above = Game.on_screen(x, y, z + 0.5)
     if sx ~= nil and above ~= 0 then
@@ -598,8 +608,7 @@ local function show(x: number, y: number, z: number, wide: number, color: { numb
             clear *= clear_of_face(from, sx * width, sy * 1080, size, width)
         end
         if clear > 0.02 then
-            color[4] *= clear
-            table.insert(shown, { x = sx * width, y = sy * 1080, size = size, high = size, color = color, picture = if from ~= nil then "breath" else "puff" })
+            put_down(sx * width, sy * 1080, size, size, color, thick * clear, if from ~= nil then "breath" else "puff")
         end
     end
 end
@@ -620,13 +629,14 @@ local function show_drop(d: Drop, lived: number, width: number)
     end
     local flat, picture = if d.flat then LYING else 1, if d.splash then "splash" else "drop"
     if d.edge ~= nil then
-        table.insert(shown, { x = sx * width, y = sy * 1080, size = size * EDGE, high = size * EDGE * flat, color = { d.edge[1], d.edge[2], d.edge[3], seen }, picture = picture })
+        put_down(sx * width, sy * 1080, size * EDGE, size * EDGE * flat, d.edge, seen, picture)
     end
-    table.insert(shown, { x = sx * width, y = sy * 1080, size = size, high = size * flat, color = { d.color[1], d.color[2], d.color[3], seen }, picture = picture })
+    put_down(sx * width, sy * 1080, size, size * flat, d.color, seen, picture)
 end
 
 -- Works out where each one is on the screen. Once a frame.
 function Puffs.tick()
+    table.move(shown, 1, #shown, #spare + 1, spare)
     table.clear(shown)
     frame += 1
     if kit == nil or (#puffs == 0 and #glows == 0 and #drops == 0) then
@@ -643,7 +653,7 @@ function Puffs.tick()
         show_drop(d, Game.now - d.born, width)
     end
     for _, g in glows do
-        show(g.x, g.y, g.z, g.size, { g.color[1], g.color[2], g.color[3], g.thick }, width)
+        show(g.x, g.y, g.z, g.size, g.color, g.thick, width)
     end
     for i = #puffs, 1, -1 do
         local p = puffs[i]
@@ -657,8 +667,7 @@ function Puffs.tick()
         if p.from ~= nil then
             grown, there = 0.4 + age, (1 - age * age) * math.min(1, age * FADES_IN)
         end
-        local color = { p.color[1], p.color[2], p.color[3], p.thick * there }
-        show(p.x + p.vx * lived, p.y + p.vy * lived, p.z + p.vz * lived, p.size * grown, color, width, p.from)
+        show(p.x + p.vx * lived, p.y + p.vy * lived, p.z + p.vz * lived, p.size * grown, p.color, p.thick * there, width, p.from)
     end
 end
 
@@ -691,10 +700,11 @@ parts["ui/shop"] = function()
 local Fit = require("@/core/joined_screens")("ui/fit")
 local Host = require("@/host")
 local Look = require("@/core/joined_screens")("ui/look")
+local Stage = require("@/core/joined_base")("ui/stage")
 
 local UI = Host.screens
 
-local X, Y, W = 60, 70, 760
+local X, Y, W = 60, 70, 760 -- X changes with the side you want it on
 local ROW_H = 56
 local TABS_H = 52
 local LEFT, RIGHT = X + 34, X + W - 34
@@ -703,7 +713,8 @@ type Offer = {
     title: string,
     items: { any },
     fresh: boolean?, -- always opens on the first line
-    points: (() -> number)?, -- leave it out where nothing costs points
+    points: ((string?) -> number)?, -- by page; leave it out where nothing costs points
+    unit: ((string?) -> string)?, -- what they are called, by page
     price: (any) -> number | string,
     buy: (any) -> string, -- returns what is said about it
     draw: ((selected: number, said: string, on_top: boolean) -> ())?, -- draws it all itself, side by side: left and right move too
@@ -777,15 +788,17 @@ function screen:draw(on_top: boolean)
         return
     end
     local draw = UI.draw
+    X = Stage.side(W, 60, draw.width())
+    LEFT, RIGHT = X + 34, X + W - 34
     local rows = Y + (if #groups > 1 then 118 + TABS_H else 118)
     local bottom = rows + #items * ROW_H
     draw.rect(X, Y, W, bottom - Y + 176, Look.INK)
     draw.rect(X + 8, Y + 8, W - 16, 96, Look.RAINCOAT)
-    draw.rect(X + 8, Y + 110, W - 16, bottom - Y + 58, Look.CREAM)
+    draw.rect(X + 8, Y + 110, W - 16, bottom - Y + 8, Look.CREAM) -- the keys stand on the dark strip below it
     words(offer.title, LEFT, Y + 32, 44, Look.INK)
-    local points = if offer.points ~= nil then offer.points() else math.huge
+    local points = if offer.points ~= nil then offer.points(groups[group]) else math.huge
     if offer.points ~= nil then
-        words(string.format("%d points", points), RIGHT, Y + 38, 32, Look.INK, { align = "right" })
+        words(string.format("%d %s", points, if offer.unit ~= nil then offer.unit(groups[group]) else "points"), RIGHT, Y + 38, 32, Look.INK, { align = "right" })
     end
     if #groups > 1 then
         local wide = (RIGHT - LEFT) / #groups
@@ -810,13 +823,15 @@ function screen:draw(on_top: boolean)
         words(item.name, LEFT + 4, mid + 17 * (1 - size / 28), size, Look.INK, { face = "bold" })
         words(tostring(price), RIGHT - 8, mid, 28, if type(price) == "string" or points >= price then Look.INK else Look.RED, { align = "right" })
     end
-    words(if said ~= "" then said else items[selected].help, LEFT, bottom + 14, 25, if said ~= "" then Look.BLUE else Look.INK, { face = "plain", wrap = RIGHT - LEFT })
+    words(if said ~= "" then said else items[selected].help, LEFT, bottom + 14, 25, Look.INK, { face = if said ~= "" then "bold" else "plain", wrap = RIGHT - LEFT })
     if on_top then
-        words(UI.input.name("accept") .. (if offer.points ~= nil then "  buy" else "  pick"), LEFT, bottom + 128, 22, Look.CREAM)
+        require("@/core/joined_2")("core/use_key").settle(UI.input)
+        local Keys = require("@/core/joined_extras")("ui/keys")
+        Keys.line(draw, UI.input, { { "accept", if offer.points ~= nil then "buy" else "pick" } }, LEFT, bottom + 141, 21, Look.CREAM, Look.INK, "left", true)
         if #groups > 1 then
-            words(UI.input.name("tab_left") .. " / " .. UI.input.name("tab_right") .. "  pages", (LEFT + RIGHT) / 2, bottom + 128, 22, Look.CREAM, { align = "center" })
+            Keys.line(draw, UI.input, { { { "tab_left", "tab_right" }, "pages" } }, (LEFT + RIGHT) / 2, bottom + 141, 21, Look.CREAM, Look.INK, "center", true)
         end
-        words(UI.input.name("back") .. "  close", RIGHT, bottom + 128, 22, Look.CREAM, { align = "right" })
+        Keys.line(draw, UI.input, { { "back", "close" } }, RIGHT, bottom + 141, 21, Look.CREAM, Look.INK, "right", true)
     end
 end
 
@@ -870,9 +885,9 @@ parts["ui/sounds"] = function()
 -- Everything zombies do that can be heard, and the short sounds around them. A sound comes from whoever makes it, goes
 -- along with them, and gets quieter and duller the further off they are. Who recorded what is in licenses/Sounds.txt.
 
-local Game = require("@/core/game")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 
 local FOLDER = "@/assets/sounds/"
 local NEAR, FAR = 3.0, 45.0 -- metres: as loud as it gets, and not to be heard any more
@@ -924,7 +939,7 @@ local KINDS: { [string]: Kind } = {
     burst = { files = { "burst" }, most = 4 },
 }
 -- Those that are played by their own name.
-local OTHERS = { "boing", "glug", "gust", "heartbeat", "horn", "karen_snooty", "splash", "stomp", "tumble", "vacuum", "water_burst", "whistle" }
+local OTHERS = { "boing", "glug", "gust", "heartbeat", "horn", "karen_snooty", "karen_charge", "karen_taxes", "karen_air", "karen_concern", "karen_jacket", "karen_bitten_1", "karen_bitten_2", "karen_bitten_3", "splash", "stomp", "tumble", "vacuum", "water_burst", "whistle" }
 local ORDER = { "growl_man", "growl_woman", "runner_man", "runner_woman", "grab", "bite", "feed", "hit", "death", "cough", "wheeze", "horde", "burp", "pop" }
 
 Settings.switch({ tab = "Display", key = "sounds_on", label = "Zombie sounds", help = "Off silences all of them, powers and your heartbeat too. The police radio has its own switch.", default = true })
@@ -1154,8 +1169,8 @@ parts["core/heads"] = function()
 -- one of them stands upright, when it is known where a head has to be, or lying down, if head and hips are both told.
 -- Without an answer, one that is down is known by other signs, and Heads.at says that it does not know the head.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 local Zombies = require("@/core/zombies")
 
@@ -1350,7 +1365,8 @@ local function learn(ped: string, model: string, upright: boolean)
 end
 
 -- The head of this body, whose middle the game says is at x, y, z.
-function Heads.at(ped: string, x: number, y: number, z: number): Head
+-- `into` is filled and given back, for somebody who is done with it before asking again.
+function Heads.at(ped: string, x: number, y: number, z: number, into: Head?): Head
     local model = model_of(ped)
     if ways[model] == nil and Heads.is_down(ped) then -- it fell before anyone like it was seen standing (bug 90)
         learn(ped, model, false)
@@ -1370,20 +1386,18 @@ function Heads.at(ped: string, x: number, y: number, z: number): Head
             if on == 0 and way.on > 0 then
                 lx, ly, lz = hx, hy, hz -- only the head is sure
             end
-            return {
-                x = hx + (hx - lx :: number) * on,
-                y = hy + (hy - ly) * on,
-                z = hz + (hz - lz) * on,
-                down = if lx == hx and ly == hy and lz == hz then Heads.is_down(ped) else (hz - lz) / long < FLAT,
-                known = true,
-                hips = sure,
-                lx = lx :: number,
-                ly = ly,
-                lz = lz,
-            }
+            local h = into or {} :: any
+            h.x, h.y, h.z = hx + (hx - lx :: number) * on, hy + (hy - ly) * on, hz + (hz - lz) * on
+            h.down = if lx == hx and ly == hy and lz == hz then Heads.is_down(ped) else (hz - lz) / long < FLAT
+            h.known, h.hips = true, sure
+            h.lx, h.ly, h.lz = lx :: number, ly, lz
+            return h
         end
     end
-    return { x = x, y = y, z = z + STANDING, down = Heads.is_down(ped), known = false, hips = false, lx = x, ly = y, lz = z }
+    local h = into or {} :: any
+    h.x, h.y, h.z, h.down = x, y, z + STANDING, Heads.is_down(ped)
+    h.known, h.hips, h.lx, h.ly, h.lz = false, false, x, y, z
+    return h
 end
 
 local function numbers_for(ped: string, model: string): { { number } }
@@ -1458,13 +1472,14 @@ function Heads.pieces(ped: string, head: Head): ({ Piece }, number)
     return pieces, told
 end
 
+local for_a_moment = {} :: any
 -- Whether this much of the way from its hips to its head goes up, or nil when the game does not tell.
 function Heads.straight(ped: string, much: number): boolean?
     local x, y, z = Game.position(ped)
     if x == nil then
         return nil
     end
-    local head = Heads.at(ped, x, y, z)
+    local head = Heads.at(ped, x, y, z, for_a_moment)
     if not head.known or not head.hips then
         return nil
     end
@@ -1544,9 +1559,9 @@ parts["core/hits"] = function()
 -- Notices when you hurt a zombie, and how you killed one. Fires "hit" with the zombie, the health it lost
 -- and the weapon in your hands. Fires "lost_health" with the zombie and how much, whoever or whatever did it.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
-local Grab = require("@/core/grab")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
+local Grab = require("@/core/joined_extras_2")("core/grab")
 local Host = require("@/host")
 local Outbreak = require("@/core/joined_2")("core/outbreak")
 local Shield = require("@/core/joined_2")("core/shield")
@@ -1891,16 +1906,16 @@ parts["core/blood"] = function()
 -- Every pool stays and costs the game something to draw, so there is a limit to how many come in a
 -- minute and how close together. "Show the blood" and "Show its parts" on the Testing page show what there is.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Heads = require("@/core/joined_screens")("core/heads")
 local Hits = require("@/core/joined_screens")("core/hits")
 local Host = require("@/host")
-local Kinds = require("@/core/kinds")
+local Kinds = require("@/core/joined_base")("core/kinds")
 local Look = require("@/core/joined_screens")("ui/look")
 local Puffs = require("@/core/joined_screens")("ui/puffs")
-local Rules = require("@/core/rules")
-local Settings = require("@/core/settings")
+local Rules = require("@/core/joined_base")("core/rules")
+local Settings = require("@/core/joined_base")("core/settings")
 local Spurts = require("@/core/joined_2")("core/spurts")
 local Zombies = require("@/core/zombies")
 
@@ -2229,11 +2244,11 @@ parts["core/passengers"] = function()
 -- People who wait at a stop and get on your vehicle. Zombies leave them alone; what goes wrong with them is up
 -- to the mode.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 local Ride = require("@/core/joined_2")("core/ride")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 local Spots = require("@/core/joined_2")("core/spots")
 
 local GETS_IN_WITHIN = 9.0 -- seconds to walk to the door, then they are simply in
@@ -2667,11 +2682,11 @@ parts["core/moves"] = function()
 -- The two are put together at the start, at the distance the clips were made for. After that the clips move them, so
 -- nothing else may push or turn them while they play.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
-local Rules = require("@/core/rules")
-local Settings = require("@/core/settings")
+local Rules = require("@/core/joined_base")("core/rules")
+local Settings = require("@/core/joined_base")("core/settings")
 
 local CHECK_AFTER, CHECK_EVERY = 0.4, 0.3 -- seconds until a clip has to be playing, and from one look at that to the next
 local AGAIN = 3 -- times a clip is played again in one grab, when something else took its place
@@ -3101,12 +3116,12 @@ parts["core/land"] = function()
 --
 -- Free roam plays for land too, with a store and numbers of its own: see `Way`.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 local Map = require("@/core/joined_screens")("core/land_map")
-local Notices = require("@/ui/notices")
-local Settings = require("@/core/settings")
+local Notices = require("@/core/joined_base")("ui/notices")
+local Settings = require("@/core/joined_base")("core/settings")
 
 local TAB = "Your zombie"
 local MOST = 600 -- circles that are remembered; that fits in the store many times over
@@ -3966,10 +3981,10 @@ parts["core/presets"] = function()
 -- codes to share a difficulty. The numbers of
 -- the ones that come with the mod are in presets.luau.
 
-local Events = require("@/core/events")
+local Events = require("@/core/joined_base")("core/events")
 local Host = require("@/host")
-local Notices = require("@/ui/notices")
-local Settings = require("@/core/settings")
+local Notices = require("@/core/joined_base")("ui/notices")
+local Settings = require("@/core/joined_base")("core/settings")
 
 local ok, listed = pcall(require, "@/presets")
 if not ok or type(listed) ~= "table" then
@@ -3995,8 +4010,12 @@ Presets.changes = 0 -- goes up whenever something a preset covers is changed; co
 local items: { Settings.Item } = {} -- what the presets cover, in the order of presets.luau
 local shared: { Settings.Item } = {} -- what no difficulty sets, but a code brings along
 local SHARED_FROM = 200 -- their numbers in a code begin behind this one
+local graded: { [string]: boolean } = {} -- those of them that a difficulty sets by now
 local UNSAID = { combat = "Classic" } -- what a code means that does not say it, where that is not the default any more
-local function unsaid(item: Settings.Item): any
+local function unsaid(item: Settings.Item, combat: any): any
+    if item.key == "inf_way" and combat == "Infection" then
+        return "Chance" -- there was no meter yet in a code that doesn't name it
+    end
     return if UNSAID[item.key] ~= nil then UNSAID[item.key] else item.default
 end
 local built_in: { [string]: Values } = {}
@@ -4023,10 +4042,14 @@ end
 
 -- Values as text --------------------------------------------------------------------------------------
 
+local function short(value: any): string
+    return if value == true then "1" elseif value == false then "0" else tostring(value)
+end
+
 local function to_text(values: Values): string
     local parts = {}
     for _, item in items do
-        table.insert(parts, item.key .. "=" .. tostring(values[item.key]))
+        table.insert(parts, item.key .. "=" .. short(values[item.key]))
     end
     return table.concat(parts, ";")
 end
@@ -4043,7 +4066,7 @@ local function from_text(text: string): Values
         if item.kind == "number" then
             word = tonumber(word)
         elseif item.kind == "switch" then
-            word = if word == "true" then true elseif word == "false" then false else nil
+            word = if word == "true" or word == "1" then true elseif word == "false" or word == "0" then false else nil
         end
         values[item.key] = if Settings.fits(item, word) then word else item.default
     end
@@ -4073,7 +4096,7 @@ local function values_of(name: string): Values?
     end
     if parsed[name] == nil then
         local at = find_own(name)
-        local text = if at ~= nil then own[at].values elseif name == CUSTOM then Host.load("custom_preset") else nil
+        local text = if at ~= nil then own[at].values .. ";" .. table.concat(own[at].all or {}, ";") elseif name == CUSTOM then Host.load("custom_preset") else nil
         if type(text) == "string" then
             parsed[name] = from_text(text)
         end
@@ -4102,9 +4125,9 @@ end
 function Presets.score_key(): string
     local name, kind = Presets.current(), ""
     if Settings.values.combat == "Infection" then -- another game altogether, with scores of its own
-        kind = ", Infection"
+        kind = if Settings.values.inf_way == "Chance" then ", Infection" else ", Meter"
         for _, item in shared do
-            if item.key ~= "combat" and Settings.values[item.key] ~= item.default then
+            if item.key ~= "combat" and item.key ~= "inf_way" and not graded[item.key] and Settings.values[item.key] ~= item.default then
                 return CUSTOM
             end
         end
@@ -4180,7 +4203,7 @@ end
 -- One of yours keeps every setting there is, also what an add-on brings, but only what is not at its default: VISE has
 -- 64 KiB for all that the mod remembers. A setting that is newer than the preset gets its default.
 
-local LEFT_OUT = { preset = true, mode = true, testing_tools = true, all_unlocked = true, quest_from = true }
+local LEFT_OUT = { preset = true, mode = true, testing_tools = true, advanced = true, all_unlocked = true, quest_from = true }
 local LEFT_OUT_TABS = { Testing = true, ["Test modes"] = true }
 local TRIES = 3 -- one setting can change another, as "How bloody" does
 local PIECE = 2000 -- characters in one text
@@ -4214,7 +4237,7 @@ local function all_now(): { string }
     for _, item in others do
         local value = Settings.picked(item.key)
         if value ~= item.default then
-            local line = item.key .. "=" .. tostring(value) .. ";"
+            local line = item.key .. "=" .. short(value) .. ";"
             if #piece + #line > PIECE then
                 table.insert(pieces, piece)
                 piece = ""
@@ -4239,7 +4262,7 @@ local function read_all(pieces: { string }): Values
         if item.kind == "number" then
             word = tonumber(word)
         elseif item.kind == "switch" then
-            word = if word == "true" then true elseif word == "false" then false else nil
+            word = if word == "true" or word == "1" then true elseif word == "false" or word == "0" then false else nil
         elseif item.renamed ~= nil and word ~= nil then
             word = item.renamed[word] or word
         end
@@ -4412,7 +4435,7 @@ local function go_back()
     end
     set_all_at = math.huge
     Host.save("own_before", { values = to_text(picked()), all = all_now() })
-    use(from_text(before.values))
+    use(from_text(before.values .. ";" .. table.concat(before.all, ";")))
     apply(before.all)
     looked = false
     look_again()
@@ -4562,7 +4585,7 @@ function Presets.encode(values: Values): string
         end
     end
     for at, item in shared do
-        if values[item.key] ~= nil and values[item.key] ~= unsaid(item) then
+        if not graded[item.key] and values[item.key] ~= nil and values[item.key] ~= unsaid(item, values.combat) then
             table.insert(different :: { number }, SHARED_FROM + at)
         end
     end
@@ -4623,8 +4646,11 @@ function Presets.decode(code: string): (Values?, string?)
     end
     local values = table.clone(built_in[base])
     for _, item in shared do
-        values[item.key] = unsaid(item)
+        if not graded[item.key] then
+            values[item.key] = unsaid(item)
+        end
     end
+    local way = nil
     for _ = 1, count do
         local item = numbered(take(places))
         if item == nil then
@@ -4641,6 +4667,11 @@ function Presets.decode(code: string): (Values?, string?)
         if not Settings.fits(item, values[item.key]) then
             return nil, wrong
         end
+        way = if item.key == "inf_way" then values.inf_way else way
+    end
+    local which = Settings.item("inf_way")
+    if way == nil and which ~= nil then
+        values.inf_way = unsaid(which, values.combat)
     end
     local covered = table.move(bits, 1, next_bit - 1, 1, {})
     if next_bit + 9 > #bits or take(10) ~= check_of(covered) then
@@ -4794,6 +4825,7 @@ function Presets.build()
         local item = Settings.item(key)
         if item ~= nil then
             table.insert(shared, item)
+            graded[key] = table.find(items, item) ~= nil
             Settings.on_change(key, function()
                 Presets.changes += 1
             end)
@@ -4824,7 +4856,15 @@ function Presets.build()
     last_own = if find_own(current) ~= nil then current else Host.load("own_last")
     -- A change by hand always makes it Custom. So when one that came with the mod is on and the values differ, an update
     -- has changed its numbers.
-    if built_in[current] ~= nil and Host.load("preset") == current and not same(picked(), built_in[current]) then
+    -- Infection numbers you had set yourself, before the difficulties had any, stay yours: that is Custom then.
+    local yours = false
+    if Host.load("graded_infection") ~= true then
+        for _, item in items do
+            yours = yours or (graded[item.key] and Settings.picked(item.key) ~= item.default)
+        end
+        Host.save("graded_infection", true)
+    end
+    if not yours and built_in[current] ~= nil and Host.load("preset") == current and not same(picked(), built_in[current]) then
         use(built_in[current])
         Host.log("preset: " .. current .. " has new numbers in this version")
     end
@@ -4859,14 +4899,14 @@ parts["addons/silly_heads"] = function()
 -- the top of a head is at about 0.8, and lower than that covers the face. For the back it is the height of
 -- its middle. A prop this game does not have, or one that is too big, is skipped and named in vise.log.
 
-local Colors = require("@/core/colors")
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Colors = require("@/core/joined_base")("core/colors")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Heads = require("@/core/joined_screens")("core/heads")
 local Host = require("@/host")
-local Kinds = require("@/core/kinds")
+local Kinds = require("@/core/joined_base")("core/kinds")
 local Objects = require("@/core/joined_2")("core/objects")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 local Wear = require("@/core/joined_2")("core/wear")
 local Zombies = require("@/core/zombies")
 
@@ -5276,14 +5316,14 @@ parts["addons/radio"] = function()
 -- To add a line, put it in LINES under the moment it belongs to and run art/make_radio.py, which records
 -- it. A line without a recording still shows as text.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 local Look = require("@/core/joined_screens")("ui/look")
 local Outbreak = require("@/core/joined_2")("core/outbreak")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 local Survivors = require("@/core/joined_2")("core/survivor_lines")
-local Stage = require("@/ui/stage")
+local Stage = require("@/core/joined_base")("ui/stage")
 
 local REST = 14.0 -- seconds between lines at least
 local QUIET = 45.0 -- with nothing new for this long, somebody fills the silence
@@ -5298,34 +5338,50 @@ local LINES = {
         { "call_1", "Report of a man biting people. Caller says he looks unwell." },
         { "call_2", "Caller reports a biting. No, not a dog. Yes, I asked." },
         { "call_3", "Disturbance in progress. Suspect is purple and will not talk." },
+        { "call_4", "Got a guy chewing on a jogger. No, the jogger didn't start it." },
+        { "call_5", "Her husband's purple, and he bit the mailman. The purple is new." },
     },
     units = {
         { "units_1", "Two units on the way. Bring gloves." },
+        { "units_2", "Two units coming. They asked if it's contagious. I said, drive." },
+        { "units_3", "We're sending a car. Sir, stop petting him." },
     },
     more = {
         { "more_1", "Sending more officers. Please stop feeding them officers." },
+        { "more_2", "Sending everybody we've got. It's Kevin. We're sending Kevin." },
+        { "more_3", "Backup's on the way. Try not to get eaten before they park." },
     },
     turned = {
         { "turned_1", "The victim on that last call is now the suspect on this one." },
         { "turned_2", "Do not try to reason with them. We tried. He was bitten." },
         { "turned_3", "Suspects are slow, purple, and very interested in necks." },
+        { "turned_4", "The witness can't talk. She's eating the other witness." },
+        { "turned_5", "We told him not to hug her. He hugged her. That's two now." },
     },
     evolved = {
         { "evolved_1", "One of them has changed into something. Do not ask me what." },
         { "evolved_2", "We have a big one. I repeat, a big one. Dress accordingly." },
+        { "evolved_3", "One of them just got bigger. Nobody's paid enough for bigger." },
+        { "evolved_4", "Be advised, we're gonna need a bigger fan." },
     },
     officer = {
         { "officer_1", "Officer down. Correction. Officer up. Officer is biting." },
         { "officer_2", "That officer is no longer on our side. Or any side." },
+        { "officer_3", "Officer just bit his partner. To be fair, they never got along." },
+        { "officer_4", "Don't salute that officer. He'll keep the hand." },
     },
     quiet = {
         { "quiet_1", "Reminder. Vice Breeze canned air is not safe. Stop opening it." },
         { "quiet_2", "Be advised, they last longer indoors. Get some fresh air." },
         { "quiet_3", "To the caller asking if he can keep one. No." },
+        { "quiet_4", "Free canned air isn't a deal. It's a symptom." },
+        { "quiet_5", "The mayor says there's no outbreak. He's saying it from a vault." },
     },
     over = {
         { "over_1", "Suspects have all fallen over. Cause of death, air." },
         { "over_2", "Scene is clear. The report will say gas leak." },
+        { "over_3", "They're all down. Somebody open a window, and call the janitor." },
+        { "over_4", "That's all of them. If anyone asks, it was food poisoning." },
     },
     fading = Survivors.fading,
     late = Survivors.late,
@@ -5495,11 +5551,12 @@ Events.on("draw", function()
     end
     local title = if emergency then "EMERGENCY RADIO" else "POLICE RADIO"
     local wide = math.max(Host.text_width(words, SIZE), Host.text_width(title, SIZE)) + 28
-    local top = math.max(TOP, Stage.card_ends + 12)
-    Host.box(24, top, wide + 6, 76, Look.INK, 10)
-    Host.box(27, top + 3, wide, 70, Look.TEAL, 8)
-    Host.text(41, top + 9, title, Look.INK, SIZE)
-    Host.text(41, top + 37, words, Look.CREAM, SIZE)
+    local top = Stage.down(math.max(TOP, Stage.card_ends + 12), 54)
+    local x = Stage.message(wide + 6, 24)
+    Host.box(x, top, wide + 6, 76, Look.INK, 10)
+    Host.box(x + 3, top + 3, wide, 70, Look.TEAL, 8)
+    Host.text(x + 17, top + 9, title, Look.INK, SIZE)
+    Host.text(x + 17, top + 37, words, Look.CREAM, SIZE)
 end)
 
 return true
@@ -5512,11 +5569,11 @@ parts["addons/friends"] = function()
 -- zombies that get close, and go down when bitten too often. Lose them and they are back the next time.
 
 local Companion = require("@/core/joined")("core/companion")
-local Events = require("@/core/events")
-local Game = require("@/core/game")
-local Notices = require("@/ui/notices")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
+local Notices = require("@/core/joined_base")("ui/notices")
 local Outbreak = require("@/core/joined_2")("core/outbreak")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 local Unlocks = require("@/core/joined_2")("core/unlocks")
 
 local NOBODY = "Nobody"
@@ -5567,7 +5624,7 @@ Events.on("companion_gone", function()
 end)
 Events.on("companion_down", function()
     if along then
-        Notices.say(string.format("%s is down. Stand next to them within %d seconds", Settings.values.friend, DOWN_FOR))
+        Notices.warn(string.format("%s is down. Stand next to them within %d seconds", Settings.values.friend, DOWN_FOR))
     end
 end)
 Events.on("ended", leave)

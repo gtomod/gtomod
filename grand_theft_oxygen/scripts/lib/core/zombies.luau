@@ -3,14 +3,14 @@
 -- The zombies themselves: turning, chasing, biting, evolving and dying.
 
 local Host = require("@/host")
-local Events = require("@/core/events")
-local Game = require("@/core/game")
-local Grab = require("@/core/grab")
-local Kinds = require("@/core/kinds")
-local Notices = require("@/ui/notices")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
+local Grab = require("@/core/joined_extras_2")("core/grab")
+local Kinds = require("@/core/joined_base")("core/kinds")
+local Notices = require("@/core/joined_base")("ui/notices")
 local Ride = require("@/core/joined_2")("core/ride")
-local Rules = require("@/core/rules")
-local Settings = require("@/core/settings")
+local Rules = require("@/core/joined_base")("core/rules")
+local Settings = require("@/core/joined_base")("core/settings")
 local Shield = require("@/core/joined_2")("core/shield")
 local Shots = require("@/core/joined_2")("core/shots")
 local Sounds = require("@/core/joined_screens")("ui/sounds")
@@ -318,9 +318,32 @@ end)
 
 local LOOKS_FOR, MOST_LOOKS = 24, 3 -- with so many more of them one more looks around at a time, and at most
 
+local SORTS_AT_ONCE = 12 -- people in one frame
+local to_sort: { string } = {} -- those near who have yet to be looked at
+local sorted: { string }? = nil -- the bystanders so far, while a look around is spread over some frames
+local look_after: () -> ()
+
+local function sort_out(player: string, into: { string }, most: number)
+    for _ = 1, most do
+        local ped = table.remove(to_sort)
+        if ped == nil then
+            break
+        elseif is_zombie[ped] then
+            continue
+        end
+        local fair = Game.is_bystander(ped, player)
+        if fair then
+            table.insert(into, ped)
+        end
+        if settled_seen[ped] == nil and ped ~= player and Game.exists(ped) and Game.is_settled(ped) then
+            settled_seen[ped] = if fair then "fair" else "left"
+        end
+    end
+end
+
 -- Looks around you every time, and around one zombie in turn, so a pack that has run ahead of
--- you still finds people.
-function Zombies.scan(player: string)
+-- you still finds people. True when it is done; with `bit_by_bit` Zombies.scan_on may have to go on with it.
+function Zombies.scan(player: string, bit_by_bit: boolean?): boolean
     local found: { [string]: boolean } = {}
     Game.add_people_near(player, found)
     for _ = 1, math.min(#Zombies.list, math.max(cfg.scan_zombies or 1, math.min(MOST_LOOKS, math.ceil(#Zombies.list / LOOKS_FOR)))) do
@@ -330,19 +353,48 @@ function Zombies.scan(player: string)
             Game.add_people_near(around, found)
         end
     end
-    table.clear(people)
+    table.clear(to_sort)
     for ped in found do
-        if is_zombie[ped] then
-            continue
-        end
-        local fair = Game.is_bystander(ped, player)
-        if fair then
+        table.insert(to_sort, ped)
+    end
+    if bit_by_bit and Game.saves_work and #people > 0 then
+        sorted = {}
+        return false
+    end
+    sorted = nil
+    table.clear(people)
+    sort_out(player, people, #to_sort)
+    look_after()
+    return true
+end
+
+-- Whether a look around is still being worked out. Then Zombies.scan_on goes on with it.
+function Zombies.is_scanning(): boolean
+    return sorted ~= nil
+end
+
+-- True when it is done. Until then everybody goes by the look before.
+function Zombies.scan_on(player: string): boolean
+    local list = sorted
+    if list == nil then
+        return true
+    end
+    sort_out(player, list, SORTS_AT_ONCE)
+    if #to_sort > 0 then
+        return false
+    end
+    sorted = nil
+    table.clear(people)
+    for _, ped in list do
+        if not is_zombie[ped] and not Game.is_nobody(ped) then
             table.insert(people, ped)
         end
-        if settled_seen[ped] == nil and ped ~= player and Game.exists(ped) and Game.is_settled(ped) then
-            settled_seen[ped] = if fair then "fair" else "left"
-        end
     end
+    look_after()
+    return true
+end
+
+look_after = function()
     for ped in recruits do
         if not Game.exists(ped) or Game.dead(ped) then
             recruits[ped] = nil
@@ -750,6 +802,20 @@ function Zombies.become_rare(z: Zombie, kind: Kinds.Kind)
     change_body(z, kind)
 end
 
+-- The first of a name is said at once. Those that follow soon after come together in the next message.
+local EVOLVED_EVERY = 25.0 -- seconds
+local evolved_at: { [string]: number } = {}
+local evolved_since: { [string]: number } = {}
+local function tell_evolved(name: string)
+    if Game.now - (evolved_at[name] or -math.huge) < EVOLVED_EVERY then
+        evolved_since[name] = (evolved_since[name] or 0) + 1
+        return
+    end
+    local more = evolved_since[name] or 0
+    evolved_at[name], evolved_since[name] = Game.now, 0
+    Notices.say(if more > 0 then string.format("%d more have evolved", more + 1) else name .. " has evolved", "evolved " .. name)
+end
+
 -- Into this kind, or one of its own choosing.
 function Zombies.evolve(z: Zombie, into: Kinds.Kind?)
     if (z :: any).rare ~= nil then
@@ -788,10 +854,10 @@ function Zombies.evolve(z: Zombie, into: Kinds.Kind?)
     z.head_hits = 0
     Events.fire("evolved", z)
     if kind == nil then
-        Notices.say("One of them has evolved")
+        tell_evolved("One of them")
         return
     end
-    Notices.say((if kind.gruesome then "A runner" else kind.name) .. " has evolved")
+    tell_evolved(if kind.gruesome then "A runner" else kind.name)
     if Kinds.keeps_body(kind) then
         Events.fire("no_body", z)
         return

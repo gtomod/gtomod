@@ -11,18 +11,18 @@ parts["modes/cleanup"] = function()
 -- Clean-Up Crew: you drive a van with a giant fan on its nose. Outbreaks pop up around town and grow by
 -- themselves; blow each one out before it is big enough to spread.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
-local Kinds = require("@/core/kinds")
+local Kinds = require("@/core/joined_base")("core/kinds")
 local Look = require("@/core/joined_screens")("ui/look")
-local Notices = require("@/ui/notices")
+local Notices = require("@/core/joined_base")("ui/notices")
 local Objects = require("@/core/joined_2")("core/objects")
 local Outbreak = require("@/core/joined_2")("core/outbreak")
 local Puffs = require("@/core/joined_screens")("ui/puffs")
 local Ride = require("@/core/joined_2")("core/ride")
 local Score = require("@/core/joined_2")("core/score")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 local Sounds = require("@/core/joined_screens")("ui/sounds")
 local Spots = require("@/core/joined_2")("core/spots")
 local Throws = require("@/core/joined_2")("core/throws")
@@ -556,7 +556,7 @@ local function grow(here: Nest?)
                     Outbreak.finish("Too many outbreaks got away. The city is lost")
                     return
                 end
-                Notices.say(string.format("An outbreak got too big and spread. %d more and the city is lost", cfg.crew_lives + 1 - spread))
+                Notices.warn(string.format("An outbreak got too big and spread. %d more and the city is lost", cfg.crew_lives + 1 - spread))
             end
         end
     end
@@ -853,12 +853,12 @@ parts["modes/safehouse"] = function()
 -- Most buildings of the game have no inside. So you are taken to the closest store that has one, and once you are in, it
 -- is your house. A spot outside is only a camp: nothing to seal, and no bonus for it.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
-local Kinds = require("@/core/kinds")
+local Kinds = require("@/core/joined_base")("core/kinds")
 local Look = require("@/core/joined_screens")("ui/look")
-local Notices = require("@/ui/notices")
+local Notices = require("@/core/joined_base")("ui/notices")
 local Objects = require("@/core/joined_2")("core/objects")
 local Outbreak = require("@/core/joined_2")("core/outbreak")
 local Pickups = require("@/core/joined_2")("core/pickups")
@@ -866,15 +866,16 @@ local Planks = require("@/core/joined_2")("core/planks")
 local Puffs = require("@/core/joined_screens")("ui/puffs")
 local Route = require("@/core/joined_2")("core/route")
 local Score = require("@/core/joined_2")("core/score")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 local Spots = require("@/core/joined_2")("core/spots")
-local Stage = require("@/ui/stage")
+local Stage = require("@/core/joined_base")("ui/stage")
 local Stores = require("@/core/joined_2")("core/stores")
 local Travel = require("@/core/joined_2")("core/travel")
 local UseKey = require("@/core/joined_2")("core/use_key")
 local Wave = require("@/core/joined_2")("core/wave")
 local Zombies = require("@/core/zombies")
 
+local Pounding = require("@/core/joined_rare")("core/pounding")
 local BOARDS = {
     cartoony = { "prop_am_box_cardboard_flat_01a", "prop_am_con_crate_pallet_01a", "prop_am_crate_wood_01a" },
     realistic = { "prop_am_con_crate_pallet_01a", "prop_am_crate_wood_01a", "prop_am_box_cardboard_flat_01a" },
@@ -1236,6 +1237,10 @@ local function batter(player: string, step: number)
         for _, board in boards do
             local away = Game.distance(x, y, z, board.x, board.y, board.z)
             if away <= STOPS_WITHIN and Game.distance(board.x, board.y, 0, px, py, 0) < yours then
+                if Pounding.on() then
+                    Pounding.at(zombie, board, step, x, y)
+                    break
+                end
                 Zombies.hold(zombie, HOLDS_THEM)
                 board.holds -= step
                 if math.random() < 0.15 then
@@ -1248,7 +1253,7 @@ local function batter(player: string, step: number)
     for i = #boards, 1, -1 do
         if boards[i].holds <= 0 then
             drop_board(i)
-            Notices.say("They broke through a board")
+            Notices.warn("They broke through a board")
         end
     end
 end
@@ -1268,7 +1273,7 @@ local function breathe(step: number)
     set_rules()
     if air <= STALE_AT and not told_stale then
         told_stale = true
-        Notices.say("The air in here is stale, and that makes them stronger. Take a board down for a while")
+        Notices.warn("The air in here is stale, and that makes them stronger. Take a board down for a while")
     elseif air > STALE_AT + 20 then
         told_stale = false
     end
@@ -1381,6 +1386,7 @@ Events.on("tick", function(step)
     if not running() then
         return
     end
+    Pounding.show(boards, cfg.house_strength)
     for _, board in boards do
         fix(board)
     end
@@ -1589,19 +1595,19 @@ parts["modes/hunt"] = function()
 
 local BigForm = require("@/core/joined")("core/big_form")
 local Clues = require("@/core/joined_modes")("hunt/clues")
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Hits = require("@/core/joined_screens")("core/hits")
 local Host = require("@/host")
-local Kinds = require("@/core/kinds")
+local Kinds = require("@/core/joined_base")("core/kinds")
 local Look = require("@/core/joined_screens")("ui/look")
-local Notices = require("@/ui/notices")
+local Notices = require("@/core/joined_base")("ui/notices")
 local Outbreak = require("@/core/joined_2")("core/outbreak")
-local PatientZero = require("@/patient_zero")
+local PatientZero = require("@/core/joined_base")("patient_zero")
 local Score = require("@/core/joined_2")("core/score")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 local Spots = require("@/core/joined_2")("core/spots")
-local Stage = require("@/ui/stage")
+local Stage = require("@/core/joined_base")("ui/stage")
 local Travel = require("@/core/joined_2")("core/travel")
 local Zombies = require("@/core/zombies")
 
@@ -1788,8 +1794,13 @@ end
 
 function Mode.scanned(player: string)
     if Outbreak.phase == "searching" then
-        if Zombies.infect_near(player, cfg.hunt_first) > 0 then
+        if #Zombies.list > 0 or Zombies.infect_near(player, cfg.hunt_first) > 0 then
             Outbreak.phase = "active"
+        elseif Game.now > search_until - SEARCH_FOR + 3 and Game.now <= search_until then -- nobody about, so one comes
+            local x, y, z = Spots.near(player, RUSH_AWAY, true)
+            if x ~= nil and not Zombies.no_room() then
+                Zombies.spawn(x, y, z, function() end)
+            end
         elseif Game.now > search_until then
             Outbreak.finish("Nobody nearby to infect. Try somewhere busier")
         end
@@ -2073,18 +2084,18 @@ parts["modes/last_breath"] = function()
 -- Last Breath: the whole city has bad air, so now you are the one who cannot breathe and the zombies can. Run
 -- from one pocket of fresh air to the next. None of them lasts, and each one is further away.
 
-local Events = require("@/core/events")
+local Events = require("@/core/joined_base")("core/events")
 local FreshAir = require("@/core/joined")("core/fresh_air")
-local Game = require("@/core/game")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 local Look = require("@/core/joined_screens")("ui/look")
-local Notices = require("@/ui/notices")
+local Notices = require("@/core/joined_base")("ui/notices")
 local Outbreak = require("@/core/joined_2")("core/outbreak")
 local Pickups = require("@/core/joined_2")("core/pickups")
 local Route = require("@/core/joined_2")("core/route")
-local Rules = require("@/core/rules")
+local Rules = require("@/core/joined_base")("core/rules")
 local Score = require("@/core/joined_2")("core/score")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 local Spots = require("@/core/joined_2")("core/spots")
 local Travel = require("@/core/joined_2")("core/travel")
 local Wave = require("@/core/joined_2")("core/wave")
@@ -2327,7 +2338,7 @@ function Mode.thought(player: string)
     end
     local low = breath <= WARN_AT
     if low and not warned then
-        Notices.say("You are running out of breath")
+        Notices.warn("You are running out of breath")
     end
     warned = low
     Wave.tick(player, math.min(cfg.breath_zombies + reached, cfg.max_zombies), 3.0)
@@ -2514,6 +2525,14 @@ parts["base/places"] = function()
 return require("@/core/joined_holdout")("base/places")
 end
 
+parts["base/fire"] = function()
+return require("@/core/joined_holdout")("base/fire")
+end
+
+parts["base/rv"] = function()
+return require("@/core/joined_holdout")("base/rv")
+end
+
 parts["base/guide"] = function()
 return require("@/core/joined_holdout")("base/guide")
 end
@@ -2524,15 +2543,15 @@ parts["base/hints"] = function()
 -- Holdout: one line at the bottom of the screen that says what the "Do it" key does where you stand, with a picture of the
 -- key or of the D-pad. modes/holdout.luau says what it is.
 
-local Events = require("@/core/events")
+local Events = require("@/core/joined_base")("core/events")
 local Host = require("@/host")
 local Look = require("@/core/joined_screens")("ui/look")
-local Settings = require("@/core/settings")
-local Stage = require("@/ui/stage")
+local Settings = require("@/core/joined_base")("core/settings")
+local Stage = require("@/core/joined_base")("ui/stage")
 local UseKey = require("@/core/joined_2")("core/use_key")
 
 local SIZE, SMALL = 28, 21
-local HIGH, PAD = 58, 16
+local HIGH, PAD = 58, 20
 local BOTTOM = 200 -- from the bottom of the screen
 
 Settings.switch({ tab = "Holdout", key = "holdout_hints", label = "What the key does here", help = "At the bottom of the screen.", default = true })
@@ -2574,14 +2593,14 @@ if kit ~= nil then
         local x, y = (draw.width() - wide) / 2, 1080 - BOTTOM
         local covered = h.prompt ~= nil and OwnPrompt.covers("here") -- the game's own is there instead
         if not covered then
-            draw.rect(x, y, wide, HIGH, Look.INK)
+            require("@/core/joined_extras")("ui/keys").round(draw, x, y, wide, HIGH, HIGH / 2, { Look.INK[1], Look.INK[2], Look.INK[3], 0.8 })
         end
         if covered then
             y -= HIGH + 4
         elseif h.key and picture then
             UseKey.picture(name, Host.box, x + PAD - 4, y + 6, HIGH - 12, Look.INK, Look.CREAM, Look.YELLOW)
         elseif h.key then
-            draw.rect(x + PAD - 4, y + 9, key_w, HIGH - 18, Look.YELLOW)
+            require("@/core/joined_extras")("ui/keys").round(draw, x + PAD - 4, y + 9, key_w, HIGH - 18, 9, Look.YELLOW)
             draw.text(name, x + PAD - 4 + key_w / 2, y + 13, { size = SIZE, face = "heavy", color = Look.INK, align = "center" })
         end
         if not covered then
@@ -2606,25 +2625,25 @@ parts["modes/holdout_rows"] = function()
 require("@/core/joined_quests")("quests/boards")
 require("@/core/joined")("core/companion")
 require("@/core/joined_base")("ui/cue")
-require("@/core/events")
+require("@/core/joined_base")("core/events")
 require("@/core/joined")("core/fresh_air")
-require("@/core/game")
+require("@/core/joined_base")("core/game")
 require("@/core/joined")("core/gear")
 require("@/core/joined")("core/goal")
 require("@/core/joined_base")("base/hints")
 require("@/host")
 require("@/core/joined_screens")("ui/look")
-require("@/ui/notices")
+require("@/core/joined_base")("ui/notices")
 require("@/core/joined_2")("core/objects")
 require("@/core/joined_2")("core/outbreak")
 require("@/core/joined_2")("core/planks")
 require("@/core/joined_screens")("ui/puffs")
 require("@/core/joined_2")("core/route")
 require("@/core/joined_2")("core/score")
-require("@/core/settings")
+require("@/core/joined_base")("core/settings")
 require("@/core/joined_screens")("ui/shop")
 require("@/core/joined_2")("core/spots")
-require("@/ui/stage")
+require("@/core/joined_base")("ui/stage")
 require("@/core/joined_2")("core/stores")
 require("@/core/joined_2")("core/travel")
 require("@/core/joined_2")("core/use_key")
@@ -2632,17 +2651,19 @@ require("@/core/joined_2")("core/wave")
 require("@/core/zombies")
 
 local Outbreak = require("@/core/joined_2")("core/outbreak")
-local Settings = require("@/core/settings")
+local Settings = require("@/core/joined_base")("core/settings")
 
 local TAKE_ME, SHOW_ME, MY_OWN = "Take me there", "Show the way", "I'll pick my own"
 local CLOSE_MARKS, ALL_MARKS = "What is close", "Everything"
 local EASY, NORMAL, HARD = "Relaxed", "Normal", "Rough"
+local A_BUILDING, AN_RV = "A building", "An RV"
 
 local function number(key: string, label: string, help: string, unit: string, default: number, min: number, max: number, step: number, presets: { number })
     Settings.number({ tab = "Holdout", key = key, label = label, help = help, unit = unit, default = default, min = min, max = max, step = step, presets = presets })
 end
 
 Settings.choice({ tab = "Holdout", key = "holdout_way", label = "Getting to your base", help = "The first time, this is about the closest store that you can walk into.", default = TAKE_ME, options = { TAKE_ME, SHOW_ME, MY_OWN } })
+Settings.choice({ tab = "Holdout", key = "holdout_home", everyday = true, label = "Your first base", help = "With the RV you can camp anywhere. You can also get one later, at the stash, and move back into a building.", default = A_BUILDING, options = { A_BUILDING, AN_RV } })
 Settings.choice({ tab = "Holdout", key = "holdout_level", label = "How rough", help = "How many come at night and how much they take. Change it whenever you like.", default = NORMAL, options = { EASY, NORMAL, HARD } })
 number("holdout_day", "A day lasts", "Time to go out. You can start the night early at the stash.", " s", 420, 60, 1800, 30, { 240, 420, 600, 900 })
 number("holdout_night", "A night lasts", "At most. It is over once all of them are dead.", " s", 150, 30, 600, 10, { 90, 150, 240, 360 })
@@ -2650,7 +2671,7 @@ number("holdout_zombies", "Zombies", "", "%", 100, 25, 300, 25, { 50, 100, 150, 
 number("holdout_back", "Day left when you come back", "At least this much.", " s", 180, 30, 600, 30, { 60, 120, 180, 300 })
 Settings.switch({ tab = "Holdout", key = "holdout_explain", label = "Explain what to do", help = "", default = true })
 Settings.switch({ tab = "Holdout", key = "holdout_blade", label = "A machete to start with", help = "You get one if you have none. It stays yours.", default = true })
-number("holdout_boards", "A board holds for", "Against one zombie. A workbench makes them stronger.", " s", 30, 3, 120, 1, { 15, 30, 45, 60 })
+number("holdout_boards", "A board holds for", "Against one zombie. A workbench makes them stronger.", " s", 60, 3, 240, 1, { 15, 30, 60, 120 })
 number("holdout_carry", "Bags you can carry", "Somebody who comes along carries one more.", "", 2, 1, 6, 1, { 1, 2, 3, 6 })
 number("holdout_bag", "In each bag", "", "", 4, 1, 10, 1, { 2, 4, 6, 8 })
 number("holdout_folk", "Most people", "How many can live with you, if there are beds.", "", 6, 0, 10, 1, { 2, 4, 6, 10 })
@@ -2658,10 +2679,14 @@ Settings.choice({ tab = "Holdout", key = "holdout_marks", label = "Marks on the 
 Settings.switch({ tab = "Holdout", key = "holdout_shoppers", label = "Passers-by in your base", help = "Off, nobody new walks in while you are home.", default = false })
 number("holdout_seen", "People you see there", "Fewer is easier on the game. The others still help.", "", 3, 0, 6, 1, { 0, 2, 3, 6 })
 Settings.switch({ tab = "Holdout", key = "holdout_die", label = "People can die", help = "Off, they only get hurt, and the sick get better by themselves.", default = true })
-number("holdout_germs", "Germs in a bite", "At 100 you have a fever and lose health until you take meds. 0 is off.", "", 5, 0, 50, 5, { 0, 5, 10, 20 })
+number("holdout_germs", "Germs in a bite", "Only without the infection meter. At 100 you have a fever and lose health until you take meds. 0 is off.", "", 5, 0, 50, 5, { 0, 5, 10, 20 })
 number("holdout_bite", "Bites hurt", "Compared with the other modes. How rough it is changes this too.", "%", 60, 0, 200, 10, { 30, 60, 100, 150 })
 number("holdout_first", "Bites before you have a base", "Compared with later. Below 100 they also come one at a time.", "%", 40, 0, 200, 10, { 20, 40, 70, 100 })
 number("holdout_rest", "Rest between holds", "How long nothing can grab you after one let go.", " s", 9, 1, 30, 1, { 4, 9, 14, 20 })
+number("holdout_rv_price", "Price of an RV", "In cred, on the list at your stash.", "", 250, 0, 1000, 50, { 0, 100, 250, 500 })
+number("holdout_rv_km", "RV: km for 1 fuel", "Without fuel it runs on food, and then on nerves. 0 is free.", " km", 2, 0, 20, 1, { 0, 1, 2, 5 })
+number("holdout_warm", "Campfires heal", "Health a second next to one, while no zombie is close. 0 is off.", "%", 2, 0, 20, 1, { 0, 1, 2, 5 })
+Settings.switch({ tab = "Holdout", key = "holdout_closed", label = "Customers leave your base", help = "A store you claimed is closed: whoever shops or works there goes home. Off: they stay.", default = true })
 Settings.switch({ tab = "Holdout", key = "holdout_mercy", label = "A break when badly hurt", help = "No new ones come while you have little health left.", default = true })
 Settings.switch({ tab = "Holdout", key = "holdout_stale", label = "Stale air", help = "Boarded up tight with no fan, the air goes bad and makes zombies stronger.", default = true })
 number("holdout_tanks", "Tanks in a chapter", "Big tanks of bad air to shut off. From the next chapter on.", "", 3, 1, 6, 1, { 1, 2, 3, 5 })
@@ -2800,12 +2825,12 @@ parts["ui/cue"] = function()
 -- What to do now, large in the upper middle of the screen for a few seconds, and said out loud. A cue without a
 -- recording in assets/cues still shows its words.
 
-local Events = require("@/core/events")
-local Game = require("@/core/game")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 local Look = require("@/core/joined_screens")("ui/look")
-local Settings = require("@/core/settings")
-local Stage = require("@/ui/stage")
+local Settings = require("@/core/joined_base")("core/settings")
+local Stage = require("@/core/joined_base")("ui/stage")
 
 local WIDE, HIGH = 620, 92
 local TOP = 150 -- from the top of a screen that is 1080 high
@@ -2849,6 +2874,7 @@ if kit ~= nil then
             until_at += since
             return
         end
+        Stage.reaches(TOP + HIGH)
         local middle = kit.draw.width() / 2
         kit.draw.rect(middle - WIDE / 2, TOP, WIDE, HIGH, Look.INK)
         kit.draw.text(title, middle, TOP + 8, { size = 38, face = "heavy", color = Look.YELLOW, align = "center" })
@@ -2864,6 +2890,3288 @@ else
 end
 
 return Cue
+end
+
+parts["patient_zero"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- The zombie that started it all, for the scavenger hunt. Its name and everything else about it is changed here.
+--
+-- It takes the same words as a kind in kinds.luau, and uses the characters saved in VicePeds under its name
+-- (" Real" after it for the Base look). Until those are installed it wears the can in
+-- `wears`.
+
+return {
+    name = "Patient Zero",
+    mouths = { cartoony = 0.11, base = 0.78 },
+    power = "belly_bounce",
+    speed = 0.95,
+    bite = 1.5,
+    -- What he turns into on the first hit. The numbers multiply his own.
+    big = { name = "Patient Zero Big", power = "stomp", health = 1.5, speed = 1.3, bite = 1.3 },
+    -- Its characters, by how many times the size of a person they are. Each needs a second one with " Real" after
+    -- it. Until one is installed he keeps his body, with a head far too big for it.
+    big_sizes = { [3] = "Patient Zero Big 3", [4] = "Patient Zero Big", [5] = "Patient Zero Big 5" },
+    wears = {
+        body = { { model = "prop_am_barrel_metal_01a", bottom = -0.4 }, { model = "prop_am_barrel_plastic_01a", bottom = -0.4 }, { model = "prop_am_barrel_plastic_02a", bottom = -0.4 } },
+        head = { { model = "prop_am_energy_blackdragon_can_01a", bottom = 0.79 }, { model = "prop_am_beer_logger_can_01a", bottom = 0.79 } },
+    },
+}
+end
+
+parts["scientist"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- The scientist you look after in the Escort mode: the name, the stand-ins and what gets said. All of it is
+-- changed here.
+--
+-- Uses the character saved in VicePeds as "Dr Gale Force" ("Dr Gale Force Real" for the Base look).
+-- Until that is installed, one of the game's own people stands in.
+--
+-- Each list below is for one moment; one line is picked at random.
+
+return {
+    name = "Dr. Gale Force",
+    stand_ins = { "g_m_m_cmp_grlab_00", "a_m_x_aa_golfer_sport_mixed_mid_00" },
+
+    says = {
+        found = { "Finally. Somebody who still breathes properly", "You're not here to eat me? Excellent start" },
+        idle = {
+            "I told them canned air was a bad idea. I told them twice",
+            "Don't worry about the smell. That one is me",
+            "In through the nose, out through the mouth. It really annoys them",
+            "I left the gas on at home. The good gas, luckily",
+            "Statistically, one of us makes it. I like my odds",
+        },
+        ride = { "Shotgun! The seat, not the weapon", "I get carsick. Just so you know" },
+        ingredient = { "Perfect. Don't lick your fingers", "That goes in last. Or first. I'll remember", "Beautiful. Smells like victory and feet" },
+        bitten = { "Ow! I have a doctorate!", "It bit my good arm!", "Get it off, get it off!" },
+        down = { "I'll just lie here for a bit", "Tell my fan I loved it" },
+        up = { "I saw a light. It was a vending machine", "Never better. Which way is up?" },
+        mixing = { "Shaken, not stirred. No, wait. Stirred", "Nobody sneeze" },
+        ready = { "It works! Now, how do we get this into the air?" },
+        release = { "Hold them off. Science takes a minute", "Open wide, Leonida" },
+        won = { "Breathe in, everybody. That's the good stuff" },
+    },
+}
+end
+
+parts["ui/stage"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Everything the mod draws over the game goes through here, so that photo mode can clear it all away.
+
+local Game = require("@/core/joined_base")("core/game")
+local Host = require("@/host")
+local Settings = require("@/core/joined_base")("core/settings")
+
+local Stage = {}
+
+local LEFT, MIDDLE, RIGHT = "Left", "Middle", "Right"
+Settings.choice({ tab = "Display", key = "menu_side", label = "Menu and messages", help = "Pick another side when your runner shows its own numbers there.", default = LEFT, options = { LEFT, MIDDLE, RIGHT }, everyday = true })
+
+-- Where something this wide starts that has its place so far from the left edge.
+function Stage.side(wide: number, from: number, screen: number): number
+    local side = Settings.values.menu_side
+    return if side == MIDDLE then math.max(from, (screen - wide) / 2) elseif side == RIGHT then math.max(from, screen - wide - from) else from
+end
+
+-- What is at the top in the middle says how far down it reaches, every frame. The game may draw the messages more
+-- often than the rest, so what was said counts a moment longer. Otherwise a message hops up and down (bug 293).
+local HOLDS = 0.5 -- seconds
+local reached: { [number]: number } = {} -- how far down, and until when that counts
+function Stage.reaches(bottom: number)
+    reached[bottom] = Game.now + HOLDS
+end
+
+local function below(): number
+    local lowest = 0
+    for bottom, till in reached do
+        if Game.now >= till then
+            reached[bottom] = nil
+        else
+            lowest = math.max(lowest, bottom)
+        end
+    end
+    return lowest
+end
+
+-- How far down a message goes: `from`, or below what is there. `under` is what other messages above it take.
+function Stage.down(from: number, under: number): number
+    local taken = if Settings.values.menu_side == LEFT then 0 else below()
+    return if taken == 0 then from else math.max(from, taken + 8 + under)
+end
+
+-- The same for a message drawn with Host.box: never at the right, where the cards of missions are.
+function Stage.message(wide: number, from: number): number
+    return if Settings.values.menu_side == LEFT then from else math.max(from, (Host.screen_width() - wide) / 2)
+end
+
+Stage.clear = false -- true: nothing but the game itself, and what is part of the scene
+Stage.card_ends = 0 -- how far down a card at the top left reaches, so that others stay below it. 0: there is none
+
+-- Runs every frame while there is something to draw on. Only when Host.screens is there.
+function Stage.hud(draw: () -> ())
+    Host.screens.hud(function()
+        if not Stage.clear then
+            draw()
+        end
+    end)
+end
+
+return Stage
+end
+
+parts["ui/notices"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- The one-line message at the top, such as "3 infected. Run". One at a time: the next one waits until you could read
+-- the one that is up. A warning goes first, and comes right away. So does the answer to a key you pressed.
+
+local Host = require("@/host")
+local Look = require("@/core/joined_screens")("ui/look")
+local Stage = require("@/core/joined_base")("ui/stage")
+local UseKey = require("@/core/joined_2")("core/use_key")
+
+local Notices = {}
+
+local SIZE = 24 -- as large as a question of the guided test
+local STAYS = 6.0 -- seconds, when nothing else waits
+local READ_LEAST, READ_MOST, READ_LETTER = 1.8, 5.0, 0.045 -- seconds until you have read one: at least, at most, for each letter
+local WARNS = 1.0 -- seconds more for a warning
+local MOST_WAIT = 4 -- messages
+local STALE, STALE_WARNING = 10.0, 25.0 -- seconds of waiting, after which it is no news any more
+local ANSWERS = 0.5 -- seconds after a key in which a message is the answer to it
+local UNSEEN = 20.0 -- seconds that one may be up while something hides it
+
+type Message = {
+    text: string,
+    about: string, -- a newer one about the same takes its place, such as "3 to go" that of "4 to go"
+    warning: boolean,
+    answer: boolean?,
+    seen: (() -> ())?, -- once you could read it
+    shown: number, -- seconds on the screen
+    age: number, -- seconds since it was said, or since it is up
+}
+
+local now: Message? = nil
+local waiting: { Message } = {}
+local drawn = false -- since the last tick
+local asked = 0.0 -- seconds in which a message still counts as an answer
+
+local function time_to_read(m: Message): number
+    return math.clamp(READ_LETTER * #m.text, READ_LEAST, READ_MOST) + (if m.warning then WARNS else 0)
+end
+
+local function was_read(m: Message): boolean
+    return m.shown >= time_to_read(m)
+end
+
+local function put_up(m: Message?)
+    if m ~= nil then
+        m.age = 0
+    end
+    now = m
+end
+
+local function is_over(m: Message): boolean
+    return m.shown >= (if #waiting > 0 then time_to_read(m) else math.max(STAYS, time_to_read(m))) or m.age >= UNSEEN
+end
+
+local function add(m: Message)
+    local answer = asked > 0 or Host.asked
+    m.answer = answer
+    if now == nil or is_over(now) then
+        put_up(m)
+        return
+    elseif now.about == m.about and now.warning == m.warning then
+        put_up(m)
+        return
+    end
+    for i, other in waiting do
+        if other.about == m.about and other.warning == m.warning then
+            table.remove(waiting, i)
+            break
+        end
+    end
+    if (m.warning or answer) and not (now.warning and not was_read(now)) then
+        if not was_read(now) and not now.answer then
+            now.age = 0
+            table.insert(waiting, 1, now) -- it comes back afterwards
+        end
+        put_up(m)
+    else
+        local at = #waiting + 1
+        if m.warning or answer then
+            at = 1
+            while waiting[at] ~= nil and waiting[at].warning do
+                at += 1
+            end
+        end
+        table.insert(waiting, at, m)
+    end
+    if #waiting > MOST_WAIT then
+        for i, other in waiting do
+            if not other.warning then
+                table.remove(waiting, i)
+                return
+            end
+        end
+        table.remove(waiting, 1)
+    end
+end
+
+local function message(text: string, about: string?, warning: boolean, seen: (() -> ())?)
+    Host.log(text)
+    add({ text = text, about = about or string.gsub(text, "%d+", "#"), warning = warning, seen = seen, shown = 0.0, age = 0.0 })
+end
+
+-- With the same `about`, a newer message takes the place of an older one that waits or is up.
+function Notices.say(text: string, about: string?)
+    message(text, about, false, nil)
+end
+
+-- For what you have to know now. Nothing but another warning takes it away before you could read it. `seen` runs once it
+-- was up that long, so whoever says something only once knows that it was read.
+function Notices.warn(text: string, seen: (() -> ())?)
+    message(text, nil, true, seen)
+end
+
+-- Takes away what is up and what waits, such as at the end of a game.
+function Notices.clear()
+    now = nil
+    table.clear(waiting)
+end
+
+-- The next message is the answer to something you did on a screen.
+function Notices.answer()
+    asked = ANSWERS
+end
+
+function Notices.tick(step: number)
+    asked = if Host.asked then ANSWERS else math.max(0, asked - step)
+    Host.asked = false
+    local up = now
+    if up ~= nil then
+        up.age += step
+        if drawn then
+            up.shown += step
+        end
+        if up.seen ~= nil and was_read(up) then
+            local seen = up.seen
+            up.seen = nil
+            seen()
+        end
+    end
+    drawn = false
+    for i = #waiting, 1, -1 do
+        local m = waiting[i]
+        m.age += step
+        if m.age > (if m.warning then STALE_WARNING else STALE) then
+            table.remove(waiting, i)
+        end
+    end
+    if up ~= nil and is_over(up) then
+        put_up(table.remove(waiting, 1))
+    end
+end
+
+function Notices.draw()
+    if now == nil then
+        return
+    end
+    drawn = true
+    local text = now.text
+    local wide = Host.text_width(text, SIZE) + 28
+    local x, y = Stage.message(wide + 6, 24), Stage.down(68, 0)
+    Host.box(x, y, wide + 6, 46, Look.INK, 8)
+    Host.box(x + 3, y + 3, wide, 40, Look.YELLOW, 6)
+    Host.text(x + 17, y + 8, text, Look.INK, SIZE)
+    UseKey.picture(text, Host.box, x + wide + 14, y, 46, Look.INK, Look.CREAM, Look.YELLOW)
+end
+
+return Notices
+end
+
+parts["core/mutators"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Runs the mutators listed in mutators.luau: a switch in the panel for each, and only while a mode is on.
+
+local Events = require("@/core/joined_base")("core/events")
+local Host = require("@/host")
+local Outbreak = require("@/core/joined_2")("core/outbreak")
+local Rules = require("@/core/joined_base")("core/rules")
+local Score = require("@/core/joined_2")("core/score")
+local Settings = require("@/core/joined_base")("core/settings")
+
+type Mutator = {
+    key: string,
+    name: string,
+    set: string,
+    help: string,
+    easy: boolean?,
+    daily_in: { string }?,
+    not_with: string?,
+    options: (() -> { string })?,
+    picks: string?, -- with options: the setting that the pick stands in for
+    rules: { [string]: (any) -> any }?,
+    load: (() -> any)?,
+    does: any?, -- what its file returned
+}
+
+local Mutators = {}
+
+Mutators.list = {} :: { Mutator }
+
+local PREFIX = "mut_"
+local on: { [Mutator]: boolean } = {}
+
+function Mutators.setting(m: Mutator): string
+    return PREFIX .. m.key
+end
+
+local function first_option(m: Mutator): string
+    return (m.options :: () -> { string })()[1]
+end
+
+-- Whether it is switched on, for the next game or this one.
+function Mutators.wanted(m: Mutator): boolean
+    local value = Settings.values[Mutators.setting(m)]
+    return if m.options ~= nil then value ~= first_option(m) else value == true
+end
+
+-- "Big heads", or "Everyone is Gator Gus".
+function Mutators.title(m: Mutator): string
+    return if m.options ~= nil then m.name .. " " .. Settings.values[Mutators.setting(m)] else m.name
+end
+
+-- What is on right now, or picked for the next game.
+function Mutators.titles(): { string }
+    local names = {}
+    for _, m in Mutators.list do
+        if Mutators.wanted(m) then
+            table.insert(names, Mutators.title(m))
+        end
+    end
+    return names
+end
+
+local function run(m: Mutator, what: string, ...: any)
+    local fn = if m.does ~= nil then m.does[what] else nil
+    if fn ~= nil then
+        local ran, problem = pcall(fn, ...)
+        if not ran then
+            Host.problem(string.format("the mutator '%s' failed: %s", m.name, tostring(problem)))
+            if what == "tick" then
+                m.does.tick = nil
+            end
+        end
+    end
+end
+
+-- Brings what is on in line with the switches. All of it is off when no mode is running.
+local function sync(running: boolean)
+    local twists = {}
+    for _, m in Mutators.list do
+        local want = running and Mutators.wanted(m)
+        if want ~= (on[m] == true) then
+            on[m] = want
+            Host.log(string.format("mutator: %s %s", Mutators.title(m), if want then "on" else "off"))
+            run(m, if want then "start" else "stop")
+        end
+        if want then
+            if m.easy then
+                Score.easy = true
+            end
+            if m.rules ~= nil then
+                table.insert(twists, m.rules)
+            end
+            if m.picks ~= nil then
+                local pick = Settings.values[Mutators.setting(m)]
+                table.insert(twists, {
+                    [m.picks] = function()
+                        return pick
+                    end,
+                })
+            end
+        end
+    end
+    Rules.twist(twists)
+end
+
+local ok, listed = pcall(require, "@/mutators")
+if not ok or type(listed) ~= "table" then
+    Host.problem("mutators.luau is broken, so there are none: " .. tostring(listed))
+    listed = {}
+end
+for _, entry in listed :: any do
+    local m = table.clone(entry) :: Mutator
+    if m.load ~= nil then
+        local loaded, does = pcall(m.load)
+        if not loaded or type(does) ~= "table" then
+            Host.problem(string.format("the mutator '%s' did not load: %s", m.name, tostring(does)))
+            continue
+        end
+        m.does = does
+    end
+    local spec = { tab = m.set .. " twists", key = Mutators.setting(m), label = m.name, help = m.help } :: any
+    if m.options ~= nil then
+        spec.options = m.options()
+        spec.default = spec.options[1]
+        Settings.choice(spec)
+    else
+        spec.default = false
+        Settings.switch(spec)
+    end
+    table.insert(Mutators.list, m)
+    Settings.on_change(spec.key, function()
+        if Outbreak.phase ~= "off" then
+            sync(true)
+        end
+    end)
+end
+
+Events.on("starting", function()
+    sync(true)
+end)
+Events.on("ended", function()
+    sync(false)
+end)
+Events.on("unload", function()
+    sync(false)
+end)
+Events.on("tick", function(step)
+    if Outbreak.phase == "off" then
+        return
+    end
+    for _, m in Mutators.list do
+        if on[m] then
+            run(m, "tick", step)
+        end
+    end
+end)
+Events.on("result", function(result)
+    if Score.easy or Score.practice then
+        result.uncounted = true
+        result.new_best = false
+    end
+end)
+
+return Mutators
+end
+
+parts["core/colors"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Gives whoever turns one of the colors in colors.luau, with traits of its own, until it evolves. The setting "How
+-- they stand out" picks between things on their heads, colors, or both.
+
+local Events = require("@/core/joined_base")("core/events")
+local Host = require("@/host")
+local Kinds = require("@/core/joined_base")("core/kinds")
+local Notices = require("@/core/joined_base")("ui/notices")
+local Rules = require("@/core/joined_base")("core/rules")
+local Settings = require("@/core/joined_base")("core/settings")
+local Zombies = require("@/core/zombies")
+
+local PROPS, SKIN, BOTH = "Props", "Skin colors", "Both"
+local FOLLOW, SUBTLE, BRIGHT = "By the Look", "Subtle", "Bright"
+local TAB = "Colors"
+local PALLID = { 150, 148, 150 } -- what a subtle color is mixed with, and how much of it
+local WASHED_OUT = 0.5
+local SUBTLE_LIGHT = 0.45 -- times as strong as a bright one
+local LOOK_EVERY = 0.2
+local WEAKEST = 0.3 -- no trait goes below this, whatever the setting says
+
+type Color = {
+    name: string,
+    title: string,
+    tip: string,
+    share: number,
+    skin: { number },
+    pale: { number },
+    deep: { number },
+    traits: { [string]: number }?,
+    worth: number?,
+    trick: any?,
+}
+
+local Colors = {}
+
+Colors.list = {} :: { Color }
+
+Settings.choice({ tab = "Play", key = "marks", label = "How they stand out", help = "Things on their heads, skin colors, or both. Gruesome ones always have rotten skin instead.", default = PROPS, options = { PROPS, SKIN, BOTH } })
+Settings.number({ tab = TAB, key = "color_power", label = "How different they are", help = "0 makes the colors only a look. Colors are switched on under Looks, How they stand out.", unit = "%", default = 100, min = 0, max = 200, step = 25, presets = { 0, 50, 100, 150, 200 } })
+
+Settings.choice({ tab = TAB, key = "color_look", label = "How strong they look", help = "Bright like a comic, or subtle like a bruise. By the Look: Cartoony is bright, Base is subtle.", default = FOLLOW, options = { FOLLOW, SUBTLE, BRIGHT } })
+
+local cfg = Rules.values
+local subtle: { [any]: { { number } } } = {}
+
+local function key_of(color: Color): string
+    return "color_" .. string.lower(color.name)
+end
+
+local ok, listed = pcall(require, "@/colors")
+if not ok or type(listed) ~= "table" then
+    Host.problem("colors.luau is broken, so there are no colors: " .. tostring(listed))
+    listed = {}
+end
+for i, entry in ipairs(listed :: any) do
+    if type(entry) ~= "table" or type(entry.name) ~= "string" or type(entry.skin) ~= "table" then
+        Host.problem(string.format("skipped color %d in colors.luau: it needs a name and a skin", i))
+        continue
+    end
+    local color = table.clone(entry)
+    color.pale, color.deep = color.pale or color.skin, color.deep or color.skin
+    if color.load ~= nil then
+        local loaded, trick = pcall(color.load)
+        if loaded and type(trick) == "table" then
+            color.trick = trick
+        else
+            Host.problem(string.format("the trick of '%s' did not load: %s", color.name, tostring(trick)))
+        end
+    end
+    table.insert(Colors.list, color)
+    Settings.number({ tab = TAB, key = key_of(color), label = color.title or color.name, help = (color.help or "") .. " 0 is none.", default = color.share or 10, min = 0, max = 100, step = 5, presets = { 0, 5, 10, 25, 50, 100 } })
+end
+
+-- For the rotten skin of gruesome ones, which is always the strong one unless subtle was picked.
+function Colors.is_subtle(): boolean
+    return cfg.color_look == SUBTLE
+end
+
+function Colors.is_bright(): boolean
+    return cfg.color_look == BRIGHT or (cfg.color_look == FOLLOW and not Kinds.realistic())
+end
+
+-- The color as it is shown now: the light on the skin, how strong that is, and the breath, fresh and nearly spent.
+-- Subtle is washed out, like a bruise.
+function Colors.shown(color: Color): ({ number }, number, { number }, { number })
+    if Colors.is_bright() then
+        return color.skin, 1, color.pale, color.deep
+    end
+    if subtle[color] == nil then
+        local all = {}
+        for i, one in { color.skin, color.pale, color.deep } do
+            all[i] = {}
+            for c = 1, 3 do
+                all[i][c] = math.floor(one[c] + (PALLID[c] - one[c]) * WASHED_OUT)
+            end
+        end
+        subtle[color] = all
+    end
+    return subtle[color][1], SUBTLE_LIGHT, subtle[color][2], subtle[color][3]
+end
+
+-- Whether zombies get things on their heads and backs.
+function Colors.props(): boolean
+    return cfg.marks ~= SKIN
+end
+
+function Colors.on(): boolean
+    return cfg.marks ~= PROPS
+end
+
+local function run(z: Zombies.Zombie, what: string)
+    local color = z.color :: Color
+    local fn = if color.trick ~= nil then color.trick[what] else nil
+    if fn == nil or cfg.color_power <= 0 then
+        return
+    end
+    local fine, problem = pcall(fn, z)
+    if not fine then
+        Host.problem(string.format("the trick of '%s' failed: %s", color.name, tostring(problem)))
+        color.trick[what] = nil
+    end
+end
+
+function Colors.give(z: Zombies.Zombie, color: Color)
+    local power = cfg.color_power / 100
+    local traits: Zombies.Traits = { speed = 1, health = 1, bite = 1, spread = 1, lasts = 1 }
+    for name, times in color.traits or {} do
+        (traits :: any)[name] = math.max(WEAKEST, 1 + (times - 1) * power)
+    end
+    z.hidden, z.flees = false, false
+    Zombies.set_traits(z, traits)
+    z.color = color
+    z.worth = if power > 0 then color.worth or 0 else 0
+    run(z, "start")
+end
+
+local function pick(): Color?
+    local all = 0
+    for _, color in Colors.list do
+        all += cfg[key_of(color)]
+    end
+    local at = math.random() * all
+    for _, color in Colors.list do
+        at -= cfg[key_of(color)]
+        if at < 0 then
+            return color
+        end
+    end
+    return nil
+end
+
+local told: { [string]: boolean } = {}
+local tell: { Color } = {}
+local next_tell = 0.0
+local next_look = 0.0
+local TELL_EVERY = 8.0 -- seconds between tips, so that each can be read
+
+Events.on("turned", function(z)
+    if not Colors.on() or z.gruesome or z == Zombies.you or z.evolved or z.boss then
+        return
+    end
+    local color = pick()
+    if color == nil then
+        return
+    end
+    Colors.give(z, color)
+    if not told[color.name] and color.tip ~= nil and cfg.color_power > 0 then
+        told[color.name] = true
+        table.insert(tell, color)
+    end
+end)
+
+Events.on("hit", function(z)
+    if z.color ~= nil then
+        run(z, "hit")
+    end
+end)
+
+Events.on("tick", function(step)
+    next_look -= step
+    if next_look > 0 or #Zombies.list == 0 then
+        return
+    end
+    next_look = LOOK_EVERY
+    next_tell -= LOOK_EVERY
+    if #tell > 0 and next_tell <= 0 then
+        next_tell = TELL_EVERY
+        Notices.say((table.remove(tell, 1) :: Color).tip)
+    end
+    for _, z in Zombies.list do
+        if z.color ~= nil and not Zombies.is_lying(z) then
+            run(z, "frame")
+        end
+    end
+end)
+
+Events.on("ended", function()
+    for _, color in tell do
+        told[color.name] = nil -- next time, then
+    end
+    table.clear(tell)
+    next_tell = 6.0 -- after the first words of the mode
+end)
+next_tell = 6.0
+
+return Colors
+end
+
+parts["core/rules"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- The numbers the zombies live by: the player's settings, with whatever the running mode puts in their
+-- place. Read Rules.values where a mode may want a say, and Settings.values everywhere else.
+--
+-- Some rules have no setting:
+--   hunt_you     every zombie comes for you, and only stops for people right in its way
+--   scan_zombies  how many zombies to look for people around at a time (1)
+--   look_far      they notice people from far away, whatever the setting says
+--   lose_radius  a zombie this many metres from you is lost (220)
+--   head_only    a bullet through the head kills, and any other only slows them
+--   harmless     special powers do not hurt you, and bites do not count for whoever is with you
+--   car_is_safe  nobody pulls you out of a vehicle, or grabs you next to the one the mode is about
+--   prices       multiplies what things cost
+
+local Settings = require("@/core/joined_base")("core/settings")
+
+local Rules = {}
+
+local changed: { [string]: any } = {}
+local forced: { [string]: any } = {}
+local twists: { { [string]: (any) -> any } } = {}
+local listeners: { () -> () } = {}
+local more: { [string]: (any) -> any } = {}
+
+Rules.values = setmetatable({}, {
+    __index = function(_, key)
+        if forced[key] ~= nil then
+            return forced[key]
+        end
+        local value = changed[key]
+        if value == nil then
+            value = Settings.values[key]
+        end
+        for _, twist in twists do
+            if twist[key] ~= nil then
+                value = twist[key](value)
+            end
+        end
+        if more[key] ~= nil then
+            value = more[key](value)
+        end
+        return value
+    end,
+}) :: any
+
+local function tell()
+    for _, fn in listeners do
+        fn()
+    end
+end
+
+-- Puts these in place of the settings of the same name. An empty table gives the settings back.
+function Rules.use(rules: { [string]: any })
+    changed = rules
+    tell()
+end
+
+-- Changes values on top of the settings and of the mode, in this order. Each entry has functions by key that
+-- get the value and return the new one. Mutators use this.
+function Rules.twist(list: { { [string]: (any) -> any } })
+    twists = list
+    tell()
+end
+
+-- One more change to a value, on top of the mutators and for good. An add-on that has its own reasons uses this, such as
+-- the night; its function returns the value as it is when it has none.
+function Rules.also(key: string, fn: (any) -> any)
+    local first = more[key]
+    more[key] = if first ~= nil then function(value)
+        return fn(first(value))
+    end else fn
+end
+
+-- Holds these, whatever the settings, the mode and the mutators say, until it gets an empty table. For test runs.
+function Rules.force(rules: { [string]: any })
+    forced = rules
+    tell()
+end
+
+function Rules.on_change(fn: () -> ())
+    table.insert(listeners, fn)
+end
+
+return Rules
+end
+
+parts["core/kinds"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Reads the list of zombie kinds in kinds.luau and picks from it.
+
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
+local Host = require("@/host")
+local Rules = require("@/core/joined_base")("core/rules")
+local Settings = require("@/core/joined_base")("core/settings")
+
+local cfg = Settings.values
+
+type Kind = {
+    name: string,
+    model: string, -- the Cartoony one
+    realistic: string,
+    rotten: string?, -- the one for the Gruesome looks
+    rots: boolean?, -- with mixed looks: this one is to be the rotten one
+    power: string?,
+    gruesome: boolean, -- one of the runners
+    mouths: { cartoony: number, base: number }, -- metres above the middle of the body
+    woman: boolean, -- which runner the testing mode shows for it
+    chance: number,
+    speed: number,
+    health: number,
+    bite: number,
+    extra_air: number,
+    wears: { [string]: { any } }?,
+}
+
+local Kinds = {}
+
+Kinds.ANY = "Any kind"
+
+-- Base was called Realistic up to version 23, which is why its characters are still named " Real".
+local CARTOONY, BASE, GRUESOME, MIXED = "Cartoony", "Base", "Gruesome", "Mixed"
+local MINI = "Gruesome + Mini-bosses" -- everyone is gruesome, and some evolve into a Base character instead of a runner
+local GRUESOME_PART = 1 / 3 -- of the zombies, with mixed looks
+local MOUTHS = { cartoony = 0.05, base = 0.6 }
+local coin = false -- with mixed looks: which one this game has where there can be only one, such as the fan on the van
+
+-- VicePeds names a character's model after the name it was saved under: "Overtime Otis" becomes
+-- csw_overtime_otis_10.
+function Kinds.model_for(name: string): string
+    local id = string.gsub(string.lower(name), "[^a-z0-9]+", "_")
+    id = string.gsub(string.gsub(id, "^_+", ""), "_+$", "")
+    return "csw_" .. id .. "_10"
+end
+
+local function text(value: any, default: string): string
+    return if type(value) == "string" and value ~= "" then value else default
+end
+
+-- Fills in what an entry in kinds.luau or patient_zero.luau leaves out.
+function Kinds.make(entry: any): Kind
+    local function number(key: string, default: number, least: number): number
+        local value = entry[key]
+        return if type(value) == "number" and value >= least then value else default
+    end
+    return {
+        name = entry.name,
+        model = text(entry.model, Kinds.model_for(entry.name)),
+        realistic = text(entry.realistic, Kinds.model_for(entry.name .. " Real")),
+        rotten = if type(entry.realistic) == "string" then nil else Kinds.model_for(entry.name .. " Gruesome"),
+        gruesome = false,
+        woman = entry.woman == true,
+        mouths = if type(entry.mouths) == "table" then { cartoony = entry.mouths.cartoony or MOUTHS.cartoony, base = entry.mouths.base or MOUTHS.base } else MOUTHS,
+        power = if type(entry.power) == "string" then entry.power else nil,
+        chance = number("chance", 1, 0),
+        speed = number("speed", 1, 0.1),
+        health = number("health", 1, 0.1),
+        bite = number("bite", 1, 0),
+        extra_air = number("extra_air", 0, -math.huge),
+        wears = if type(entry.wears) == "table" then entry.wears else nil,
+    }
+end
+
+local function load_kinds(): { Kind }
+    local ok, list = pcall(require, "@/kinds")
+    if not ok or type(list) ~= "table" then
+        Host.problem("kinds.luau is missing or broken, so evolved zombies have no kinds: " .. tostring(list))
+        return {}
+    end
+    local kinds: { Kind } = {}
+    local seen: { [string]: boolean } = { [Kinds.ANY] = true }
+    for i, entry in ipairs(list :: any) do
+        local name = if type(entry) == "table" then entry.name else nil
+        if type(name) ~= "string" or name == "" or seen[name] then
+            Host.log(string.format("skipped kind %d in kinds.luau: it needs a name of its own", i))
+            continue
+        end
+        seen[name] = true
+        table.insert(kinds, Kinds.make(entry))
+    end
+    return kinds
+end
+
+Kinds.list = load_kinds()
+
+-- What the Gruesome look evolves into, a man first and then a woman.
+Kinds.runners = {} :: { Kind }
+do
+    local ok, list = pcall(require, "@/runners")
+    if not ok or type(list) ~= "table" then
+        Host.problem("runners.luau is missing or broken, so gruesome zombies stay what they are: " .. tostring(list))
+        list = {}
+    end
+    for _, woman in { false, true } do
+        for _, entry in ipairs(list :: any) do
+            if type(entry) == "table" and type(entry.name) == "string" and entry.woman == woman then
+                local kind = Kinds.make(entry)
+                kind.realistic, kind.gruesome, kind.rotten = kind.model, true, nil
+                table.insert(Kinds.runners, kind)
+                break
+            end
+        end
+    end
+end
+
+function Kinds.runner(woman: boolean): Kind?
+    return Kinds.runners[if woman then 2 else 1] or Kinds.runners[1]
+end
+
+-- Kinds that are only about when their function says so, such as one that has to be unlocked.
+Kinds.guests = {} :: { { kind: Kind, about: () -> boolean } }
+
+-- For a setting that picks one.
+function Kinds.names(): { string }
+    local names = { Kinds.ANY }
+    for _, kind in Kinds.list do
+        table.insert(names, kind.name)
+    end
+    return names
+end
+
+Settings.choice({
+    tab = "Zombies",
+    key = "next_kind",
+    label = "Evolves into",
+    help = "Pick one to see it every time. In the Gruesome looks most turn into runners.",
+    default = Kinds.ANY,
+    options = Kinds.names(),
+})
+
+Settings.choice({
+    tab = "Play",
+    key = "look",
+    label = "Look",
+    help = "Silly, down-to-earth, rotten, mini-bosses, or a mix.",
+    default = CARTOONY,
+    options = { CARTOONY, BASE, GRUESOME, MINI, MIXED },
+    renamed = { Realistic = BASE, Both = MIXED },
+})
+Settings.info({
+    tab = "Play",
+    key = "look_has",
+    label = "Characters for it",
+    help = "If some are missing, get the All-In-One download. It adds them.",
+    has_help = true,
+    text = function(): string
+        return Kinds.missing() or "all in the game"
+    end,
+})
+Settings.number({ tab = "Zombies", key = "shamble_speed", label = "Gruesome ones walk at", help = "Only the Gruesome look. 100% is as fast as the game lets them walk.", unit = "%", default = 90, min = 50, max = 200, step = 5, presets = { 70, 90, 110, 150 } })
+Settings.number({ tab = "Zombies", key = "runner_speed", label = "Runners run at", help = "What gruesome ones evolve into. 100% is as fast as the game lets them run.", unit = "%", default = 115, min = 50, max = 200, step = 5, presets = { 90, 115, 135, 160 } })
+
+Settings.number({ tab = "Zombies", key = "mini_share", label = "Mini-bosses", help = "Only the Gruesome looks: how many of those that evolve become one of the gang. The rest are runners.", unit = "%", default = 33, min = 0, max = 100, step = 1, presets = { 10, 33, 50, 100 } })
+Settings.switch({ tab = "Zombies", key = "mini_unique", label = "One of each mini-boss", help = "The same one only comes back after it has died.", default = true })
+
+Settings.switch({
+    tab = "Zombies",
+    key = "gruesome_gang",
+    label = "Gruesome gang",
+    help = "Otis, Viv and the others rotten and lifelike in the Gruesome looks. Off: as they were before.",
+    default = true,
+})
+
+Settings.info({
+    tab = "Zombies",
+    key = "gang_has",
+    label = "Characters for the gang",
+    help = "If some are missing, get the All-In-One download. It adds them.",
+    has_help = true,
+    text = function(): string
+        return Kinds.gang_missing()
+    end,
+})
+
+Settings.switch({ tab = "Zombies", key = "sculpted_runners", label = "Sculpted runners", help = "Off: ordinary people with bloody skin.", default = false })
+
+-- Whether this kind changes only the skin and the way someone moves, and not the body.
+function Kinds.keeps_body(kind: Kind): boolean
+    return kind.gruesome and not cfg.sculpted_runners
+end
+
+-- Whether to use the Base characters and things. Gruesome has none of its own for Bob, Patient Zero and the like.
+function Kinds.realistic(): boolean
+    return cfg.look == BASE or Kinds.gruesome() or (cfg.look == MIXED and coin)
+end
+
+-- Whether everyone who turns is a gruesome one.
+function Kinds.gruesome(): boolean
+    return cfg.look == GRUESOME or cfg.look == MINI
+end
+
+-- Whether the next one to turn is a gruesome one.
+function Kinds.turns_gruesome(): boolean
+    return Kinds.gruesome() or (cfg.look == MIXED and math.random() < GRUESOME_PART)
+end
+
+function Kinds.mixed_looks(): boolean
+    return cfg.look == MIXED
+end
+
+Events.on("starting", function()
+    coin = math.random() < 0.5
+end)
+
+-- With mixed looks: the same kind, with one of its two characters at random as the first choice.
+function Kinds.in_a_look(kind: Kind): Kind
+    if cfg.look ~= MIXED or kind.rots or kind.model == kind.realistic or math.random() < 0.5 then
+        return kind
+    end
+    local other = table.clone(kind)
+    other.model, other.realistic = kind.realistic, kind.model
+    return other
+end
+
+local function valid(model: string): boolean
+    return Game.call("STREAMING::IS_MODEL_VALID", "u64->b", Host.model_hash(model)) == true
+end
+
+-- The rotten character of a kind, or nil when it has none, the game does not have it, or it is switched off.
+function Kinds.rotten(kind: Kind): string?
+    local model = kind.rotten
+    return if model ~= nil and cfg.gruesome_gang and valid(model) then model else nil
+end
+
+-- The models a kind can use, best first: the look that was picked, then the other one. Gruesome has nothing cartoony.
+function Kinds.models(kind: Kind): { string }
+    if kind.rotten ~= nil and cfg.gruesome_gang and (Kinds.gruesome() or kind.rots) then
+        return { kind.rotten, kind.realistic }
+    end
+    if Kinds.gruesome() then
+        return { kind.realistic }
+    end
+    return if Kinds.realistic() then { kind.realistic, kind.model } else { kind.model, kind.realistic }
+end
+
+local own_cast = table.clone(Kinds.list) -- without what add-ons bring
+local ours: { [string]: boolean } = {} -- the models of our own characters
+
+local function is_model_of_ours(model: string)
+    ours[string.upper(tostring(Host.model_hash(model)))] = true
+end
+for _, kind in Kinds.list do
+    is_model_of_ours(kind.model)
+    is_model_of_ours(kind.realistic)
+    if kind.rotten ~= nil then
+        is_model_of_ours(kind.rotten)
+    end
+end
+
+-- For a kind that is in none of the lists.
+function Kinds.own(kind: Kind)
+    is_model_of_ours(kind.model)
+    is_model_of_ours(kind.realistic)
+end
+
+-- Whether this body is one of our own characters, whoever it is now: once a mode is over, the scientist or Bob are
+-- people like any other.
+function Kinds.is_ours(ped: string): boolean
+    return ours[string.upper(tostring(Game.call("ENTITY::GET_ENTITY_MODEL", "h->u64", ped)))] == true
+end
+
+local function count_missing(models: { string }): number
+    local n = 0
+    for _, model in models do
+        n += if Game.call("STREAMING::IS_MODEL_VALID", "u64->b", Host.model_hash(model)) == true then 0 else 1
+    end
+    return n
+end
+
+local GRUESOME_SKINS = { "gto_skin_rot_subtle_man", "gto_skin_rot_subtle_woman", "gto_skin_rot_bright_man", "gto_skin_rot_bright_woman" }
+local TORN_CLOTHES = {}
+for _, set in { "a", "b", "c" } do
+    table.insert(TORN_CLOTHES, "gto_skin_worn_" .. set .. "_man")
+    table.insert(TORN_CLOTHES, "gto_skin_worn_" .. set .. "_woman")
+end
+
+-- What the picked look needs and this game does not have, in a few words, or nil. The mod alone comes without any of it:
+-- the characters setup, which is part of the All-In-One download, adds it.
+function Kinds.missing(): string?
+    if Kinds.gruesome() or cfg.look == MIXED then
+        if count_missing(GRUESOME_SKINS) > 0 then
+            return "Gruesome skins missing"
+        elseif count_missing(TORN_CLOTHES) > 0 then
+            return "torn clothes missing"
+        elseif cfg.look == GRUESOME then
+            return nil
+        end
+    end
+    local models = {}
+    for _, kind in own_cast do
+        if cfg.look ~= BASE and cfg.look ~= MINI then
+            table.insert(models, kind.model)
+        end
+        if cfg.look ~= CARTOONY then
+            table.insert(models, kind.realistic)
+        end
+    end
+    local n = count_missing(models)
+    return if n == 0 then nil elseif n == #models then "not in the game" else string.format("%d of %d missing", n, #models)
+end
+
+-- The same for the gruesome gang alone.
+function Kinds.gang_missing(): string
+    local gang = {}
+    for _, kind in own_cast do
+        if kind.rotten ~= nil then
+            table.insert(gang, kind.rotten)
+        end
+    end
+    local n = count_missing(gang)
+    return if n == 0 then "all in the game" elseif n == #gang then "not in the game" else string.format("%d of %d missing", n, #gang)
+end
+
+-- The best of them that this game has, or nil when neither character is installed.
+function Kinds.installed(kind: Kind): string?
+    for _, model in Kinds.models(kind) do
+        if Game.call("STREAMING::IS_MODEL_VALID", "u64->b", Host.model_hash(model)) == true then
+            return model
+        end
+    end
+    return nil
+end
+
+-- The model of a character with this name: the look that was picked, then the other one, then the first
+-- stand-in the game has.
+function Kinds.character(name: string, stand_ins: { string }): string?
+    local cartoony, realistic = Kinds.model_for(name), Kinds.model_for(name .. " Real")
+    local wanted = if Kinds.realistic() then { realistic, cartoony } else { cartoony, realistic }
+    is_model_of_ours(cartoony)
+    is_model_of_ours(realistic)
+    for _, model in stand_ins do
+        table.insert(wanted, model)
+    end
+    for _, model in wanted do
+        if Game.call("STREAMING::IS_MODEL_VALID", "u64->b", Host.model_hash(model)) == true then
+            return model
+        end
+    end
+    return nil
+end
+
+-- Every kind there is right now, guests included.
+local function about(): { Kind }
+    local list = table.clone(Kinds.list)
+    for _, guest in Kinds.guests do
+        if guest.about() then
+            table.insert(list, guest.kind)
+        end
+    end
+    return list
+end
+
+-- The kind with this name, when it is about.
+function Kinds.called(name: string): Kind?
+    for _, kind in about() do
+        if kind.name == name then
+            return kind
+        end
+    end
+    return nil
+end
+
+local function one_of(list: { Kind }): Kind?
+    local total = 0.0
+    for _, kind in list do
+        total += kind.chance
+    end
+    local roll = math.random() * total
+    for _, kind in list do
+        roll -= kind.chance
+        if roll < 0 then
+            return kind
+        end
+    end
+    return nil
+end
+
+-- The kind picked in the settings, or a random one.
+function Kinds.pick(): Kind?
+    return Kinds.called(Rules.values.next_kind) or one_of(about())
+end
+
+-- Whether this is the look in which some gruesome ones evolve into a Base character.
+function Kinds.mini_bosses(): boolean
+    return cfg.look == MINI
+end
+
+-- What a gruesome one evolves into in place of a runner, or nil for a runner. `alive` has the names of those that are
+-- there already. Only characters that the game has: one of our people in a costume would not fit in.
+-- The Gruesome and the Mixed look have only rotten ones for this.
+function Kinds.mini_boss(alive: { [string]: boolean }): Kind?
+    if (cfg.look ~= MINI and not cfg.gruesome_gang) or math.random() * 100 >= cfg.mini_share then
+        return nil
+    end
+    local picked = Kinds.called(Rules.values.next_kind)
+    local free = {}
+    for _, kind in if picked ~= nil then { picked } else about() do
+        if cfg.mini_unique and alive[kind.name] then
+            continue
+        end
+        if Kinds.rotten(kind) ~= nil then
+            local one = table.clone(kind)
+            one.rots = true
+            table.insert(free, one)
+        elseif cfg.look == MINI and Kinds.installed(kind) == kind.realistic then
+            table.insert(free, kind)
+        end
+    end
+    return one_of(free)
+end
+
+return Kinds
+end
+
+parts["ui/pages"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- How the settings are spread over the panel: a few pages, and on them the groups that settings name as their `tab`.
+-- A group that is not in here, such as one of a new add-on, gets a place under Extras by itself.
+
+local Settings = require("@/core/joined_base")("core/settings")
+local modes = require("@/modes")
+
+-- One line on a page. An "item" is a setting; a "group" opens the settings that name it as their tab.
+type Row = {
+    kind: string, -- "item", "group", "heading" or "reset"
+    label: string,
+    help: string,
+    item: Settings.Item?,
+    tab: string?,
+    count: number?,
+}
+type Group = { tab: string, label: string, help: string }
+type Page = { name: string, about: string?, groups: { Group }, tools: boolean? } -- `about` stands above its groups
+
+local PLAY = { "toggle", "mode", "choose_page", "preset", "gore", "sounds_on" } -- keys; the picked mode's own settings come after them
+-- What a line says on top of its help.
+local ALSO = { toggle = "status", look = "look_has", gore = "gore_has", gruesome_gang = "gang_has" }
+-- Modes whose settings go by another name.
+local TAB_OF_MODE = { ["Play as the zombie"] = "Your zombie", ["Scavenger hunt"] = "Hunt" }
+-- Settings that are shown in another group than the one they name, in this order and before that group's own. So what only
+-- changes the look is never among what makes it harder, whichever file it is in.
+local MOVED: { [string]: { string } } = {
+    Zombies = { "color_power" },
+    Style = { "look", "blood", "real_hits", "blood_spray", "heads_burst", "sick_skin", "show_breath", "silly_heads", "silly_backs", "costumes", "gruesome_gang", "sculpted_runners", "runner_lean" },
+    Colors = { "marks" },
+    ["Fog looks"] = { "fog_clouds", "fog_ring", "fog_car", "fog_road", "fog_dark", "fog_haze" },
+    Sounds = { "sounds_on", "sound_volume", "sound_set", "zombie_voices", "voices_volume", "breathing", "bite_volume", "horde_volume", "sound_walls", "heart_volume", "heart_below" },
+    Radio = { "radio_text", "radio_voice", "radio_volume", "radio_often" },
+    Map = { "show_blips", "zombie_marks", "show_area", "show_ring", "map_colors", "circle_color", "show_finder" },
+}
+local TESTING = "Testing" -- the mode, and its page
+
+local PAGES: { Page } = {
+    { name = "Play", groups = {} },
+    {
+        name = "Difficulty",
+        about = "Changes the game: how hard it is",
+        groups = {
+            { tab = "Presets", label = "My own presets", help = "Save all your settings under a name of yours, up to 8 times, and switch between them." },
+            { tab = "Zombies", label = "Speed, health and bites", help = "How fast and tough they are, how they bite, and what bullets do to them." },
+            { tab = "Combat", label = "Combat and infection", help = "The infection meter: what fills it, what drains it. Or a chance for each hit, or Classic: they grab and bite." },
+            { tab = "Grabs", label = "Grabs", help = "How they get hold of you and of others, for how long, and how you break free." },
+            { tab = "Air", label = "Air and evolving", help = "How long they last in our air, and when they evolve." },
+            { tab = "Victims", label = "Victims and how many", help = "How many of the people they catch turn, and how many zombies there can be." },
+            { tab = "Powers", label = "Special powers", help = "What evolved zombies can do." },
+            { tab = "Nights", label = "Nights, gunshots and fog", help = "What darkness, noise and Vice Breeze fog do to them. How thick the fog looks is under Looks." },
+            { tab = "Police", label = "Police", help = "Who comes to help, and when they come for you." },
+        },
+    },
+    {
+        name = "Looks",
+        about = "Changes what you see",
+        groups = {
+            { tab = "Style", label = "Style, blood and costumes", help = "Cartoony or gruesome, how much blood, and what they wear." },
+            { tab = "Colors", label = "How they stand out", help = "Things on their heads or skin colors, and what each color means." },
+            { tab = "Limbs", label = "Losing limbs and heads", help = "Shots, blades, explosions and cars take them off. It also counts in the fight: without a leg they go down." },
+            { tab = "Guts", label = "Torn bellies and chest holes", help = "Shots, blades and explosions open them up. It also counts in the fight: how it goes on is set here." },
+            { tab = "Fog looks", label = "How the fog looks", help = "How thick and dark it is. When it comes is under Difficulty." },
+            { tab = "Bodies", label = "Bodies on the ground", help = "How many can lie about, and who comes to take them away." },
+        },
+    },
+    {
+        name = "Sound and screen",
+        groups = {
+            { tab = "Sounds", label = "Voices and sounds", help = "What you hear from them and from yourself, and how loud." },
+            { tab = "Your voice", label = "Lucia's and Jason's voices", help = "What the one you play says out loud, and how often." },
+            { tab = "Which sounds", label = "Pick single sounds", help = "One recording for bites, growls, screams and the rest, or none. You hear what you pick." },
+            { tab = "Radio", label = "Police radio", help = "What it says, with which voice, and how often." },
+            { tab = "Map", label = "Marks on the map", help = "Zombies, the outbreak, and the arrow to the nearest one." },
+            { tab = "Display", label = "On the screen", help = "Scorecards, health bars and messages." },
+        },
+    },
+    {
+        name = "Extras",
+        groups = {
+            { tab = "Daily", label = "Daily challenge", help = "The same for everyone, new every day." },
+            { tab = "Goofy twists", label = "Goofy twists", help = "Silly rules that you can add to any mode." },
+            { tab = "Realistic twists", label = "Realistic twists", help = "Serious rules that you can add to any mode." },
+            { tab = "Cans", label = "Power-up cans", help = "What zombies leave behind in Rounds and Swarm. How often is with the mode itself." },
+            { tab = "Rare", label = "Rare zombies", help = "Hazmat, torn-up, burnt, Bloodthirsty and Gorethax: which come, how rare, fire and lost limbs." },
+            { tab = "Karen", label = "Krabby Karen", help = "She has a complaint about the zombies. How often, and how it ends." },
+            { tab = "Photo", label = "Photo mode", help = "Stops the world and lets you fly around it." },
+            { tab = "Unlocks", label = "Unlocks", help = "What you can earn, and what you have on." },
+            { tab = "Keepers", label = "Bob's keepers", help = "Upgrades that stay yours in every game, for the Bob Bucks that every mode earns." },
+        },
+    },
+    {
+        name = "Options",
+        groups = {
+            { tab = "Keys", label = "Keys", help = "Which key does what." },
+            { tab = "About", label = "About", help = "Who made this, and where to find us." },
+        },
+    },
+    {
+        name = "Testing",
+        tools = true,
+        groups = {
+            { tab = "Test modes", label = "Guided test and test runs", help = "The mod asks you what works, and jumps to each stage of a mode." },
+            { tab = TESTING, label = "Show things", help = "Any zombie, color, power or kind of blood, in front of you." },
+        },
+    },
+}
+
+-- What shows without "Advanced". Everything else is there with the switch on, and works the same without it.
+-- A setting can also say so itself, with `everyday = true`.
+local ALL_EVERYDAY: { [string]: boolean } = { -- groups that always show all they have
+    Play = true, Options = true, Presets = true, Bodies = true, Radio = true, Daily = true, ["Goofy twists"] = true, ["Realistic twists"] = true,
+    Photo = true, Unlocks = true, Missions = true, Keys = true, About = true, ["Test modes"] = true, Testing = true, Keepers = true,
+}
+local EVERYDAY: { [string]: boolean } = {}
+for _, key in string.split(string.gsub([[
+first_zombies outbreak_size goal_lost play_on
+round_win round_start round_first round_more breeze talk_to_bob
+swarm_first swarm_more swarm_every swarm_speed
+you_win you_air you_evolve you_kind you_wanted land_reset
+hunt_size hunt_distance hunt_clues hunt_health
+breath_seconds breath_pockets breath_open breath_zombies breath_route
+escort_ending escort_distance escort_zombies escort_bites escort_talk
+crew_goal crew_lives crew_distance fan_place
+house_way house_with house_nights house_day house_night house_zombies
+holdout_hints holdout_way holdout_level holdout_day holdout_night holdout_zombies holdout_explain holdout_over
+bus_stops bus_people bus_infected bus_zombies bus_route bus_voice
+home_door roam_stakes roam_lose roam_air roam_zombies roam_clear other_dark roam_reset
+next_kind mini_share bullets speed_percent health_percent bite_damage tackles
+combat inf_way inf_m_hit inf_m_scratch inf_m_bite inf_drain inf_bar inf_hit inf_bite inf_time inf_saves
+grabs struggle_way hold_seconds
+air_seconds evolve_seconds stale_air windows
+turn_percent max_zombies people_fear limit_on kill_limit
+powers power_rest power_strength
+fog nights noise noise_others
+zombies_no_crime police_come police_most profile_state
+look blood sick_skin show_breath silly_heads silly_backs costumes
+marks real_skin skin_body torn_clothes
+limbs limb_stay limb_behead limbs_state
+gut_depth depth_state hole hole_state guts gut_ground guts_state
+fog_clouds fog_dark fog_haze
+sounds_on sound_volume sound_set zombie_voices voices_volume breathing heart_volume
+voice_on voice_every
+show_blips zombie_marks show_area show_finder
+menu_pauses show_loaded show_hud show_result health_bars
+can_oxygen can_glass can_double can_refill can_wind
+rare rare_has rare_show_all rare_hazmat rare_torn rare_burnt rare_blood rare_gorethax rare_fire rare_fire_you rare_away rare_limbs
+karen karen_every karen_now
+quest_level quest_karen detour_route detour_pointer
+detour_what detour_home detour_forget choose_ask choose_scene choose_now
+]], "%s+", " "), " ") do
+    EVERYDAY[key] = true
+end
+
+local extras = PAGES[1] -- where a new add-on's settings go
+for _, page in PAGES do
+    if page.name == "Extras" then
+        extras = page
+    end
+end
+
+local Pages = {}
+
+Settings.switch({ tab = "Options", key = "testing_tools", label = "Testing tools", help = "Adds a Testing page with the test buttons and the guided test. For testers.", default = false })
+Settings.switch({ tab = "Options", key = "advanced", label = "Advanced", help = "Shows every setting there is. Off: only the everyday ones. What you changed keeps working.", default = false })
+
+local cfg = Settings.values
+local by_tab: { [string]: { Settings.Item } } = {}
+local known: { [string]: boolean } = {} -- the groups named here
+
+-- Call once, after everything has registered its settings.
+function Pages.build()
+    table.clear(by_tab)
+    table.clear(known)
+    local placed: { [string]: boolean } = { Play = true, Options = true }
+    for _, page in PAGES do
+        for _, group in page.groups do
+            placed[group.tab] = true
+        end
+    end
+    for _, name in Pages.modes(true) do
+        placed[TAB_OF_MODE[name] or name] = true
+    end
+    for tab in placed do
+        known[tab] = true
+    end
+    local moved: { [string]: string } = {}
+    for tab, keys in MOVED do
+        by_tab[tab] = {}
+        for _, key in keys do
+            local item = Settings.item(key)
+            if item ~= nil then
+                moved[key] = tab
+                table.insert(by_tab[tab], item)
+            end
+        end
+    end
+    for _, item in Settings.items do
+        local tab = item.tab
+        if by_tab[tab] == nil then
+            by_tab[tab] = {}
+        end
+        if moved[item.key] == nil then
+            table.insert(by_tab[tab], item)
+        end
+        if not placed[tab] then
+            placed[tab] = true
+            table.insert(extras.groups, { tab = tab, label = tab, help = "" })
+        end
+    end
+end
+
+-- The names of the pages that can be opened now.
+function Pages.names(): { string }
+    local names = {}
+    for _, page in PAGES do
+        if not page.tools or cfg.testing_tools then
+            table.insert(names, page.name)
+        end
+    end
+    return names
+end
+
+-- The modes to choose from. The one for testing is only among them with the testing tools, or when it is picked.
+function Pages.modes(all: boolean?): { string }
+    local names = {}
+    for _, name in (Settings.item("mode") :: any).options do
+        if name ~= TESTING or all or cfg.testing_tools or cfg.mode == TESTING then
+            table.insert(names, name)
+        end
+    end
+    return names
+end
+
+local function line(item: Settings.Item): Row
+    return { kind = "item", label = "", help = item.help, item = item }
+end
+
+-- One that is there with "Advanced" on only. A group that we don't know, such as one of a new add-on, shows all it has.
+local function is_advanced(tab: string, item: Settings.Item): boolean
+    return known[tab] == true and not ALL_EVERYDAY[tab] and not EVERYDAY[item.key] and item.everyday ~= true
+end
+
+-- What it shows now, and how many more there are with the switch, and how many of those you have changed.
+local function settings_of(tab: string): ({ Row }, number, number)
+    local list, more, changed = {}, 0, 0
+    for _, item in by_tab[tab] or {} do
+        if item.shown == nil or item.shown() then
+            local extra = is_advanced(tab, item)
+            if not extra or cfg.advanced then
+                table.insert(list, line(item))
+            end
+            if extra then
+                more += 1
+                changed += if item.default ~= nil and Settings.picked(item.key) ~= item.default then 1 else 0
+            end
+        end
+    end
+    return list, more, changed
+end
+
+-- The switch itself, below whatever it shows more of.
+local function add_switch(list: { Row }, more: number, changed: number)
+    local item = Settings.item("advanced")
+    if item ~= nil and more > 0 then
+        local help = if cfg.advanced
+            then "Off: only the everyday settings show. The others keep working."
+            else string.format("%d more here.%s They keep working while you don't see them.", more, if changed > 0 then string.format(" You changed %d of them.", changed) else "")
+        table.insert(list, { kind = "item", label = "", help = help, item = item })
+    end
+end
+
+-- What a group holds.
+function Pages.group(tab: string): { Row }
+    local list, more, changed = settings_of(tab)
+    add_switch(list, more, changed)
+    return list
+end
+
+-- What is on a page.
+function Pages.rows(name: string): { Row }
+    local list: { Row } = {}
+    if name == "Play" then
+        for _, key in PLAY do
+            local item = Settings.item(key)
+            if item ~= nil then
+                table.insert(list, line(item))
+            end
+        end
+        local own, more, changed = settings_of(TAB_OF_MODE[cfg.mode] or cfg.mode)
+        if #own > 0 and cfg.mode ~= TESTING then
+            table.insert(list, { kind = "heading", label = cfg.mode, help = "" })
+            table.move(own, 1, #own, #list + 1, list)
+        end
+        local shown = {}
+        for _, key in PLAY do
+            shown[key] = true
+        end
+        for _, key in ALSO do
+            shown[key] = true
+        end
+        for _, item in by_tab.Play or {} do -- a new one
+            if not shown[item.key] then
+                table.insert(list, #PLAY + 1, line(item))
+            end
+        end
+        if cfg.mode ~= TESTING then
+            add_switch(list, more, changed)
+        end
+        return list
+    end
+    for _, page in PAGES do
+        if page.name == name then
+            if page.about ~= nil then
+                table.insert(list, { kind = "heading", label = page.about, help = "" })
+            end
+            local all_more, all_changed = 0, 0
+            for _, group in page.groups do
+                local count = 0
+                local rows, more, changed = settings_of(group.tab)
+                all_more, all_changed = all_more + more, all_changed + changed
+                for _, row in rows do
+                    count += if (row.item :: Settings.Item).kind == "info" then 0 else 1
+                end
+                if by_tab[group.tab] ~= nil and (#rows > 0 or more == 0) then
+                    table.insert(list, { kind = "group", label = group.label, help = group.help, tab = group.tab, count = count })
+                end
+            end
+            if name ~= "Options" then -- there it has a line of its own
+                add_switch(list, all_more, all_changed)
+            end
+        end
+    end
+    if name == "Options" then
+        table.insert(list, { kind = "reset", label = "Reset everything", help = "Settings go back to the values the mod came with. Your own presets and your progress stay." })
+        for _, item in by_tab.Options do
+            table.insert(list, line(item))
+        end
+    end
+    return list
+end
+
+-- The label and the help of a line, as they are now.
+function Pages.label(row: Row): string
+    return if row.item ~= nil then Settings.label(row.item) else row.label
+end
+
+function Pages.help(row: Row): string
+    local item = row.item
+    if item ~= nil and item.key == "mode" then
+        return Pages.about(cfg.mode)
+    end
+    local also = if item ~= nil and ALSO[item.key] ~= nil then Settings.item(ALSO[item.key]) else nil
+    if also == nil then
+        return row.help
+    end
+    return row.help .. "\n" .. Settings.label(also) .. ": " .. (also.text :: () -> string)()
+end
+
+-- What a mode is, in one line.
+function Pages.about(name: string): string
+    for _, mode in modes do
+        if mode.name == name then
+            local words = string.gsub(mode.about or "", "{([%w_]+)}", function(key)
+                return tostring(cfg[key])
+            end)
+            return (string.gsub(words, "%f[%d]1 (%a+)s%f[%A]", "1 %1")) -- "1 night", not "1 nights"
+        end
+    end
+    return ""
+end
+
+-- Every tab name and where it went, for the guides and the tests: the page, then the group unless it is under its mode.
+function Pages.groups(): { { page: string, tab: string, label: string } }
+    local list = {}
+    for _, page in PAGES do
+        for _, group in page.groups do
+            table.insert(list, { page = page.name, tab = group.tab, label = group.label })
+        end
+    end
+    return list
+end
+
+return Pages
+end
+
+parts["core/events"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- What add-ons can listen for. docs/ADDONS.md lists the events.
+
+local Host = require("@/host")
+
+local Events = {}
+
+local handlers: { [string]: { (...any) -> () } } = {}
+local from: { [any]: string } = {} -- the file and line each one is in
+local strikes: { [any]: number } = {}
+
+local FAILS, RESTS = 4, 5 -- times until it is dropped, and seconds in between
+local failed: { [any]: number } = {}
+local rests: { [any]: number } = {} -- until when
+local clock = 0.0
+
+local running_name: string?, running: any = nil, nil
+
+function Events.on(name: string, fn: (...any) -> ())
+    local list = handlers[name] or {}
+    handlers[name] = list
+    table.insert(list, fn)
+    -- VISE has no `debug`, but an error made to look like the caller's starts with its file and line.
+    local _, where = pcall(error, "", 3)
+    from[fn] = string.match(tostring(where), "lib/(.-%.luau:%d+)") or tostring(where)
+end
+
+-- While this is a table, every handler's time and calls into the game are added up in it, by file and line.
+Events.timed = nil :: { [string]: { seconds: number, calls: number } }?
+function Events.count_calls(): number
+    return 0
+end
+
+-- Set by modes/testing.luau, which says it on the screen while the testing tools are on.
+function Events.on_trouble() end
+
+local function drop(name: string, fn: any)
+    local at = table.find(handlers[name], fn)
+    if at ~= nil then
+        local rest = table.clone(handlers[name]) -- somebody may be going through the old one
+        table.remove(rest, at)
+        handlers[name] = rest
+    end
+end
+
+-- A handler that fails is logged and rests for a while, so one broken add-on cannot stop the mod. What went wrong is often over
+-- then, such as a body whose bones the game had lost. One that fails again and again is dropped.
+-- In three parts, 1 to 3, when there is too much of it for one go. `whole` is what the first one gave back.
+local PARTS = { 0.0, 0.227, 0.358, 1.0 } -- of the list: the dear ones stand early in it. Measured with 150 zombies
+local whole_many = 0 -- those that come in between wait for the next frame
+function Events.fire_tick(step: number, part: number, whole: { any }?): { any }
+    local list = whole or handlers.tick or {}
+    if whole == nil then
+        whole_many = #list
+    end
+    local from_here, to_there = math.floor(whole_many * PARTS[part] + 0.5) + 1, math.floor(whole_many * PARTS[part + 1] + 0.5)
+    Events.run_all("tick", list, from_here, to_there, if part == 1 then step else 0, step)
+    return list
+end
+
+function Events.fire(name: string, ...: any)
+    local list = handlers[name]
+    if list ~= nil then
+        Events.run_all(name, list, 1, #list, if name == "tick" then (...) or 0 else 0, ...)
+    end
+end
+
+function Events.run_all(name: string, list: { any }, from_here: number, to_there: number, passed: number, ...: any)
+    clock += passed
+    for i = from_here, to_there do
+        local fn = list[i]
+        if rests[fn] ~= nil then
+            if clock < rests[fn] then
+                continue
+            end
+            rests[fn] = nil
+            Host.log(string.format("%s is tried again on '%s'", from[fn] or "an add-on", name))
+        end
+        local outer_name, outer = running_name, running
+        running_name, running = name, fn
+        local timed = Events.timed
+        local began, calls = if timed ~= nil then Host.seconds() or 0 else 0, if timed ~= nil then Events.count_calls() else 0
+        local ok, problem = pcall(fn, ...)
+        if timed ~= nil then
+            local part = name .. " " .. (from[fn] or "?")
+            local one = timed[part] or { seconds = 0.0, calls = 0 }
+            timed[part] = one
+            one.seconds += (Host.seconds() or 0) - began
+            one.calls += Events.count_calls() - calls
+        end
+        if not ok then
+            -- When it took too many steps, the next line already fails as well, and `running` still says who it was.
+            failed[fn] = (failed[fn] or 0) + 1
+            local over = failed[fn] >= FAILS
+            Host.problem(string.format("%s failed on '%s' and %s: %s", from[fn] or "an add-on", name, if over then "was dropped" else string.format("rests for %d seconds", RESTS), tostring(problem)))
+            if over then
+                drop(name, fn)
+            else
+                rests[fn] = clock + RESTS
+            end
+            Events.on_trouble()
+        end
+        running_name, running = outer_name, outer
+    end
+end
+
+-- After VISE has stopped the mod in the middle of a frame: says which add-on was at it. The second time that is
+-- the same one, it is dropped.
+function Events.stopped()
+    if running == nil then
+        return
+    end
+    local name, fn = running_name :: string, running
+    running_name, running = nil, nil
+    strikes[fn] = (strikes[fn] or 0) + 1
+    Host.problem(string.format("it was in %s, on '%s'%s", from[fn] or "an add-on", name, if strikes[fn] > 1 then ", which is now dropped" else ""))
+    if strikes[fn] > 1 then
+        drop(name, fn)
+    end
+end
+
+return Events
+end
+
+parts["core/settings"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Every setting, button and live line the mod offers. The panel and the VISE Menu page are
+-- both built from this list, so whatever registers here shows up in both.
+
+type Item = {
+    kind: string, -- "number", "switch", "choice", "action" or "info"
+    tab: string,
+    key: string,
+    label: string | () -> string,
+    help: string,
+    default: any,
+    -- number: the panel moves from `min` to `max` by `step`; the VISE Menu goes round `presets`
+    unit: string?,
+    min: number?,
+    max: number?,
+    step: number?,
+    presets: { number }?,
+    options: { string }?, -- choice
+    was: any, -- the default in older versions, or a list of them: a saved value that is the same follows the new one, once
+    unless: { string }?, -- keys that may hold the new default already, and then the saved value stays
+    renamed: { [string]: string }?, -- choice: what options were called before, for values saved then
+    run: (() -> ())?, -- action
+    closes: boolean?, -- action: close the panel first
+    shown: (() -> boolean)?, -- not there while this says no. Only in our own screen
+    text: (() -> string)?, -- info
+    everyday: boolean?, -- true: also shown without Advanced, see EVERYDAY in ui/pages.luau
+    has_help: boolean?, -- info: can be stepped onto, to read its help
+}
+
+local Host = require("@/host")
+
+local Settings = {}
+
+-- The current values, by key. Read these freely, but change them with Settings.set.
+local own: { [string]: any } = {}
+local fixed: { [string]: any } = {}
+Settings.values = setmetatable({}, {
+    __index = function(_, key)
+        local value = fixed[key]
+        return if value == nil then own[key] else value
+    end,
+    __newindex = own,
+}) :: any
+Settings.items = {} :: { Item }
+
+local by_key: { [string]: Item } = {}
+local listeners: { [string]: { (any) -> () } } = {}
+
+-- Whether a setting may have this value.
+function Settings.fits(item: Item, value: any): boolean
+    if item.kind == "number" then
+        return type(value) == "number" and value >= item.min :: number and value <= item.max :: number
+    elseif item.kind == "choice" then
+        return table.find(item.options :: { string }, value) ~= nil
+    end
+    return type(value) == "boolean"
+end
+
+-- True when another setting holds the new default already, such as the same key for something else.
+local function in_use(item: any): boolean
+    for _, key in item.unless or {} do
+        if Host.load(key) == item.default then
+            return true
+        end
+    end
+    return false
+end
+
+local function add(kind: string, spec: any)
+    assert(type(spec.key) == "string" and by_key[spec.key] == nil, "a setting needs a key of its own")
+    local item: Item = table.clone(spec)
+    item.kind = kind
+    item.help = item.help or ""
+    if kind == "number" or kind == "switch" or kind == "choice" then
+        assert(Settings.fits(item, item.default), spec.key .. " has a default it does not allow")
+        local saved = Host.load(item.key)
+        if item.renamed ~= nil and type(saved) == "string" then
+            saved = item.renamed[saved] or saved
+        end
+        if item.was ~= nil and Host.load("moved_" .. item.key) ~= item.default then
+            if (saved == item.was or (type(item.was) == "table" and table.find(item.was, saved) ~= nil)) and not in_use(item) then
+                saved = item.default
+                Host.save(item.key, saved)
+            end
+            Host.save("moved_" .. item.key, item.default)
+        end
+        Settings.values[item.key] = if Settings.fits(item, saved) then saved else item.default
+    end
+    by_key[item.key] = item
+    table.insert(Settings.items, item)
+end
+
+function Settings.number(spec: any)
+    add("number", spec)
+end
+
+function Settings.switch(spec: any)
+    add("switch", spec)
+end
+
+function Settings.choice(spec: any)
+    add("choice", spec)
+end
+
+function Settings.action(spec: any)
+    add("action", spec)
+end
+
+function Settings.info(spec: any)
+    add("info", spec)
+end
+
+function Settings.on_change(key: string, fn: (any) -> ())
+    local list = listeners[key] or {}
+    listeners[key] = list
+    table.insert(list, fn)
+end
+
+local changed: { string } = {}
+local quiet_for = 0.0
+
+function Settings.set(key: string, value: any)
+    if own[key] ~= value then
+        quiet_for = 0
+        if table.find(changed, key) == nil then
+            table.insert(changed, key)
+        end
+    end
+    own[key] = value
+    Host.save(key, value)
+    for _, fn in listeners[key] or {} do
+        fn(value)
+    end
+end
+
+-- Holds these at a value of their own, whatever the player picked, until it is called with an empty table.
+-- The daily challenge uses it, so that everyone plays by the same rules.
+function Settings.fix(values: { [string]: any })
+    fixed = values
+end
+
+-- What the player picked, also while it is held at something else.
+function Settings.picked(key: string): any
+    return own[key]
+end
+
+function Settings.item(key: string): Item?
+    return by_key[key]
+end
+
+-- Whether a setting is held like that now.
+function Settings.is_fixed(key: string): boolean
+    return fixed[key] ~= nil
+end
+
+-- Adds something to a choice, or takes it out again. A saved pick of it counts as soon as it is there.
+function Settings.allow(key: string, option: string, allowed: boolean)
+    local item = by_key[key]
+    local options = item.options :: { string }
+    local at = table.find(options, option)
+    if allowed and at == nil then
+        table.insert(options, option)
+        if Settings.values[key] ~= option and Host.load(key) == option then
+            Settings.set(key, option)
+        end
+    elseif not allowed and at ~= nil then
+        table.remove(options, at)
+        if Settings.values[key] == option then
+            Settings.set(key, item.default)
+        end
+    end
+end
+
+function Settings.reset()
+    for _, item in Settings.items do
+        if item.default ~= nil and own[item.key] ~= item.default then
+            Settings.set(item.key, item.default)
+        end
+    end
+end
+
+-- Every frame. Writes to the log what was changed, once the player has settled on a value.
+function Settings.tick(dt: number)
+    quiet_for += dt
+    if #changed > 0 and quiet_for >= 1.5 then
+        local words = {}
+        for _, key in changed do
+            table.insert(words, key .. "=" .. tostring(own[key]))
+        end
+        table.clear(changed)
+        Host.log("settings changed: " .. table.concat(words, ", "))
+    end
+end
+
+-- Every setting that is not at its default now, for the log.
+function Settings.summary(): string
+    local words = {}
+    for _, item in Settings.items do
+        if item.default ~= nil and Settings.values[item.key] ~= item.default then
+            table.insert(words, item.key .. "=" .. tostring(Settings.values[item.key]))
+        end
+    end
+    return if #words == 0 then "settings: all at their defaults" else "settings that are not at their default: " .. table.concat(words, ", ")
+end
+
+function Settings.label(item: Item): string
+    local label = item.label
+    return if type(label) == "function" then label() else label
+end
+
+return Settings
+end
+
+parts["core/game"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Calls into the game. A call that fails is logged once and then treated as "no answer".
+-- Only use these from events, rules and menu rows; the game refuses calls made while a script loads.
+
+local Events = require("@/core/joined_base")("core/events")
+local Host = require("@/host")
+
+local Game = {}
+
+Game.now = 0.0 -- seconds the mod has been running
+Game.NOBODY = string.rep("\0", 16)
+
+local POPULATION_MISSION = 7
+local GROUP_COP = 0xA49E591C
+local WEAPON_UNARMED = 0xA2719263
+local BODY_KIND = 0x4349E22B -- the game's "relax" way of falling over
+
+-- How often these were asked for, for addons/counts.luau: what we take of the game has to be given back.
+Game.tally = {
+    ["MISC::_REQUEST_OUTFIT_COLLECTION"] = 0,
+    ["MISC::_RELEASE_OUTFIT_COLLECTION"] = 0,
+    ["MISC::_GET_APPEARANCE_OF_OUTFIT_COLLECTION"] = 0,
+    ["VISE::_REQUEST_MODEL_OUTFIT"] = 0,
+    ["MISC::_RELEASE_OUTFIT_REQUEST"] = 0,
+    ["VISE::_CREATE_OBJECT"] = 0,
+    ["VISE::_CREATE_VEHICLE"] = 0,
+    ["OBJECT::DELETE_OBJECT"] = 0,
+    ["VEHICLE::DELETE_VEHICLE"] = 0,
+} :: { [string]: number }
+Game.calls = 0 -- all of them
+Game.calls_now = 0
+Events.count_calls = function(): number
+    return Game.calls
+end
+
+local reported: { [string]: boolean } = {}
+local gone: { [string]: boolean } = {} -- everybody we deleted
+Game.gone = gone
+
+-- Many parts ask the same about the same people in one frame, and the game's world stands still while a script runs. So these
+-- answers are good until the frame is over, or until something is done to that person. Off outside of VISE's ticks, and with
+-- the setting "Ask the game less" off.
+type Kept = { at: { [any]: number }, a: { [any]: any }, b: { [any]: any }?, c: { [any]: any }? }
+local function kept(three: boolean?): Kept
+    return { at = {}, a = {}, b = if three then {} else nil, c = if three then {} else nil }
+end
+local KEPT: { [string]: Kept } = {
+    ["PLAYER::PLAYER_PED_ID"] = kept(),
+    ["ENTITY::DOES_ENTITY_EXIST"] = kept(),
+    ["ENTITY::IS_ENTITY_DEAD"] = kept(),
+    ["ENTITY::GET_ENTITY_COORDS"] = kept(true),
+    ["ENTITY::GET_ENTITY_HEADING"] = kept(),
+    ["ENTITY::GET_ENTITY_HEALTH"] = kept(),
+    ["ENTITY::GET_ENTITY_MODEL"] = kept(),
+    ["PED::IS_PED_SHOOTING"] = kept(),
+    ["PED::IS_PED_RAGDOLL"] = kept(),
+    ["PED::IS_PED_IN_ANY_VEHICLE"] = kept(),
+    ["PED::GET_PED_RELATIONSHIP_GROUP_HASH"] = kept(),
+    ["WEAPON::GET_SELECTED_PED_WEAPON"] = kept(),
+    ["CAMERA::GET_FINAL_RENDERED_CAM_COORD"] = kept(true),
+    ["CAMERA::GET_FINAL_RENDERED_CAM_ROT"] = kept(true),
+}
+local MOST_KEPT = 600 -- people, before the lists are emptied
+-- These change nothing of the above. Neither does anything that only asks, which its name says.
+local HARMLESS: { [string]: boolean } = {
+    ["PED::SET_PED_MOVE_RATE_OVERRIDE"] = true,
+    ["PED::SET_IK_TARGET"] = true,
+    ["PED::SET_PED_SWEAT"] = true,
+    ["PED::_SET_OUTFIT_DIRT_LEVEL"] = true,
+    ["ENTITY::SET_ENTITY_NO_COLLISION_ENTITY"] = true,
+    ["GRAPHICS::DRAW_LIGHT_WITH_RANGE"] = true,
+    ["GRAPHICS::GET_SCREEN_COORD_FROM_WORLD_COORD"] = true,
+    ["TASK::TASK_GO_TO_ENTITY"] = true,
+}
+-- And these can move others along as well.
+local MOVES = { "COORDS", "ATTACH", "DETACH", "VEHICLE", "EXPLO" }
+local moment = 0 -- goes up with every frame
+local keeping = false
+local touched: { [string]: number } = {} -- by person: the moment in which something was done to them
+local all_touched: { [string]: boolean } = {} -- by name of a call: whether it can change others too
+
+Game.saves_work = true -- the setting
+Game.frame = 0 -- goes up with every part of a frame of ours
+
+local function forget(name: string, first: any)
+    local harmless = HARMLESS[name]
+    if harmless == nil then
+        local what = string.match(name, "::_?(%u+)_")
+        harmless = what == "GET" or what == "IS" or what == "HAS" or what == "DOES"
+        HARMLESS[name] = harmless
+        for _, word in MOVES do
+            all_touched[name] = all_touched[name] or string.find(name, word, 1, true) ~= nil
+        end
+    end
+    if harmless then
+        return
+    elseif type(first) == "string" and #first == 16 and not all_touched[name] then
+        touched[first] = moment
+    else
+        moment += 1
+    end
+end
+
+-- A frame begins, or something of VISE's has changed who is there. `on` is false once our part of the frame is over.
+function Game.new_moment(on: boolean?)
+    moment += 1
+    if on ~= nil then
+        keeping = on and Game.saves_work
+        Game.frame += 1
+    end
+end
+Host.moment = Game.new_moment
+
+local function answer(name: string, ok: boolean, ...: any): ...any
+    if ok then
+        return ...
+    end
+    if not reported[name] then
+        reported[name] = true
+        Host.problem("" .. name .. " failed: " .. tostring((...)))
+    end
+    return nil
+end
+
+local many_kept = 0
+
+function Game.call(name: string, signature: string, ...: any): ...any
+    -- In this version of the game the handle of someone deleted still leads to where they were in memory. Asking
+    -- anything about them, even whether they exist, can crash it.
+    local first = ...
+    if first ~= nil and gone[first] then
+        return nil
+    end
+    if keeping then
+        local known = KEPT[name]
+        if known == nil then
+            forget(name, first)
+        else
+            local who = if first == nil then "" else first
+            local at = known.at[who]
+            if at == moment and touched[who] ~= moment then
+                if known.b ~= nil then
+                    return known.a[who], known.b[who], (known.c :: any)[who]
+                end
+                return known.a[who]
+            end
+            Game.calls += 1
+            local ok, a, b, c = pcall(Host.call_native, name, signature, ...)
+            if not ok then
+                return answer(name, false, a)
+            end
+            if at == nil then
+                many_kept += 1
+                if many_kept > MOST_KEPT * 4 then
+                    many_kept = 0
+                    table.clear(touched)
+                    for _, one in KEPT do
+                        table.clear(one.at)
+                        table.clear(one.a)
+                        if one.b ~= nil then
+                            table.clear(one.b)
+                            table.clear(one.c :: any)
+                        end
+                    end
+                end
+            end
+            known.at[who], known.a[who] = moment, a
+            if known.b ~= nil then
+                known.b[who], (known.c :: any)[who] = b, c
+                return a, b, c
+            end
+            return a
+        end
+    end
+    Game.calls += 1
+    local times = Game.tally[name]
+    if times ~= nil then
+        Game.tally[name] = times + 1
+    end
+    return answer(name, pcall(Host.call_native, name, signature, ...))
+end
+
+function Game.valid(ped: any): boolean
+    return type(ped) == "string" and #ped == 16 and ped ~= Game.NOBODY
+end
+
+function Game.exists(ped: any): boolean
+    return Game.valid(ped) and Game.call("ENTITY::DOES_ENTITY_EXIST", "h->b", ped) == true
+end
+
+function Game.dead(ped: string): boolean
+    return Game.call("ENTITY::IS_ENTITY_DEAD", "h->b", ped) == true
+end
+
+-- From where you look, and which way.
+function Game.line_of_sight(): (number?, number, number, number, number, number)
+    local cx, cy, cz = Game.call("CAMERA::GET_FINAL_RENDERED_CAM_COORD", "->v3")
+    local pitch, _, heading = Game.call("CAMERA::GET_FINAL_RENDERED_CAM_ROT", "i32->v3", 2)
+    if cx == nil or pitch == nil then
+        return nil, 0, 0, 0, 0, 0
+    end
+    return cx, cy, cz, -math.sin(heading) * math.cos(pitch), math.cos(heading) * math.cos(pitch), math.sin(pitch)
+end
+
+function Game.in_vehicle(ped: string): boolean
+    return Game.call("PED::IS_PED_IN_ANY_VEHICLE", "h,b,b,b->b", ped, false, false, false) == true
+end
+
+function Game.position(ped: string): (number?, number, number)
+    local x, y, z = Game.call("ENTITY::GET_ENTITY_COORDS", "h,b->v3", ped, true)
+    return x, y or 0.0, z or 0.0
+end
+
+function Game.distance(ax: number, ay: number, az: number, bx: number, by: number, bz: number): number
+    return math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2 + (az - bz) ^ 2)
+end
+
+function Game.kill(ped: string, killer: string)
+    Game.call("ENTITY::SET_ENTITY_HEALTH", "h,i32,h,b,b->", ped, 0, killer, false, false)
+end
+
+-- Takes health from someone, with `by` as the one who did it.
+function Game.damage(ped: string, amount: number, by: string)
+    Game.call("PED::APPLY_DAMAGE_TO_PED", "h,i32,i32,h,b,u32->", ped, math.floor(amount), 0, by, false, WEAPON_UNARMED)
+end
+
+-- Off their feet for a moment.
+function Game.knock_over(ped: string, ms: number)
+    local request = buffer.create(128)
+    buffer.writeu32(request, 0, BODY_KIND)
+    buffer.writei32(request, 4, ms)
+    buffer.writei32(request, 8, ms + 700)
+    Game.call("PED::_REQUEST_RAGDOLL_FOR_PED", "h,buf->b", ped, request)
+end
+
+function Game.delete_ped(ped: string)
+    Game.kept[ped] = nil
+    if Game.exists(ped) then
+        Game.call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", ped, true, true)
+        local handle = buffer.create(16)
+        buffer.writestring(handle, 0, ped, 16)
+        gone[ped] = true
+        Game.call("PED::DELETE_PED", "buf->", handle)
+    end
+end
+
+-- People of the street who are ours for as long as something has hold of them. The game tells its own people what to do and
+-- updates those further away less often, and then they do not follow a movement they are asked for.
+local borrowed: { [string]: boolean } = {}
+
+function Game.borrow(ped: string)
+    if Game.exists(ped) and Game.call("ENTITY::IS_ENTITY_A_MISSION_ENTITY", "h->b", ped) ~= true then
+        borrowed[ped] = true
+        Game.call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", ped, true, true)
+    end
+end
+
+-- Somebody has become ours for good.
+function Game.keep_borrowed(ped: string)
+    borrowed[ped] = nil
+end
+
+-- Bodies that stay ours, so that nobody else gives them back while the bodies add-on still asks about them.
+Game.kept = {} :: { [string]: boolean }
+
+-- Gives a body back to the game to clean up.
+function Game.release(ped: string)
+    if not Game.kept[ped] and Game.exists(ped) then
+        local handle = buffer.create(16)
+        buffer.writestring(handle, 0, ped, 16)
+        Game.call("ENTITY::SET_ENTITY_AS_NO_LONGER_NEEDED", "buf->", handle)
+    end
+end
+
+-- Nothing for anybody who was not borrowed.
+function Game.give_back(ped: string)
+    if borrowed[ped] then
+        borrowed[ped] = nil
+        Game.release(ped)
+    end
+end
+
+function Game.give_all_back()
+    for ped in table.clone(borrowed) do
+        Game.give_back(ped)
+    end
+end
+
+-- Where a point in the world is on the screen, from 0 to 1, or nil when it is off screen.
+--
+-- Clouds of breath need this over a hundred times a frame. After a few the camera is measured instead: the game is asked for one
+-- point far off, which gives how wide and high the picture is, and for one close by, which has to come out the same as our own
+-- sum. If it doesn't, the game is asked for every point, as before.
+local ASKS_FIRST = 4
+local FAR_OFF, CLOSE_BY = 20.0, 2.0 -- metres
+local OFF = 0.0015 -- of the picture: about 3 pixels in 1920
+local FAILS_MOST, FAILS_REST = 30, 20.0 -- frames in a row, and seconds until it is tried again
+local lens = { at = -1, asked = 0, asked_in = -1, good = false, fails = 0, rests = -1.0, told = 0, wide = 1.0, high = 1.0, x = 0.0, y = 0.0, z = 0.0, fx = 0.0, fy = 0.0, fz = 0.0, rx = 0.0, ry = 0.0, rz = 0.0, ux = 0.0, uy = 0.0, uz = 0.0 }
+
+local ask_screen: (number, number, number) -> (number?, number)
+
+local function out_there(ahead: number, right: number, up: number): (number, number, number)
+    return lens.x + lens.fx * ahead + lens.rx * right + lens.ux * up, lens.y + lens.fy * ahead + lens.ry * right + lens.uy * up, lens.z + lens.fz * ahead + lens.rz * right + lens.uz * up
+end
+
+local function lens_works(): (boolean, string)
+    local cx, cy, cz = Game.call("CAMERA::GET_FINAL_RENDERED_CAM_COORD", "->v3")
+    local pitch, roll, heading = Game.call("CAMERA::GET_FINAL_RENDERED_CAM_ROT", "i32->v3", 2)
+    if type(cx) ~= "number" or type(pitch) ~= "number" or type(roll) ~= "number" or type(heading) ~= "number" then
+        return false, "no camera"
+    end
+    local sp, cp, sh, ch, sr, cr = math.sin(pitch), math.cos(pitch), math.sin(heading), math.cos(heading), math.sin(roll), math.cos(roll)
+    lens.x, lens.y, lens.z = cx, cy, cz
+    lens.fx, lens.fy, lens.fz = -sh * cp, ch * cp, sp
+    local ux, uy, uz = sh * sp, -ch * sp, cp
+    lens.rx, lens.ry, lens.rz = ch * cr - ux * sr, sh * cr - uy * sr, -uz * sr
+    lens.ux, lens.uy, lens.uz = ch * sr + ux * cr, sh * sr + uy * cr, uz * cr
+    local right, up = 0.3 * FAR_OFF / lens.wide, 0.3 * FAR_OFF / lens.high -- as wide as the picture was before
+    local sx, sy = ask_screen(out_there(FAR_OFF, right, up))
+    if sx == nil or sx <= 0.5 or sy >= 0.5 or sy <= 0 then
+        lens.wide, lens.high = math.min(lens.wide * 2, 16), math.min(lens.high * 2, 16) -- it may be zoomed in; closer to the middle next time
+        return false, "the far point is not in the picture"
+    end
+    lens.wide, lens.high = (sx - 0.5) * FAR_OFF / right, (0.5 - sy) * FAR_OFF / up
+    right, up = -0.2 * CLOSE_BY / lens.wide, -0.25 * CLOSE_BY / lens.high
+    sx, sy = ask_screen(out_there(CLOSE_BY, right, up))
+    if sx == nil then
+        return false, "the close point is not in the picture"
+    end
+    local off = math.max(math.abs(sx - 0.3), math.abs(sy - 0.75))
+    return off < OFF, string.format("off by %.4f of the picture", off)
+end
+
+-- Measures the camera, once a frame.
+local function look_through(): boolean
+    if not keeping or Game.now < lens.rests then
+        return false
+    elseif lens.at == Game.frame then
+        return lens.good
+    end
+    lens.at = Game.frame
+    local good, why = lens_works()
+    lens.good = good
+    if good then
+        lens.fails = 0
+        if lens.told == 0 then
+            lens.told = 1
+            Host.log("screen: our own sums are right, " .. why)
+        end
+    else
+        lens.fails += 1
+        if lens.fails >= FAILS_MOST then
+            lens.fails, lens.rests, lens.wide, lens.high = 0, Game.now + FAILS_REST, 1.0, 1.0
+            if lens.told < 4 then
+                lens.told += 2
+                Host.log("screen: our own sums do not fit, so the game is asked: " .. why)
+            end
+        end
+    end
+    return lens.good
+end
+
+-- False when nothing within `range` metres of this place can be in the picture. True when that isn't known.
+function Game.may_see(x: number, y: number, z: number, range: number): boolean
+    if not look_through() then
+        return true
+    end
+    local dx, dy, dz = x - lens.x, y - lens.y, z - lens.z
+    local ahead = dx * lens.fx + dy * lens.fy + dz * lens.fz
+    if ahead < -range then
+        return false
+    end
+    -- How far past the sides of the picture, straight out from them.
+    local side, top = 0.5 / lens.wide, 0.5 / lens.high
+    local aside = math.abs(dx * lens.rx + dy * lens.ry + dz * lens.rz)
+    local above = math.abs(dx * lens.ux + dy * lens.uy + dz * lens.uz)
+    return (aside - ahead * side) / math.sqrt(1 + side * side) < range and (above - ahead * top) / math.sqrt(1 + top * top) < range
+end
+
+function Game.on_screen(x: number, y: number, z: number): (number?, number)
+    if keeping then
+        if lens.asked_in ~= Game.frame then
+            lens.asked, lens.asked_in = 0, Game.frame
+        end
+        lens.asked += 1
+        if (lens.at == Game.frame or lens.asked > ASKS_FIRST) and look_through() then
+            local dx, dy, dz = x - lens.x, y - lens.y, z - lens.z
+            local ahead = dx * lens.fx + dy * lens.fy + dz * lens.fz
+            if ahead < 0.05 then
+                return nil, 0
+            end
+            local sx = 0.5 + (dx * lens.rx + dy * lens.ry + dz * lens.rz) / ahead * lens.wide
+            local sy = 0.5 - (dx * lens.ux + dy * lens.uy + dz * lens.uz) / ahead * lens.high
+            if sx < 0 or sx > 1 or sy < 0 or sy > 1 then
+                return nil, 0
+            end
+            return sx, sy
+        end
+    end
+    return ask_screen(x, y, z)
+end
+
+local across, down = buffer.create(8), buffer.create(8)
+ask_screen = function(x: number, y: number, z: number): (number?, number)
+    if Game.call("GRAPHICS::GET_SCREEN_COORD_FROM_WORLD_COORD", "v3,buf,buf->b", x, y, z, across, down) ~= true then
+        return nil, 0
+    end
+    return buffer.readf32(across, 0), buffer.readf32(down, 0)
+end
+
+-- Sitting, leaning or otherwise busy with something the game gave them to do on the spot.
+function Game.is_settled(ped: string): boolean
+    return Game.call("PED::IS_PED_USING_ANY_SCENARIO", "h,b->b", ped, true) == true
+end
+
+function Game.is_cop(ped: string): boolean
+    return Game.call("PED::GET_PED_RELATIONSHIP_GROUP_HASH", "h->u32", ped) == GROUP_COP
+end
+
+function Game.make_cop(ped: string)
+    Game.call("PED::SET_PED_RELATIONSHIP_GROUP_HASH", "h,u32->", ped, GROUP_COP)
+end
+
+-- Takes every gun away, those in a holster too.
+function Game.disarm(ped: string)
+    Game.call("PED::_REMOVE_PED_ACTIVE_ITEM", "h,b,b->", ped, true, true)
+    for carried = 1, 3 do -- the game's three kinds: special, small and long
+        Game.call("WEAPON::_REMOVE_ALL_PED_WEAPONS_OF_CATEGORY", "h,i32,u32->", ped, carried, 0)
+    end
+    Game.call("WEAPON::SET_CURRENT_PED_WEAPON", "h,u32,b,i32,b,b,i32->", ped, WEAPON_UNARMED, true, 0, false, false, 0)
+end
+
+function Game.fight(ped: string, target: string)
+    Game.call("TASK::TASK_COMBAT_PED", "h,h,u32,i32,i32,i32->", ped, target, 0, 16, 0, 0)
+    Game.call("PED::SET_PED_KEEP_TASK", "h,b->", ped, true)
+end
+
+-- Gets someone who is_settled up and running from a threat. `now` skips getting up properly.
+function Game.scare_up(ped: string, threat: string, now: boolean)
+    if now then
+        Game.call("TASK::CLEAR_PED_TASKS_IMMEDIATELY", "h,b,b->", ped, false, false)
+    else
+        local x, y, z = Game.position(threat)
+        if x ~= nil then
+            Game.call("PED::SET_PED_SHOULD_PLAY_FLEE_SCENARIO_EXIT", "h,v3,i32->b", ped, x, y, z, 0)
+        end
+    end
+    Game.call("TASK::TASK_FLEE_PED", "h,h,i32,u64->", ped, threat, 0, 0)
+end
+
+-- Bodies that are only there for something of theirs to be seen, such as an arm on the ground. They are nobody: not to be
+-- bitten or turned, whoever they look like. That they are ours isn't enough, for police of the game's script are that too.
+local nobodies: { [string]: boolean } = {}
+-- For the game each of them is still a living person, and the police shot at the place where one was. So they are in a group that
+-- nobody has anything against, and their hands are empty: what a policeman carries hung in the air beside his arm.
+local GROUP_NOBODY = Host.hash("GTO_NOBODY")
+local RESPECT = 1
+local NOBODIES_EVERY = 1.0 -- seconds; clothes can bring a gun along
+local spare: () -> ()
+local nobody_group, nobodies_at, nobodies_told = false, 0.0, 0
+
+local function tell_of_nobody(text: string)
+    nobodies_told += 1
+    if nobodies_told <= 20 then
+        Host.log("nobody: " .. text)
+    end
+end
+
+local function leave_alone(ped: string)
+    if not nobody_group then
+        nobody_group = true
+        Game.call("PED::ADD_RELATIONSHIP_GROUP", "u32,buf->b", GROUP_NOBODY, buffer.create(16))
+        Game.call("PED::SET_RELATIONSHIP_BETWEEN_GROUPS", "u32,u32,u32->", RESPECT, GROUP_NOBODY, GROUP_COP)
+        Game.call("PED::SET_RELATIONSHIP_BETWEEN_GROUPS", "u32,u32,u32->", RESPECT, GROUP_COP, GROUP_NOBODY)
+    end
+    if Game.call("PED::GET_PED_RELATIONSHIP_GROUP_HASH", "h->u32", ped) ~= GROUP_NOBODY then
+        Game.call("PED::SET_PED_RELATIONSHIP_GROUP_HASH", "h,u32->", ped, GROUP_NOBODY)
+    end
+    local gun = Game.call("WEAPON::GET_SELECTED_PED_WEAPON", "h->u32", ped)
+    if type(gun) == "number" and gun ~= 0 and gun ~= WEAPON_UNARMED then
+        tell_of_nobody(string.format("one of our hidden bodies had 0x%08X in its hand, it is taken away", gun))
+        Game.disarm(ped)
+    end
+end
+
+function Game.make_nobody(ped: string)
+    nobodies[ped] = true
+    Game.disarm(ped) -- also what it carries without having it in its hand
+    leave_alone(ped)
+    Events.fire("nobody", ped)
+end
+
+Events.on("tick", function()
+    if Game.now < nobodies_at then
+        return
+    end
+    nobodies_at = Game.now + NOBODIES_EVERY
+    for ped in nobodies do
+        if Game.exists(ped) then
+            leave_alone(ped)
+        else
+            nobodies[ped] = nil
+        end
+    end
+    if next(nobodies) ~= nil then
+        spare()
+    end
+end)
+
+function Game.is_nobody(ped: string): boolean
+    return nobodies[ped] == true
+end
+
+-- An ordinary living person on foot. Story characters and anyone another script owns are left alone,
+-- except police, who often belong to the game's own police script.
+function Game.is_bystander(ped: string, player: string): boolean
+    return ped ~= player
+        and not nobodies[ped]
+        and Game.exists(ped)
+        and not Game.dead(ped)
+        and Game.call("PED::IS_PED_HUMAN", "h->b", ped) == true
+        and Game.call("PED::IS_PED_A_PLAYER", "h->b", ped) ~= true
+        and (borrowed[ped] or Game.call("ENTITY::GET_ENTITY_POPULATION_TYPE", "h->u32", ped) ~= POPULATION_MISSION)
+        and (borrowed[ped] or Game.call("ENTITY::IS_ENTITY_A_MISSION_ENTITY", "h->b", ped) ~= true or Game.is_cop(ped))
+        and not Game.in_vehicle(ped)
+end
+
+-- The game answers with a pointer to a list it owns: a u32 count at +0x08 and 16-byte handles
+-- from +0x28. The list is only good until the next frame, so it is copied straight away.
+function Game.add_people_near(ped: string, into: { [string]: boolean })
+    local out = buffer.create(16)
+    Game.call("PED::GET_PED_NEARBY_PEDS", "h,buf,i32->", ped, out, -1)
+    local address = buffer.readu32(out, 4) * 4294967296 + buffer.readu32(out, 0)
+    if address < 0x10000 then
+        return
+    end
+    local all = if Game.saves_work then Host.read_memory(address, 0x28 + 64 * 16) else nil
+    local head = all or Host.read_memory(address, 0x28)
+    if head == nil then
+        return
+    end
+    local count = math.min(buffer.readu32(head, 0x08), 64)
+    if count == 0 or buffer.readu32(head, 0x10) ~= 16 then
+        return
+    end
+    local list = all or Host.read_memory(address + 0x28, count * 16)
+    if list == nil then
+        return
+    end
+    local from = if all ~= nil then 0x28 else 0
+    for i = 0, count - 1 do
+        local handle = buffer.readstring(list, from + i * 16, 16)
+        if Game.valid(handle) and not nobodies[handle] then
+            into[handle] = true
+        end
+    end
+end
+
+-- Whoever near you is after one of our hidden bodies is told to stop.
+spare = function()
+    local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
+    if not Game.exists(player) then
+        return
+    end
+    local near: { [string]: boolean } = {}
+    Game.add_people_near(player, near)
+    for officer in near do
+        if Game.exists(officer) and not Game.dead(officer) and Game.is_cop(officer) then
+            for ped in nobodies do
+                if Game.call("PED::IS_PED_IN_COMBAT", "h,h->b", officer, ped) == true then
+                    Game.call("TASK::CLEAR_PED_TASKS", "h,b->", officer, false)
+                    tell_of_nobody("an officer was after one of our hidden bodies, and is told to stop")
+                    break
+                end
+            end
+        end
+    end
+end
+
+local hidden, hidden_until = false, -1.0
+-- Whether the game shows a loading screen or a black one, looked at twice a second.
+function Game.screen_hidden(): boolean
+    if Game.now >= hidden_until or Game.now < hidden_until - 1 then
+        hidden_until = Game.now + 0.5
+        hidden = Game.call("DLC::GET_IS_LOADING_SCREEN_ACTIVE", "->b") == true or Game.call("CAMERA::IS_SCREEN_FADED_OUT", "->b") == true
+    end
+    return hidden
+end
+
+return Game
+end
+
+parts["ui/panel"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- The mod's own settings screen, built from the settings list. What is on which page is in pages.luau. A page has
+-- settings and groups; a group opens in place of the page. It covers one side of the screen only.
+--
+-- The card, the lettering and Otis are one picture, assets/panel.png, made from art/panel.svg. The
+-- game shows about 400 pieces a frame, shared by every mod, and each letter is one piece.
+
+local Events = require("@/core/joined_base")("core/events")
+local Fit = require("@/core/joined_screens")("ui/fit")
+local Gore = require("@/core/joined")("core/gore")
+local Host = require("@/host")
+local Look = require("@/core/joined_screens")("ui/look")
+local Mouse = require("@/core/joined_screens")("ui/mouse")
+local Makers = require("@/makers")
+local Notices = require("@/core/joined_base")("ui/notices")
+local Pages = require("@/core/joined_base")("ui/pages")
+local Settings = require("@/core/joined_base")("core/settings")
+local Shop = require("@/core/joined_screens")("ui/shop")
+local Stage = require("@/core/joined_base")("ui/stage")
+local UseKey = require("@/core/joined_2")("core/use_key")
+
+local UI = Host.screens
+
+local OPEN_PAD = { "LB", "DPAD_DOWN" }
+local SHOWN = 8 -- rows on screen at once; more than that scroll
+local SURE_FOR = 3.0 -- seconds to press again before a reset is forgotten
+
+-- Layout on a screen 1080 high.
+local CARD_X, CARD_Y, CARD_W, CARD_H = 30, 20, 840, 1000
+local LEFT, RIGHT = CARD_X + 48, CARD_X + 792
+local TABS_Y = CARD_Y + 262
+local ROWS_Y = CARD_Y + 326
+local ROW_H = 62
+local PICK_H = 39 -- a line in the list of modes, or less when there are many of them
+local PICK_W = 470
+local HELP_Y = CARD_Y + 856
+local HINTS_Y = CARD_Y + 938
+local SLIDER_W = 190
+local SCROLLS_EVERY = 0.22 -- seconds, while the pointer rests on one of the small triangles
+local BAR_X, BAR_W = RIGHT + 18, 14 -- shows where you are in a long list, and can be dragged
+local BAR_TOP, BAR_H = ROWS_Y + 4, SHOWN * ROW_H - 8
+local SIGN_X, SIGN_Y, SIGN_W, SIGN_H = CARD_X + CARD_W + 6, CARD_Y + 326, 270, 236 -- what it is rated, beside the card
+
+-- The side it is on can be changed while it is open.
+local function take_side()
+    local wide = UI.draw.width()
+    CARD_X = Stage.side(CARD_W, 30, wide)
+    LEFT, RIGHT = CARD_X + 48, CARD_X + 792
+    BAR_X = RIGHT + 18
+    SIGN_X = if CARD_X + CARD_W + 6 + SIGN_W <= wide then CARD_X + CARD_W + 6 else CARD_X - 6 - SIGN_W
+end
+local GAP = 24 -- between a label and its value
+local VALUE_ROOM = 520 -- the most a value may take, so that its label can still be read
+
+local Panel = {}
+
+if UI ~= nil then
+    Settings.choice({ tab = "Keys", key = "panel_key", label = "Open this panel", help = "On a pad, hold LB and press D-pad down.", default = "END", options = { "END", "PAGEDOWN", "PAUSE", "NUMPAD1", "NUMPAD2", "F9" } })
+    Settings.switch({ tab = "Keys", key = "mods_page", label = "List of all mods", help = "VISE's own page, on F7 or LB and RB. It gets in the way of your items. From the next start on.", default = false })
+end
+
+local page = "Play" -- the open page
+local group: { tab: string, label: string }? = nil -- the group open on it
+local list: { Pages.Row } = {} -- what is on it now
+local selected = 1
+local first = 1 -- the row at the top of the list
+local before = { selected = 1, first = 1 } -- on the page, while a group is open
+local picking: number? = nil -- the line the list of modes is on, while it is open
+local TAB_KEYS = { Q = -1, E = 1 }
+local KEYS_REST = 0.25 -- seconds
+local keys_rest = 0.0
+local sure_left = 0.0
+local tabs_at: { { x: number, w: number, name: string? } } = {} -- where the names of the pages were drawn; no name is the arrow back
+local values_at: { [number]: number } = {} -- where the value of each line starts
+local scroll_wait = 0.0
+local went_there = false -- it was the mouse that brought the pointer onto one of them: one that lies there from before scrolls nothing
+local sliding: Settings.Item? = nil -- the slider you hold
+
+local dragging = false -- you hold the scroll bar
+
+local screen: any = { is_open = false }
+local open = false
+
+-- How high a line in the list of modes is, so that all of them end above the help.
+local function pick_height(top: number, count: number): number
+    return math.min(PICK_H, math.floor((HELP_Y - 12 - top) / count))
+end
+
+local function can_select(row: Pages.Row): boolean
+    local item = row.item
+    return row.kind ~= "heading" and (item == nil or item.kind ~= "info" or item.has_help == true)
+end
+
+-- Picking a mode, or switching the testing tools, changes what there is.
+local function refresh()
+    if table.find(Pages.names(), page) == nil then -- the testing tools were switched off in the VISE Menu
+        page, group, picking = "Play", nil, nil
+        selected, first = 1, 1
+    end
+    list = if group ~= nil then Pages.group(group.tab) else Pages.rows(page)
+    selected = math.clamp(selected, 1, math.max(1, #list))
+end
+
+local function move(by: number)
+    for _ = 1, #list do
+        selected = (selected - 1 + by) % #list + 1
+        if can_select(list[selected]) then
+            break
+        end
+    end
+    first = math.clamp(first, math.max(1, selected - SHOWN + 1), selected)
+    -- A line that can't be picked, such as a heading, shows with the one below it.
+    if first == selected and first > 1 and not can_select(list[first - 1]) then
+        first -= 1
+    end
+end
+
+local function to_top()
+    refresh()
+    selected, first = 0, 1
+    move(1)
+end
+
+local function open_page(by: number)
+    local names = Pages.names()
+    page = names[((table.find(names, page) or 1) - 1 + by) % #names + 1]
+    group, picking = nil, nil
+    to_top()
+end
+
+local function open_group(row: Pages.Row)
+    before.selected, before.first = selected, first
+    group = { tab = row.tab :: string, label = row.label }
+    to_top()
+end
+
+local function close_group()
+    group = nil
+    selected, first = before.selected, before.first
+    refresh()
+end
+
+local function change(item: Settings.Item, by: number)
+    local value = Settings.values[item.key]
+    if item.kind == "number" then
+        local min, step = item.min :: number, item.step :: number
+        -- Lands on whole steps, also from a preset that is between two.
+        local moved = min + math.round((value + by * step - min) / step) * step
+        Settings.set(item.key, math.clamp(moved, min, item.max :: number))
+    elseif item.kind == "switch" then
+        Settings.set(item.key, not value)
+    elseif item.kind == "choice" then
+        local options = if item.key == "mode" then Pages.modes() else item.options :: { string }
+        Settings.set(item.key, options[((table.find(options, value) or 1) - 1 + by) % #options + 1])
+    end
+end
+
+-- Q and E, straight from the keyboard. VODKA can also have them as buttons of a controller: E as the D-pad's right and
+-- Q as RB, say, a frame or so late. That would change a setting, or undo the tab change. So while one of them is down,
+-- and shortly after, everything sideways that does not come from the keyboard is left alone.
+local function tab_keys(dt: number): (number, boolean)
+    keys_rest = math.max(0, keys_rest - dt)
+    local by = 0
+    for key, way in TAB_KEYS do
+        if Host.key_pressed(key) then
+            by = way
+        end
+        if by == way or Host.key_held(key) then
+            keys_rest = KEYS_REST
+        end
+    end
+    return by, keys_rest > 0
+end
+
+-- The list of modes, while it is open.
+local function pick_mode(input: any)
+    local modes = Pages.modes()
+    local at = math.min(picking :: number, #modes)
+    if input.pressed("back") then
+        picking = nil
+    elseif input.pressed("up") then
+        picking = (at - 2) % #modes + 1
+    elseif input.pressed("down") then
+        picking = at % #modes + 1
+    elseif input.pressed("accept") then
+        Settings.set("mode", modes[at])
+        picking = nil
+    end
+end
+
+-- Enter on a line. Returning false closes the screen.
+local function accept(row: Pages.Row): boolean
+    local item = row.item
+    if row.kind == "group" then
+        open_group(row)
+    elseif row.kind == "reset" then
+        if sure_left > 0 then
+            sure_left = 0
+            Settings.reset()
+        else
+            sure_left = SURE_FOR
+        end
+    elseif item == nil then
+        return true
+    elseif item.kind == "action" then
+        Notices.answer()
+        local run = item.run :: () -> ()
+        run()
+        return not item.closes
+    elseif item.key == "mode" then
+        picking = table.find(Pages.modes(), Settings.values.mode) or 1
+    elseif item.kind ~= "number" then
+        change(item, 1)
+    end
+    return true
+end
+
+local function go_back(): boolean
+    if picking ~= nil then
+        picking = nil
+    elseif group ~= nil then
+        close_group()
+    else
+        return false
+    end
+    return true
+end
+
+local function slide_to(item: Settings.Item, x: number)
+    local min, max, step = item.min :: number, item.max :: number, item.step :: number
+    local part = math.clamp((x - (RIGHT - 130 - SLIDER_W) - 3) / (SLIDER_W - 6), 0, 1)
+    local value = math.clamp(min + math.round(part * (max - min) / step) * step, min, max)
+    if value ~= Settings.values[item.key] then
+        Settings.set(item.key, value)
+    end
+end
+
+-- The rows move by one, and the pointer stays where it is.
+local function scroll(by: number)
+    local to = math.clamp(first + by, 1, math.max(1, #list - SHOWN + 1))
+    if to ~= first then
+        first = to
+        selected = math.clamp(selected, first, math.min(#list, first + SHOWN - 1))
+        if not can_select(list[selected]) then
+            selected = if selected < first + SHOWN - 1 and selected < #list then selected + 1 else selected - 1
+        end
+    end
+end
+
+-- Where the block on the scroll bar is, and how high.
+local function bar(): (number, number)
+    local high = math.max(40, BAR_H * SHOWN / #list)
+    return BAR_TOP + (BAR_H - high) * (first - 1) / math.max(1, #list - SHOWN), high
+end
+
+local function drag()
+    local _, high = bar()
+    local part = math.clamp((Mouse.y - BAR_TOP - high / 2) / (BAR_H - high), 0, 1)
+    scroll(1 + math.round(part * (#list - SHOWN)) - first)
+end
+
+-- What the pointer is on and does. The first answer is whether that was all for this frame, the second stays false
+-- only when the screen has to close.
+local function point(dt: number): (boolean, boolean)
+    if not Mouse.held() then
+        sliding, dragging = nil, false
+    end
+    if Mouse.wheel() ~= 0 then
+        if picking ~= nil then
+            picking = math.clamp(picking + Mouse.wheel(), 1, #Pages.modes())
+        else
+            scroll(Mouse.wheel() * Settings.values.menu_wheel)
+        end
+    end
+    if Mouse.went_back() then
+        return true, go_back()
+    elseif not Mouse.shown() then
+        return false, true
+    end
+    local clicked = Mouse.clicked()
+    if sliding ~= nil then
+        slide_to(sliding, Mouse.x)
+        return true, true
+    end
+    if dragging and #list > SHOWN then
+        drag()
+        return true, true
+    end
+    if clicked and Mouse.is_in(LEFT - 14, HINTS_Y - 12, RIGHT - LEFT + 28, 46) then
+        if Mouse.x > (LEFT + RIGHT) / 2 or group ~= nil or picking ~= nil then
+            return true, go_back()
+        end
+    end
+    if clicked and picking == nil then
+        for _, tab in tabs_at do
+            if Mouse.is_in(tab.x, TABS_Y - 8, tab.w, 50) then
+                if tab.name == nil then
+                    close_group()
+                elseif tab.name ~= page then
+                    page = tab.name :: string
+                    to_top()
+                end
+                return true, true
+            end
+        end
+    end
+    if picking ~= nil then
+        local modes = Pages.modes()
+        local top = ROWS_Y + (selected - first + 1) * ROW_H + 4
+        local high = pick_height(top, #modes)
+        if Mouse.is_in(RIGHT - PICK_W, top, PICK_W, #modes * high) then
+            local at = math.clamp(math.floor((Mouse.y - top) / high) + 1, 1, #modes)
+            if Mouse.moved or clicked then
+                picking = at
+            end
+            if clicked then
+                Settings.set("mode", modes[at])
+                picking = nil
+            end
+        elseif clicked then
+            picking = nil
+        end
+        return clicked, true
+    end
+    if clicked and #list > SHOWN and Mouse.is_in(BAR_X - 12, BAR_TOP, BAR_W + 24, BAR_H) then
+        dragging = true
+        drag()
+        return true, true
+    end
+    scroll_wait = math.max(0, scroll_wait - dt)
+    local by = if Mouse.is_in(CARD_X + 340, ROWS_Y - 24, 160, 24) then -1 elseif Mouse.is_in(CARD_X + 340, ROWS_Y + SHOWN * ROW_H, 160, 28) then 1 else 0
+    went_there = by ~= 0 and (went_there or Mouse.moved)
+    if by ~= 0 then
+        if clicked or (went_there and scroll_wait <= 0) then
+            scroll_wait = SCROLLS_EVERY
+            scroll(by)
+        end
+        return clicked, true
+    end
+    if not Mouse.is_in(LEFT - 14, ROWS_Y, RIGHT - LEFT + 28, SHOWN * ROW_H) then
+        return false, true
+    end
+    local i = first + math.floor((Mouse.y - ROWS_Y) / ROW_H)
+    local row = list[i]
+    if row == nil or not can_select(row) or not (Mouse.moved or clicked) then
+        return false, true
+    end
+    if selected ~= i then
+        selected = i
+        sure_left = 0
+    end
+    if not clicked then
+        return false, true
+    end
+    local item = row.item
+    if item ~= nil and item.kind == "number" then
+        if Mouse.x >= RIGHT - 142 - SLIDER_W and Mouse.x <= RIGHT - 118 then
+            sliding = item
+            slide_to(item, Mouse.x)
+        end
+    elseif item ~= nil and item.kind == "choice" and item.key ~= "mode" and Mouse.x < (values_at[i] or 0) + 34 and Mouse.x >= (values_at[i] or 0) - 12 then
+        change(item, -1)
+    else
+        return true, accept(row)
+    end
+    return true, true
+end
+
+local mouse_broke = false
+
+-- The same, but a fault in it costs only the mouse.
+local function pointer(dt: number): (boolean, boolean)
+    if mouse_broke then
+        return false, true
+    end
+    local worked, all, stay = pcall(function(): (boolean, boolean)
+        Mouse.tick(dt, UI.draw.width())
+        return point(dt)
+    end)
+    if not worked then
+        mouse_broke = true
+        Mouse.hide()
+        went_there = false
+        Host.problem("the mouse is off in the settings: " .. tostring(all))
+        return false, true
+    end
+    return all :: boolean, stay :: boolean
+end
+
+-- One frame of input. Returning false closes the screen.
+function screen:update(dt: number): boolean
+    local input = UI.input
+    take_side()
+    refresh()
+    local all, on_screen = pointer(dt)
+    if all then
+        refresh()
+        return on_screen
+    end
+    if Mouse.has_the_say() then
+        input.pressed("accept")
+        input.pressed("back")
+        return true
+    end
+    sure_left = math.max(0, sure_left - dt)
+    local by, only_keys = tab_keys(dt)
+    refresh()
+    if by == -1 or (not only_keys and input.pressed("tab_left")) then
+        if picking ~= nil then
+            picking = nil
+        elseif group ~= nil then -- a second way back: other tools on a PC use Backspace too
+            close_group()
+        else
+            open_page(-1)
+        end
+        return true
+    elseif by == 1 or (not only_keys and input.pressed("tab_right")) then
+        open_page(1)
+        return true
+    elseif picking ~= nil then
+        pick_mode(input)
+        refresh()
+        return true
+    elseif input.pressed("back") then
+        if group == nil then
+            return false
+        end
+        close_group()
+        return true
+    elseif input.pressed("up") then
+        move(-1)
+        sure_left, went_there = 0, false
+    elseif input.pressed("down") then
+        move(1)
+        sure_left, went_there = 0, false
+    end
+    local row = list[selected]
+    if row == nil then
+        return true
+    end
+    local stay = true
+    if input.pressed("left") and not only_keys then
+        if row.item ~= nil then
+            change(row.item, -1)
+        end
+    elseif input.pressed("right") and not only_keys then
+        if row.item ~= nil then
+            change(row.item, 1)
+        end
+    elseif input.pressed("accept") then
+        stay = accept(row)
+    end
+    refresh()
+    return stay
+end
+
+-- Drawing -----------------------------------------------------------------------------------------
+
+local function words(text: string, x: number, y: number, size: number, face: string, color: { number }, more: any?)
+    local options = more or {}
+    options.size, options.face, options.color = size, face, color
+    UI.draw.text(text, x, y, options)
+end
+
+-- Who made it. Not with the testing tools: its letters go to their tab, because the game shows only so many.
+local function draw_makers(x: number, y: number)
+    if not Settings.values.testing_tools then
+        words("(by " .. Makers .. ")", x, y, 18, "bold", Look.INK)
+    end
+end
+
+local function draw_card()
+    local draw = UI.draw
+    local card = draw.picture("@/assets/panel.png")
+    if card ~= nil then
+        draw.image(card, CARD_X, CARD_Y, CARD_W, CARD_H)
+        draw_makers(LEFT + 312, CARD_Y + 192)
+        return
+    end
+    draw.rect(CARD_X + 16, CARD_Y + 92, 808, 892, Look.INK)
+    draw.rect(CARD_X + 24, CARD_Y + 100, 792, 146, Look.YELLOW)
+    draw.rect(CARD_X + 24, CARD_Y + 252, 792, 724, Look.CREAM)
+    words("GRAND THEFT OXYGEN", LEFT, CARD_Y + 146, 58, "heavy", Look.INK)
+    draw_makers(LEFT + 4, CARD_Y + 212)
+end
+
+-- The names of the pages, or that of the open group with an arrow back.
+local function draw_tabs()
+    table.clear(tabs_at)
+    if group ~= nil then
+        UI.draw.shape("chevron_left", LEFT, TABS_Y + 5, 20, 24, Look.INK)
+        local w = UI.draw.measure(group.label, 26, "heavy")
+        UI.draw.rect(LEFT + 32, TABS_Y - 4, w + 24, 42, Look.INK)
+        words(group.label, LEFT + 44, TABS_Y, 26, "heavy", Look.YELLOW)
+        table.insert(tabs_at, { x = LEFT - 12, w = w + 68 })
+        return
+    end
+    local names = Pages.names()
+    local apart = if #names > 5 then 26 else 44
+    local size = Fit.size(table.concat(names, ""), 26, "heavy", RIGHT - LEFT - apart * (#names - 1))
+    local x = LEFT
+    for _, name in names do
+        local w = UI.draw.measure(name, size, "heavy")
+        if name == page then
+            UI.draw.rect(x - 12, TABS_Y - 4, w + 24, 42, Look.INK)
+        end
+        words(name, x, TABS_Y + (26 - size) / 2, size, "heavy", if name == page then Look.YELLOW else Look.INK)
+        table.insert(tabs_at, { x = x - apart / 2, w = w + apart, name = name })
+        x += w + apart
+    end
+end
+
+-- Words that end at x, made smaller when they are too wide. Returns how wide they came out.
+local function ending_at(text: string, x: number, mid: number, room: number, color: { number }): number
+    local size, wide = Fit.size(text, 28, "heavy", room)
+    words(text, x, mid - 17 * size / 28, size, "heavy", color, { align = "right" })
+    return wide
+end
+
+-- Returns where it starts, seen from the left; the label has the room up to there.
+local function draw_value(item: Settings.Item, mid: number): number
+    local draw = UI.draw
+    local value = Settings.values[item.key]
+    if item.kind == "number" then
+        local min, max = item.min :: number, item.max :: number
+        local text = string.format(if value % 1 == 0 then "%d%s" else "%g%s", value, item.unit or "")
+        ending_at(text, RIGHT - 12, mid, 106, Look.INK)
+        local x = RIGHT - 130 - SLIDER_W
+        local filled = (SLIDER_W - 6) * (value - min) / (max - min)
+        draw.rect(x, mid - 11, SLIDER_W, 22, Look.INK)
+        draw.rect(x + 3, mid - 8, SLIDER_W - 6, 16, Look.SAND)
+        draw.rect(x + 3, mid - 8, filled, 16, Look.RED)
+        return x
+    elseif item.kind == "switch" then
+        local x = RIGHT - 82
+        draw.rect(x, mid - 17, 70, 34, Look.INK)
+        draw.rect(x + 3, mid - 14, 64, 28, if value then Look.TEAL else Look.SAND)
+        draw.rect(if value then x + 39 else x + 3, mid - 14, 28, 28, Look.INK)
+        draw.rect(if value then x + 42 else x + 3, mid - 14, 25, 28, Look.CREAM)
+        return x - 14 - ending_at(if value then "On" else "Off", x - 14, mid, 60, Look.INK)
+    elseif item.key == "mode" then
+        local w = ending_at(value, RIGHT - 44, mid, VALUE_ROOM - 80, Look.INK)
+        draw.shape("tri_down", RIGHT - 36, mid - 8, 26, 16, Look.INK)
+        return RIGHT - 44 - w
+    elseif item.kind == "choice" then
+        local w = ending_at(value, RIGHT - 44, mid, VALUE_ROOM - 80, Look.INK)
+        draw.shape("chevron_right", RIGHT - 34, mid - 12, 24, 24, Look.INK)
+        draw.shape("chevron_left", RIGHT - 54 - w - 24, mid - 12, 24, 24, Look.INK)
+        return RIGHT - 78 - w
+    elseif item.kind == "info" then
+        return RIGHT - 12 - ending_at((item.text :: () -> string)(), RIGHT - 12, mid, VALUE_ROOM, Look.BLUE)
+    end
+    return RIGHT
+end
+
+local function draw_row(row: Pages.Row, y: number, chosen: boolean, at: number?)
+    local draw = UI.draw
+    local mid = y + ROW_H / 2
+    if row.kind == "heading" then
+        words(row.label, LEFT + 4, mid - 10, 26, "heavy", Look.BLUE)
+        draw.rect(LEFT, y + ROW_H - 8, RIGHT - LEFT, 3, Look.BLUE)
+        return
+    end
+    if chosen then
+        draw.rect(LEFT - 14, y, RIGHT - LEFT + 28, ROW_H, Look.INK)
+        draw.rect(LEFT - 10, y + 4, RIGHT - LEFT + 20, ROW_H - 8, Look.YELLOW)
+    end
+    local label = Pages.label(row)
+    local ends = RIGHT
+    if row.item ~= nil then
+        ends = draw_value(row.item, mid)
+        if at ~= nil then
+            values_at[at] = ends
+        end
+    elseif row.kind == "group" then
+        draw.shape("chevron_right", RIGHT - 34, mid - 12, 24, 24, Look.INK)
+        ends = RIGHT - 44 - ending_at(if row.count == 0 then "" else tostring(row.count), RIGHT - 44, mid, 80, Look.INK)
+    elseif sure_left > 0 then
+        ends = RIGHT - 12 - ending_at("Press again", RIGHT - 12, mid, 300, Look.RED)
+    end
+    local size = Fit.size(label, 28, "bold", ends - GAP - LEFT - 4)
+    words(label, LEFT + 4, mid - 17 * size / 28, size, "bold", Look.INK)
+end
+
+local function draw_rows()
+    local draw = UI.draw
+    for i = first, math.min(#list, first + SHOWN - 1) do
+        draw_row(list[i], ROWS_Y + (i - first) * ROW_H, i == selected, i)
+    end
+    if first > 1 then
+        draw.shape("tri_down", CARD_X + 408, ROWS_Y - 16, 24, 14, Look.INK, 180)
+    end
+    if first + SHOWN - 1 < #list then
+        draw.shape("tri_down", CARD_X + 408, ROWS_Y + SHOWN * ROW_H + 2, 24, 14, Look.INK)
+    end
+    if #list > SHOWN then
+        local y, high = bar()
+        draw.rect(BAR_X, BAR_TOP, BAR_W, BAR_H, Look.SAND)
+        draw.rect(BAR_X, y, BAR_W, high, if dragging then Look.RED else Look.INK)
+    end
+end
+
+-- The list of modes hangs below its line. The lines it would cover are left out: the game shows only so many letters.
+local function draw_modes(at: number)
+    local draw = UI.draw
+    local y = ROWS_Y
+    for i = first, selected do
+        draw_row(list[i], y, i == selected)
+        y += ROW_H
+    end
+    local modes = Pages.modes()
+    local x = RIGHT - PICK_W
+    local high = pick_height(y + 4, #modes)
+    draw.rect(x - 4, y, PICK_W + 8, #modes * high + 8, Look.INK)
+    draw.rect(x, y + 4, PICK_W, #modes * high, Look.CREAM)
+    for i, name in modes do
+        local top = y + 4 + (i - 1) * high
+        if i == at then
+            draw.rect(x, top, PICK_W, high, Look.YELLOW)
+        end
+        words(name, x + 20, top + (high - 27) / 2, 25, "bold", Look.INK)
+    end
+end
+
+local SIGNS = { Look.TEAL, Look.BLUE, Look.YELLOW, Look.FIRE, Look.RED }
+
+-- Our own sign for how bloody it is, while that line is picked.
+local function draw_sign()
+    local level, word = Gore.level()
+    if level == nil then
+        return
+    end
+    local draw, middle = UI.draw, SIGN_X + SIGN_W / 2
+    draw.rect(SIGN_X, SIGN_Y, SIGN_W, SIGN_H, Look.INK)
+    draw.rect(SIGN_X + 7, SIGN_Y + 7, SIGN_W - 14, SIGN_H - 14, Look.CREAM)
+    draw.rect(SIGN_X + 7, SIGN_Y + 58, SIGN_W - 14, 88, SIGNS[level])
+    words("RATED", middle, SIGN_Y + 18, 28, "heavy", Look.INK, { align = "center" })
+    words(string.upper(word), middle, SIGN_Y + 70, 60, "heavy", if SIGNS[level] == Look.YELLOW then Look.INK else Look.CREAM, { align = "center" })
+    words("by the GTO", middle, SIGN_Y + 154, 24, "bold", Look.INK, { align = "center" })
+    for i = 1, #SIGNS do
+        draw.rect(middle - 92 + (i - 1) * 38, SIGN_Y + 194, 32, 14, if i <= level then SIGNS[level] else Look.SAND)
+    end
+end
+
+function screen:draw(on_top: boolean)
+    take_side()
+    draw_card()
+    draw_tabs()
+    local row = list[selected]
+    local help = if row ~= nil then Pages.help(row) else ""
+    if picking ~= nil then
+        draw_modes(picking)
+        help = Pages.about(Pages.modes()[picking] or "")
+    else
+        draw_rows()
+        if row ~= nil and row.item ~= nil and row.item.key == "gore" then
+            draw_sign()
+        end
+    end
+    words(help, LEFT, HELP_Y, if #help > 100 then 22 else 25, "plain", Look.INK, { wrap = RIGHT - LEFT }) -- three lines of 25 reach the keys
+    if on_top then
+        local input = UI.input
+        UseKey.settle(input)
+        local left, right = input.name("tab_left"), input.name("tab_right")
+        local inside = picking ~= nil or group ~= nil
+        if input.device ~= nil and input.device() == "pad" then
+            local Keys = require("@/core/joined_extras")("ui/keys")
+            Keys.line(UI.draw, input, { { if inside then "tab_left" else { "tab_left", "tab_right" }, if inside then "back" else "pages" } }, LEFT, HINTS_Y + 13, 21, Look.INK, Look.CREAM, "left", true)
+            Keys.line(UI.draw, input, { { "back", "close" } }, RIGHT, HINTS_Y + 13, 21, Look.INK, Look.CREAM, "right", true)
+        else
+            words(if inside then left .. "  back" else left .. " / " .. right .. "  pages", LEFT, HINTS_Y, 22, "heavy", Look.INK)
+            words(UseKey.closes(input) .. "  close", RIGHT, HINTS_Y, 22, "heavy", Look.INK, { align = "right" })
+        end
+        if not mouse_broke then
+            Mouse.draw(UI.draw)
+        end
+    end
+end
+
+function screen:_opened()
+    self.is_open = true
+    sure_left = 0
+    picking, sliding, dragging = nil, nil, false
+    Mouse.reset()
+    take_side()
+    if Mouse.x < CARD_X or Mouse.x > CARD_X + CARD_W then
+        Mouse.x = CARD_X + CARD_W / 2
+    end
+    went_there = false
+    refresh()
+end
+
+function screen:_closed()
+    self.is_open = false
+end
+
+function screen:open()
+    UI.focus(self)
+end
+
+-- Call once, after everything has registered its settings.
+function Panel.build()
+    if UI == nil then
+        return
+    end
+    Pages.build()
+    to_top()
+    UI.open_with(screen, { pad = OPEN_PAD })
+    -- This also takes F7 and LB + RB for the page with all mods, over the first-person view of the runners and the game's own
+    -- items (226). Without it other mods still have that page.
+    if Settings.values.mods_page then
+        UI.register("Grand Theft Oxygen", screen, { desc = "Zombie outbreak that dies out in our air." })
+    end
+end
+
+-- True while the settings are open, also when something they opened, such as a keyboard, lies over them.
+function Panel.is_open(): boolean
+    open = UI ~= nil and UI.busy() and (open or UI.is_open(screen))
+    return open
+end
+
+-- True while the panel, or anything else drawn with the kit, is on screen.
+function Panel.busy(): boolean
+    return UI ~= nil and UI.busy()
+end
+
+-- For add-ons, such as the app on the phone: opens the panel as soon as nothing else is on the screen.
+local asked = false
+Events.on("open_settings", function()
+    asked = true
+end)
+
+function Panel.tick(dt: number)
+    if UI == nil then
+        return
+    end
+    if Host.key_pressed(Settings.values.panel_key) then
+        if Shop.is_open() and UI.busy() and not UI.is_open(screen) then
+            Shop.close()
+        else
+            UI.toggle_open(screen)
+        end
+        asked = false
+    elseif asked and not UI.busy() and not Host.phone_is_out() then -- the list it was asked for in has closed
+        asked = false
+        UI.toggle_open(screen)
+    end
+    UI.tick(dt)
+end
+
+-- Only what is drawn over the game, without the key that opens the panel.
+function Panel.draw(dt: number)
+    if UI ~= nil then
+        UI.tick(dt)
+    end
+end
+
+return Panel
 end
 
 return function(name: string): any

@@ -163,9 +163,22 @@ return {
         { "karen_crowd" },
         { "karen_draws" },
         { "karen_bites" },
+        -- Infection combat: the chance way, then the meter. A bite of 100 would be the end at once
+        { "inf_rest", 10, 4, 3, 3 },
+        { "inf_pause", 2.5, 1, 0, 0 },
+        { "inf_hit", 2, 5, 7, 10 },
+        { "inf_bite", 10, 20, 25, 30 },
+        { "inf_time", 20, 10, 5, 5 },
+        { "inf_saves", 1, 0, 0, 0 },
+        { "inf_m_hit", 5, 10, 12, 15 },
+        { "inf_m_scratch", 10, 25, 30, 35 },
+        { "inf_m_bite", 35, 60, 70, 90 },
+        { "inf_drain", 1.5, 0.75, 0.5, 0.25 },
+        { "inf_fresh", 8, 4, 3, 2 },
     },
 
-    -- Infection combat: no difficulty sets it, but the codes have it. New ones go AT THE END, as above
+    -- Infection combat: no difficulty sets it, but the codes have it. New ones go AT THE END, as above. Those that are also
+    -- in the list above were only in here once, and stay because codes from then name them by their place
     shared = {
         "combat",
         "inf_hit",
@@ -189,5 +202,9 @@ return {
         "struggle_wait",
         "inf_blows",
         "inf_every",
+        "inf_way",
+        "inf_inside",
+        "inf_can",
+        "inf_plugs",
     },
 } :: { names: { string }, middle: string, values: { { any } }, shared: { string } }
