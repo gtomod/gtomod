@@ -1,6 +1,6 @@
 # Credits
 
-Grand Theft Oxygen is made by The GTO Team. The zombies, sounds, pictures and scripts are our own, except for what is listed here. Our [terms](LICENSE) don't cover these parts.
+Grand Theft Oxygen is made by The GTO Team. The other zombies, sounds, pictures and scripts are our own, except for what is listed here. Our [terms](LICENSE) don't cover these parts.
 
 | Project | How it is used | Licence |
 | :-- | :-- | :-- |
@@ -13,10 +13,15 @@ Grand Theft Oxygen is made by The GTO Team. The zombies, sounds, pictures and sc
 | [Enhanced Gore](https://github.com/ChuangHoward902/gta6-enhanced-gore) by HowardTW, based on [Kerosene](https://github.com/ACDevkit/Kerosene) | Found how the game takes a limb off, how to draw only the limb, and how a body gives way at a wound. Our `gto-limbs.asi` and `gto-bodies.asi` follow its version 1.2 | [MIT](licenses/Enhanced-Gore.txt) |
 | ["ZombieEatingSFX"](https://freesound.org/s/864369/) by Colodical | One of the sounds of feeding zombies. We shortened, filtered and evened it out. | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Zombie sounds by khaosm0nst3r | The growls, screams, bites and the heartbeat, made by one of our testers. We trimmed them and evened out the loudness. | Made for this mod |
+| ["Zombie Hazmat"](https://sketchfab.com/3d-models/zombie-hazmat-49b3b4307f6a4d2386fdb02354158d04) by LxNazarov | The rare zombie Hazmat. We fitted it to the game's skeleton, took out triangles and cut it for lost limbs. | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| ["Zombie {DRAFT}"](https://sketchfab.com/3d-models/zombie-draft-6fffba26db834f0fa6ad33ad910ff31b) by AspectStudios | The rare zombie Torn-up. We fitted it to the game's skeleton, took out triangles and cut it for lost limbs. | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| ["Zombie: The Burnt"](https://sketchfab.com/3d-models/zombie-the-burnt-263514e15f3c4ef792796399876ca8a8) by CatBYTE Studio (K3NMA) | The rare zombie Burnt. We fitted it to the game's skeleton, took out triangles and cut it for lost limbs. | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| ["Bloodthirsty Zombie Monster"](https://sketchfab.com/3d-models/bloodthirsty-zombie-monster-313d82df029e49afb6d4ebc6ac00bc16) by ItsKrish7 | The rare zombie Bloodthirsty. We fitted it to the game's skeleton, took out triangles and cut it for lost limbs. | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| ["GORETHAX // The Chainbound Devourer"](https://sketchfab.com/3d-models/gorethax-the-chainbound-devourer-eb3b33890c1a49e48518ff5728de2c39) by Atahan3D | The rare zombie Gorethax. We fitted it to the game's skeleton, took out triangles and cut it for lost limbs. | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | [Bowlby One](https://fonts.google.com/specimen/Bowlby+One) | Lettering in the logo and on the settings screen. The font itself isn't included. | SIL Open Font License 1.1 |
 | [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) | The voices on the police radio. The program isn't included. | Apache 2.0 |
 
-Thank you to letilav0 for VISE, to FrosttysBots and Ethan Aldrich for VicePeds and vicerpf, to khaosm0nst3r for the sounds and the ideas of dangerous nights and gunshots that draw zombies, to EliParker for the idea of the fog, and to everyone who tests the mod and tells us what breaks.
+Thank you to letilav0 for VISE, to FrosttysBots and Ethan Aldrich for VicePeds and vicerpf, to LxNazarov, AspectStudios, CatBYTE Studio (K3NMA), ItsKrish7 and Atahan3D for the models of the rare zombies, to VIper Community, who found out how the game plays Lucia's and Jason's lines, to khaosm0nst3r for the sounds and the ideas of dangerous nights and gunshots that draw zombies, to EliParker for the idea of the fog, and to everyone who tests the mod and tells us what breaks.
 
 The other new sounds were made from recordings that their makers gave to everybody (Creative Commons 0) on [Freesound](https://freesound.org). Which one is which is in [Sounds.txt](licenses/Sounds.txt). Thank you to LucasDuff, Lukeo135, Breviceps, magnuswaker, MrPokephile, Sclolex, ProductionNow, soykevin, LilMati, robert18productions, kathol, nanity05, bradsimkisshill, mvVoiceActing, monosfera, mazlyn, Wakerone, SmallQuadruped, lolamadeus, DRFX, qubodup, OwlStorm, Eelke, georgisound, calmingcrunch, mrh4hn, thedapperdan, tonsil5, Under7dude, Pingel, AquaChannel, bdunis4, KenneysGarage, MicktheMicGuy, Chaos-Kid, DasWaff, 000600, florianreichelt, unfa and voiceofgup.
 

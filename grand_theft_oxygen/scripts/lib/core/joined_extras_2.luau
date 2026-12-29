@@ -388,7 +388,7 @@ parts["addons/breath"] = function()
 local Colors = require("@/core/colors")
 local Events = require("@/core/events")
 local Game = require("@/core/game")
-local Heads = require("@/core/heads")
+local Heads = require("@/core/joined_screens")("core/heads")
 local Kinds = require("@/core/kinds")
 local Look = require("@/core/joined_screens")("ui/look")
 local Puffs = require("@/core/joined_screens")("ui/puffs")
@@ -425,7 +425,7 @@ local function kind_of_mouth(z: Zombies.Zombie): Mouth
     local model = if z.own_body and z.kind ~= nil then Kinds.installed(z.kind) else nil
     if model == nil then
         return PERSON
-    elseif z.gruesome or string.find(model, "_real_", 1, true) ~= nil then
+    elseif z.gruesome or z.rare ~= nil or string.find(model, "_real_", 1, true) ~= nil then
         return { up = (z.kind :: Kinds.Kind).mouths.base, under = 0, out = 0.22, face = 0.34, eyes = 0.1 }
     end
     return { up = (z.kind :: Kinds.Kind).mouths.cartoony, under = 0, out = 0.42, face = 0.75, eyes = 0.22 }
@@ -603,8 +603,8 @@ parts["addons/bullets"] = function()
 
 local Events = require("@/core/events")
 local Game = require("@/core/game")
-local Heads = require("@/core/heads")
-local Hits = require("@/core/hits")
+local Heads = require("@/core/joined_screens")("core/heads")
+local Hits = require("@/core/joined_screens")("core/hits")
 local Host = require("@/host")
 local Rules = require("@/core/rules")
 local Settings = require("@/core/settings")
@@ -873,7 +873,7 @@ parts["addons/get_up"] = function()
 
 local Events = require("@/core/events")
 local Game = require("@/core/game")
-local Hits = require("@/core/hits")
+local Hits = require("@/core/joined_screens")("core/hits")
 local Host = require("@/host")
 local Rules = require("@/core/rules")
 local Settings = require("@/core/settings")
@@ -1374,7 +1374,7 @@ Events.on("tick", function(dt)
     if visit ~= nil then
         go_on(visit)
         return
-    elseif coming or not (asked or (cfg.karen and Outbreak.mode.name ~= "Testing" and Game.now >= comes_at)) then
+    elseif coming or not (asked or (cfg.karen and Outbreak.mode.name ~= "Testing" and not Outbreak.mode.silent and Game.now >= comes_at)) then
         return
     end
     local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
@@ -1671,7 +1671,8 @@ local function place_dots()
 end
 
 local function move_area()
-    if not cfg.show_area or #Zombies.list == 0 then
+    local mode = Outbreak.mode :: any
+    if not cfg.show_area or #Zombies.list == 0 or (mode ~= nil and (mode.silent or (mode.quest ~= nil and mode.quest.quiet))) then
         remove_area()
         return
     end
@@ -2609,7 +2610,7 @@ parts["addons/scorecard"] = function()
 -- Add-on: the scorecards at the bottom right. A small one while you play, and a big one when it is over.
 -- What is on them comes from the mode: see `card` and `result` in modes.luau.
 
-local Daily = require("@/core/daily")
+local Daily = require("@/core/joined_tricks")("core/daily")
 local Events = require("@/core/events")
 local Fit = require("@/core/joined_screens")("ui/fit")
 local Game = require("@/core/game")
@@ -2980,10 +2981,10 @@ local Game = require("@/core/game")
 local Look = require("@/core/joined_screens")("ui/look")
 local Rules = require("@/core/rules")
 local Settings = require("@/core/settings")
-local Skins = require("@/core/skins")
+local Skins = require("@/core/joined_tricks")("core/skins")
 local Zombies = require("@/core/zombies")
 local Puffs = require("@/core/joined_screens")("ui/puffs")
-local YourSkin = require("@/core/your_skin")
+local YourSkin = require("@/core/joined_tricks")("core/your_skin")
 
 local COMES_UP = 4.0 -- seconds
 local FAR = 45.0 -- metres; nobody can tell from further off
@@ -3171,10 +3172,12 @@ parts["addons/struggle_sign"] = function()
 -- Add-on: the sign in the middle of the screen while a zombie has you, with a bar for how far you are with breaking
 -- free, and a short warning when one is about to leap.
 
+local OwnPrompt = require("@/core/joined_rare")("core/own_prompt")
 local Events = require("@/core/events")
 local Grab = require("@/core/grab")
 local Host = require("@/host")
 local Look = require("@/core/joined_screens")("ui/look")
+local Settings = require("@/core/settings")
 local Stage = require("@/ui/stage")
 local Tackles = require("@/core/joined_extras_2")("addons/tackles")
 local Zombies = require("@/core/zombies")
@@ -3196,9 +3199,13 @@ end
 
 local function words(): (string?, string, number)
     local done, ped = Grab.on_you()
-    if done ~= nil then
+    if Grab.is_brief() then
+        return nil, "", 0
+    elseif done ~= nil and Grab.one_press() and OwnPrompt.covers("free") then
+        return nil, "", 0 -- the game's own prompt says it
+    elseif done ~= nil then
         return if is_gruesome(ped) then "FIGHT IT OFF!" else "PERSONAL SPACE!", Grab.how() .. " to break free", done
-    elseif Tackles.warns() then
+    elseif Settings.values.tackle_sign and Tackles.warns() then
         return "LOOK OUT!", "Step aside", -1
     end
     return nil, "", 0
@@ -3214,7 +3221,7 @@ if kit ~= nil then
         kit.draw.rect(middle - WIDE / 2, TOP, WIDE, HIGH, Look.INK)
         kit.draw.text(title, middle, TOP + 8, { size = 30, face = "heavy", color = if done < 0 then Look.YELLOW else Look.CREAM, align = "center" })
         kit.draw.text(help, middle, TOP + 42, { size = 22, face = "bold", color = Look.YELLOW, align = "center" })
-        if done >= 0 then
+        if done >= 0 and not Grab.one_press() then
             kit.draw.rect(middle - BAR / 2, TOP + 74, BAR, 12, Look.SAND)
             if done > 0 then
                 kit.draw.rect(middle - BAR / 2, TOP + 74, BAR * done, 12, Look.RED)
@@ -3268,6 +3275,7 @@ local THINKS_AGAIN = 6.0 -- seconds until such a one may try after all
 local TELL_TIMES = 2
 
 Settings.switch({ tab = "Zombies", key = "tackles", label = "Tackles", help = "They leap at you and knock you down. Step aside when one crouches.", default = true })
+Settings.switch({ tab = "Zombies", key = "tackle_sign", label = "Sign before a tackle", help = "\"LOOK OUT!\" on the screen. Off: only the crouch and the growl tell you.", default = false })
 Settings.number({ tab = "Zombies", key = "tackle_rest", label = "Time between tackles", help = "From one tackle to the next, whichever zombie does it.", unit = " s", default = 20, min = 5, max = 120, step = 1, presets = { 10, 20, 40, 60 } })
 
 type Tackle = { z: Zombies.Zombie, player: string, since: number, health: number, dx: number, dy: number, leaps: boolean, from: number, nearest: number }
@@ -3339,7 +3347,7 @@ Zombies.add_habit(function(z, target, distance): boolean
     now_on = { z = z, player = player, since = Game.now, health = health(z.ped), dx = dx, dy = dy, leaps = false, from = flat, nearest = flat }
     Zombies.hold(z, CROUCHES + LEAPS)
     Sounds.at("wheeze", z.ped)
-    if told < TELL_TIMES then
+    if told < TELL_TIMES and Settings.values.tackle_sign then
         told += 1
         Notices.say("That one is about to leap at you! Step aside")
     end
@@ -3654,11 +3662,109 @@ end)
 return true
 end
 
+parts["quests/karens_looks"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- The Loop: who plays Karen, and its page in the settings. The missions are read later.
+
+local Events = require("@/core/events")
+local Game = require("@/core/game")
+local Host = require("@/host")
+local Karen = require("@/karen")
+local Kinds = require("@/core/kinds")
+local Kit = require("@/core/joined_quests")("quests/kit")
+local Notices = require("@/ui/notices")
+local Settings = require("@/core/settings")
+
+local cfg = Settings.values
+
+-- In the missions she is one of the game's own people, because our own Krabby Karen looks drawn beside them. Those with a name
+-- always look the same; "Somebody new" is a woman of the country club, another one every time.
+local OURS, NEW_ONE = "Our own Krabby Karen", "Somebody new"
+local WOMEN = { Linda = "cs_linda", Vicki = "cs_vicki", Andrea = "cs_andrea", Iris = "cs_iris", Yolanda = "cs_yolanda", Emelda = "cs_emelda", Nicole = "cs_nicole" }
+local LOOKS = { "Linda", "Vicki", "Andrea", "Iris", "Yolanda", "Emelda", "Nicole", NEW_ONE, OURS }
+Settings.choice({ tab = "Quests", key = "quest_karen", label = "The Loop: who plays Karen", help = "People of the game, or our own character. She changes the next time she comes.", default = LOOKS[1], options = LOOKS })
+
+local function karens_looks(): { string }?
+    if cfg.quest_karen == OURS then
+        return nil
+    end
+    local list = table.clone(Karen.stand_ins)
+    if WOMEN[cfg.quest_karen] ~= nil then
+        table.insert(list, 1, WOMEN[cfg.quest_karen])
+    end
+    return list
+end
+
+local shown: string? = nil
+local hide_at = 0.0
+local shows = Host.new_spawner()
+Settings.action({ tab = "Quests", key = "quest_karen_show", label = "Show her next to you", help = "The one picked above, for 30 seconds. To find out who fits.", closes = true, run = function()
+    local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
+    local x, y, z = Game.position(player)
+    local model = Kinds.character(if cfg.quest_karen == OURS then Karen.name else NEW_ONE, karens_looks() or Karen.stand_ins)
+    if x == nil or model == nil then
+        Notices.say("She is not in this game")
+        return
+    end
+    if shown ~= nil and Game.exists(shown) then
+        Game.delete_ped(shown)
+    end
+    shown = nil
+    local cx, _, _, dx, dy = Game.line_of_sight()
+    if cx == nil then
+        dx, dy = 0.0, 1.0
+    end
+    local far = math.max(0.1, math.sqrt(dx * dx + dy * dy))
+    local at = { x = x + dx / far * 2.5, y = y + dy / far * 2.5, z = z }
+    shows:spawn_async({ model = model, x = at.x, y = at.y, z = at.z, heading = Kit.way(at, { x = x, y = y, z = z }), behavior = "none", timeout_ms = 8000 }, function(ped: string?, problem: string?)
+        if ped == nil then
+            Notices.say(cfg.quest_karen .. " could not appear")
+            Host.log("quest: Karen as " .. model .. " could not appear: " .. tostring(problem))
+            return
+        end
+        shows:untrack(ped)
+        shown, hide_at = ped, Game.now + 30
+        Game.make_nobody(ped)
+        Game.call("TASK::TASK_STAND_STILL", "h,i32->", ped, 30000)
+        Notices.say("Karen, played by " .. cfg.quest_karen)
+        Host.log("quest: Karen as " .. model .. " is next to you")
+    end)
+end })
+Events.on("tick", function(dt: number)
+    shows:tick(dt)
+    if shown ~= nil and Game.now >= hide_at then
+        if Game.exists(shown) then
+            Game.delete_ped(shown)
+        end
+        shown = nil
+    end
+end)
+Events.on("unload", function()
+    if shown ~= nil and Game.exists(shown) then
+        Game.delete_ped(shown)
+    end
+end)
+
+Settings.number({ tab = "Quests", key = "quest_van_minutes", label = "The Loop: time for the vans", help = "Minutes until the first van of the last mission arrives. The other vans go by it too.", unit = " min", default = 8, was = 7, min = 3, max = 15, step = 1, presets = { 5, 8, 10, 15 } })
+
+return karens_looks
+end
+
+parts["quests/loop"] = function()
+return require("@/core/joined_missions")("quests/loop")
+end
+
+parts["quests/ground_zero"] = function()
+return require("@/core/joined_missions")("quests/ground_zero")
+end
+
 return function(name: string): any
     local part = made[name]
     if part == nil then
         part = parts[name]()
         made[name] = part
+        parts[name] = nil -- it ran, so what only that needed can go
     end
     return part
 end

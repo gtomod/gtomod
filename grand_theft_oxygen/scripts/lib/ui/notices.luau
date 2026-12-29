@@ -4,6 +4,7 @@
 
 local Host = require("@/host")
 local Look = require("@/core/joined_screens")("ui/look")
+local UseKey = require("@/core/joined_2")("core/use_key")
 
 local Notices = {}
 
@@ -28,6 +29,7 @@ function Notices.draw()
         Host.box(24, 68, wide + 6, 46, Look.INK, 8)
         Host.box(27, 71, wide, 40, Look.YELLOW, 6)
         Host.text(41, 76, message, Look.INK, SIZE)
+        UseKey.picture(message, Host.box, 24 + wide + 14, 68, 46, Look.INK, Look.CREAM, Look.YELLOW)
     end
 end
 

@@ -18,7 +18,7 @@ export type Row = {
 type Group = { tab: string, label: string, help: string }
 type Page = { name: string, about: string?, groups: { Group }, tools: boolean? } -- `about` stands above its groups
 
-local PLAY = { "toggle", "mode", "preset", "gore", "sounds_on" } -- keys; the picked mode's own settings come after them
+local PLAY = { "toggle", "mode", "choose_page", "preset", "gore", "sounds_on" } -- keys; the picked mode's own settings come after them
 -- What a line says on top of its help.
 local ALSO = { toggle = "status", look = "look_has", gore = "gore_has" }
 -- Modes whose settings go by another name.
@@ -42,7 +42,9 @@ local PAGES: { Page } = {
         name = "Difficulty",
         about = "Changes the game: how hard it is",
         groups = {
+            { tab = "Presets", label = "My own presets", help = "Save all your settings under a name of yours, up to 8 times, and switch between them." },
             { tab = "Zombies", label = "Speed, health and bites", help = "How fast and tough they are, how they bite, and what bullets do to them." },
+            { tab = "Combat", label = "Combat and infection", help = "Whether blows and grapples may infect you, which ends the game, or Classic: they grab and bite." },
             { tab = "Grabs", label = "Grabs", help = "How they get hold of you and of others, for how long, and how you break free." },
             { tab = "Air", label = "Air and evolving", help = "How long they last in our air, and when they evolve." },
             { tab = "Victims", label = "Victims and how many", help = "How many of the people they catch turn, and how many zombies there can be." },
@@ -67,6 +69,7 @@ local PAGES: { Page } = {
         name = "Sound and screen",
         groups = {
             { tab = "Sounds", label = "Voices and sounds", help = "What you hear from them and from yourself, and how loud." },
+            { tab = "Your voice", label = "Lucia's and Jason's voices", help = "What the one you play says out loud, and how often." },
             { tab = "Which sounds", label = "Pick single sounds", help = "One recording for bites, growls, screams and the rest, or none. You hear what you pick." },
             { tab = "Radio", label = "Police radio", help = "What it says, with which voice, and how often." },
             { tab = "Map", label = "Marks on the map", help = "Zombies, the outbreak, and the arrow to the nearest one." },
@@ -80,6 +83,7 @@ local PAGES: { Page } = {
             { tab = "Goofy twists", label = "Goofy twists", help = "Silly rules that you can add to any mode." },
             { tab = "Realistic twists", label = "Realistic twists", help = "Serious rules that you can add to any mode." },
             { tab = "Cans", label = "Power-up cans", help = "What zombies leave behind in Rounds and Swarm. How often is with the mode itself." },
+            { tab = "Rare", label = "Rare zombies", help = "Hazmat, torn-up, burnt, Bloodthirsty and Gorethax: which come, how rare, fire and lost limbs." },
             { tab = "Karen", label = "Krabby Karen", help = "She has a complaint about the zombies. How often, and how it ends." },
             { tab = "Photo", label = "Photo mode", help = "Stops the world and lets you fly around it." },
             { tab = "Unlocks", label = "Unlocks", help = "What you can earn, and what you have on." },
@@ -89,7 +93,6 @@ local PAGES: { Page } = {
         name = "Options",
         groups = {
             { tab = "Keys", label = "Keys", help = "Which key does what." },
-            { tab = "Presets", label = "My own presets", help = "Save how you like it, and share it with a code." },
             { tab = "About", label = "About", help = "Who made this, and where to find us." },
         },
     },
@@ -184,7 +187,9 @@ end
 local function settings_of(tab: string): { Row }
     local list = {}
     for _, item in by_tab[tab] or {} do
-        table.insert(list, line(item))
+        if item.shown == nil or item.shown() then
+            table.insert(list, line(item))
+        end
     end
     return list
 end
@@ -231,7 +236,7 @@ function Pages.rows(name: string): { Row }
             for _, group in page.groups do
                 local count = 0
                 for _, item in by_tab[group.tab] or {} do
-                    count += if item.kind == "info" then 0 else 1
+                    count += if item.kind == "info" or (item.shown ~= nil and not item.shown()) then 0 else 1
                 end
                 if by_tab[group.tab] ~= nil then
                     table.insert(list, { kind = "group", label = group.label, help = group.help, tab = group.tab, count = count })

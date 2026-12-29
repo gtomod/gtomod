@@ -39,15 +39,25 @@ end
 
 -- A handler that fails is logged and rests for a while, so one broken add-on cannot stop the mod. What went wrong is often over
 -- then, such as a body whose bones the game had lost. One that fails again and again is dropped.
+-- In three parts, 1 to 3, when there is too much of it for one go. `whole` is what the first one gave back.
+local PARTS = { 0.0, 0.227, 0.358, 1.0 } -- of the list: the dear ones stand early in it. Measured with 150 zombies
+function Events.fire_tick(step: number, part: number, whole: { any }?): { any }
+    local list = whole or table.clone(handlers.tick or {})
+    local from_here, to_there = math.floor(#list * PARTS[part] + 0.5) + 1, math.floor(#list * PARTS[part + 1] + 0.5)
+    Events.run_all("tick", table.move(list, from_here, to_there, 1, {}), if part == 1 then step else 0, step)
+    return list
+end
+
 function Events.fire(name: string, ...: any)
     local list = handlers[name]
-    if list == nil then
-        return
+    if list ~= nil then
+        Events.run_all(name, table.clone(list), if name == "tick" then (...) or 0 else 0, ...)
     end
-    if name == "tick" then
-        clock += (...) or 0
-    end
-    for _, fn in table.clone(list) do
+end
+
+function Events.run_all(name: string, list: { any }, passed: number, ...: any)
+    clock += passed
+    for _, fn in list do
         if rests[fn] ~= nil then
             if clock < rests[fn] then
                 continue

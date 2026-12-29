@@ -22,6 +22,7 @@ export type Item = {
     renamed: { [string]: string }?, -- choice: what options were called before, for values saved then
     run: (() -> ())?, -- action
     closes: boolean?, -- action: close the panel first
+    shown: (() -> boolean)?, -- not there while this says no. Only in our own screen
     text: (() -> string)?, -- info
     has_help: boolean?, -- info: can be stepped onto, to read its help
 }

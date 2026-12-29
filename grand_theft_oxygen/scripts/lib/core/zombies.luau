@@ -79,6 +79,12 @@ local WORN_OUT = {
     "a_m_x_aa_homelesseccentric_mixed_mixed_low_00",
 }
 
+-- And when the others keep their own clothes: everybody, so that they do not all look like the same three.
+local ANYBODY = table.clone(STRANGERS)
+for _, model in WORN_OUT do
+    table.insert(ANYBODY, model)
+end
+
 local GROUP = Host.hash("GRAND_THEFT_OXYGEN")
 local GROUP_COP = 0xA49E591C
 local WEAPON_UNARMED = 0xA2719263
@@ -136,6 +142,7 @@ export type Zombie = {
     target_settled: boolean, -- the target was sitting down when it was last sent after it
     target_distance: number, -- how far off the target was then
     stuck: number, -- how many looks in a row it got no closer
+    ran: boolean?, -- it was last sent running, not fighting
     tasked_at: number,
     bite_at: number,
     bulletproof: boolean, -- a special one that bullets do not hurt either
@@ -156,7 +163,7 @@ Settings.number({ tab = "Air", key = "evolve_extra", label = "Extra time after e
 percent("Victims", "turn_percent", "Chance a victim turns", "The ones they turn pass it on a bit less often. Higher indoors, see Air.", 30, 0, 100, 1, { 0, 10, 20, 30, 40, 60, 100 }, 15)
 Settings.switch({ tab = "Victims", key = "slow_rise", label = "Victims rise slowly", help = "They lie still, twitch, cough and get up. Until then anything finishes them off.", default = true })
 Settings.switch({ tab = "Victims", key = "guns_drop", label = "They drop their gun", help = "Whoever turns drops it, and you can pick it up. Not while you are a zombie.", default = true })
-Settings.number({ tab = "Victims", key = "max_zombies", label = "Most at once", help = "Lower this if the game slows down.", default = 20, was = 16, min = 1, max = 24, step = 1, presets = { 8, 16, 24 } })
+Settings.number({ tab = "Victims", key = "max_zombies", label = "Most at once", help = "More than 24 can slow the game down, and it may not have room for as many as you ask for.", default = 20, was = 16, min = 1, max = 150, step = 1, presets = { 8, 16, 24, 50, 100, 150 } })
 percent("Zombies", "speed_percent", "Zombie speed", "They slow down from here as the air gets to them.", 100, 50, 200, 5, { 60, 80, 100, 120, 150 })
 percent("Zombies", "health_percent", "Zombie health", "Applies to people who turn from now on.", 100, 10, 500, 10, { 50, 100, 150, 200, 300 })
 Settings.number({ tab = "Zombies", key = "bite_damage", label = "Bite damage to you", help = "Health you lose to one bite.", default = 25, min = 0, max = 100, step = 1, presets = { 0, 6, 12, 25, 50 } })
@@ -309,12 +316,14 @@ Events.on("nobody", function(ped)
     end
 end)
 
+local LOOKS_FOR, MOST_LOOKS = 24, 3 -- with so many more of them one more looks around at a time, and at most
+
 -- Looks around you every time, and around one zombie in turn, so a pack that has run ahead of
 -- you still finds people.
 function Zombies.scan(player: string)
     local found: { [string]: boolean } = {}
     Game.add_people_near(player, found)
-    for _ = 1, math.min(#Zombies.list, cfg.scan_zombies or 1) do
+    for _ = 1, math.min(#Zombies.list, math.max(cfg.scan_zombies or 1, math.min(MOST_LOOKS, math.ceil(#Zombies.list / LOOKS_FOR)))) do
         scan_turn = scan_turn % #Zombies.list + 1
         local around = Zombies.list[scan_turn].ped
         if Game.exists(around) then
@@ -711,6 +720,9 @@ end
 -- Turns one that has evolved into something bigger, with all its health back. It keeps its body when the
 -- game does not have the character of this kind. True when a new body is on its way.
 function Zombies.transform(z: Zombie, kind: Kinds.Kind): boolean
+    if (z :: any).rare ~= nil then
+        return false
+    end
     z.kind = kind
     z.speed *= kind.speed
     z.bite *= kind.bite
@@ -728,8 +740,21 @@ function Zombies.make_gruesome(z: Zombie)
     z.gruesome = true
 end
 
+-- One of rare.luau: a body and traits of its own from the start. It never evolves into anything else.
+function Zombies.become_rare(z: Zombie, kind: Kinds.Kind)
+    Zombies.set_traits(z, nil)
+    z.gruesome, z.evolved, z.kind = false, true, kind
+    z.speed *= kind.speed
+    z.bite *= kind.bite
+    set_health(z.ped, z.health * kind.health, 1, z.boss)
+    change_body(z, kind)
+end
+
 -- Into this kind, or one of its own choosing.
 function Zombies.evolve(z: Zombie, into: Kinds.Kind?)
+    if (z :: any).rare ~= nil then
+        return
+    end
     local kind = into
     if kind == nil then
         if z.gruesome then
@@ -995,14 +1020,25 @@ end
 -- Brings in a zombie that was nobody around here, as one of the people the game has about. `on_ready` gets
 -- the zombie, or nil when it could not appear. Without `gruesome`, the Look decides.
 -- With `woman` it is a woman or a man, and not whoever comes.
+local REFUSALS, ASKS_AGAIN = 3, 20.0 -- in a row, and then seconds until the next try
+local refused, refused_until = 0, -math.huge
+Zombies.refusals = 0 -- for the log
+Zombies.limit = math.huge -- lower once VISE had to stop us
+
+-- Whether the game had no room for the last few. Whoever keeps sending more should wait.
+function Zombies.no_room(): boolean
+    return #Zombies.list >= Zombies.limit or (Game.now < refused_until and refused_until - Game.now <= ASKS_AGAIN)
+end
+
 function Zombies.spawn(x: number, y: number, z: number, on_ready: (Zombie?) -> (), gruesome: boolean?, woman: boolean?)
     if gruesome == nil then
         gruesome = Kinds.turns_gruesome()
     end
-    local bodies = if gruesome then WORN_OUT else STRANGERS
+    local all = if not gruesome then STRANGERS elseif Settings.values.torn_clothes == "Everyone" then WORN_OUT else ANYBODY
+    local bodies = all
     if woman ~= nil then
         bodies = {}
-        for _, model in if gruesome then WORN_OUT else STRANGERS do
+        for _, model in all do
             if (string.find(model, "^a_f_") ~= nil) == woman then
                 table.insert(bodies, model)
             end
@@ -1018,10 +1054,19 @@ function Zombies.spawn(x: number, y: number, z: number, on_ready: (Zombie?) -> (
         timeout_ms = 8000,
     }, function(ped: string?, problem: string?)
         if ped == nil then
-            Host.problem("a zombie could not appear: " .. tostring(problem))
+            Zombies.refusals += 1
+            refused += 1
+            if refused <= REFUSALS then
+                Host.problem("a zombie could not appear: " .. tostring(problem))
+            end
+            if refused >= REFUSALS then
+                refused_until = Game.now + ASKS_AGAIN
+                Host.log(string.format("crowd: the game made none %d times in a row, with %d zombies there. The next try is in %.0f s", refused, #Zombies.list, ASKS_AGAIN))
+            end
             on_ready(nil)
             return
         end
+        refused, refused_until = 0, -math.huge
         spawner:untrack(ped)
         if is_zombie[ped] then -- it found one that was already here
             on_ready(nil)
@@ -1212,15 +1257,33 @@ local function run_at(z: Zombie, target: string, distance: number, never_fights:
     Game.call("PED::SET_PED_KEEP_TASK", "h,b->", z.ped, true)
 end
 
+-- Another way for them to fight you, from core/infection.luau. Nobody uses it while its setting is off.
+-- `runs` says whether one this far off runs up to you by itself; else the game's own fighting moves it.
+type Combat = { fits: (Zombie) -> boolean, meets: (Zombie, string) -> (), tackled: (Zombie, string) -> (), runs: (Zombie, number) -> boolean }
+Zombies.other_combat = nil :: Combat?
+Zombies.ours_at = -math.huge -- when the mod itself last hurt you, so that this is not taken for a blow of the game's
+
+local function other_combat(z: Zombie, target: string): Combat?
+    local other = Zombies.other_combat
+    return if other ~= nil and target == Game.call("PLAYER::PLAYER_PED_ID", "->h") and other.fits(z) then other else nil
+end
+
 local function chase(z: Zombie, target: string, settled: boolean, distance: number)
     -- The game's own fighting pulls people out of their cars.
     local safe = cfg.car_is_safe and (Game.in_vehicle(target) or Ride.is_beside(target))
     if safe then
         Ride.keep_out(z.ped)
     end
-    if safe or (cfg.grabs and not Game.in_vehicle(target)) then
+    local other = other_combat(z, target)
+    if safe or (not Game.in_vehicle(target) and ((other == nil and cfg.grabs) or (other ~= nil and other.runs(z, distance)))) then
         run_at(z, target, distance, safe)
+        z.ran = true
         return
+    end
+    if z.ran then -- it has got there, and does not wait for its next turn
+        z.ran = nil
+        z.stuck = 0
+        z.tasked_at = -100.0
     end
     local same = z.target == target and z.target_settled == settled
     if same and Game.now - z.tasked_at < RETASK_EVERY then
@@ -1272,6 +1335,7 @@ local function panic(z: Zombie, target: string)
 end
 
 local softener: ((number) -> number)? = nil
+Zombies.spare = nil :: ((string, number) -> number)? -- a quest puts one here: what is left of the harm to somebody
 
 -- What takes some of the harm that zombies do to you, such as body armor: gets the damage and returns what is left.
 function Zombies.soften(fn: (number) -> number)
@@ -1287,6 +1351,10 @@ local function hurt_player(z: Zombie, player: string, share: number)
     if damage > 0 then
         Events.fire("bites_you", z, player)
     end
+    if Zombies.spare ~= nil then
+        damage = Zombies.spare(player, damage)
+    end
+    Zombies.ours_at = Game.now
     Game.call("PED::APPLY_DAMAGE_TO_PED", "h,i32,i32,h,b,u32->", player, damage, 0, z.ped, false, WEAPON_UNARMED)
 end
 
@@ -1306,7 +1374,7 @@ local function finish_off(z: Zombie, target: string, percent: number?)
     Zombies.stats.killed += 1
     Events.fire("bitten", z, target)
     local chance = percent or cfg.turn_percent
-    if #Zombies.list < cfg.max_zombies and math.random() * 100 < chance * z.spread * z.strain then
+    if #Zombies.list < math.min(cfg.max_zombies, Zombies.limit) and math.random() * 100 < chance * z.spread * z.strain then
         Zombies.turn(target, cfg.slow_rise).strain = if chance >= 100 then 1 else z.strain * THINS
     else
         Game.kill(target, z.ped)
@@ -1341,6 +1409,12 @@ end
 function Zombies.hurt(z: Zombie, ped: string, damage: number)
     if softener ~= nil and ped == Game.call("PLAYER::PLAYER_PED_ID", "->h") then
         damage = math.floor(softener(damage) + 0.5)
+    end
+    if Zombies.spare ~= nil then
+        damage = Zombies.spare(ped, damage)
+    end
+    if ped == Game.call("PLAYER::PLAYER_PED_ID", "->h") then
+        Zombies.ours_at = Game.now
     end
     Game.call("PED::APPLY_DAMAGE_TO_PED", "h,i32,i32,h,b,u32->", ped, damage, 0, z.ped, false, WEAPON_UNARMED)
 end
@@ -1401,6 +1475,12 @@ end
 
 -- It has run you over: that hurts, and it holds you down for a last bite.
 function Zombies.tackled(z: Zombie, player: string)
+    local other = other_combat(z, player)
+    if other ~= nil then
+        z.bite_at = Game.now + GRAB_EVERY
+        other.tackled(z, player)
+        return
+    end
     hurt_player(z, player, 0.5)
     z.bite_at = Game.now + GRAB_EVERY
     if not cfg.grabs or not Grab.can_hold(player, player) then
@@ -1430,6 +1510,12 @@ local function bite(z: Zombie, target: string, player: string)
         elseif guarded[target] == nil then
             Game.damage(target, BITE_DAMAGE_NPC, z.ped)
         end
+        return
+    end
+    local other = other_combat(z, target)
+    if other ~= nil then
+        z.bite_at = Game.now + 0.5
+        other.meets(z, player)
         return
     end
     if cfg.grabs then
@@ -1512,6 +1598,16 @@ end
 
 local LOOKS_FAR = 200.0 -- metres
 
+type Prey = { ped: string, x: number, y: number, z: number, hunters: number }
+local THINK_AT_ONCE = 24 -- zombies in one frame. With more of them the others have their turn in the next frames
+local waiting: { Zombie } = {} -- those that this round has yet to come to, the last one first
+local round_prey: { Prey } = {}
+
+-- Whether some still wait for their turn. Then Zombies.think goes on with them.
+function Zombies.is_thinking(): boolean
+    return #waiting > 0
+end
+
 -- One round of decisions for every zombie: die, evolve, chase or bite.
 function Zombies.think(player: string)
     local px, py, pz = Game.position(player)
@@ -1530,8 +1626,23 @@ function Zombies.think(player: string)
             end
         end
     end
-    local prey: { { ped: string, x: number, y: number, z: number, hunters: number } } = {}
-    for _, ped in people do
+    local prey: { Prey } = {}
+    local goes_on = #waiting > 0
+    if goes_on then -- those of the frame before, where they are now
+        for _, p in round_prey do
+            if (p.ped == player or not is_zombie[p.ped]) and Game.exists(p.ped) and not Game.dead(p.ped) then
+                local x, y, z = Game.position(p.ped)
+                if x ~= nil then
+                    p.x, p.y, p.z = x, y, z
+                    table.insert(prey, p)
+                end
+            end
+        end
+    else
+        waiting = table.clone(Zombies.list)
+    end
+    round_prey = prey
+    for _, ped in if goes_on then {} else people do
         if not is_zombie[ped] and Game.exists(ped) and not Game.dead(ped) then
             local x, y, z = Game.position(ped)
             if x ~= nil then
@@ -1539,12 +1650,19 @@ function Zombies.think(player: string)
             end
         end
     end
-    if not Game.dead(player) and not is_zombie[player] then
+    if not goes_on and not Game.dead(player) and not is_zombie[player] then
         table.insert(prey, { ped = player, x = px, y = py, z = pz, hunters = 0 })
     end
 
-    for i = #Zombies.list, 1, -1 do
-        local z = Zombies.list[i]
+    for _ = 1, THINK_AT_ONCE do
+        local z = table.remove(waiting)
+        if z == nil then
+            break
+        end
+        local i = table.find(Zombies.list, z)
+        if i == nil then -- gone since the round began
+            continue
+        end
         if not Game.exists(z.ped) then
             drop(i)
             continue

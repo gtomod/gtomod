@@ -5,9 +5,9 @@
 A zombie outbreak mod for VODKA, Vodka Continued, Tequila or LarpCity, where the air is the cure. Made by The GTO Team.
 
 A bad batch of Vice Breeze canned air turned people into zombies. Every breath is killing them, but the ones
-that last long enough evolve. Eleven modes, seven evolved zombies and one very suspicious brand of canned air.
+that last long enough evolve. Twelve modes, three quests, seven evolved zombies and one very suspicious brand of canned air.
 
-**[Download alpha 1.5](https://github.com/gtomod/gtomod/archive/refs/heads/download.zip)** · [Release notes](RELEASE-NOTES.md) · [Patch notes](PATCH-NOTES.md) · [Bugs and ideas](https://github.com/gtomod/gtomod/issues) · [Discord](https://discord.gg/hfgmspRxZB) · [TikTok](https://www.tiktok.com/@gtomod) · [Terms](LICENSE)
+**[Download alpha 1.6](https://github.com/gtomod/gtomod/archive/refs/heads/download.zip)** · [Release notes](RELEASE-NOTES.md) · [Patch notes](PATCH-NOTES.md) · [Bugs and ideas](https://github.com/gtomod/gtomod/issues) · [Discord](https://discord.gg/hfgmspRxZB) · [TikTok](https://www.tiktok.com/@gtomod) · [Terms](LICENSE)
 
 ![Our seven evolved zombies: Overtime Otis, Vacuum Viv, Gator Gus, Taxi Terry, Barbecue Barry, Whistle Wendy and Snorkel Sid](docs/images/zombies.png)
 
@@ -15,10 +15,30 @@ that last long enough evolve. Eleven modes, seven evolved zombies and one very s
 
 *These are renders of our own characters, and the teaser is animated with them. It isn't gameplay.*
 
-**This is an alpha.** Outbreak and Rounds have been played the most. The other modes have mostly had one or two short test
-runs in the real game. Expect bugs, and make a manual save before you play.
+**This is an alpha.** Outbreak and Rounds have been played the most. Holdout and the quests are brand new, and the other modes
+have mostly had one or two short test runs in the real game. Expect bugs, and make a manual save before you play.
 
-## New in alpha 1.5
+## New in alpha 1.6
+
+- **Holdout, a base of your own.** Claim a store, board it up, find supplies and people by day, and hold out at night. Your base is still there the next time you play
+- **Three quests, 16 missions.** The Bad Can, The Loop and The Other Side take you to another Vice City, and back to your story when you like
+- **Infection.** The newly turned punch and kick, the evolved ones grab you, and a blow or a bite can infect you. Then you have 10 seconds left. Want the old way? Pick **Combat: Classic**
+- **Five rare zombies:** Hazmat, Torn-up, Burnt, who is on fire, Bloodthirsty, and a boss called Gorethax. Arms, legs and heads come off, and two of them can be blown in half
+- **Up to 150 zombies at once**, if your PC can take it. It starts at 20
+- **No more mashing.** One press gets you free
+- **The GTO app** on the phone has big cards for every mode and quest
+- **Your own presets** keep every setting
+
+![The five rare zombies: Hazmat by LxNazarov, Torn-up by AspectStudios, Gorethax by Atahan3D, Bloodthirsty by ItsKrish7 and Burnt by CatBYTE Studio (K3NMA)](docs/images/rare-zombies.png)
+
+*Renders of the models in the mod, not gameplay. They are by five artists on Sketchfab, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and changed by us: [links and credits](CREDITS.md).*
+
+**Updating?** Your settings and scores stay, but infection is on from now on. To play as before, open the settings with **END** and choose Difficulty, Combat and infection, Combat: **Classic**.
+
+<details>
+<summary><b>New in alpha 1.5, 1.4 and 1.3</b></summary>
+
+**Alpha 1.5**
 
 - **Tequila.** The installer finds it now, next to VODKA, Vodka Continued and LarpCity
 - **Better shotgun holes.** Guts come out below them, too, and up to 20 stay red inside. You can set both
@@ -28,14 +48,14 @@ runs in the real game. Expect bugs, and make a manual save before you play.
 - **Fixes** for gray wounds on Tequila, the GTO app on the phone, also with a controller, and the settings menu
 - **Better logs.** They show how fast the game runs over time, so your bug reports tell us more
 
-## New in alpha 1.4: Sound Enhanced
+**Alpha 1.4: Sound Enhanced**
 
 - **Dozens of new zombie sounds.** Growls, bites, coughs, wheezes and screams, with different voices for men and women
 - **You hear where they are.** Sounds come from the zombie, and get quieter and duller with distance
 - **A horde in the distance** when several zombies are around
 - **Your choice.** Pick the new sounds, khaosm0nst3r's or a mix
 
-## New in alpha 1.3
+**Alpha 1.3**
 
 - **Rated by the GTO.** Five levels of gore in one go, from Rated Cute to Rated WTF
 - **A shotgun hole right through the chest.** The zombie stops, looks down at it and falls. Off until you switch it on
@@ -45,14 +65,18 @@ runs in the real game. Expect bugs, and make a manual save before you play.
 - **Vice Breeze fog.** A light fog or thick smoke rolls in now and then, and its bad air keeps zombies alive. Subtle, heavy, both or off
 - **Vodka Continued.** The installer finds it now, so there is one download for everybody
 
-Dangerous nights and the gunshots were khaosm0nst3r's ideas, and the fog was EliParker's. Everything else is in the [release notes](RELEASE-NOTES.md).
+Dangerous nights and the gunshots were khaosm0nst3r's ideas, and the fog was EliParker's.
+
+</details>
+
+Everything else is in the [release notes](RELEASE-NOTES.md).
 
 ## Install
 
 You need to use VODKA, Vodka Continued, Tequila or LarpCity. [VISE](https://github.com/letilav0/VISE) by letilav0, which runs the mod, comes with the
 download. If you already have version 0.9.5 or newer, yours stays. Tequila needs 1.1.0, so an older one is updated there. Keep about 4 GB free.
 
-1. [Download the zip](https://github.com/gtomod/gtomod/archive/refs/heads/download.zip) (about 290 MB). Right-click it, choose **Extract All**, and open the new folder.
+1. [Download the zip](https://github.com/gtomod/gtomod/archive/refs/heads/download.zip) (about 350 MB). Right-click it, choose **Extract All**, and open the new folder.
 2. Close the game.
 3. Double-click **Install or update**. It finds your game folder, counts down from 8 and starts. If it can't be sure which
    folder to use, it asks.
@@ -95,6 +119,7 @@ brings a trainer of its own, the VISE Menu, which opens with **Insert**.
 | Mode | What you do |
 |---|---|
 | **Outbreak** | A few people turn and it spreads through the crowd. Stop it before the city is lost |
+| **Holdout** | Claim a store, board it up, and bring home supplies and people. Hold it at night, and keep it |
 | **Rounds** | Waves from all sides, each one tougher. Kills earn points for Bob the Dealer's shop and the Vice Breeze machine. Clear round 10 to win |
 | **Play as the zombie** | You are the one running out of air. Bite people to keep going, evolve, and own 75% of a district |
 | **Swarm** | They rush you and never stop. Last as long as you can |
@@ -105,6 +130,10 @@ brings a trainer of its own, the VISE Menu, which opens with **Insert**.
 | **Clean-Up Crew** | Blow outbreaks away with a giant fan on a van |
 | **Safehouse** | Board up a store and hold it for three nights |
 | **Last Bus Out** | Pick up survivors. One of them may be infected |
+
+**The quests:** in The Bad Can you wake up in a Vice City where you are supposed to be dead. In The Loop the same day starts again until
+somebody stops the outbreak. In The Other Side you are the infected one. A page asks after loading whether you want the story or a quest;
+**Ask where to go after loading**, under Extras, Detour, switches it off. Save by hand before you start one.
 
 There is also a cartoony, a down-to-earth and a gruesome look, six zombie colors that each behave differently, five difficulty presets,
 sixteen twists, a daily challenge, unlocks and photo mode. You can change or switch off almost everything.
@@ -118,10 +147,10 @@ sixteen twists, a daily challenge, unlocks and photo mode. You can change or swi
 | **HOME** | Starts and ends the mode you picked |
 | **END** | Opens and closes the settings |
 | **E** / **T** | Bite, and use your power, when you are the zombie |
-| **Z** | Puts up boards in Safehouse, opens the passenger list in Last Bus Out, uses what you keep in Rounds, takes you to the other Vice City at a home |
+| **Z** | Does what the screen says in Holdout and the quests, puts up boards in Safehouse, opens the passenger list in Last Bus Out, uses what you keep in Rounds, takes you to the other Vice City at a home |
 | **PAGE DOWN** | Photo mode, when you hold it for a moment |
 
-You can change all of them under Options, Keys. On a controller, hold LB and press D-pad down for the settings, and mash Circle (B on Xbox) to shove a zombie off.
+You can change all of them under Options, Keys. On a controller, hold LB and press D-pad down for the settings, press Circle (B on Xbox) to shove a zombie off, and D-pad left does what Z does.
 
 ## Known problems
 
@@ -134,6 +163,10 @@ You can change all of them under Options, Keys. On a controller, hold LB and pre
 - The game can get slower the longer it runs, over an hour or more. We saw it on VODKA with several mods at once, also with our scripts taken out, and don't know the cause yet. Starting the game again cures it.
 - With VISE's own setting Live hover previews on, the game gets slower once you have looked through its list of weapons, until you restart it. The installer switches it off once. Switch it on again if you like it.
 - The experimental version of Tequila (tequila-native.exe) isn't supported. Play the normal one.
+- **Save before a quest.** If the game saves by itself in the middle of one and you load that save, you are still in the other city. **Take me back now**, under Extras, Detour, puts you back.
+- Some goals in the quests lie in odd places, such as beside a road or behind a fence. **Skip this part**, under Extras, Missions, gets you on.
+- More than 24 zombies at once can slow the game down, and the game may not have room for as many as you ask for.
+- Holdout's nights are hard. You can make them easier on the Play page, down to Relaxed.
 - Difficulty numbers are early guesses. Tell us what is too easy or too hard.
 - The mouse in our settings hasn't been checked on LarpCity yet.
 

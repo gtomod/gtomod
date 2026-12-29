@@ -19,17 +19,29 @@ The germ behind the outbreak can't stand oxygen.
 - **Last 70 seconds** and an ordinary zombie evolves into something worse, with 30 more seconds to live. 🟢
 - **They spread it.** Zombies grab and bite people. Some of the victims lie still, twitch, cough and get up again as zombies. 🟢 On Mid the chance is 30%.
 - **They really grab you.** Zombies use the game's own wrestling moves: they take hold of you, bite your neck, and you push them off. They do the same to people and police, and so do you as the zombie. 🟢 Our own way of wrestling is still a setting. 🟢
-- **They hold on.** One that grabs you keeps you in place and bites twice. Mash Space to break free 🟢, or Circle (B on Xbox) on a controller 🟡. Or shoot it, or it lets go after 3 seconds. 🟢
+- **They hold on**, with Combat on Classic. One that grabs you keeps you in place and bites twice. One press of Space, or Circle (B on Xbox) on a controller, gets you free. Or shoot it, or it lets go after 3 seconds. Mashing is a setting now. 🟢
 - **None stay stuck on the ground.** One that is down for 6 seconds gets up again, or drops dead. 🟢
 - **They tackle.** From 3 to 6.5 m away one crouches, then leaps at where you stood. Step aside or shoot it, or you are pinned for 2 seconds. 🟢
 - **Your headshots kill.** Body shots only slow them down. Fists and bats work too, but take several hits. 🟢 Evolved zombies need two headshots, and on Hardcore ordinary ones do too. One that doesn't kill knocks them down. 🟢
 - **Shots land where the body really is**, also on a zombie that runs bent forward or lies on the ground. 🟢
 
-## Eleven modes
+## Infection
+
+Zombies fight in a new way in every mode.
+
+- **The newly turned punch and kick.** Each blow that lands has a 4% chance to infect you. One you block or dodge doesn't count.
+- **The evolved ones grab you** for a moment. You push them off, get scratched, or get bitten: 15% bite. 🟢 The screen says which, in green, orange or red. 🟡
+- **Once infected, you have 10 seconds.** There is no cure. 🟢 In a quest you go back to the last safe point. In Holdout the first infection is a fever, and meds bring it down.
+- **Bob's armor** halves the odds. A crowd, or a blow from behind, raises them.
+
+You can change every number under Difficulty, Combat and infection. **Combat: Classic** there brings back the old way, where they hold you and bite. Best scores of the two are kept apart.
+
+## Twelve modes
 
 | | Mode | What you do | How it ends |
 |---|---|---|---|
 | 🟢 | **Outbreak** | Eight people within 80 m of you turn, and it spreads through the crowd. Fight, run, or keep your distance and let the air work. | Once the last zombie drops, the city is saved. Lose more than 40 people and it isn't. The limit adjusts to the size of the crowd. |
+| 🟢 | **Holdout** | Claim a store, board it up, and bring home supplies and people. Hold it at night. The base is kept. 🟢 | Shut off all the tanks of bad air and hold one last night. |
 | 🟢 | **Rounds** | Four zombies come at you from all sides, then three more every round, each round tougher. Guns kill here. Kills earn points for Bob's shop. You can pick the round you start on. | Clear round 10 to win, then play on for a higher round if you like. 🟢 |
 | 🟢 | **Play as the zombie** | You are the one running out of air: 60 seconds of it. Bites and cans of Vice Breeze buy more. Your victims can join your horde. After two minutes you evolve and get a power. People who see you run, crouch down or fight back. 🟢 Every bite claims the land around it, and you see how much of Leonida is yours. 🟢 Lucia and Jason get dead skin. 🟢 | Own 75% of a district to win, then play on if you like. 🟢 You lose when your air runs out or the police get you. |
 | 🟢 | **Scavenger hunt** | Follow trails, search areas, find a witness and beat a clue eater. Five clues lead to Patient Zero, about 2 km away. Your first hit makes him a giant, and the hive comes running. | Kill Patient Zero and every zombie drops dead. |
@@ -38,8 +50,35 @@ The germ behind the outbreak can't stand oxygen.
 | 🟢 | **Clean-Up Crew** | Drive a van with a giant fan and blow outbreaks away before they grow. Hold the horn for one big gust. | Clear six. If more than two spread, the city is lost. |
 | 🟢 | **Safehouse** | You start next to a store you can walk into. 🟢 Board it up by day, with planks 🟢, and hold it at night. Seal it too tightly and the air goes stale, which makes zombies stronger. | Survive three nights. |
 | 🟢 | **Last Bus Out** | Drive a bus to four stops and pick up survivors. One may be infected. A cough is your only clue, and you decide who gets off. The map shows the way to the next stop, and large words and a voice tell you what to do. 🟢 The card counts the zombies left at a stop. 🟡 | Get the bus out of the city. |
-| 🟢 | **Swarm** | They rush you and never stop: eight at once, then more, faster and tougher ones every minute. Guns you use are filled up every minute, and some kills leave a power-up can. 🟢 | Last as long as you can. Medals at 3, 5 and 10 minutes. |
+| 🟢 | **Swarm** | They rush you and never stop: eight at once, then more, faster and tougher ones every minute. You can pick up to 150 for the first rush. Guns you use are filled up every minute, and some kills leave a power-up can. 🟢 | Last as long as you can. Medals at 3, 5 and 10 minutes. |
 | 🟢 | **Free Roam** | The air doesn't kill these zombies. Every bite claims land, and it spreads by itself where you aren't. Go there and kill eight of them to clear a place. The land stays between games. 🟢 | Clear all of it. If they hold 3% of Leonida, you lose. You can switch winning and losing off and just roam. Then all of Leonida falls, in about 90 minutes if you let it. 🟡 |
+
+## Holdout, a base of your own
+
+Claim a store by clearing it out, and pick where your stash goes. 🟢 By day you find supplies and people, and at night you hold it. The base stays between sessions, apart from your story saves, and "Start over" forgets it. A day takes 7 minutes and a night two and a half, unless you change that.
+
+- **Boards** on doors and windows. They wear down, break, and can be mended. 🟢
+- **Supplies:** food, meds, wood, ammo and fuel. Search a bag quietly, or grab it at once and risk the noise. 🟢
+- **People** at the pink marks. Invite them, walk them home, and take them along if you like. They have skills and quirks. 🟢 People at work in the rooms haven't been seen in the real game yet. 🟡
+- **Eight rooms for five places:** beds, veggies, sick bay, workbench, fan, lookout, radio and lounge. 🟡
+- **Infested places** that grow until you clear them, **outposts** that send supplies, and **tanks of bad air** with a big one guarding each. 🟢
+- **Winning:** shut off all the tanks and hold one last night. Then a harder chapter begins with the same base. 🟡
+
+One key does it all: **Z**, or D-pad left on a controller. The screen says what it does where you stand.
+
+## Three quests
+
+After a save has loaded, a page asks where you want to go: the story, or one of our quests. **Where to?** on the Play page and in the phone app opens it again, and **Ask where to go after loading**, under Extras, Detour, switches it off. Each mission takes about five to ten minutes. 🟢
+
+| Quest | Missions | What it is about |
+|---|---|---|
+| **The Bad Can** | 6 | You wake up in a Vice City where you are supposed to be dead. Bob the Dealer is glad to see you, more or less |
+| **The Loop** | 5 | The same day again and again, until somebody stops the outbreak at six o'clock |
+| **The Other Side** | 5 | You are the infected one, and the air is running out |
+
+Afterwards you are back in your story, with your own things and at the place you left. Going down in a quest puts you back at the last safe point. **Skip this part** helps when you are stuck, **How hard quests are** makes them easier, and **Take me back now** ends one at any time. The Loop and The Other Side have been played from start to end 🟢, and two missions of The Bad Can only with parts skipped. 🟡 Save by hand before you start one.
+
+Lucia and Jason react out loud now and then, with the game's own recordings from your own copy. You can switch that off. 🟢
 
 ## Nights, gunshots and fog
 
@@ -51,7 +90,7 @@ All of it is under **Nights, gunshots and fog** on the Difficulty page. How thic
 
 ## The GTO app on your phone
 
-Take out the in-game phone and open **GTO**, on foot or in a car. Pick a mode with the arrows and press Space to start it. While a game is on, you can end it there. **All settings** opens the full menu once the phone is away, and Backspace goes back. 🟢 It hasn't been tried with a controller yet. 🟡
+Take out the in-game phone and open **GTO**, on foot or in a car. Big cards in three tabs show every mode and quest: Survive, Missions and Free play. 🟢 Pick one with the arrows and press Space to start it. While a game is on, you can end it there. **All settings** opens the full menu once the phone is away, and Backspace goes back. 🟢 It works with a controller, too. 🟢
 
 ## The other Vice City
 
@@ -73,11 +112,25 @@ Seven kinds, each with a power it warns you about first. All seven have been see
 
 **Patient Zero** waits at the end of the Scavenger hunt. He grows to four times the size of a person, and killing him ends the outbreak. 🟢 His stomp works too. 🟢 His weak spot, the brain, hasn't been checked in the real game yet. 🟡
 
+## Five rare zombies
+
+They turn up now and then in the Gruesome looks. They need our characters. All five have been seen in the game. 🟢
+
+| Zombie | Model by |
+|---|---|
+| **Hazmat**, in a torn yellow suit | LxNazarov |
+| **Torn-up**, who can be blown in half | AspectStudios |
+| **Burnt**, who is on fire, and so are you for a moment if he holds you too long | CatBYTE Studio (K3NMA) |
+| **Bloodthirsty**, big and spiky, who can be blown in half as well | ItsKrish7 |
+| **Gorethax**, a boss, in Rounds in every tenth round | Atahan3D |
+
+Arms, legs and heads can be shot off all five. 🟢 Under Extras, Rare zombies, you set how many percent of the zombies each one is, up to 100, and how many there can be at once. **Show all five** puts them in front of you, and they stand still. The models are from Sketchfab, under CC BY 4.0, and changed by us. The links are in the credits.
+
 ## Looks
 
 - **Cartoony:** goofy characters, and ordinary zombies with pineapples, buckets and lobster traps on their heads. 🟢
 - **Base:** the same characters, more down-to-earth. 🟢
-- **Gruesome:** rotting skin, clouded eyes and torn clothes. They shamble, then evolve into runners that stop, scream and sprint at you. No props and no powers. 🟢 Seen on VODKA and LarpCity.
+- **Gruesome:** rotting skin, clouded eyes and torn clothes. They shamble, then evolve into runners that stop, scream and sprint at you. Only the runners wear torn clothes, unless you change that. No props and no powers. 🟢 Seen on VODKA and LarpCity.
 - **Gruesome + Mini-bosses:** everyone who turns is gruesome. About one in three of those that evolve becomes a Base character with its power, and the rest become runners. Only one of each at a time, unless you change that. 🟡
 
 **Mixed** gives you Cartoony, Base and Gruesome at once. Our own characters, the Gruesome look and real skin colors come with the installer. If you install only the mod, evolved zombies wear costumes made of things that are already in the game, and colored ones glow.
@@ -182,7 +235,9 @@ For Outbreak you can also set how far from you people can turn, from 30 to 150 m
 | **Hardcore** | 12 | 40 | 50% | 180 s |
 | **Have Fun Dyin** | 15 | 40 | 60% | 240 s |
 
-You can save up to eight presets of your own and share them with friends as a short code. 🟡
+You can save up to eight presets of your own. They keep every setting, not only the difficulty. 🟡 You can share the difficulty with friends as a short code. 🟡
+
+**Most at once** sets how many zombies there can be, up to 150. It starts at 20, and more than 24 can slow the game down. 🟡
 
 ## Twists and the daily challenge
 
@@ -215,10 +270,10 @@ Add any of 16 twists to a game. Highly contagious has been played with. 🟢 The
 | **HOME** | Starts and ends the mode you picked |
 | **END** | Opens and closes the settings |
 | **E** / **T** | Bite, and use your power, when you are the zombie |
-| **Z** | Puts up boards in Safehouse, opens the passenger list in Last Bus Out, uses what you keep in Rounds, takes you to the other Vice City at a home |
+| **Z** | Does what the screen says in Holdout and the quests, puts up boards in Safehouse, opens the passenger list in Last Bus Out, uses what you keep in Rounds, takes you to the other Vice City at a home |
 | **PAGE DOWN** | Photo mode, when you hold it for a moment |
 
-You can change all of them under Options, Keys. On a controller, hold LB and press D-pad down for the settings, and mash Circle (B on Xbox) to shove a zombie off.
+You can change all of them under Options, Keys. On a controller, hold LB and press D-pad down for the settings, press Circle (B on Xbox) to shove a zombie off, and D-pad left does what Z does.
 
 ## You need
 

@@ -17,9 +17,11 @@ local LINES = {
     { "Made by", Makers },
     { "Discord", "discord.gg/hfgmspRxZB", "Tell us what broke and what you want next. Type it in your browser." },
     { "TikTok", "tiktok.com/@gtomod", "Our clips. Type it in your browser." },
-    { "Version", require("@/version").number .. require("@/version").letter .. " (alpha 1.5)" },
+    { "Version", require("@/version").number .. require("@/version").letter .. " (alpha 1.6)" },
     { "Zombie sounds", "khaosm0nst3r", "The heartbeat, and the growls, screams and bites of their sound set." },
     { "Feeding sound", "Colodical", "ZombieEatingSFX, freesound.org, CC BY 4.0, changed by us. All recordings: licenses/Sounds.txt." },
+    { "Rare zombies", "5 Sketchfab artists", "LxNazarov, AspectStudios, K3NMA, Atahan3D, ItsKrish7. CC BY 4.0, changed by us. Titles and links: licenses/Sounds.txt." },
+    { "Your own voice", "VIper Community", "They found out how the game plays its lines. None of their code is in here." },
     { "Nights and gunshots", "khaosm0nst3r", "Zombies that are worse after dark, and that come to your shots." },
 }
 
@@ -150,6 +152,7 @@ local Events = require("@/core/events")
 local Fallen = require("@/core/joined")("core/fallen")
 local Game = require("@/core/game")
 local Host = require("@/host")
+local Rules = require("@/core/rules")
 local Vehicles = require("@/core/joined_2")("core/vehicles")
 local Zombies = require("@/core/zombies")
 
@@ -206,6 +209,49 @@ local function tell()
     Host.log("counts: scripts a frame: " .. costs())
 end
 
+-- With more zombies than usual, or more asked for: every ten seconds how many there are and what they cost.
+local CROWD, CROWD_EVERY = 24, 10.0
+local crowd_at, crowd_seconds, crowd_frames, crowd_most, crowd_refused = 0.0, 0.0, 0, 0, 0
+local crowd_before: { ticks: number, ms: number }? = nil
+
+local function own_cost(): string
+    for _, one in Host.costs() do
+        if string.find(one.name, "grand_theft_oxygen", 1, true) ~= nil then
+            local was = crowd_before
+            crowd_before = { ticks = one.ticks, ms = one.total_ms }
+            if was ~= nil and one.ticks > was.ticks then
+                return string.format("%.2f ms", (one.total_ms - was.ms) / (one.ticks - was.ticks))
+            end
+        end
+    end
+    return "? ms"
+end
+
+local function watch_crowd(dt: number)
+    local many, asked = #Zombies.list, Rules.values.max_zombies
+    if many == 0 then
+        if crowd_most > CROWD then
+            Host.log(string.format("crowd: over. At most %d zombies were there at once, %d asked for, and the game made none %d times", crowd_most, asked, Zombies.refusals - crowd_refused))
+        end
+        crowd_at, crowd_seconds, crowd_frames, crowd_most, crowd_refused, crowd_before = Game.now + CROWD_EVERY, 0.0, 0, 0, Zombies.refusals, nil
+        return
+    end
+    crowd_most = math.max(crowd_most, many)
+    crowd_seconds += dt
+    crowd_frames += 1
+    if Game.now < crowd_at then
+        return
+    end
+    crowd_at = Game.now + CROWD_EVERY
+    if math.max(many, asked) > CROWD then
+        Host.log(string.format(
+            "crowd: %d zombies there, at most %d so far, %d asked for; the game has %s people and made none %d times; our scripts take %s a frame, %.1f frames a second",
+            many, crowd_most, asked, tostring(Host.counts().people or "?"), Zombies.refusals - crowd_refused, own_cost(), crowd_frames / math.max(crowd_seconds, 0.001)
+        ))
+    end
+    crowd_seconds, crowd_frames = 0.0, 0
+end
+
 local fire_at, fire_seconds, fire_frames, burned = 0.0, 0.0, 0, false
 
 local function tell_of_fires(always: boolean)
@@ -223,6 +269,7 @@ local function tell_of_fires(always: boolean)
 end
 
 Events.on("tick", function(dt)
+    watch_crowd(dt)
     if dt < HALT then
         fire_seconds += dt
         fire_frames += 1
@@ -278,7 +325,7 @@ local next_look = 0.0
 
 local function look(): { angle: number, far: number }?
     local mode = Outbreak.mode :: any
-    if not cfg.show_finder or Outbreak.phase ~= "active" or mode == nil or not mode.finder then
+    if not cfg.show_finder or Outbreak.phase ~= "active" or mode == nil or not mode.finder or (mode.quest ~= nil and mode.quest.quiet) then
         return nil
     end
     local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
@@ -955,7 +1002,8 @@ local function look()
     end
     local home, away = closest(x, y)
     neighbors = away <= NEIGHBORS
-    if not cfg.home_door then
+    local roam = Outbreak.called(MODE)
+    if not cfg.home_door or (roam ~= nil and roam.quest ~= nil) then -- a quest has a way back of its own
         at = nil
         unmark()
         return
@@ -1253,7 +1301,7 @@ local function draw()
         draw.text("Grand Theft Oxygen", x + LEFT, y + 66, { size = 34, face = "heavy", color = Look.INK })
     end
     local outbreak, settings = keys()
-    draw.text(string.format("Alpha 1.5, version %d%s", require("@/version").number, require("@/version").letter), x + LEFT, y + 109, { size = 23, face = "bold", color = Look.INK })
+    draw.text(string.format("Alpha 1.6, version %d%s", require("@/version").number, require("@/version").letter), x + LEFT, y + 109, { size = 23, face = "bold", color = Look.INK })
     draw.text("(by " .. Makers .. ")", x + LEFT, y + 137, { size = 17, face = "bold", color = Look.INK })
     draw.text(outbreak, x + LEFT, y + 169, { size = 24, face = "heavy", color = Look.INK })
     draw.text(settings, x + SECOND, y + 169, { size = 24, face = "heavy", color = Look.INK })
@@ -1532,7 +1580,9 @@ Events.on("tick", function()
     end
     if say_at ~= nil and Game.now >= say_at then
         say_at = nil
-        Notices.say("It is dark. They are faster now, and more of them run")
+        if not (Outbreak.mode ~= nil and (Outbreak.mode :: any).silent) then
+            Notices.say("It is dark. They are faster now, and more of them run")
+        end
     end
     pick_runners()
 end)
@@ -1563,7 +1613,7 @@ parts["addons/noise"] = function()
 
 local Events = require("@/core/events")
 local Game = require("@/core/game")
-local Hits = require("@/core/hits")
+local Hits = require("@/core/joined_screens")("core/hits")
 local Host = require("@/host")
 local Notices = require("@/ui/notices")
 local Outbreak = require("@/core/joined_2")("core/outbreak")
@@ -1658,6 +1708,7 @@ local DEAF = 1.0 -- seconds after our list has closed; what you pressed in it ma
 Settings.switch({ tab = "Keys", key = "phone_app", label = "App on the phone", help = "Pick a mode and start it from your phone.", default = true })
 Settings.switch({ tab = "Keys", key = "phone_screen", label = "The app is on the phone's screen", help = "Off: a list opens beside it once you put the phone away.", default = true })
 Settings.switch({ tab = "Keys", key = "phone_real", label = "The app looks like the phone's own", help = "Off: it is drawn over the glass.", default = true })
+Settings.switch({ tab = "Keys", key = "phone_cards", label = "The app shows big cards", help = "One card for each mode, in three tabs. Off: one long list, as before.", default = true })
 
 local cfg = Settings.values
 
@@ -1665,6 +1716,23 @@ local id: number? = nil
 local tries, next_try = 0, 0.0
 local wanted = false -- the app was opened, and its list still has to come
 local deaf_until = 0.0
+local quest: string? = nil -- picked on the phone, and starts once it is put away
+
+-- They have a card each. In the list they are behind "Where to?".
+local QUESTS = { { key = "bad_can", name = "The Bad Can" }, { key = "loop", name = "The Loop" }, { key = "other_side", name = "The Other Side" } }
+
+local function quest_rows(): { any }
+    local rows = {}
+    for _, one in QUESTS do
+        table.insert(rows, { name = one.name, run = function()
+            quest = one.key
+            if Host.phone_is_out() then
+                Notices.say("Put your phone away, then it starts")
+            end
+        end })
+    end
+    return rows
+end
 
 local function filled(about: string): string
     return (string.gsub(about, "{([%w_]+)}", function(key)
@@ -1677,6 +1745,15 @@ local function all_items(): { any }
     local n = 0
     if Outbreak.phase ~= "off" and Outbreak.mode ~= nil then
         table.insert(items, { group = PAGES[1], name = "End " .. (if Home.is_other() then "your trip" else Outbreak.mode.name), row = if Home.is_other() then "Go back home" else "End this game", help = "Every zombie drops.", run = if Home.is_other() then Home.back else Outbreak.toggle })
+    end
+    local on: any = if Outbreak.phase ~= "off" and not Home.is_other() then Outbreak.mode else nil
+    if on ~= nil and on.explain ~= nil then
+        table.insert(items, { group = PAGES[1], name = "How to play", help = "What to do now, and how it all goes together.", explains = true, run = on.explain })
+    end
+    if not Home.is_other() and Outbreak.phase == "off" then
+        table.insert(items, { group = PAGES[1], name = "Where to?", help = "The story, or one of our quests.", run = function()
+            Events.fire("where_to")
+        end })
     end
     for _, mode in modes :: any do
         if mode.name ~= "Testing" then
@@ -1715,13 +1792,21 @@ local function on_the_phone(): boolean
                 Notices.say("Put your phone away, then the settings open")
                 item.run()
             end
-        elseif i == 1 or not ends then
+        elseif item.name == "Where to?" then
+            row.run = function()
+                Notices.say("Put your phone away, then the page opens")
+                item.run()
+            end
+            if not ends and Screen.knows(row.name) then -- its pictures may not have this row
+                table.insert(rows, row)
+            end
+        elseif i == 1 or not ends or item.explains then
             table.insert(rows, row)
         end
     end
     table.insert(rows, last)
     -- a press too many must not end the game: the settings, the last line, are picked first then
-    return id ~= nil and Screen.open(id, rows, ends)
+    return id ~= nil and Screen.open(id, rows, ends, if ends then nil else quest_rows())
 end
 
 local function show()
@@ -1770,7 +1855,7 @@ local function take_off()
         Host.remove_phone_app(id)
         id = nil
     end
-    tries, next_try, wanted = 0, 0.0, false
+    tries, next_try, wanted, quest = 0, 0.0, false, nil
     Screen.close()
 end
 
@@ -1805,6 +1890,13 @@ Events.on("tick", function()
             Notices.say("Put your phone away to pick a mode")
         end
     end
+    if quest ~= nil and Outbreak.phase ~= "off" then
+        quest = nil -- something else was started since
+    elseif quest ~= nil and not Host.phone_is_out() then
+        local key = quest
+        quest = nil
+        Events.fire("start_quest", key)
+    end
     if wanted and not Host.phone_is_out() and (Host.screens == nil or not Host.screens.busy()) then
         wanted = false
         show()
@@ -1825,13 +1917,13 @@ parts["addons/phone_input"] = function()
 local Game = require("@/core/game")
 local Host = require("@/host")
 
-type What = "pick" | "back" | "up" | "down"
+type What = "pick" | "back" | "up" | "down" | "left" | "right"
 
-local KEYS: { [What]: { string } } = { pick = { "RETURN", "SPACE" }, back = { "BACK" }, up = { "UP" }, down = { "DOWN" } }
-local BUTTONS: { [What]: string } = { pick = "A", back = "B", up = "DPAD_UP", down = "DPAD_DOWN" }
-local ENDS: { [What]: string } = { pick = "ACCEPT", back = "CANCEL", up = "UP", down = "DOWN" }
+local KEYS: { [What]: { string } } = { pick = { "RETURN", "SPACE" }, back = { "BACK" }, up = { "UP" }, down = { "DOWN" }, left = { "LEFT" }, right = { "RIGHT" } }
+local BUTTONS: { [What]: string } = { pick = "A", back = "B", up = "DPAD_UP", down = "DPAD_DOWN", left = "DPAD_LEFT", right = "DPAD_RIGHT" }
+local ENDS: { [What]: string } = { pick = "ACCEPT", back = "CANCEL", up = "UP", down = "DOWN", left = "LEFT", right = "RIGHT" }
 local MENUS = { "FRONTEND_", "GAME_MENU_" }
-local ORDER: { What } = { "pick", "back", "up", "down" }
+local ORDER: { What } = { "pick", "back", "up", "down", "left", "right" }
 local QUIET = 0.25 -- seconds after a key or button that VISE saw: the game tells of the same press a little later
 
 local Input = {}
@@ -1906,10 +1998,11 @@ local Game = require("@/core/game")
 local Host = require("@/host")
 
 local TELL, SAYS = "gto.phone", "gto.phone.says"
-local MODES = { "Outbreak", "Rounds", "Swarm", "Play as the zombie", "Scavenger hunt", "Last Breath", "Escort", "Clean-Up Crew", "Safehouse", "Last Bus Out", "Free Roam", "The other Vice City", "All settings" }
+local MODES = { "Where to?", "Outbreak", "Rounds", "Swarm", "Play as the zombie", "Scavenger hunt", "Last Breath", "Escort", "Clean-Up Crew", "Safehouse", "Holdout", "Last Bus Out", "Free Roam", "The other Vice City", "All settings" }
 local PAGES: { [string]: { string } } = {
     modes = MODES,
     game = { "End this game", "All settings" },
+    guide = { "How to play", "End this game", "All settings" },
     trip = { "Go back home", "All settings" },
 }
 local ICONS, REMINDERS, NAME, KEYS = 1, 2, 4, 8 -- what comes off the home screen; with its keys on, Space opens the app you had picked there
@@ -1966,7 +2059,7 @@ end)
 
 -- The page these lines are on, and what each does in its order. Nil when one of them is on no page.
 function Page.fit(rows: { any }): (string?, { any })
-    local name = if rows[1] == nil then nil elseif rows[1].name == "End this game" then "game" elseif rows[1].name == "Go back home" then "trip" else "modes"
+    local name = if rows[1] == nil then nil elseif rows[1].name == "End this game" then (if rows[2].name == "How to play" then "guide" else "game") elseif rows[1].name == "Go back home" then "trip" else "modes"
     local out = {}
     for _, wanted in PAGES[name or ""] or {} do
         for _, row in rows do
@@ -2052,10 +2145,105 @@ Events.on("unload", Page.hide)
 return Page
 end
 
+parts["addons/phone_cards"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- The app on the phone as cards: three tabs above, one card with a picture and Start, two buttons below. This is only which of
+-- them is picked and where a key takes you. phone_screen.luau reads the keys, phone_page.luau puts the picture on the phone.
+--
+-- There is a picture for each of them: assets/phone/card_<n>.png, tab_<n>.png (the tab picked, with its first card) and
+-- more_<n>.png (a button picked), made from art/phone_cards.html, which has the same names in the same order.
+
+type Spot = { at: "card" | "tab" | "more", n: number, card: number } -- `card` is the one you come back to
+
+local TABS = {
+    { "Outbreak", "Rounds", "Swarm", "Last Breath", "Safehouse", "Holdout" },
+    { "The Bad Can", "The Loop", "The Other Side", "Escort", "Scavenger hunt", "Clean-Up Crew", "Last Bus Out" },
+    { "Free Roam", "Play as the zombie", "The other Vice City" },
+}
+local MORE = { "Where to?", "All settings" }
+
+local CARDS: { string } = {}
+local TAB_OF: { number } = {} -- by card
+local FIRST: { number } = {} -- by tab
+for i, tab in TABS do
+    FIRST[i] = #CARDS + 1
+    for _, name in tab do
+        table.insert(CARDS, name)
+        table.insert(TAB_OF, i)
+    end
+end
+
+local Cards = {}
+
+local last = 1 -- the card that was started last, for the next time
+
+-- The rows by name, when there is one for every card and button and none is left over. Else the app is a list.
+function Cards.fit(rows: { any }, quests: { any }): { [string]: any }?
+    local by: { [string]: any } = {}
+    local n = 0
+    for _, list in { rows, quests } do
+        for _, row in list do
+            by[row.name] = row
+            n += 1
+        end
+    end
+    for _, list in { CARDS, MORE } do
+        for _, name in list do
+            if by[name] == nil then
+                return nil
+            end
+        end
+    end
+    return if n == #CARDS + #MORE then by else nil
+end
+
+function Cards.first(): Spot
+    return { at = "card", n = last, card = last }
+end
+
+function Cards.name(spot: Spot): string
+    return if spot.at == "more" then MORE[spot.n] else CARDS[spot.card]
+end
+
+-- Where "left", "right", "up" or "down" leads. The cards go round, from one tab into the next.
+function Cards.go(spot: Spot, way: string): Spot
+    local step = if way == "right" then 1 elseif way == "left" then -1 else 0
+    local at, n, card = spot.at, spot.n, spot.card
+    if at == "card" then
+        if way == "up" then -- the tab shows its first card
+            local tab = TAB_OF[card]
+            return { at = "tab", n = tab, card = FIRST[tab] }
+        elseif way == "down" then
+            return { at = "more", n = 1, card = card }
+        end
+        card = (card - 1 + step) % #CARDS + 1
+        return { at = "card", n = card, card = card }
+    elseif at == "tab" then
+        if way == "down" then
+            return { at = "card", n = card, card = card }
+        end
+        n = (n - 1 + step) % #TABS + 1
+        return { at = "tab", n = n, card = FIRST[n] }
+    elseif way == "up" then
+        return { at = "card", n = card, card = card }
+    end
+    return { at = "more", n = (n - 1 + step) % #MORE + 1, card = card }
+end
+
+function Cards.started(spot: Spot)
+    if spot.at == "card" then
+        last = spot.card
+    end
+end
+
+return Cards
+end
+
 parts["addons/phone_screen"] = function()
 -- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
 --
--- The app on the phone: which line is picked, and the keys. The phone paints it itself (phone_page.luau). Where that does
+-- The app on the phone: which card (phone_cards.luau) or line is picked, and the keys. The phone paints it itself (phone_page.luau). Where that does
 -- not work, or when it is switched off, this looks where the phone in your hand is on the screen, and lays a picture over
 -- its glass in narrow strips that lean and shrink with it.
 --
@@ -2066,16 +2254,17 @@ local Events = require("@/core/events")
 local Game = require("@/core/game")
 local Host = require("@/host")
 local Input = require("@/core/joined_extras")("addons/phone_input")
+local Cards = require("@/core/joined_extras")("addons/phone_cards")
 local Page = require("@/core/joined_extras")("addons/phone_page")
 local Settings = require("@/core/settings")
 local Stage = require("@/ui/stage")
 
-local ROWS = { "Outbreak", "Rounds", "Swarm", "Play as the zombie", "Scavenger hunt", "Last Breath", "Escort", "Clean-Up Crew", "Safehouse", "Last Bus Out", "Free Roam", "The other Vice City", "All settings", "End this game", "Go back home" }
-local EMPTY = 16 -- the row without words
+local ROWS = { "Outbreak", "Rounds", "Swarm", "Play as the zombie", "Scavenger hunt", "Last Breath", "Escort", "Clean-Up Crew", "Safehouse", "Last Bus Out", "Free Roam", "The other Vice City", "All settings", "End this game", "Go back home", "Where to?", "Holdout" }
+local EMPTY = 18 -- the row without words
 local PICTURE = "@/assets/phone_screen.png"
-local WIDE, HIGH = 864, 1224 -- of the picture, in the measure its rows are made in
+local WIDE, HIGH = 864, 1348 -- of the picture, in the measure its rows are made in
 local HEAD, ROW, FOOT = 156, 62, 116 -- how high the pieces are, in the same measure
-local HEAD_AT, FOOT_AT = 992, 992 -- how far down in the picture
+local HEAD_AT, FOOT_AT = 1116, 1116 -- how far down in the picture
 local SHOWN = 8 -- rows at once
 local TALL = HEAD + SHOWN * ROW + FOOT
 -- Where the head and the foot are cut in two: above their words. A cut through words shows when the phone leans.
@@ -2101,6 +2290,8 @@ local Screen = {}
 local open = false
 local page: string? = nil -- the one the phone shows itself; without it we draw
 local page_at = 0
+local cards: { [string]: Row }? = nil -- by name, while the phone shows the cards
+local spot = Cards.first()
 local rows: { Row } = {}
 local at, first = 1, 1
 local glass: Glass? = nil
@@ -2235,7 +2426,7 @@ end
 
 local function draw()
     local state = if kit ~= nil then kit.draw.state else nil
-    if not open or page ~= nil or state == nil or state.skipped then
+    if not open or page ~= nil or cards ~= nil or state == nil or state.skipped then
         return
     end
     glass = find(Game.call("PLAYER::PLAYER_PED_ID", "->h")) -- as late as can be, or it runs behind the phone as you walk
@@ -2277,7 +2468,7 @@ function Screen.knows(name: string): boolean
 end
 
 local function held(): boolean
-    for _, key in { "RETURN", "SPACE", "MOUSE1", "BACK", "UP", "DOWN" } do
+    for _, key in { "RETURN", "SPACE", "MOUSE1", "BACK", "UP", "DOWN", "LEFT", "RIGHT" } do
         if Host.key_held(key) then
             return true
         end
@@ -2290,7 +2481,8 @@ function Screen.is_open(): boolean
 end
 
 function Screen.close()
-    open, glass, page, page_at = false, nil, nil, 0
+    open, glass, page, page_at, cards = false, nil, nil, 0, nil
+    Host.phone_has_keys = false
     Page.hide()
     if claimed ~= nil then
         Host.claim_phone(claimed, false)
@@ -2302,6 +2494,7 @@ end
 local function start(id: number, line: number)
     open, at, first, claimed, let_go = true, line, 1, id, false
     Host.claim_phone(id, true)
+    Host.phone_has_keys = true
     seen_at, hush_until = Game.now, Game.now + HUSH
     rest_until = Game.now + REST
 end
@@ -2323,9 +2516,51 @@ local function open_page(id: number, what: { Row }, at_the_end: boolean?): boole
     return true
 end
 
--- Shows these on the phone, with the first line picked or the last. False when it cannot: then show them another way.
-function Screen.open(id: number, what: { Row }, at_the_end: boolean?): boolean
-    if open_page(id, what, at_the_end) then
+-- What the glass has words for, for when the phone lets go of the cards.
+local function known(what: { Row }): { Row }
+    local out = {}
+    for _, row in what do
+        if Screen.knows(row.name) then
+            table.insert(out, row)
+        end
+    end
+    return out
+end
+
+local function open_cards(id: number, what: { Row }, quests: { Row }): boolean
+    local fitting = Cards.fit(what, quests)
+    if not cfg.phone_real or not cfg.phone_cards or fitting == nil or not Page.ready() then
+        return false
+    end
+    Screen.close()
+    local from = Cards.first()
+    if not Page.show(from.at, from.n) then
+        return false
+    end
+    rows, cards, spot = known(what), fitting, from
+    start(id, 1)
+    tell("open, with cards, on the phone's own screen")
+    told = ""
+    return true
+end
+
+-- The phone no longer shows the cards. The list goes on where you were, or at its top if that was a quest.
+local function let_cards_go()
+    local name = Cards.name(spot)
+    cards, at = nil, 1
+    for i, row in rows do
+        if row.name == name then
+            at = i
+        end
+    end
+end
+
+-- Shows these on the phone, with the first line picked or the last. The quests are only on the cards. False when it cannot: then show
+-- them another way.
+function Screen.open(id: number, what: { Row }, at_the_end: boolean?, quests: { Row }?): boolean
+    if quests ~= nil and open_cards(id, what, quests) then
+        return true
+    elseif open_page(id, what, at_the_end) then
         return true
     end
     if kit == nil or kit.draw.native_call == nil or kit.draw.state == nil or kit.draw.state.backend ~= "game" then
@@ -2341,11 +2576,7 @@ function Screen.open(id: number, what: { Row }, at_the_end: boolean?): boolean
         return false
     end
     Screen.close()
-    for _, row in what do
-        if Screen.knows(row.name) then
-            table.insert(rows, row)
-        end
-    end
+    rows = known(what)
     glass = there
     start(id, if at_the_end then math.max(#rows, 1) else 1)
     tell(string.format("open, corners %.3f %.3f, %.3f %.3f, %.3f %.3f, %.3f %.3f", there.tl.x, there.tl.y, there.tr.x, there.tr.y, there.bl.x, there.bl.y, there.br.x, there.br.y))
@@ -2371,7 +2602,13 @@ function Screen.tick()
         return
     end
     others = if kit.draw.state ~= nil then kit.draw.state.count or 0 else 0
-    if page ~= nil then
+    if cards ~= nil then
+        if not Page.stands() then
+            Page.hide()
+            let_cards_go()
+        end
+        seen_at = Game.now
+    elseif page ~= nil then
         if page_at ~= at and Page.stands() then
             page_at = at
             Page.show(page, at)
@@ -2397,10 +2634,26 @@ function Screen.tick()
         let_go = let_go or not held()
     else
         local up, down = Input.pressed("up"), Input.pressed("down")
-        if up or down or back or pick then
+        local left = cards ~= nil and Input.pressed("left")
+        local right = cards ~= nil and Input.pressed("right")
+        if up or down or left or right or back or pick then
             rest_until, let_go = Game.now + REST, false
         end
-        if up then
+        local way = if left then "left" elseif right then "right" elseif up then "up" elseif down then "down" else nil
+        if cards ~= nil and not back and (way ~= nil or (pick and spot.at == "tab")) then
+            local to = Cards.go(spot, way or "down") -- a pick on a tab goes to its card and starts nothing
+            if to.at ~= spot.at or to.n ~= spot.n then
+                spot = to
+                Page.show(to.at, to.n)
+            end
+        elseif cards ~= nil and not back and pick then
+            local row = cards[Cards.name(spot)]
+            Cards.started(spot)
+            Host.log(string.format("phone: \"%s\" by %s", row.name, pick))
+            Screen.close()
+            row.run()
+            return
+        elseif up then
             at = if at > 1 then at - 1 else #rows
         elseif down then
             at = if at < #rows then at + 1 else 1
@@ -2461,7 +2714,7 @@ local Game = require("@/core/game")
 local Host = require("@/host")
 local Notices = require("@/ui/notices")
 local Settings = require("@/core/settings")
-local Skins = require("@/core/skins")
+local Skins = require("@/core/joined_tricks")("core/skins")
 
 local MODEL = "gto_skin_rot_subtle_man"
 local OTHERS, ASIDE = "gto_skin_rot_subtle_woman", 4.0 -- another model and metres off: who comes is found by both
@@ -2982,11 +3235,458 @@ end)
 return true
 end
 
+parts["quests/icon_pictures"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- The small pictures for the map, made by art/icons/pack.py: the colors, then the dots from the top left, a letter for the
+-- color and how many of it.
+
+return {
+    bob = { "1f162cfbfcd21efff8f3dbfee4b38afe60535afc1f143020271c30619ca09afe285765ff5c9699ff685428ffe2c5a7fe000061022b3646fe8f766bfeab8c24ff271c30a71d7280ffd1ac21ff4b3b44fe8c7228ff473732ff30818cffcaa077ffae876eff55005503fae065ff00550003a5c1b8ffbdcec1ff000000002a7a86ff", "e24Me14Me45Me4F3G6F3e4Me43F2GQA12QGFe43FQA6NE6NA6GFe38GA5EHDLC8LDHEA4QGe34FQA3EHC18HEA3QFe31QA3ELC22LEA3Qe26MeFA3ELC7cHJ2Wf2WJ2HcC7LEA3FeMe23GA3HC6HJf2Rf8Rf2JHC6HA3Ge23GA2EC5dJfRf16RfJdC5EA2Ge19FeGA2EC5Jf24JC5EA2GeFe15MeGA2OC4Hf28HC4OA2GeMe13MeGA2OC4JRf28RJC4OA2GeMe13FA2EC4JRf30RJC4EA2Fe12MFA2EC4Jf15I4f15JC4EA2eMe9MeGA2C4Jf12I2A8I2f11RJC4A2GeFe9FA2HC3JRf9WINA12NIf10RJC3HA2Fe8ZeQAEC3HRf10IA3KPSB4SPKA3If10RHC3EAQeZe7FA2LC3f11NA2KSB10SKA2Nf11C3LA2Fe6MeQAEC3Jf9WIA2PB14PA2If10JC3EAQeMe5FA2LC3f10IA2PB16PA2If10C3LA2Fe4MeGAEC3Jf9IA2UB18UA2If9JC3EAGeMe3FA2HC3f9WIAVB20VAIWf9C3HA2Fe2MeFA2C3HRf9A2PB20PA2f9RHC3A2FeMFeGAEC3Jf9IA2B10S2B10A2If9JC3EAGeFe2QAHC3f10NAUB6SUVA4VUSB6UANf10C3HAQe3bA2DC2Hf10A2SB5UA10UB5SA2f10HC2DA2be2FA2LC2JRf8IA2SB4KA2VOX4OVA2KB4SA2If8RJC2LA2Fe2FATC3Jf8WIAKB4KA2OD8OA2KB4KAIWf8JC3NAFe2GAEC3Jf9IAKB3PA2OLD8LOA2PB3KAIf9JC3EAGe2GAEC3Wf9IAUB3A2ELD10LEA2B3UAIf9WC3EAGe2GAEC3f10NAPB2PA2D2E2YD4YE2D2A2PB2PANf10C3EAGe2GAEC3f10NAPB2KAELOA2VD4VA2OLEAKB2PANf10C3EAGe2GAEC3Wf9A2SB2VAYLOA2ED4EA2OLOAVB2SA2f9WC3EAGe2GAEC3Jf9A2SBSA2D3O2D6O2D2XA2SBPA2f9JC3EAGe2FANC3Jf9A2PBSAVD16VASBPA2f9JC3NAFe2FA2LC2JRf8NAPBPAED16EAPBPANf8RJC2LA2Fe2FA2DC2Hf9NAPBKAED16EAKBPANf9HC2DA2e4QAHC3f9NAKPA2TD16TA2PKANf9C3HAQe2FeGAEC3Jf8IA6OLXET8EXLOA6If8JC3EAGeFMeFA2C3HRf8IN2INA2DXA10XDA2NIN2If8RHC3A2FeMe2FA2HC3f14A2TD12VA2f14C3HA2Fe3MeGAEC3Jf13IA3YDL6DYA3If13JC3EAGeMe4FA2LC3f13WIA3TO2Y2O2TA3IWf13C3LA2Fe5MeQAEC3Jf11INA16NIf10RJC3EAQeMe6FA2LC3f8WIA4VKUPK6PUKVA4IWf8C3LA2Fe7ZeQAEC3HRf6IA3KSB6U2B6SKA3If6RHC3EAQeZe8FA2HC3JRf4IA2KSB8A2B8SKA2IWf3RJC3HA2Fe9MeQA2LC3Jf3IA2UB10A2B10UA2If3JC3LA2GeMe9MFA2EC4JRIA2KB11A2B11KA2IRJC4EA2FMe12FA2EC4JNAVB12A2B12A2NJC4EA2Fe13MeGA2OC3LA2PB12A2B12PA2C4OA2GeMe13MeGA2OC2HAVB13A2B13VAHC2OA2GeMe15FeGA2ECEAUB13A2B13UAECEA2GeFe19GA2EHTPB13A2B13PTHEA2Ge21FeGA2NHaB13A2B13aHNA2GeFe23FA3ELaB11A2B11aDEA3Fe28GA3EDXUK8A2K8UXDEA3Ge31FQA3EHOETA12TEOHEA3QFe31Fe2FQA3TEOH12OETA3QFe2Fe35FQA6E7TA6QFe42FG2QA12QG2Fe43Me4F3G6F3e4Me44FMe14MFe23" },
+    merle = { "20192af794745ffe5e5558fcc4492fff1f1430204c3335ffe0a57cff271c3061efe4cefe5e824bffb34930ffa3978efd614b35ffd8cbb7fea48b6fff00006102d9b08efe271c30a78f392eff4d3b43fe3e3442ff3d473aff550055030055000300000000795939ff1a122afefefae2ff241a2efb5b7e49fffdf4dbfe322532fe", "Y24PY14PY45PY4E3H6E3Y4PY43E2HRc2a8c2RHEY43ERAa2AafUC6UfaAa2AHEY38HAca2fCLQNIe2b2e2INQLCfa2cRHY34ERcAcCLIb4e8b4ILCcAcREY31RcacCNb2e2b3eI6eb3e2b2NCcacRY26PYEAcaCNb2eb2INQO2B2Z2B2O2QNIb2eb2NCAcAEYPY23HcafLb2ebeNOBZ2MZ8MZ2BLNebeb2LfacHY23HcACIbebeNBZ20BNebebICAcHY19EYHcACebebNOZ24ONbebeCAcHYEY15PYHcaBbe3LZ28Le3bBacHYPY13PYHcABbebIOZ30OIbebBAcHYPY13EcACbebIBZ32BIbebCAcEY12PEAaCe2bIBZ34BIbe2CaAYPY9PYHcfIbeIBZ15M6Z15BIebIfcHYEY9EcaLbebOMZ11MFfca6cfFMZ12ObebLacEY8WYRaCbebQZ12Fca2cfF4fca2cFZ12QbebCaRYWY7Ec2Nb2IZ11McacFSK3D2K3SFa2fMZ11Ib2Nc2EY6PYRACbebOZ10McacSD12ScacMZ10ObebCARYPY5Ec2Nb2NZ11fafKDK5D2K5DKfafZ11Nb2Nc2EY4PYHaCe3OZ10FacKDKD12KDScaFZ10Obe2CaHYPY3EA2Lb2NZ11faFDKD14KDFafZ11Nb2LA2EY2PYEcfIebLMZ9MafKD18KfaMZ10LbeIfcEYPEYHaCbeIBZ10FaFDK18DFaFKZ9BIebCaHYEY2RALb2NZ11faSD20SacFZ10Nb2LARY3XAaQb2QZ11fcFS20Fc4FMZ7Qb2QaAXY2EcfNb2OZ11ca24c2a3MZ6Ob2NfcEY2EaTIbeBZ11Ff2cfF16fcf7Z7BebIUaEY2HaCe2IBZ12KFABQG14QBAFKZ12BIe2CaHY2HaCe2IBZ13faBQG14QBafZ13BIe2CaHY2HaCbeICZ13faBG3CTBG4BTCG3BafZ14IebCaHY2HaCbeICZ13faBGQBAaFG4FaABQGBafZ13CIebCaHY2HaCe2IBZ13faBG2BA2TG4TA2BG2BafZ13BIe2CaHY2HaCe2IBZ13faBQG2B2GQG2QGB2G2QBafZ13BIe2CaHY2EaUIbeBZ13faBQGQGOBCT2CBOQ2GQBafZ13BebIUaEY2EcfNb2OZ13faBQGBFaAa4AaFBGQBafZ13Ob2Nc2EY2EAaQb2QZ13FABGFAacfF4fca2FQBAFZ13Qb2QA2Y4RALb2NZ13MaFGFafMZMZ2MZFfaFGFaMZ13Nb2LARY2EYHaCbeIBZ13caBGacfF6fcaGBacZ13BIebCaHYEPYEcfIebLZ13FafGBc10BGfaFZ13LbeIfcEYPY2EA2Lb2NZ14faFGOAa6AOGFafZ14Nb2LA2EY3PYHaCbebOZ14fAfB10fafZ14ObebCaHYPY4Ec2Nb2NZ14Mfa2CB2O2B2Ca2fMZ14Nb2Nc2EY5PYRACbebOZ13KZFca8cFZKZ13ObebCARYPY6Ec2Nb2IZ13MFfc10fFMZ13Ib2Nc2EY7WYRaCe2bQZ10MfcaAcfA6fcAacfMZ10Qbe2CaRYWY8EcALbIbOZ8FcacAMCdJ6dCMAcacFZ8ObIbLAcEY9PYRcfNbeIBZ6FacACJ4d6J4CAcaFZ6BIebNfcHYPY9PEAaCe2bIBZ4FacMJ2d14J2VcaFZ4BIbe2CaAEPY12EcACbebIBMKMacVJd18JVcaMKMBIbebCAcEY13PYHcABbebeOZfaAJd20JAafZOebebBAcHYPY13PYHcaBbe2bOAcCJd20JCcAObe2bBacHYPY15EYHcACe2bCAVJd22JVABbe2CAcHYEY19HcACIefACJd22JCAfeICAcHY21EYHcafLBfMJ2d20J2MfBLfacHYEY23EAcaCLOJd2J18d2JOLCacAEY28HcAfCLOCAfA14fACOLCfAcHY31ERcAfCLBC2caA8acC2BLCfAcREY31EY2ERca2TCBL12BCTa2cREY2EY35ERAaAacfC7TfcaAaAREY42EH2Rc2aA6ac2RH2EY43PY4E3H6E3Y4PY44EPY14PEY23" },
+    force = { "e1e3e2fe615863fd241a2df81f1430209c979bfeeac9abfe271c306133324effd2b096fe7189b8ffa2aec5ff00006102271c30a7897773fe516594ffab8b79ff394571ffaacee1ff463945fe550055033e5081ff00550003827d8bffc1bfcaff000000004b6db2fffefdf5ff4f71b5fffdf5dbfe23192dfb1c1127fe170d23fe", "Y24LY14LY45LY4D3G6D3Y4LY43D2GMd2e8d2MGDY43DMCe2feCHB6HCefe2CGDY38GCde2CBEIFAc2a2c2AFIEBCe2dMGY34DMdfdBEAa4c8a4AEBdfdMDY31MdedBFa2c6A6c6a2FBdedMY26LYDCdeBFa2c4AK2J2b4J2K2Ac4a2FBfdCDYLY23GdeCEa2c3AKJZ14JKAc3a2ECedGY23GdfBAac3AJZ4b5Z2b5Z4JAc3aABfdGY19DYGdfBcac2AJZ2b3Z14b2Z3JAc2acBfdGYDY15LYGdeNac3KbZb2Z20b2ZbKc3aNedGYLY13LYGdfNac2AEZ2bZ9bZ6bZ7bZ2EAc2aNfdGYLY13DdfBac2AJZb2Z11b5Z2bZ7b2ZJAc2aBfdDY12LDCeBc3AJZbZ5b6HdHZ3OHdObZ8bZJAc3BeCYLY9LYGdCAacAJZbZ5bZQOZ2QdeCdC2dCdCOb5Z4bZJc2aACdGYDY9DdeEaAcKZbZ6bHd2C2dCB2de2COHfdHQ3ZbZ4bZKc2aEedDY8TYMeBac2KZbZ6bZHd2e2dBA3E2AaKHfC2d2ObZ5bZKc2aBeMYTY7Dd2FacAbZbZ4bZ2UdCAKEA5aA5EB2CdObZ5bZbAcaFd2DY6LYMfBac2EZbZ4bZHC3EaA13a2ACdObZ6bZEc2aBfMYLY5Dd2FacAZbZ5bUdfeBA18HeObZ7bZAcaFd2DY4LYGeBc3JZbZ5bHfBXA19BCHbZ7bZJc2aBeGYLY3DCfEacAZ7bZCdAaA4aA4KA4aA3aEedQbZ9AcaEfCDY2LYDdCAacKZbZ5bZd2A3aAKEBCd2ed2CBEKAaA2BC2ZbZ6bZKcaACdDYLDYGeBac2JZbZ6bHCWaAOSeC2edC3d2C2dBEA2BfHbZ7bZJc2aBeGYDY2MfEacAZ9bQeCBCf2CBNI7NBdC2B2fdZbZ10AcaEfMY3VCeIacKZbZ8bHefdeBF12INCfedQbZ9bZKcaIeCVY2DdCFacKZbZ8bZHCdCI2PNPIF4IPNPI2CdHbZ10bZKcaFCdDY2DeSAc2JZbZ9b2QfB2eC2fCPF2PCfC2eNBfQbZ10bZJc2AHeDY2GeBc2AJZbZ10bHdCfdB2Hf2P2f2HB2dfCdHbZ10bZJAc2BeGY2GeBacAbZbZ11Hd2CKA3OeC2eOA3KCd2HZ11bZbAc2BeGY2GeBacAbZ11bZHdeJAJBRABe2BARBJAJedHZbZ11bAcaBeGY2GeBacAbZ11bZHd2R2dCBAOf2OABCdR2d2HZbZ11bAcaBeGY2GeBc2AbZbZ9bZHd2KRHCBABe2BABCHRKd2HZbZ9bZbAc2BeGY2GeBc2AOZbZ9bZHdeBAREARCe2HRAERABedHZbZ9bZOAc2BeGY2DeHAc2JZbZ9bZHd2eBR2EHfB2fHER2Bed2HZbZ9bZJcaAHeDY2DdCFacKZbZ10bHdSdCeCf2CI2Cf2CeCdSdHbZ10bZKcaFd2DY2DCeIacKZbZ10bHCNESC3BIF2IBC3SENCHbZ10bZKcaIfCY4MfEacAZ12bQfSF2I3F6I3F2SfUbZ12AcaEfMY2DYGeBac2JZbZ9bZdePF14PedZbZ9bZJc2aBeGYDLYDdCAacKZbZ10bQeCIFINB6NIFICeQbZ10bZKcaACdDYLY2DCfEacAZ12bZHfSI2Cf6CI2SfHZbZ12AcaEfCDY3LYGeBac2JZbZ10bZCfCPEP6EPCfCZbZ10bZJc2aBeGYLY4Dd2FacAZbZ11bOHfeBNPI2PNBe2HObZ11bZAcaFd2DY5LYMfBac2EZbZ11b2Qde8dQb2Z11bZEc2aBfMYLY6Dd2FacAbZbZ8b2OH2Ce8CH2Ob2Z8bZbAcaFd2DY7TYMeBc3KZbZ7bOHdC2dHB6HdC2dHObZ7bZKc3BeMYTY8DdfEaAcKZbZ4bZQdCdBEAa8AEBdCdQZbZ4bZKcAaEfdDY9LYMdCFacAJZbZ3bHdfBAa14ABfdHbZ3bZJAcaFCdGYLY9LDCeBc3AJZbZbHdeEa18EedQbZbZJAc3BeCDLY12DdfBac2AJZbOdeEa20EedObZJAc2aBfdDY13LYGdfNac3KZHCBa22BCHZKc3aNfdGYLY13LYGdeNac2aEfCAa22ACfEac2aNedGYLY15DYGdfBca2NCBa24BCNa2cBfdGYDY19GdfBAaC2Ka24EC2cABfdGY21DYGdeCENHAa24AHNECedGYDY23DCdeBEa26EBedCDY28GdfCBIFEB18EFIBCfdGY31DMdfdBENBSdfC8fdSBNEBdfdMDY31DY2DMde2SBNE12NBSe2dMDY2DY35DMCefedCB7SCdefeCMDY42DG2Md2ef6ed2MG2DY43LY4D3G6D3Y4LY44DLY14LDY23" },
+    dot = { "23182cfae4daddfe945a96ff62515dfd9b6c4efe1f143020a4939efe271c306155365cfe2f9386ff342e44ff4c3436ff000061026c493dff2a565aff271c30a77b5382ffd2c8b8fec7adb4feb9b4c6ff5500550373a296ff0055000321847affc1bbcdff00000000894c8eff241a2efc1b1228fefdf5dcfe2e8e82fffefbe2ff", "Z24MZ14MZ45MZ4F3H6F3Z4MZ43F2HPb2c8b2PHFZ43FPAc2AcAKD6KAcAc2AHFZ38HAbc2ADGSRBd2f2d2BRSGDAc2bPHZ34FPbAbDGBf4d8f4BGDbAbPFZ31PbcbDRf2d6B6d6f2RDbcbPZ26MZFAbcDRf2d3B2SGC8GSB2d3f2RDAbAFZMZ23HbcAGf2d3BGCa14CGBd3f2GAcbHZ23HbADBfd3BCa5Ca8Ca5CBd3fBDAbHZ19FZHbADdfdfBCa3Ca5CaQ2aCa5Ca3CBfdfdDAbHZFZ15MZHbcEfd3Sa11IKb2KIa10CSd3fEcbHZMZ13MZHbAEfd2BCa2Ca7QAcAb2AcKQa7Ca2CBd2fEAbHZMZ13FbADfd2BCaCa9KcAGT2GAcKa9CaCBd2fDAbFZ12MFAcDd3BCaCa8CIcbGB4GbcIa9CaCBd3DcAZMZ9MZHbABfdBCaCa9CIADB6DAICa9CaCBdfBAbHZFZ9FbcGfd2GaCa9CQKAGB6GAKQCa9CaGd2fGcbFZ8UZPcDfdfSaCa8CaIb2cQB6Qcb2IaCa10SfdfDcPZUZ7Fb2RfdBCa10IAc2AcKB6KcAc2AIa10CBdfRb2FZ6MZPADfd2CaCa7CIbcIGTA2DTB2TDA2TGIcbICa7CaGd2fDAPZMZ5Fb2RfdBa10DbADB3GbA2D2bAbGB3DAbDa10BdfRb2FZ4MZHcDfd2Ca10KADB5GDbA2bDGB5DAKa8CaCd2fDcHZMZ3FA2GfdBa9CIcAYB7TG2TB7YAcICa9BdfGA2FZ2MZFbABfdGaCa7CIAQB20QAICa9SdfBAbFZMFZHcDfdBCa10AcGB4TGQD2I2D2QGTB4GcAa10CBdfDcHZFZ2PAGfdBa9CDcKB3GDA5c2A5DGB3KcDa10BdfGAPZ3WAcSfdSa9CIADBTIA2bL2NDE2DNL2bA2DTBIAICa9SdfScAWZ2FbARfdGa9CIADGbAbNE12NbAbGDAICa9GdfRAbFZ2FcIBd2Ca9CIcKAcAE16AcAKcICa9Cd2BKcFZ2HcDd2BCa9CIcb2cNE2Ab2ANE2NAb2AE2Ncb2cICa9CBd2DcHZ2HcDfdBCa10Db3cE2c2A2bcN2cbA2c2E2cb3Da10CBd2DcHZ2HcDfdBCa10Qb4EAcL4b4L4cLEb4Qa10CBdfDcHZ2HcDfdBCa11KA2bNbALc2L2c2L2c2LAbNbA2Ka11CBdfDcHZ2HcDd2BCa13KbLbLNc2LNc2NLc2NLbLbKa13CBd2DcHZ2HcDd2BCa13AbNb2EDNELc2LENDEb2NbAa13CBd2DcHZ2FcKBd2Ca13KcELcANDLcA2cLDNAcLEcKa13CdfBKcFZ2FbARfdGa13KcDELcAc2AE2Ac2AcLEDcKa13GdfRb2FZ2FAcSfdSa12CIcNE3L2NE4NL2E3NcICa12SdfSA2Z4PAGfdBa12CIcLE16AcICa12BdfGAPZ2FZHcDfdBCa12QbcDE2NE8NE2DcbQa12CBdfDcHZFMZFbABfdGaCa10CIcAE2cbLE4LbcE2AcICa10CaGdfBAbFZMZ2FA2GfdBa14AcAENbAcb2cAbNEAcKa14BdfGA2FZ3MZHcDfd2CaCa11QbcAE2NLA2LNE2AcbQa11CaCd2fDcHZMZ4Fb2RfdBa14QAc2LNDN2DNLc2AQa14BdfRb2FZ5MZPADfd2GaCa11CaIbc8bIaCa11CaGd2fDAPZMZ6Fb2RfdBCa10CaDIKb10KIDa12CBdfRb2FZ7UZPcDd2fSaCa7CDKbcAbAK2O2K2AbAcbKDCa7CaSfd2DcPZUZ8FbAGfBdGaCa6IbcbKO2eJ6eO2KbcbIa6CaGdBfGAbFZ9MZPbARfdBCaCa4IcbKOJ4e6J4OKbcIa4CaCBdfRAbHZMZ9MFAcDd3BCaCa2IcbOJ2e14J2ObcIa2CaCBd3DcAFMZ12FbADfd2BCaCIcbOJe18JObcICaCBd2fDAbFZ13MZHbAEfd2BGaKbKJe20JKbKaGBd2fEAbHZMZ13MZHbcEfd2fGAbOJe20JObAGfd2fEcbHZMZ15FZHbADdf2DAOJe22JOAEf2dDAbHZFZ19HbADBfA2OJe22JOA2dBDAbHZ21FZHbcAGEAOJ2e20J2OAEGAcbHZFZ23FAbcDGVJXeJ18eXJVGDcbAFZ28HbA2DGVOKAKO12KAKOVGDA2bHZ31FPbA2DGED2b2A8b2IDEGDA2bPFZ31FZ2FPbc2IDEG12EDIc2bPFZ2FZ35FPAcAcbAD7IAbcAcAPFZ42FH2Pb2cA6cb2PH2FZ43MZ4F3H6F3Z4MZ44FMZ14MFZ23" },
+    dale = { "1c1229fafd6592ff5d535bfcf4dfccfef29f5cff9c928efe1e143020271c305feacfb0feca7539ff472b39ff784935ff00006202896f77fefb903dff271c30a9a36036ffd7b89cfe63334cff3c3241ff88395aff550055038b807fffd3507bff0055000300000000f0893bfffefbe4fffdf3dbfe1a1329fe251a2efafa5b8cff", "Z24MZ14MZ45MZ4G3H6G3Z4MZ43G2HPe2d8e2PHGZ43GPAd2AdATC6TAdAd2AHGZ38HPed2ACFRIDc2b2c2DIRFCAd2ePHZ34GPeAeCFDb4c8b4DFCeAePGZ31PedeCIb2c2b3cD6cb3c2b2ICedePZ28GAeACIb2cb2cI2E10I2cb2cb2ICAeAGZMZ21GZHedAFcbcbcIREa14ERIcbcb2FAdeHZ23HeACDbcb2IEa20EIcbcbDCAeHZ19GZHeACDbcbIEa24EIbcbcCAeHZGZ15MZHedNbc2bIa28Ic3bNdeHZMZ13MZHeANbc3Ea30EDbcbNAeHZMZ13GeACbcbDEa32EDbcbCAeGZ12MZAdCc2bDEa34EDbc2CdAZMZ9MZHeADbc2Ea9O2a14O2a9Ec2bDAeHZGZ9GedFbcbEa10Q2L14Q2a10EbcbFdeGZ8VZPdCbcbIa9JKdA16dKJa9IbcbCdPZVZ7Ge2Ib2Da10KA2CW2F10W2CA2Ka9EDb2Ie2GZ6MZPACbcbEa8OLASDb16DSALOa5J2aEbcbCAPZMZ5Ge2Ib2Ia10AdFbc16bFdKa5LAeKQIb2Ie2GZ4MZHdCc3Ea9JeADb18DAeJa3KAeA2eEbc2CdHZMZ3GA2Fb2Ia10JdTDbc16bDTdJa2JdTRDCALIb2FA2GZ2MZGeADcbRa9OJdAC20AeJaOQACb2RAKRbcDAeGZMGZHdCbc2Ea9OQdeA20edQa2QeAFDCALEc2bCdHZGZ2PAFb2Ia4LAQOa3JeAF20AeJa3Ad2eAeJaIb2FAPZ3YAdRb2Ia4KAeQOa2JdTb20TdJa2LdeA2KJOaIb2RdAYZ2GeAIb2Ea5Ld2QaOJdAD20AdJOQd2QaJa4Eb2IAeGZ2GdSDbcEa6Ld2LOJdKBf18BKdJQd2QOa6EcbDTdGZ2HdCc2DEa7Qd2LQeKBfB16fBKeQedLOa7EDc2CdHZ2HdCc2DEa7OQedKeKBf2B2f2Bf4Bf2B2f2BKe2dLa9EDc2CdHZ2HdCbcDEa8OQAd2KBfBfSeKXBf2BXKeSfBfBKd2Ka10EDcbCdHZ2HdCbcDEa9OJKdABfBXe2dSBf2BSde2XBfBAdKa11EDcbCdHZ2HdCc2DEa10OJdABfBfed2UBf2BUd2efBfBAdJOa10EDc2CdHZ2HdCc2DEa11JdKBf2BNS2fBf2BfS2NBf2BKdJa11EDc2CdHZ2GdTDbcEa11JdKBf3B4f4B4f3BKdJa11EcbDTdGZ2GeAIb2Ea11JdKBf2Bf2Bf6Bf2Bf2BKdJa11Eb2Ie2GZ2GAdRb2Ia11JdKBfBfeKB3f2B3KAfBfBKdJa11Ib2RA2Z4PAFb2Ia11JdKBfBfKdANfB2fNAdKfBfBKdJa11Ib2FAPZ2GZHdCbc2Ea10JdKBf2BfSd2AS2Ad2SfBf2BKdJa10Ec2bCdHZGMZGeADb2Ra10JdKBf3BfUed4eUfBf3BKdJa10RbcDAeGZMZ2GA2Fb2Ia10JdKBfB2fB2fNU2NfB2fB2fBKdJa10Ib2FA2GZ3MZHdCbcbEa9JdKBf8B2f8BKdJa9EbcbCdHZMZ4Ge2Ib2Ia9JdKB20KdJa9Ib2Ie2GZ5MZPACbcbEa8JdTDb18DTdJa8EbcbCAPZMZ6Ge2Ib2DEa7JeANF18NAeJa7EDb2Ie2GZ7VZPdCc2bIa6OQdeA20edQOa6Ibc2CdPZVZ8GeAFbcbEa5OJdACN18CAdJOa5EbcbFAeGZ9MZPeAIbc2Ea5JeADb18DAeJa5Ec2bIAeHZMZ9MGAdCc2bDEa5AdRbDc14DbRdKa5EDc3CdAGMZ12GeACbcbDEa3OLACDb16DSAQOa3EDbcbCAeGZ13MZHeANbcbDEa4KA2CF14CA2Ka4EcbcbNAeHZMZ13MZHedNbc2bIEa2JKdA16dKJa2EIbc2bNdeHZMZ15GZHeACcbDbDEa3Q2L14Q2a3EDbcbcCAeHZGZ19HeACDbc2bIEa4O3a6O3a4EIb2cbDCAeHZ21GZHedAFb2cb2IE2a14E2Ib2cb2FAdeHZGZ23GPeACIb2cb2cIRE10RIcb2cb2ICdeAGZ28HedeCIb2c2b2c2D6c2b2c2b2ICedeHZ31GPeAeCFDb5c6b5DFCeAePGZ31MZ2HPedA2CFRIDc2b2c2DIRFCA2dePGZ2GZ35GPAedAdATC6TAdAdeAPGZ42GH2Pe2d8e2PH2GZ43MZ4G3H6G3Z4MZ44GMZ14MGZ23" },
+    zero = { "f1e7e1fefc6090ff1e1426f9662e97ffd0b3ecff5b4f5ffc1f1430204e2962ff73598fff271c30619f8ba5fe9164aeff382648ff0000610240263eff271c30a7d2c8b9fe9c5b71feba9fcbffcf4f79ff8d3b5dffb26af5ffc1b6abfd5500550300550003c172ffff00000000682d9cfffef6dcfe251a2ffb1b1327fe6d31a2ff", "a24Na14Na45Na4G3J6G3a4Na43G2JPd2e8d2PJGa43GPCe2CeCMF6MCeCe2CJGa38JCde2CFKWQAc2A2c2AQWKFCe2dPJa34GPdCdFKA5c8A5KFdCdPGa31PdedFQA2c6A6c6A2QFdedPa26NaGCdeFQA2c3A2EKLIf4ILKEA2c3A2QFCdCGaNa23JdeCKA2c3EKIb2DbD2b5Db2IKAc3A2KCedJa23JdCFA2c3ELb4D2fDHb2D5b4LEc3A2FCdJa19GaJdCFcAc2ALb2D3b2fHdeHfb6D3b2LAc2AcFCdJaGa15NaJdeRAc3KDbD2b4fHe2dHf6b4D2bDKc3ARedJaNa13NaJdCRAc2ALb2Db5fHedHedHbDHMDfb5Db2LAc2ARCdJaNa13GdCFAc2ALbD2b6fMCIVHCed2Cedb7D2bLAc2AFCdGa12NGCeFc3ALbDb8DMCLV2IMd2HMeHfb7DbLAc3FeCaNa9NaJdCA2cALbDb7f3HCHV2ZV3ZHCHf2b7DbLAcA2CdJaGa9GdeKA2cLbDb6fbH3Md2HD3I2DMdMH2bfb6DbLcA2KedGa8XaPeFAc2SbDb6fbMdC3e2C8eC2dMbfb6DbEc2AFePaXa7Gd2QAcADbDb5DbdC2FI3F10IFC2MbDb5DbfAcAQd2Ga6NaPCFAc2LbDb6fHeMSA16SMeHfb6DbLc2AFCPaNa5Gd2QAcEbDb6DbdeKAE16AKedb8DbEcAQd2Ga4NaJeFc3LbDb6fDdCSE18SCdDfb6DbLc2AFeJaNa3GC2KAcAb9fDdME20MdDfb9AcAKC2Ga2NaGdCA2cKbDb7fDd2HF18Hd2Dfb7DbKcA2CdGaNGaJeFAcAIbDb7fDd2C20d2Dfb7DbIAcAFeJaGa2PCKAcAb2Db7fDdCLKLK14LKLCdDfb10AcAKCPa3YCeWAcSbDb8fDdMEA18EMdDfb8DbScAWeCYa2GdCQAcLbDb8fDeME20MeDfb8DbLcAQCdGa2GeHAc2LbDb8fDeOB20OeDfb8DbLc2AMeGa2JeFc2AIbDb8fDeOB20OeDfb8DbIAc2FeJa2JeFAcAIbDb8fDeOB20OeDfb8DbIAc2FeJa2JeFAcAfb10fbeOB4HdOTB4TOdHB4Oebfb10fAcAFeJa2JeFAcAfb9f2HeCB3Td2eHB4Hed2TB3CeHf2b9fAcAFeJa2JeFc2AfbDb6fbMdeCB4de2UB4Ue2dB4CedMbfb6DbfAc2FeJa2JeFc2AIbDb4DfHdedeOB4RH2B6H2RB4OededHfDb4DbIAc2FeJa2GeMAc2LbDb3fbMdeMHeOB20OeHMedMbfb3DbLcA2MeGa2GdCQAcLbDb2fDdedHfbeOB5TCRB2TOUB2RCTB2OebfHdedDfb2DbLcAQd2Ga2GCeWAcSbDb2HdedHf2DeOB5CedTBOe2TBdeRB2OeDf2HdedHb2DbScAWC2a4PCKAcAb2fHedMbfbfDeOB4HedeOHedeCHeHB3OeDfbfbMdCHfb2AcAKCPa2GaJeFAcAIbfHdHf2b2fDeOB3UedROe2dRHed2TB3OeDfb2f2HdHfbIAcAFeJaGNaGdCA2cKbD2bfb4fDeOB3deRBTdeUBTdeUB4OeDfb4fbD2bKcA2CdGaNa2GC2KAcAb9fDeOB3RUB3RUB3RUB5OeDfb9AcAKC2Ga3NaJeFAc2LbDb6fDeOB20OeDfb6DbLc2AFeJaNa4Gd2QAcEbDb6fDeCB20CeDfb6DbEcAQd2Ga5NaPCFAc2LbDb5fDdME20MdDfb5DbLc2AFCPaNa6Gd2QAcAfbDb4fDdCI20CdDfb4DbfAcAQd2Ga7XaPeFc3EbDb4fDd2C20d2Dfb4DbSc3FePaXa8GdCKAc2LbDb3fDdCFI18FCdDfb3DbLcA2KCdGa9NaPdCQAcALbDb2fDdCE18AECdDfb2DbLAcAQCdJaNa9NGCeFc3ALbDb3deKAE16AKedb3DbLAc3FeCGNa12GdCFAc2ALbD2fHeHSAE15SHeHfD2bLAc2AFCdGa13NaJdCRAc2ALb2fbMC2FI14FC2Mbfb2LAc2ARCdJaNa13NaJdeRAc3SfbfbMeC16eMbfbfSc3ARedJaNa15GaJdCFcA2cALb2DH18Db2LAcA2cFCdJaGa19JdCFA2c3ALbD2f14D2bLAc3A2FCdJa21GaJdeCKA2c3EKIb14IKEc3A2KCedJaGa23GCdeFQA2c3A2KL2If4IL2KA2c3A2QFedCGa28JdedFQA3c5A6c5A3QFdedJa31GPdCdFKA5c7A6KFdCdPGa31Ga2GPdeC2FKWQAc2A2c2AQWKFC2edPGa2Ga35GPCdeCeCMF6MCeCedCPGa42GJ2Pd2e8d2PJ2Ga43Na4G3J6G3a4Na44GNa14NGa23" },
+    mirror = { "595b67fedaebe9fe9a9a9afefcce4cff2c2233f394753eff1f143020393444ff271c30616a5438ff00006102d1c9bafe271c30a7d6ab46ffb18d41ff737b85ffb3ccd5ff8d7b67fe7c838bff463633ffc1b6abfd403c4cff5500550300550003a2b6c0ff000000005b6470ff241a2efc150b25fefdf4dcfefefbe4ff1b1128fe", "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" },
+    karen = { "1f152afadd4379ff63585ffdefc8aafef3ddcffe1f143020fad75dffdb3b74ff271c3061e7608bffdfa1a2fe582e46fea29592fe8d7667fe00006102d0b153ffa73863ff271c30a7472c39ffac8f5bff63503cff3e3444ff5500550300550003bfbbc1ff00000000e0457bfffefdf3ff1a1228fefdf5dcfe251a2efbf0cd5aff", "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" },
+    otis = { "21192cfc5d5d5afde6e6dffea7c47cff1e143020639063ff271c30619c9b93fe3d824bff543431ffaecb85ffd1cfb8fe000062028aa170ff271c30a7366543ff2f4e3cffc73a2bff867a7bfeb2362bff3c3343ff433947fec1b6aafd550055037b7784ff00550003827e8bff000000003b7c49ff24192dfcfcf9e7fffcf3dbfe", "b24Mb14Mb45Mb4E3G6E3b4Mb43E2GOd2A8d2OGEb43EOA6UB6UA6GEb38GAdA3BHWLCf2e2f2CLWHBA3dOGb34EOdAdBHCe4f8e4CHBdAdOEb31OdAdBLe2f3e2fC6fe2f3e2LBdAdOb26MbEAdABLe2fe2fLKHF8HKLfe2fe2LBAdAEbMb23GdA2He2fefLHFc2Qc8Qc2FHLfefe2HA2dGb23GdABCefefLFc20FLfefeCBAdGb19EbGdABfefeCFc24FCefefBAdGbEb15MbGdASef3Hc28Hf3eSAdGbMb13MbGdASefeCFc30FCefeSAdGbMb13EdABefeCFc32FCefeBAdEb12MbA2Bf3CFcBc30BcFCf3BA2bMb9MbGdACefCFc28I2c6Ff2eCAdGbEb9EdAHeCeFcBc26IQ2c5BcFeCeHAdEb8XbOABefeKc15I3c4I3c2IcQd2PIc6KefeBAObXb7Ed2LefCIc12I2cPQA6QPcIcAd2Qc8FCfeLd2Eb6MbOABefeFc12IPA2d10A3d2PIc9FefeBAObMb5Ed2Le2Lc12IQd4A8d4APIc11Le2Ld2Eb4MbGABf3Fc11IQd2A2J10Ad3PIc11Ff2eBAGbMb3EA2He2Lc11Icd2AJ14Ad2c13Le2HA2Eb2MbEdACfeHc11IQd2J4A8J4d2QIc11HefCAdEbMEbGABef2Fc12AdAJAd2A8d2AJAdAc12Ff2eBAGbEb2OAHe2Lc11IPd2AdA3B3F2B3A3dAd2PIc11Le2HAOb3ZA2We2Hc11IPd4BN2DK6DN2Bd4PIc11Ke2WA2Zb2EdALe2Nc11IPd2ANKD12KNd3PIc11Ne2LAdEb2EAVCefFc13A2BKD14KBA2c13FfeCUAEb2GABf2CFc12IA2BKD14KBA2Ic12FCf2BAGb2GABf2CFc13A2FKD14KFA2c13FCf2BAGb2GABefCFc13AdND2NB2ND4NB2ND2NdAc13FCfeBAGb2GABefCFc13AdNDKBA3D4A3BKDNdAc13FCfeBAGb2GABf2CFc13AdND2BA2BD4BA2BD2NdAc13FCf2BAGb2GABf2CFc13AdNKDNB2ND4NB2D2KNdAc13FCf2BAGb2EAUCefFc13AdNKD2K2D6K2D2KNdAc13FfeCUAEb2EdALe2Nc13A2FKD14KFA2c13Ne2Ld2Eb2EA2We2Kc12IA2BKD14KBA2Ic12Ke2WA2b4OAHe2Lc12IQA2D2K12D2A2PIc12Le2HAOb2EbGABef2Fc11IcdAFDB4FB2FB4DFAdcIc11Ff2eBAGbEMbEdACe2Hc12IQA2NBA10BNA2QIc12He2CAdEbMb2EA2He2Lc14A3NBAd3Ad2ABNA3c14Le2HA2Eb3MbGABefeFc12IPA3FBd2B2d2BFA3PIc12FefeBAGbMb4Ed2Le2Lc13IPA2dAdAN2AdAdA2PIc13Le2Ld2Eb5MbOABefeFc13IcQd4A2d4QcIc13FefeBAObMb6Ed2LefCFc10IcPQA2d3A2d3A2QPcIc10FCfeLd2Eb7XbOABf2eKc9IPAdA2dAd2J2d2AdA2dAPIc9Kef2BAObXb8EdAHefeFcBc6QdAdBHCYAJR2JAYCHBdAdQc6BcFefeHAdEb9MbOdALefCFcBc4AdABC2e2BAJR2JABe2C2BAdAc4BcFCfeLAdGbMb9MEA2Bf3CFcBcIQdAHe2C3BATR2TABC3e2HAdQIcBcFCf3BA2EMb12EdABef2CFcIPdAHeC3eCAdTR2TdUCeC3eaAdPIcFCefeBAdEb13MbGdASef3NcA2BeC4eCAdTR2TdACeC4eBA2cNf3eSAdGbMb13MbGdASef2eHA2CeC4eHAJRT2RJAHeC4eCA2Hef2eSAdGbMb15EbGdABf2eSABeC5eHAJRT2RJAHeC5eBASe2fBAdGbEb19GdABCeA2HeC5eBAJRT2RJABeC5eHA2fCBAdGb21EbGdA2HSUCeC6VAJRT2RJAVC6eCUSHA2dGbEb23EAdABHe2C2e4YAdJR2JdAYe4C2e2HBAdAEb28GdA2BH3B5AdAJ2AdAB5H3BA2dGb31EOdAdBHSBVdA10dVBSHBdAdOEb31Eb2EOdA2VBSH4NB2NH4SBVA2dOEb2Eb35EOA4dAB7VAdA4OEb42EG2Od2A8d2OG2Eb43Mb4E3G6E3b4Mb44EMb14MEb23" },
+    breezy = { "f7f4e9fe20152afc60565ffd27355affe5b58efe1f143020271c30619e9798fe5daed7ff2f9edaff8b736bfe00006102c99b7bff271c30a72b709effb48c72ff294d70ffd9c7b2fe9dcad8ff473b47fe2c87bcff41313cff55005503765f29ff846b2affffe01dff817b85ffabbdcaff005500037f7a83ff000000002e9ad5ff", "e24Le14Le45Le4F3G6F3e4Le43F2GNB12NGFe43FNB6DC6DB6GFe38GB5CHERA8REHCB4NGe34FNB3CHA18HCB3NFe31NB3CRA22RCB3Ne26LeFB3CRA7SbI3f2I3S2A7RCB3FeLe23GB3HA6SIf14ISA6HB3Ge23GB2CA5SIf20ISA5CB2Ge19FeGB2CA5If24IA5CB2GeFe15LeGB2KA4Sf28SA4KB2GeLe13LeGB2KA4If30IA4KB2GeLe13FB2CA4If13J6f13IA4CB2Fe12LFB2CA4If10Jf2UO6Uf2Jf10IA4CB2eLe9LeGB2A4If9J2OQDB8DQOJ2f9IA4B2GeFe9FB2HA3If8JfQB5DC4DB5QfJf8IA3HB2Fe8WeNBCA3Sf8JODB2THbA2Hd2HA2bHTB2DUJf8SA3CBNeWe7FB2RA3f8JOB2DHA4HB4HA4HDB2OJf8A3RB2Fe6LeNBCA3If9B2CA5HB2Y2B2HA5CBDf9IA3CBNeLe5FB2RA3f8JQBTA6aBYZ2YBaA6TBQJf8A3RB2Fe4LeGBCA3If8JB2HA6HBXZ2XBHA6HB2f9IA3CBGeLe3FB2HA3f8JOBTA8B2X2B2A8TBOJf8A3HB2Fe2LeFB2A3Sf8JQBHA8HB4HA8aBQJf8SA3B2FeLFeGBCA3If8OB11DB4DB11Of8IA3CBGeFe2NBHA3f8JQB28QJf8A3HBNe3cB2EA2Sf9JB2D24B2Jf9SA2EB2ce2FB2RA2If9JOB2D22B2OJf9IA2RB2Fe2FBTA3If10JQB24QJf10IA3DBFe2GBCA3If11JDB22DJf11IA3CBGe2GBCA3If13DBKM16KBDf13IA3CBGe2GBCA3f14DBPRE2C2PE4PC2E2RPBDf14A3CBGe2GBCA3f14DBPE2KB2VE4VB2KE2PBDf14A3CBGe2GBCA3Jf13DBPE2KB2CE4CB2KE2PBDf13JA3CBGe2GBCA3If13DBPE3K2E6K2E3PBDf13IA3CBGe2FBDA3If13DBPE16PBDf13IA3DBFe2FB2RA2If13DBKRE14RKBDf13IA2RB2Fe2FB2EA2Sf12JQBKEM14EKBQJf12SA2EB2e4NBHA3f12JOBTCB14CTBOJf12A3HBNe2FeGBCA3If12JB2PKB3C6B3KPB2Jf12IA3CBGeFLeFB2A3Sf12JQB2EKB2TKP2KTB2KEB2QJf12SA3B2FeLe2FB2HA3f14DBTEPVB6VPETBDf14A3HB2Fe3LeGBCA3If12JUB3PEPKC2KPEPB3UJf12IA3CBGeLe4FB2RA3f13JUDB2TKP4KTB2DUJf13A3RB2Fe5LeNBCA3If13JfQB10QfJf13IA3CBNeLe6FB2RA3f11JfOQDB10DQOfJf11A3RB2Fe7WeNBCA3Sf9JODB4DC6DB4DOJf9SA3CBNeWe8FB2HA3If8OB3CHA10HCB3Of8IA3HB2Fe9LeNB2RA3If6QB2CA16CB2Qf6IA3RB2GeLe9LFB2CA4If4QB2HA18HB2Qf4IA4CB2FLe12FB2CA4IfJOB2HA20HB2OJfIA4CB2Fe13LeGB2KA4IfDBCA22CBDfIA4KB2GeLe13LeGB2KA4HB2A24B2HA4KB2GeLe15FeGB2CA3KBCA24CBKA3CB2GeFe19GB2CA2B2HA24HB2A2CB2Ge21FeGB3HKDA26DKHB3GeFe23FB3CHA26HCB3Fe28GB3CE2HC18HEHCB3Ge31FNB3CHKCTB12TCKHCB3NFe31Fe2FNB3TCKH12KCTB3NFe2Fe35FNB6C7TB6NFe42FG2NB12NG2Fe43Le4F3G6F3e4Le44FLe14LFe23" },
+    driver = { "22172bfae4ddd2fe695d5dfd1f143020271c3061dcceb2feb4985dffa19b9dfe90774ffe00006102271c30a7c3aa78ff3a3143ff433b4dffc9b797fe453636ff66523cff55005503a2813fff817b87ffc1bec4ff005500037c7682ffbebbc0ffb4dce6ff00000000a78849fffefcf3fffdf3dbfe241a2efb1c1228fe4e4656fe", "Z24JZ14JZ45JZ4D3E6D3Z4JZ43D2EKd2e8d2KEDZ43DKAe2AeAMf2C2f2MAeAe2AEDZ38EAde2ACHOFBc2b2c2BFOHfAe2dKEZ34DKdAdCHBb4c8b4BHCdAdKDZ31KdedCFb2c3b2cB6cb2c3b2FCdedKZ26JZDAdeCFb2cb2cF2OG3a2G3OF2cb2cb2FCAdADZJZ23EdeAHb2cbcFOGa2Sa8Sa2GOFcbcb2HAedEZ23EdAfBbcbcFGa20GFcbcbBfAdEZ19DZEdACcbcbBLa24LBbcbcCAdEZDZ15JZEdeIbc3Fa28Fc3bIedEZJZ13JZEdAIbcbBLa30LBbcbIAdEZJZ13DdACbcbBGa32GBbcbCAdDZ12JDAefc3BGa34GBc3feAZJZ9JZEdABbcBGa36Gc2bBAdEZDZ9DdeHbcbLa38LbcbHedDZ8RZKeCbcbFa40FbcbCeKZRZ7Dd2FbcBa42BcbFd2DZ6JZKACbcbLa42LbcbCAKZJZ5Dd2Fb2Fa44Fb2Fd2DZ4JZEefc3Ga6I2C20Ia15Lc2bfeEZJZ3DA2Hb2Fa6QdA21dQGa14Fb2HA2DZ2JZDdABcbOa5QAdfC19fedIGa13ObcBAdDZJDZEeCbc2Ga5A2Hb21CA2Ia13Gc2bfeEZDZ2KAHb2Fa5IdABb18TABbfA2Ia13Fb2HAKZ3VAeOb2Fa5IeAb5B2b4BXBb5fA2BbNA2Ga12Fb2OeAVZ2DdAFb2La5IeAb4BAefBbCdAHb5fe2dB2MAPa12Lb2FAdDZ2DeNBbcGa5IeAb4BCA2fWAdfBb5fAMAdB2A2Pa11GcbBMeDZ2Eefc2BGa5IeAb5BUNe2dHBb6fAHCAdB2dAQa10GBc2feEZ2Eefc2BGa5IeAb3BfeA2d2AMeAHb4fAHYfedB2deQaGa7GBc2feEZ2EeCbcBa6IeAb2BdA2dAd2AeAeAHb3fAd5eBHe2PCa8BcbCeEZ2EeCbcBa6IeAb2CACB2HMdWB2HAdBb2Td6ABbHdA3QIa5BcbCeEZ2Eefc2BGa5IeAb2TNBb3fABb3CfBb3B6b4BHNeAPa4GBc2feEZ2Eefc2BGa5IeAb8NABb22HA2a4GBc2feEZ2DeMBbcGa5IeAb8NABb22UAPa4GcbBMeDZ2DdAFb2La5IeAb8NABb22HAPa4Lb2Fd2DZ2DAeOb2Fa5IeAb8NABb22HAPa4Fb2OA2Z4KAHb2Fa5IeAb8NABb22HAPa4Fb2HAKZ2DZEefbc2Ga4IeAb6B2NABb14B2b6HAPa3Gc2bfeEZDJZDdABcbOa4IeAb4HfAd2eHb12HfAdACBb3HAPa3Ob2BAdDZJZ2DA2Hb2Fa4IeAb3HA2d5Hb10CAed2eA2Bb2HAPa3Fb2HA2DZ3JZEefbcbLa3IeAb2HAdMNfNAdeBb8HAdMNfNA2MBbUAPa2LbcbfeEZJZ4Dd2Fb2Fa3IdAXBNeMf5A2fB7HAdMf5A2CBHePa2Fb2Fd2DZ5JZKACbcbLa2Ie2A2d2Nf5NdeA8dAf6MdeA2eAaLbcbCAKZJZ6Dd2FbcBa3PA3dAf7d2A8dAf6Nd2A3QGBcbFd2DZ7RZKefc2bFa4GId2f6Nd2Ia5GQeAf6MeAa4Fbc2feKZRZ8DdAHbcbLa4GAdMf5MeAa7Id2Nf5AePa3LbcbHAdDZ9JZKdAFbc2Ga4QedMf3MdeQa8PeANf3Md2IGaGBcbFAdEZJZ9JDAefc3BGa4PAdA3dAPa9IAedA2de2QGaGBc3feADJZ12DdACbcbBGa4QAe3AQa11IPde3AQa2GBbcbCAdDZ13JZEdAIbc3La3GICQCIGa13IQ2Ia3Lc3bIAdEZJZ13JZEdeIbc2bFa24Ga3Fbc2bIedEZJZ15DZEdACcbBbBLa24LBbcbcCAdEZDZ19EdAfBbc2bFGaSa16SaGFbc2bBfAdEZ21DZEdeAHb2cbcFOGa14GOFcbcb2HAedEZDZ23DAdeCFb2cb2cFOLG3a2G3LOFcb2cb2FCedADZ28EdedCFb2c2b2c2B6c2b2c2b2FCdedEZ31DKdAdCHBb5c6b5BHCdAdKDZ31DZ2DKdeA2CHOFBc2b2c2BFOHCA2edKDZ2DZ35DKAdeAeAMf2C2f2MAeAedAKDZ42DE2Kd2e8d2KE2DZ43JZ4D3E6D3Z4JZ44DJZ14JDZ23" },
+    seller = { "605761fd24192bf5eadfcefe553330ff1f143020fd6192ff9e979bfe271c306190522fffe3ceb5fed69361ff5d2e48ffcf7130ff00006102271c30a7985c6cfecb6e53ffd7b597fe923d5eff684332ff3e3443ff550055030055000300000000c5692cfffefcf2ff181229fe251a2ffbfdf3dbfef85d8cff120a23fe795939ff", "X24NX14NX45NX4E3H6E3X4NX43E2HOb2a8b2OHEX43EOBa2eaBUA6UBaea2BHEX38HBba2BAGRJCc2Z2c2CJRGABa2bOHX34EObebAGCZ4c8Z4CGAbebOEX31ObabAJZ2c2Z3cC6cZ3c2Z2JAbabOX26NXEBbaAJZ2cZ2CJRK2QMY2MQK2RJCZ2cZ2JAebBEXNX23HbaBGZ2cZcJKQY14QKJcZcZ2GBabHX23HbeACZcZcJKY20KJcZcZCAebHX19EXHbeAcZcZJKY24KJZcZcAebHXEX15NXHbaPZc3RY28Rc3ZPabHXNX13NXHbePZcZCKY30KCZcZPebHXNX13EbeAZcZCKY32KCZcZAebEX12NEBaAc2ZCQY34KCZc2AaBXNX9NXHbBCZcCKY36Kc2ZCBbHXEX9EbaGZCZKY38KZcZGabEX8VXOaAZcZRY4ID30IY4RZcZAaOXVX7Eb2JZ2JY5Da30DY5JZ2Jb2EX6NXOeAZcZKY4IBaSPS2DaLPS3PSb2SPS3PLaDS2PSaBIY4KZcZAeOXNX5Eb2JZ2JY5IaBdF2dDaQF5db2dF5QaDdF2dBaIY5JZ2Jb2EX4NXHaAc3KY5TaLFdFdb2dFd3Fdb2dFd3Fdb2dFdFLaTY5KZc2AaHXNX3EBeGZ2JY6DaPFdFQaBdFd3Fdb2dFd3FdBaQFdFPaDY6JZ2GeBEX2NXEbBCcZKY5Ib2F2dFPaLd5Fdb2dFd5LaPFdF2b2IY5KZcCBbEXNEXHaAZc2QY5IaLdFdFSaLFd4Fdb2dFd4FLaSFdFdLaIY5Qc2ZAaHXEX2OeGZ2JY6DaSFd2FLaSFd4Fdb2dFd4FSaLFd2FSaDY6JZ2GeOX3WBaRZ2RY5IBaQFd2FLaPFd4Fdb2dFd4FPaLFd2FPaBIY5RZ2RaBWX2EbBJZ2KY5IaBdFdFdDaQFd4Fdb2dFd4FQaDdFdFdbaIY5KZ2JBbEX2EaLCZcKY5TaLFd2Fdb2dFd4Fdb2dFd4Fdb2dFd2FLaTY5KcZCUaEX2HaAc2CQY5DaDL5b2L8b2L8b2L5DaDY5QCc2AaHX2HaAc2CMY4IDa4B28a4DIY4MCc2AaHX2HaAZcCY6I2DaLG28LaDI2Y6CcZAaHX2HaAZcCY7MIeAZ28AeIMY7CcZAaHX2HaAc2CMY7IeAZ28AeIY7MCc2AaHX2HaAc2CQY6MIeAZ28AeIMY6QCc2AaHX2EaUCZcKY6MIeAZ9GA8GZ9AeIMY6KcZCUaEX2EbBJZ2KY6MIeAZ8ABe8BAZ8AeIMY6KZ2Jb2EX2EBaRZ2RY6MIeAZ7CBbT8bBCZ7AeIMY6RZ2ReBX4OeGZ2JY6MIeAZ7CbBfI6fBbCZ7AeIMY6JZ2GeOX2EXHaAZcCQY5MIeAZ7CbBf8BbCZ7AeIMY5QCcZAaHXENXEbBCcZKY5MIeAZ7CbBf8BbCZ7AeIMY5KZcCBbEXNX2EBeGZ2JY5MIeAZ7CbBf8BbCZ7AeIMY5JZ2GeBEX3NXHaAZcZKY4MIeAZ7CbBf8BbCZ7AeIMY4KZcZAaHXNX4Eb2JZ2JY4MIeAZ7CbBf8BbCZ7AeIMY4JZ2Jb2EX5NXOeAZcZKY3MIeAZ7CbBf8BbCZ7AeIMY3KZcZAeOXNX6Eb2JZ2JY3MIeAZ7CbBf8BbCZ7AeIMY3CZ2Jb2EX7VXOaAc2ZRY2MIeAZ7CbBf8BbCZ7AeIMY2RZc2AaOXVX8EbeGZCZKIMIeAZ7CbBf8BbCZ7AeIMIKZCZGebEX9NXObBJZcCKYIeAZ7CbBf8BbCZ7AeIYKCcZJBbHXNX9NEBaAc2ZCKTeAZ7CbBfIf4IfBbCZ7AeTKCZc2AaBENX12EbeAZcZCPeUG8BbD8bBG8UePCZcZAebEX13NXHbePZcZCABe8a12e8BACZcZPebHXNX13NXHbaPZc2CPD28PCc2ZPabHXNX15EXHbeAcZcZJKY3MY16MY3KCZcZcAebHXEX19HbeACZcZ2JKYIY16IYKJZ2cZCAebHX21EXHbaBGZ2cZ2JKQY14QKJZ2cZ2GBabHXEX23EBbaAJZ2cZ2CJRK2QMY2MQK2RJCZ2cZ2JAabBEX28HbabAJZ2c2Z2c2C6c2Z2c2Z2JAbabHX31EObebAGCZ5c6Z5CGAbebOEX31EX2EObaeBAGRJCc2Z2c2CJRGABeabOEX2EX35EOBbaeaBUA6UBaeabBOEX42EH2Ob2a8b2OH2EX43NX4E3H6E3X4NX44ENX14NEX23" },
+    guard = { "665f66fd1e1430209b9491fe271c305fd4a079ff292b43ff907569fe00006302d0c7b9fe271c30a6ddd5c4fe261c2fcf4a3a43fecab5a2fd604d29ff7c7d83ff473536ff55005503fcd61eff00550003b08469ff000000003a4256ff2d364fff24192dfd2b2538fefdf4dcfefefbe2ff1b1229fe160d25fef0e7d2fe514853fc", "V24HV14HV45HV4B3D6B3V4HV43B2DJY2c8Y2JDBV43BJLc2dcZXf2A2f2XZcdc2LDBV38DLYc2ZACNIea2b2a2eINCfZc2YJDV34BJYdYACeb4a8b4eCAYdYJBV31JYcYAIb2a3b2ae6ab2a3b2IAYcYJV26HVBLYcAIb2ab2eKC2A3W2A3C2Keb2ab2IAdYLBV25DYcZCb2abaICAWX5W2X5WACIababaCZcYDVBV21DYdfKbabaNAX3W14X3AIba2bKfdYDV19BVDYdAababKAX2W20XWPKbebaAdYDVBV15HVDYcGba3CWXW24XfCba2bGcYDVHV13HVDYdGba2eAXW27X2Ca3bGdYDVHV13BYdAba2eAXW30XAea2bAdYBV12HVLcfa3eAXW12X8W12XAea3fcLVHV9HVDYZKbaeAXW9X2ZY10ZX2W9XAeabKZYDVBV9BYcCbabPXW9FY6ZY2ZY6FW9XPbabCcYBV8RVJcAbabCXW8XZY3ZFX2FY2FX2FZY3ZXW8XCbabAcJVRV7BY2IbaKW9XY3FX4FYc2YFX4FY3XW9KabIY2BV6HVJdAbabAXW8ZY2X5FYcO2cYFX5Y2ZW8XAa2bAdJVHV5BY2Ib2IXW8FY2X6ZcOS2OcZX6Y2FW8XIb2IY2BV4HVDcfba2AXW7XY2FX6FcQS2QcFX6FY2XW7XAa2bfcDVHV3BLdCb2IW9XYZX8Y2O2Y2X8ZYXW9Ib2CdLBV2HVBYZKabCXW8ZYFX8ZYd2YZX8ZYZW8XCb2KZYBVHBVDcAbaeAXW8ZYFX8FZ4FX8FYZW8XAeabfcDVBV2JdCbaKW10XYZX22ZYXW10KabCdJV3TLcNb2CXW9XY2FX20FY2XW9XCb2NcLTV2BYZIb2CXW10ZYZ22YZW10XCb2IZYBV2BcMea2AXW10XY3cY16cY3XW10XAabeXcBV2Dcfa2eAXW11XYcM2Y14M2cYXW11XAea2fcDV2Dcfa2eAXW12ZYAZY14ZAYZW12XAea2fcDV2DcAbaefW13YZ2cY14cZ2YW13feabAcDV2DcAbaefW13Y2ZY16ZY2W13feabAcDV2Dcfa2eAXW12YZ2Y16Z2YW12XAea2fcDV2Dcfa2eAXW12Y2fc2Y12c2fZYW12XAea2fcDV2BcXebaAXW12ZYG2Z14G2YZW12XAabKXcBV2BYZIb2CXW12ZcGNE14NGcZW12XCb2IY2BV2BLcNb2CXW12ZdGE16AdZW12XCb2NdLV4JdCbaKW13XcQE16QcXW13KabCdJV2BVDcfbaeAXW11XYcGE14GcYXW11XAeabfcDVBHVBYZKb2CXW12FcZE2A10E2ZcFW12XCb2KZYBVHV2BLdCb2IW14ZcMGYd8YGQcZW14Ib2CdLBV3HVDcfba2AXW12XYcZAG8AZcYXW12XAa2bfcDVHV4BY2Ib2IXW13XZcYfG2U2G2fYcZXW13XIb2IY2BV5HVJdAba2AXW14FYc8YFW14XAa2bAdJVHV6BY2IbaKW13XZ2Y10Z2XW12fKabIY2BV7RVJcfa2bCXW9XZY5Z6Y5ZXW9XCba2fcJVRV8BYdCbabPXW7FY3ZF2X8F2ZY3FW7XPbabCdYBV9HVJYZIbaeAXW5ZY2ZX16ZY2ZW5XAeabIZYDVHV9HBLcfa3eAXW3ZY2ZX18ZY2ZW3XAea3fcLBHV12BYdAba2eAXWXY2ZX20ZY2XWXAea2bAdYBV13HVDYdGba2eCXZYZX22ZYZXCa3bGdYDVHV13HVDYcGba2bCdYX24YdCba2bGcYDVHV15BVDYdAa2bGdZX24ZdGb2aAdYDVBV19DYdfKaZcX26cZaKfdYDV21BVDYcZCGYFX24FYACZcYDVBV23BLYcACAXFX20FXPCAcYLBV28DYdZACAXYc2Z12c2YXACAZcYJV31BJYdZACGAfZYcd6cYZfAGCAZdYJBV31BV2BJYc2MAGC12GAMc2YJDV38BJLcdcYZf2A4fMZYcdcLJBV42BD2JY2cd6cY2JD2BV43HV4B3D6B3V4HV44BHV14HBV23" },
+    base = { "20182cfbe8d9b8fee1674afff2e7c8fe895733ff584e56fc1f143020589b6aff9a9d8afe271c3061a2614dfea28b74ff00006102271c30a72f443dff356449ffcab59afe3e905affa8c7a1ff623437ff7aaf82ff3e3442ff55005503473c46ff005500037e4c27ffc4a47fff000000003d8e59fffdf3dbfefefae2ff41925bff", "b24Mb14Mb45Mb4G3J6G3b4Mb43G2JNA12NJGb43GNA6VF6VA6JGb38JA5FIQBDd2e2d2DBQIFA4NJb34GNA3FIDe4d8e4DIFA3NGb31NA3FBe2d3e2dD6de2d3e2BFA3Nb26MbGA3FBe2de2dDSIH3f2H3ISDde2de2BFA3GbMb23JA3Ie2dedBIHc14HIBdede2IA3Jb23JA2FDededBHc4f4Hc2Hf4c4HBd3eDFA2Jb19GbJA2FdedeDHc2Hf2c14f2Hc2HDededFA2JbGb15MbJA2Ked3SHcf2c20f2cfSd3eKA2JbMb13MbJA2Ked2DHc2fc24fc2HDd2eKA2JbMb13GA2Fed2DHcfHc26f2cHDd2eFA2Gb12MGA2Fd3DHcfc30fcHDd3FA2bMb9MbJA2Ded2Hcfc15f2c15fcHd2eDA2JbGb9GA2IedeIcfc14R2P2fRc14fcIedeIA2Gb8WbNAFedeScfc14fROA2ORfc14fcSedeFANbWb7GA2BedDfcfc13fcA6cfc13fcfDdeBA2Gb6MbNAFed2Ucfc13fcA3E2A3cfc13fcUd2eFANbMb5GA2Be2Bcfc13fcA3KC2KA3cfc13fcBe2BA2Gb4MbJAFed2Hcfc12fPA3KC4KA3Pfc12fcHd2eFAJbMb3GA2Ie2Bc14fPA3C7KA3Pfc14Be2IA2Gb2MbGA2DdeIcfc11fPA2TC10TA2Pfc11fcIe2DA2GbMGbJAFed2HcHc10fPA2TC12TA2Pfc10fcHd2eFAJbGb2NAIedDc12fPA2TC14TA2Pfc12DdeIANb3YA2Qe2Scfc8fRPA2TC16TA2Pf2c8fcSe2QA2Yb2GA2Be2Icfc7fROA2TC18TA2ORfc7fcIe2BA2Gb2GAXDd2Hcfc6fcA3EC20EA3cfc6fcHdeDVAGb2JAFd2DHcfc5fcA3EC22EA3cfc5fcHDd2FAJb2JAFd2DHcHc4fcA3KC24KA3cfc4HcHDd2FAJb2JAFedDfc5fPA2TKCK24CKA3Pfc5fDdeFAJb2JAFedDfc4fPA3T2A26T2A3Pfc4fDdeFAJb2JAFd2DHcHcRcA7FX2F21A7c3HcHDd2FAJb2JAFd2DHcfc3PA5LB23DLA5PRc2fcHDd2FAJb2GAVDedHcfc2RfRcfA2IdDBD3B14D2BDIA2fcRfRc2fcHdeDVAGb2GA2Be2Icfc6fA2IDLK2aB2D2B8D3B3DIA2fc6fcIe2BA2Gb2GA2Qe2Scfc6fA2IBE5KLB2D2B2D3BQLKELDIA2fc6fcSe2QA2b4NAIedDc8fA2IBE8KLB4QLE6BIA2fc8DdeIANb2GbJAFed2HcHc5fA2IDLE10K2E9BIA2fc5HcHd2eFAJbGMbGA2De2Icfc5fA2ID2BQLKE15KQDIA2fc5fcIe2DA2GbMb2GA2Ie2Bc7fA2IDBDdDQKE13LBD2IA2fc7Be2IA2Gb3MbJAFed2Hcfc4fA2IDB2LKE17LDIA2fc4fcHd2eFAJbMb4GA2Be2Bcfc4fA2IBKE9KL2KE7ZBIA2fc4fcBe2BA2Gb5MbNAFed2Ucfc3fA2IQZE6KLQBD3BQLKE4BIA2fc3fcUd2eFANbMb6GA2BedDfcfc2fA2IBE4KLQBD3B3D3BQLKLdIA2fc2fcfDdeBA2Gb7WbNAFd2eScfc2fA2IdQKLQBD2B10D6IA2fc2fcSed2FANbWb8GA2IedeIcfcfA2ID2BD2B18DIA2fcfcIedeIA2Gb9MbNA2Bed2Hcf2A2IDB22DIA2f2cHd2eBA2JbMb9MGA2Fd3DHcfA2IdD22dIA2fcHDd3FA2GMb12GA2Fed2DHcPAFL24FAPcHDd2eFA2Gb13MbJA2Ked3IPA28PId3eKA2JbMb13MbJA2Ked2eSPO2PO20PO2PSed2eKA2JbMb15GbJA2FdeDeDURcf20cRUDededFA2JbGb19JA2FDed2eBHc4H5c2H5c4HBed2eDFA2Jb21GbJA3Ie2dedBIHc14HIBdede2IA3JbGb23GA3FBe2de2dBSUH3f2H3USBde2de2BFA3Gb28JA3FBe2d2e2d2D6d2e2d2e2BFA3Jb31GNA3FIDe5d6e5DIFA3NGb31Gb2GNA4FIQBDd2e2d2DBQIFA4NGb2Gb35GNA6VF6VA6NGb42GJ2NA12NJ2Gb43Mb4G3J6G3b4Mb44GMb14MGb23" },
+    survivor = { "20172bfce1674afff3f2dbfee7b58bfe30a095ff503834ff5f5259fc1f143020295c61ff271c30615db1a4ff936e63fea19590fd00006102271c30a72b3542ffb08870ffd9c7b2fe98c9b8ff463843fed69e7dff2c817dff5500550386433dff00550003bfd9c6ffc6543cff7f403cff000000002e9d93fffdf4dcfe24182dfb", "c24Nc14Nc45Nc4H3J6H3c4Nc43H2JOf2A8f2OJHc43HOA6PG6PA6JHc38JAfA3GMDRCe2C2e2CRDMGA3fOJc34HOfAfGMC5e8C5MGfAfOHc31OfAfGRC2e6C6e6C2RGfAfOc26NcHAfAGRC2e4CS2K3E2K3S2Ce4C2RGAfAHcNc23JfA2MC2e3CSKd14KSCe3C2MA2fJc23JfAGC2e3ZKd20KZe3C2GAfJc19HcJfAGeCeC2Kd24KC2eCeGAfJcHc15NcJfALCe3Sd28Se3CLAfJcNc13NcJfALCe2CKd30KCe2CLAfJcNc13HfAGCe2CKd32KCe2CGAfHc12NHA2Ge3CKd34KCe3GA2cNc9NcJfAC2e2Kd36Ke2C2AfJcHc9HfAMCe2KdEd12E10d12EdKe2CMAfHc8WcOAGCe2Sd12E2dVI8VdE2d12Se2CGAOcWc7Hf2RCeCEd11EdIAfA2f4Af2AIdEd11ECeCRf2Hc6NcOAGCe2Kd11EIAf3A8f3AIEd11Ke2CGAOcNc5Hf2RCeCd11EIf3AF10Af3IEd11CeCRf2Hc4NcJAGCe2Kd10EIf2AF14Af2IEd10Ke2CGAJcNc3HA2MCeCd12PfAF16AfPd12CeCMA2Hc2NcHfAC2eSd10EIf2F18f2IEd10SeC2AfHcNHcJAGCe2Kd10EIfAF18AfIEd10Ke2CGAJcHc2OAMCeCd12PfAF4A10F4AfPd12CeCMAOc3YA2DCeSd10E2AfA3f2A10f2A3fAE2d10SeCDA2Yc2HfARCeKd10E2Af2A4FG3L2G3FA4f2AE2d10KeCRAfHc2HATCe2Kd10E2f3ALQUD10UQLAf3E2d10Ke2CPAHc2JAGe2CKd12IA2LRD14RLA2Id12Ke3GAJc2JAGCeCKd12EPAQD16QAPEdEd10KCe2GAJc2JAGCeCEd13PfQD3G2QD4QG2D3QfPdEVdEd8ECeCGAJc2JAGCeCEd13PfQD2LA2FD4FA2LD2QfAEIfId9ECeCGAJc2JAGe2CEd13PfQD2LA2GD4GA2LD2QfPIf3IEd7ECe2GAJc2JAGe2CKd13PfQD3L2D6L2D3QfA2f4IEd6KCe2GAJc2HAPCe2Kd13PfQD16Qf8VEd5KeC2PAHc2HfARCeKd12EPALD16LAfAIfI2A2dEd4KeCRf2Hc2HA2DCeSd12EIALD16LAfVIAIdA2dEd4SC2DA2c4OAMCeCd12EIATD16TAIEIAIE4d5CeCMAOc2HcJAGCe2Kd11E2A2QRDLQD6QLDRLA2E2IAIE3d5Ke2CGAJcHNcHfAC2eSd12EIA2DUA2GQD2QGA2UDA2IE2IAIEd7SeC2AfHcNc2HA2MCeCd12EdPATULA3f2A3LUTAPd2EIAIEd7CeCMA2Hc3NcJAGCe2Kd12E2A3QDLGF2GLDQA3E2dEIAIEd6Ke2CGAJcNc4Hf2RCeCd13E2PA2GLQL4GA2PE2d2EIAIEd6CeCRf2Hc5NcOAGCe2Kd13E2IA10IE2d3EIAIEd5Ke2CGAOcNc6Hf2RCeCEd10E2I2PAfA6fAPI2E2dEIAIEd4ECeCRf2Hc7WcOAGe3Sd9EIPfA2fAF6AfA2fPIE2IAIEd4Se3GAOcWc8HfAMCe2KdEd6IfAfFXLB8LXFfAfIEdIVEdEdKe2CMAfHc9NcOfARCe2Kd5EIA2FLB14LFA2IE3dEdKe2CRAfJcNc9NHA2Ge3CKdEdEIfAXB18bAfIEdEdKCe3GA2HNc12HfAGCe2CKdEIfAFB20FAfIEdKCe2CGAfHc13NcJfALCe3KdPAFB22FAPdKe3CLAfJcNc13NcJfALCe2CMAfLB22LfAMCe2CLAfJcNc15HcJfAGeC2LAFB24FALC2eGAfJcHc19JfAGC2A2LB24LA2eCGAfJc21HcJfA2MLAaB24aALMA2fJcHc23HAfAGMUB24UMGAfAHc28JfA2GMQLF18LQMGA2fJc31HOfA2GMLG2fA10fG2LMGA2fOHc31Hc2HOfA2TGLM12LGTA2fOHc2Hc35HOA4fAG7TAfA4OHc42HJ2Of2A8f2OJ2Hc43Nc4H3J6H3c4Nc44HNc14NHc23" },
+    infested = { "6a6469fda19f98fe1f1430209360b9ff271c3061191023efddd2ccfe372845ff492f61ffcec9b9fe00006102271c30a762358cffb38dc3ffc8aacaff847c7cfec1b6abfd55005503bec2b3ff0055000382817fff00000000783daffff6f4dbfefbfce3ff7c41b1ffebebd6fe251a2ffb1b1226fe170d24fe524853fc302638fe", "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" },
+    supplies = { "d8a969ff594f59fc180f26f41f143020f2e3cefe271c3061483638ff8a5f36ffdeceb4fe00006102271c30a7d4b397fe94775dfea19691fdd43636ffdd4c4cff3e3442ff6e4c34ff4c3846ff55005503f8c171ff00550003bb915eff00000000af7839ffe4b16afffefae6ff1b1229fefdf3dbfe23192efab28856ff362732fe", "X24JX14JX45JX4D3F6D3X4JX43D2FKd2b8d2KFDX43DKCb2CbfQB6QfbCb2CFDX38FCdb2fBNLIEc2a2c2EILNBfb2dKFX34DKdCdBNEa4c8a4ENBdCdKDX31KdbdBIa2c2a3cE6ca3c2a2IBdbdKX26JXDCdbBIa2ca2cI2A2e2Y2e2A2I2ca2ca2IBCdCDXJX23FdbfNa2cacIAeY14eLIcaca2NfbdFX23FdCBEacacIAY20AIcacaEBCdFX19DXFdCBcacaIAY24AIacacBCdFXDX15JXFdbMac3LY28Lc3aMbdFXJX13JXFdCMacaEAY30AEacaMCdFXJX13DdCBacaEeY32eEacaBCdDX12JDCbBc2aEeY34eEac2BbCXJX9JXFdfEacEAY36Ac2aEfdFXDX9DdbNaEaAY38AaEaNbdDX8TXKbBacaLY40LacaBbKXTX7Dd2Ia2EY42Ea2Id2DX6JXKCBacaAY42AacaBCKXJX5Dd2Ia2IY18H8Y18Ia2Id2DX4JXFbBc3AY17RdC6dRY17Aac2BbFXJX3DC2Na2IY17Hd2B6d2HY17Ia2NC2DX2JXDdfEcaLY17HCBa6BCHY17LacEfdDXJDXFbBac2eY6HRGf9CBa6BCf9GRHY6ec2aBbFXDX2KCNa2IY7GCb11Ba2E2a2Bb11CGY7Ia2NCKX3VCbLa2LY6HbfMe8MCBaEP2EaBCMe8MfbHY6La2LbCVX2DdfIa2AY6HbGZ8UeCBELO2LEBCeUZ8GbHY6Aa2IfdDX2DbSEacAY6HbGA8ZMCSPO4PSCMZA8GbHY6AcaEQbDX2FbBc2EeY6HbGA8ZMCSPO4PSCMZA8GbHY6eEc2BbFX2FbBc2EeY6HbGZ8UeCBELO2LEBCeUZ8GbHY6eEc2BbFX2FbBacEMY6Hbfe9MCBaEP2EaBCMe9fbHY7EcaBbFX2FbBacEMY6Rbdb11Ba6Bb11dbRY6MEcaBbFX2FbBc2EeY6HbfG9fCBa6BCfG9fbHY6eEc2BbFX2FbBc2EeY6HbGA8ZMCBa6BCMZA8GbHY6eEc2BbFX2DbQEacAY6HbGAZ8Ad2B6d2AZ8AGbHY6AcaEQbDX2DdfIa2AY6HbGAZA5ZAZMbC6bMZAZA5ZAGbHY6Aa2Id2DX2DCbLa2LY6HbGAZAZ8We6WZ8AZAGbHY6La2LC2X4KCNa2IY6HbGAZAZ7AZ8AZ7AZAGbHY6Ia2NCKX2DXFbBac2eY5HbGAZAZ8A8Z8AZAGbHY5ec2aBbFXDJXDdfEcaLY5HbGAZAZ24AZAGbHY5LacEfdDXJX2DC2Na2IY5HbGAZAZ24AZAGbHY5Ia2NC2DX3JXFbBacaAY4HbGAZAZ24AZAGbHY4AacaBbFXJX4Dd2Ia2IY4HbGAZAZ24AZAGbHY4Ia2Id2DX5JXKCBacaAY3HbGAZAZ24AZAGbHY3AacaBCKXJX6Dd2Ia2EY3HbGAZAZ24AZAGbHY3Ea2Id2DX7TXKbBc2aLY2HbGA30GbHY2Lac2BbKXTX8DdCNacaAYHbGZ30GbHYAacaNCdDX9JXKdfIacEAHbfe30fbHAEcaIfdFXJX9JDCbBc2aEefbd30bfeEc3BbCDJX12DdCBacaEeGf30GeEacaBCdDX13JXFdCMacacAHY28HAcacaMCdFXJX13JXFdbMac2aIY28Iac2aMbdFXJX15DXFdCBcaEaEAY24AEaEacBCdFXDX19FdCBEaca2IAY20AIa2caEBCdFX21DXFdbfNa2ca2IAeY14eAIa2ca2NfbdFXDX23DCdbBIa2ca2cILA2e2Y2e2A2LIca2ca2IBbdCDX28FdbdBIa2c2a2c2E6c2a2c2a2IBdbdFX31DKdCdBNEa5c6a5ENBdCdKDX31DX2DKdbCfBNLIEc2a2c2EILNBfCbdKDX2DX35DKCdbCbfQB6QfbCbdCKDX42DF2Kd2b8d2KF2DX43JX4D3F6D3X4JX44DJX14JDX23" },
+}
+end
+
+parts["quests/voice"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Lucia speaks when you play Lucia, and Jason when you play Jason. These are short reactions out of the player's own copy of
+-- the game, asked for by their kind, such as a greeting or a curse. No recording is in here, and they cannot say our lines.
+--
+-- Whoever has something to react to calls `Voice.say("shock")`. What each moment asks for is in MOMENTS, and which part of a
+-- quest is which moment is in STEPS. The game is asked first whether this voice has such a line. If not, the next one in the
+-- list is tried, and in the end nothing is said.
+
+local Events = require("@/core/events")
+local Game = require("@/core/game")
+local Host = require("@/host")
+local Notices = require("@/ui/notices")
+local Settings = require("@/core/settings")
+
+local TAB = "Your voice"
+local MODELS = {
+    Lucia = { "player_story000_00", "gto_skin_rot_bright_lucia" },
+    Jason = { "player_story000_01", "gto_skin_rot_bright_jason" },
+}
+local EVERY = { Rarely = 30.0, Normal = 12.0, Often = 5.0 } -- seconds between two reactions, at least
+local PAIN_EVERY = 15.0
+local TAUNT_EVERY = 60.0
+local STREAK, STREAK_IN = 4, 8.0 -- so many kills in so many seconds
+local TOO_LATE = 3.0 -- seconds after which a reaction does not fit any more
+local MOST_NOTES = 80 -- lines in the log
+local MOST_FAILS = 6 -- in a row, then it stays quiet until the mod is loaded again
+
+-- The game's kinds of lines. Heard in the game: neither of them has GENERIC_GREET,
+-- GREET_MALE, GREET_FEMALE, YOU_AGAIN, GOODBYE_START, GOODBYE_RESPONSE, GET_LOST or INSULT_RESPONSE. A number is one of its sounds of pain and effort instead, which have no words.
+local GRUNT, GAG, HURT, HIT, STRUGGLE, GROAN, WINDED = 1, 2, 3, 4, 8, 7, 9
+local MOMENTS: { [string]: any } = {
+    confused = { "VOCAL_FX_CONFUSED", "GENERIC_SHOCKED" },
+    greet = { "GREET_FRIENDLY", "GENERIC_AGREE" },
+    again = { "VOCAL_FX_CONFUSED", "GENERIC_SHOCKED" },
+    bye = { "GENERIC_AGREE", "THANKS_FRIENDLY" },
+    thanks = { "THANKS_FRIENDLY", "THANKS_COMPLIMENT" },
+    shock = { "GENERIC_SHOCKED_HIGH", "GENERIC_SHOCKED" },
+    annoyed = { "VOCAL_FX_ANNOYED", "WHATEVER" },
+    angry = { "GENERIC_CURSE_HIGH", "VOCAL_FX_ANNOYED" },
+    relief = { "GENERIC_EXCITED", "GENERIC_IMPRESSED" },
+    sorry = { "VOCAL_FX_SYMPATHIZE", "GENERIC_SHOCKED" },
+    taunt = {
+        Lucia = { "VOCAL_FX_MOCK", "WHATEVER" },
+        Jason = { "GENERIC_CURSE_HIGH", "VOCAL_FX_MOCK" },
+    },
+    effort = { GRUNT },
+    gag = { GAG },
+    grabbed = { STRUGGLE, HURT, GRUNT, HIT }, -- of sounds any one is picked, but not the last one again
+    hungry = { GROAN },
+    winded = { WINDED },
+}
+
+-- The name of the mission as in its file, and its part. "wake" is where it starts, confused unless it says otherwise.
+local STEPS: { [string]: { [string]: string } } = {
+    ["One night"] = { six = "relief" },
+    ["Last seat"] = { Dot = "greet" },
+    ["Second opinion"] = { door = "greet", ["he comes too"] = "thanks", ["no notice"] = "annoyed" },
+    ["Who coughed first?"] = { cough = "confused", Dot = "greet" },
+    ["Ground zero"] = { ["your face"] = "shock", Dale = "shock", ["he sits"] = "relief" },
+    ["Day one"] = { Karen = "greet", free = "thanks", six = "shock" },
+    ["The first cough"] = { wake = "again", yesterday = "again", ["eleven days"] = "confused", ["Dale turns"] = "shock" },
+    ["The delivery"] = { ["no use"] = "annoyed", ["a new minute"] = "confused", sirens = "shock" },
+    ["The factory"] = { ["thank you"] = "thanks", handle = "effort" },
+    ["The perfect day"] = { six = "relief" },
+    ["Last gasp"] = { cough = "gag", ["first bite"] = "hungry", sorry = "shock", garage = "winded" },
+    ["Stay inside"] = { bridge = "winded" },
+    ["Fresh air fanatics"] = { ["hide 1"] = "shock" },
+    ["One dose"] = { doctor = "greet", cure = "relief", bite = "effort" },
+}
+
+Settings.switch({ tab = TAB, key = "voice_on", label = "Lucia and Jason speak", help = "Short reactions in their own voices, from your own game.", default = true })
+Settings.choice({ tab = TAB, key = "voice_every", label = "How often", help = "Rarely: 30 seconds between two at least. Normal: 12. Often: 5.", default = "Normal", options = { "Rarely", "Normal", "Often" } })
+Settings.switch({ tab = TAB, key = "voice_pain", label = "Pain and effort", help = "Also sounds without words, as when one grabs you.", default = true })
+Settings.switch({ tab = TAB, key = "voice_modes", label = "In the other modes too", help = "Off: only in the quests.", default = true })
+
+local ALL = { "greet", "again", "bye", "thanks", "relief", "confused", "shock", "sorry", "annoyed", "angry", "taunt", "effort", "gag", "grabbed", "hungry", "winded" }
+Settings.choice({ tab = TAB, key = "voice_pick", label = "Moment to try", help = "What the row below says out loud.", default = ALL[1], options = ALL })
+
+local cfg = Settings.values
+local Voice = { quest = false } -- whether a quest of ours goes on
+local last_at, last_pain, last_taunt = -math.huge, -math.huge, -math.huge
+local waiting: { moment: string, at: number, soon: boolean }? = nil
+local kills: { number } = {}
+local notes, fails = 0, 0
+local last_sound = -1
+local wrong = false -- the game did not take it
+local tour: { n: number, next: number, began: number }? = nil -- all of them, one by one
+
+function Voice.trying(): boolean
+    return tour ~= nil
+end
+
+local function note(text: string)
+    notes += 1
+    if notes <= MOST_NOTES then
+        Host.log("voice: " .. text)
+    end
+end
+
+-- The game's way to make a number of a name. For the kinds of lines it leaves out the end of the sum.
+local function u32(n: number): number
+    return n % 4294967296
+end
+
+function Voice.kind_number(name: string): number
+    local h = 0
+    for i = 1, #name do
+        h = u32(h + string.byte(string.lower(string.sub(name, i, i))))
+        h = u32(h + bit32.lshift(h, 10))
+        h = bit32.bxor(h, bit32.rshift(h, 6))
+    end
+    return h
+end
+
+function Voice.number(name: string): number
+    local h = Voice.kind_number(name)
+    h = u32(h + bit32.lshift(h, 3))
+    h = bit32.bxor(h, bit32.rshift(h, 11))
+    return u32(h + bit32.lshift(h, 15))
+end
+
+-- What the game wants to know about a line.
+local SIZE = 0x60
+function Voice.request(kind: string, who: string): buffer
+    local b = buffer.create(SIZE)
+    buffer.writeu32(b, 0x10, Voice.kind_number(kind))
+    buffer.writeu32(b, 0x14, if MODELS[who] ~= nil then Voice.number(who) else 0) -- 0: whatever voice they have
+    buffer.writei32(b, 0x18, -1) -- any of its recordings
+    buffer.writeu32(b, 0x1C, Voice.number("SPEECH_PARAMS_FORCE"))
+    buffer.writeu32(b, 0x24, 4)
+    buffer.writeu32(b, 0x28, 2)
+    buffer.writeu8(b, 0x40, 2)
+    buffer.writeu8(b, 0x44, 1)
+    buffer.writeu8(b, 0x46, 1)
+    return b
+end
+
+local function you(): string?
+    local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
+    return if player ~= nil and Game.exists(player) and not Game.dead(player) then player else nil
+end
+
+function Voice.who(player: string): string
+    local model = tostring(Game.call("ENTITY::GET_ENTITY_MODEL", "h->u64", player))
+    for name, models in MODELS do
+        for _, of in models do
+            if model == tostring(Host.model_hash(of)) then
+                return name
+            end
+        end
+    end
+    return "somebody"
+end
+
+-- Nil when it cannot be asked.
+local function has(player: string, kind: string): boolean?
+    if not Host.has_native("AUDIO::DOES_CONTEXT_EXIST_FOR_THIS_PED") then
+        return nil
+    end
+    return Game.call("AUDIO::DOES_CONTEXT_EXIST_FOR_THIS_PED", "h,u32,b->b", player, Voice.kind_number(kind), false) == true
+        or Game.call("AUDIO::DOES_CONTEXT_EXIST_FOR_THIS_PED", "h,u32,b->b", player, Voice.number(kind), false) == true
+end
+
+local function speaking(player: string): boolean
+    return Host.has_native("AUDIO::IS_ANY_SPEECH_PLAYING") and Game.call("AUDIO::IS_ANY_SPEECH_PLAYING", "h->b", player) == true
+end
+
+local function kinds_of(moment: string, who: string): { any }
+    local m = MOMENTS[moment]
+    if m == nil then
+        return {}
+    end
+    return if m[1] ~= nil then m else m[who] or m.Lucia
+end
+
+local function wordless(moment: string): boolean
+    return type(kinds_of(moment, "Lucia")[1]) == "number"
+end
+
+-- Asks for it now. Returns what was asked for, or nil and why not.
+local function speak(player: string, moment: string): (string?, string?)
+    local who = Voice.who(player)
+    local why = "no line for that"
+    local kinds = kinds_of(moment, who)
+    if #kinds > 1 and type(kinds[1]) == "number" then
+        kinds = table.clone(kinds)
+        local last = table.find(kinds, last_sound)
+        if last ~= nil then
+            table.remove(kinds, last)
+        end
+        kinds = { kinds[math.random(#kinds)] }
+    end
+    for _, kind in kinds do
+        if type(kind) == "number" then
+            last_sound = kind
+            if Host.has_native("AUDIO::PLAY_PAIN") then
+                Game.call("AUDIO::PLAY_PAIN", "h,i32,f32,b->", player, kind, 100.0, false)
+                note(string.format("%s, %s: sound %d", who, moment, kind))
+                return "sound " .. kind, nil
+            end
+            why = "this VISE cannot do that"
+        elseif not Host.has_native("AUDIO::PLAY_PED_AMBIENT_SPEECH_NATIVE") then
+            why = "this VISE cannot do that"
+        elseif has(player, kind) ~= false then
+            if Game.call("AUDIO::PLAY_PED_AMBIENT_SPEECH_NATIVE", "h,buf->b", player, Voice.request(kind, who)) == true then
+                fails = 0
+                note(string.format("%s, %s: %s", who, moment, kind))
+                return kind, nil
+            end
+            fails += 1
+            why = "the game did not say it"
+            note(string.format("%s, %s: %s was not taken", who, moment, kind))
+        else
+            note(string.format("%s has no %s", who, kind))
+        end
+    end
+    if fails >= MOST_FAILS and not wrong then
+        wrong = true
+        Host.log("voice: the game takes none of it, so it stays quiet now")
+    end
+    return nil, why
+end
+
+-- For anybody. It is said in the next moment that is free, or not at all.
+-- With `soon` it needs only half the rest since the last one, for what belongs to a mission.
+function Voice.say(moment: string, after: number?, soon: boolean?)
+    if cfg.voice_on and not wrong and not Voice.trying() and (Voice.quest or cfg.voice_modes) and (cfg.voice_pain or not wordless(moment)) then
+        waiting = { moment = moment, at = Game.now + (after or 0.0), soon = soon == true }
+    end
+end
+
+function Voice.step(mission: string, step: string, after: number?)
+    local moment = if STEPS[mission] ~= nil then STEPS[mission][step] else nil
+    if moment == nil and step == "wake" then
+        moment = "confused"
+    end
+    if moment ~= nil then
+        Voice.say(moment, after or 0.4, true)
+    end
+end
+
+local function rest(moment: string): number
+    return if moment == "grabbed" then PAIN_EVERY else EVERY[cfg.voice_every] or EVERY.Normal
+end
+
+Events.on("tick", function()
+    local w = waiting
+    if w == nil or Game.now < w.at then
+        return
+    end
+    if Game.now > w.at + TOO_LATE or not cfg.voice_on then
+        waiting = nil
+        return
+    end
+    local pain = wordless(w.moment)
+    if Game.now - (if pain then last_pain else last_at) < rest(w.moment) * (if w.soon then 0.5 else 1) then
+        waiting = nil
+        return
+    end
+    local player = you()
+    if player == nil or Game.screen_hidden() or speaking(player) then
+        return
+    end
+    waiting = nil
+    if pain then
+        last_pain = Game.now
+    else
+        last_at = Game.now
+    end
+    speak(player, w.moment)
+end)
+
+-- What happens in every mode -----------------------------------------------------------------------
+
+Events.on("grabbed", function(_, target)
+    if target ~= nil and cfg.voice_on and target == you() then
+        Voice.say("grabbed")
+    end
+end)
+
+local function taunt()
+    if Game.now - last_taunt >= TAUNT_EVERY then
+        last_taunt = Game.now
+        Voice.say("taunt", 0.5)
+    end
+end
+
+Events.on("killed", function()
+    if not cfg.voice_on then
+        return
+    end
+    table.insert(kills, Game.now)
+    if #kills > STREAK then
+        table.remove(kills, 1)
+    end
+    if #kills == STREAK and Game.now - kills[1] <= STREAK_IN then
+        table.clear(kills)
+        taunt()
+    end
+end)
+Events.on("round", function(round)
+    if type(round) == "number" and round > 1 then
+        taunt()
+    end
+end)
+Events.on("growing", function()
+    Voice.say("shock", 0.6)
+end)
+Events.on("companion_down", function()
+    Voice.say("shock", 0.3)
+end)
+
+-- To try them out ----------------------------------------------------------------------------------
+
+Settings.action({ tab = TAB, key = "voice_try", label = "Say it now", help = "Lets the one you play say the moment above. It also works with the switch off.", closes = true, run = function()
+    local player = you()
+    if player == nil then
+        return
+    end
+    local what, why = speak(player, cfg.voice_pick)
+    Notices.say(if what ~= nil then string.format("%s: %s", Voice.who(player), string.lower(string.gsub(what, "_", " "))) else "Nothing said: " .. tostring(why))
+end })
+-- One after another, each with its number and name on the screen, so that somebody can write down which ones they like.
+local TOUR: { any } = {
+    "GREET_FRIENDLY", "THANKS_FRIENDLY", "THANKS_COMPLIMENT", "GENERIC_AGREE", "GENERIC_EXCITED", "GENERIC_IMPRESSED",
+    "GENERIC_SHOCKED", "GENERIC_SHOCKED_HIGH", "VOCAL_FX_CONFUSED", "VOCAL_FX_SYMPATHIZE",
+    "WHATEVER", "GENERIC_CURSE_HIGH", "VOCAL_FX_MOCK", "VOCAL_FX_ANNOYED",
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13,
+}
+local TOUR_EVERY, TOUR_LONGEST, TOUR_SKIP = 5.0, 12.0, 1.5 -- seconds: for one, at most while it is still heard, and for one that is not there
+Settings.action({ tab = TAB, key = "voice_tour", label = "All of them, one by one", help = "About two and a half minutes. Its number and name are on the screen and in vise.log. Pick it again to stop.", closes = true, run = function()
+    if tour ~= nil then
+        tour = nil
+        Notices.say("Stopped")
+        return
+    end
+    tour = { n = 0, next = Game.now + 2.0, began = Game.now }
+    Notices.say(string.format("%d of them, one by one. Stand still and listen", #TOUR))
+end })
+
+Events.on("tick", function()
+    local t = tour
+    if t == nil or Game.now < t.next then
+        return
+    end
+    local player = you()
+    if player == nil then
+        tour = nil
+        return
+    elseif t.n > 0 and Game.now - t.began < TOUR_LONGEST and speaking(player) then
+        return
+    end
+    t.n += 1
+    t.began, t.next = Game.now, Game.now + TOUR_EVERY
+    local kind = TOUR[t.n]
+    if kind == nil then
+        tour = nil
+        Notices.say("That was all of them")
+        return
+    end
+    local who = Voice.who(player)
+    local name, answer = tostring(kind), "asked for"
+    if type(kind) == "number" then
+        name = "sound without words " .. kind
+        if Host.has_native("AUDIO::PLAY_PAIN") then
+            Host.log(string.format("voice: %d, %s", t.n, name)) -- before it, in case that is the last thing it does
+            Game.call("AUDIO::PLAY_PAIN", "h,i32,f32,b->", player, kind, 100.0, false)
+        else
+            answer = "this VISE cannot do that"
+        end
+    elseif not Host.has_native("AUDIO::PLAY_PED_AMBIENT_SPEECH_NATIVE") then
+        answer = "this VISE cannot do that"
+    elseif has(player, kind) == false then
+        answer = who .. " does not have it"
+        t.next = Game.now + TOUR_SKIP
+    else
+        Host.log(string.format("voice: %d, %s", t.n, name))
+        if Game.call("AUDIO::PLAY_PED_AMBIENT_SPEECH_NATIVE", "h,buf->b", player, Voice.request(kind, who)) ~= true then
+            answer = "the game did not say it"
+        end
+    end
+    Notices.say(string.format("%d of %d, %s: %s%s", t.n, #TOUR, who, string.lower((string.gsub(name, "_", " "))), if answer == "asked for" then "" else " (" .. answer .. ")"))
+end)
+
+Settings.action({ tab = TAB, key = "voice_list", label = "Which lines are there", help = "Asks the game which of ours the one you play has. The answer is in vise.log.", closes = true, run = function()
+    local player = you()
+    if player == nil then
+        return
+    end
+    local who = Voice.who(player)
+    local seen: { [string]: boolean } = {}
+    local there, missing = {}, {}
+    for _, moment in ALL do
+        for _, kind in kinds_of(moment, who) do
+            if type(kind) == "string" and not seen[kind] then
+                seen[kind] = true
+                local answer = has(player, kind)
+                if answer == nil then
+                    Notices.say("This VISE cannot do that")
+                    return
+                end
+                table.insert(if answer then there else missing, kind)
+            end
+        end
+    end
+    Host.log(string.format("voice: %s has %d: %s", who, #there, table.concat(there, ", ")))
+    Host.log(string.format("voice: %s does not have %d: %s", who, #missing, table.concat(missing, ", ")))
+    Notices.say(string.format("%s has %d of %d kinds of lines", who, #there, #there + #missing))
+end })
+
+return Voice
+end
+
+parts["quests/other_side"] = function()
+return require("@/core/joined_missions")("quests/other_side")
+end
+
 return function(name: string): any
     local part = made[name]
     if part == nil then
         part = parts[name]()
         made[name] = part
+        parts[name] = nil -- it ran, so what only that needed can go
     end
     return part
 end

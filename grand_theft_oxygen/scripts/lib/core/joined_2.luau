@@ -22,8 +22,8 @@ local Bleeds = require("@/core/joined")("core/bleeds")
 local Bodies = require("@/core/joined")("core/body_parts")
 local Events = require("@/core/events")
 local Game = require("@/core/game")
-local Heads = require("@/core/heads")
-local Hits = require("@/core/hits")
+local Heads = require("@/core/joined_screens")("core/heads")
+local Hits = require("@/core/joined_screens")("core/hits")
 local Hollows = require("@/core/joined_2")("core/hollows")
 local Host = require("@/host")
 local Landed = require("@/core/joined_2")("core/landed")
@@ -1735,7 +1735,7 @@ local function look(z: any, last: Spot?): { Hit }?
 end
 
 local function wanted(z: any): boolean
-    return z.gruesome and Game.exists(z.ped) and Bodies.may_break(z)
+    return Game.exists(z.ped) and (z.gruesome and Bodies.may_break(z) or Bodies.has_cuts(z))
 end
 
 -- Remembers where the parts of those are that you look at: the nearest two around the middle of the screen.
@@ -1745,7 +1745,7 @@ local function remember()
     if cx ~= nil then
         for _, z in Zombies.list do
             local x, y, height = nil, 0.0, 0.0
-            if z.gruesome and Game.exists(z.ped) then
+            if (z.gruesome or z.rare ~= nil) and Game.exists(z.ped) then
                 x, y, height = Game.position(z.ped)
             end
             if x ~= nil then
@@ -1762,7 +1762,7 @@ local function remember()
     table.clear(was)
     for i = 1, math.min(WATCHED, #near) do
         local z = near[i].z
-        if Bodies.may_break(z) then
+        if Bodies.may_break(z) or Bodies.has_cuts(z) then
             local hips, neck = Bodies.trunk(z.ped)
             was[z] = { ped = z.ped, balls = Bodies.balls(z.ped), hips = hips, neck = neck }
         end
@@ -1770,7 +1770,7 @@ local function remember()
 end
 
 Events.on("struck", function(z, head, x, y, height)
-    if not (cfg.limbs or cfg.guts or cfg.hole) or not wanted(z) then
+    if not (cfg.limbs or cfg.guts or cfg.hole or cfg.rare_limbs) or not wanted(z) then
         return
     end
     if guesses[z] == nil and Game.now - (told[z] or -math.huge) > SAME then
@@ -1779,7 +1779,7 @@ Events.on("struck", function(z, head, x, y, height)
 end)
 
 Events.on("tick", function()
-    if not (cfg.limbs or cfg.guts or cfg.hole) or cfg.blood ~= "Gory" or #Zombies.list == 0 then
+    if not (cfg.limbs or cfg.guts or cfg.hole or cfg.rare_limbs) or cfg.blood ~= "Gory" or #Zombies.list == 0 then
         table.clear(guesses)
         table.clear(was)
         return
@@ -1894,7 +1894,7 @@ end
 
 function Objects.remove(object: Object)
     -- One that took so long that it was never found is looked for once more.
-    local handle = object.handle or Objects.find(object)
+    local handle = object.handle or Objects.find(object) or Objects.find(object, 4.0) -- it can have rolled off
     if handle ~= nil and Game.exists(handle) then
         local out = buffer.create(16)
         buffer.writestring(out, 0, handle, 16)
@@ -2010,7 +2010,7 @@ Settings.action({
 })
 Settings.info({ tab = "Play", key = "status", label = "Right now", text = Outbreak.status })
 
-require("@/core/presets") -- its choice comes here on the Play page
+require("@/core/joined_screens")("core/presets") -- its choice comes here on the Play page
 local Zombies = require("@/core/zombies")
 
 Settings.action({ tab = "Zombies", key = "evolve_now", label = "Evolve one now", help = "For trying out a kind without the wait. Needs zombies about.", run = Zombies.evolve_one, closes = true })
@@ -2037,9 +2037,32 @@ function Outbreak.load_modes()
     end
 end
 
+-- One that is not in modes.luau, so nobody can pick it: for a script that plays it itself.
+function Outbreak.add(name: string, mode: any)
+    mode.name = name
+    modes[name] = mode
+end
+
 -- The mode with this name in modes.luau, or nil when it did not load.
 function Outbreak.called(name: string): any
+    local mode = modes[name]
+    if mode ~= nil and mode.open ~= nil then -- a big one, read only now
+        local opened, whole = pcall(mode.open)
+        if opened then
+            whole.name = name
+            modes[name] = whole
+        else
+            Host.problem(string.format("mode '%s' did not load: %s", name, tostring(whole)))
+            modes[name] = nil
+        end
+    end
     return modes[name]
+end
+
+-- Whether it is there, and whether it has a test run, without reading it.
+function Outbreak.has(name: string): (boolean, boolean)
+    local mode = modes[name]
+    return mode ~= nil, mode ~= nil and mode.trial ~= nil
 end
 
 -- Writes the final counts to vise.log, with every cause of death, add-ons' own included.
@@ -2101,7 +2124,7 @@ local function run(name: string, ...: any)
 end
 
 local function start(player: string, name: string?)
-    local mode = modes[name or Settings.values.mode]
+    local mode = Outbreak.called(name or Settings.values.mode)
     if mode == nil then
         Notices.say("That mode did not load. See vise.log")
         return
@@ -2131,6 +2154,9 @@ function Outbreak.stopped()
     Outbreak.finish("Something went wrong. See vise.log")
 end
 
+local CROWD = 24 -- with more of them a frame's work is split up
+local splits = true
+
 function Outbreak.tick(step: number)
     local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
     if want_toggle then
@@ -2152,7 +2178,35 @@ function Outbreak.tick(step: number)
         end
     end
     Zombies.tick(step)
-    Events.fire("tick", step)
+    if #Zombies.list <= CROWD or not Outbreak.can_split() then
+        Events.fire("tick", step)
+        Outbreak.decide(player)
+        return
+    end
+    local all = Events.fire_tick(step, 1)
+    Host.later[1] = function()
+        Events.fire_tick(step, 2, all)
+    end
+    Host.later[2] = function()
+        Events.fire_tick(step, 3, all)
+        Outbreak.decide(player)
+    end
+end
+
+-- Whether a big crowd's frame can go on in VISE's next calls. Not any more once VISE has stopped one of those.
+function Outbreak.can_split(): boolean
+    if splits and (Host.later[1] ~= nil or Host.later[2] ~= nil) then
+        splits = false
+        Host.later[1], Host.later[2] = nil, nil
+        Host.problem(string.format("crowd: VISE stopped a part of it, with %d zombies there. No more than %d from here on, until the mod is loaded again", #Zombies.list, CROWD))
+        Zombies.limit = CROWD
+        Outbreak.stopped()
+    end
+    return splits and Host.has_later
+end
+
+-- What the zombies and the mode do about it.
+function Outbreak.decide(player: string)
     if calm <= #CALM and Game.now - ended_at >= CALM[calm] then
         Host.log(string.format("ending: %d s later the game still runs", CALM[calm]))
         calm += 1
@@ -2183,6 +2237,8 @@ function Outbreak.tick(step: number)
         next_think = Game.now + THINK_EVERY
         Zombies.think(player)
         run("thought", player)
+    elseif Outbreak.phase ~= "off" and Zombies.is_thinking() then
+        Zombies.think(player)
     end
 end
 
@@ -2633,13 +2689,30 @@ local ANYTHING = 1 + 16 + 64 -- the world, objects and glass
 local SOLID_GLASS = 4
 local FOUND_WITHIN = 0.15
 local FALLS_AFTER, FALLS = 0.5, 1.2 -- seconds after which one may have dropped, and metres from its place to look for it then
+local FURTHER_DOWN = { 0.0, 0.4, 0.8, 1.2, 1.6, 1.9, 2.2 }
 local FIND_FOR = 5.0
+local FEELERS, FEELS = 36, 3.6 -- how many ways it feels for the walls around you, and metres
+local SAME_WALL, SAME_WAY = 0.25, 0.97 -- metres off a flat wall, and how alike two ways are, for both to be the same wall
+local ENOUGH = 3 -- feelers that have to agree on it
+local SQUARE = 0.6 -- how well the walls have to agree on where the corners of the room are, 0 to 1
+local SHOULDER = 1.5 -- metres that the camera may look past you at most
+local DOOR_WITHIN = 1.1 -- metres from where you look to the middle of a door
+local SCAN, SCAN_STEP, BACK = 1.6, 0.05, 0.6 -- metres to each side, between two feelers, and from the wall to where they start
+local EDGE = 0.012 -- metres that a door or a window lies deeper than its frame
+local LEAF = { 0.65, 1.5 } -- metres that one may be wide
+local TALL = { 1.8, 2.8 }
+local LOOSE_EVERY, LOOSE_WITHIN = 0.5, 0.7 -- seconds between two looks for a loose one, and metres
+local AROUND, BELOW = { 0.5, 1.0 }, 0.3 -- metres from the middle of a door, and under its lowest plank
 
 type Plank = { object: Objects.Object, turn: { number }, x: number, y: number, z: number }
 type Wood = { model: string, size: { number }, middle: { number }, long: number, thin: number, broad: number }
 
 local cfg = Settings.values
 local wood: Wood? = nil
+local owner: { [string]: any } = {} -- by handle: the plank it is, so that two never take the same one
+local waiting: { [any]: number } = {} -- planks that the game has not shown yet, and since when
+local looks: { [any]: any } = setmetatable({}, { __mode = "k" }) :: any -- by set: where to look for loose ones next
+local theirs: { [string]: boolean } = {} -- planks that lay there before ours, which are not ours to take away
 local Planks = {}
 
 local function each_model(fn: (any) -> ())
@@ -2696,8 +2769,8 @@ local function choose(): Wood?
     return wood
 end
 
--- Where a line first meets something, and which way that faces.
-local function feel(player: string, x: number, y: number, z: number, dx: number, dy: number, far: number): (number?, number, number)
+-- Where a line first meets something, which way that faces, and what it is when it is a thing and not the building.
+local function feel(player: string, x: number, y: number, z: number, dx: number, dy: number, far: number): (number?, number, number, string?)
     local test = Game.call("SHAPETEST::START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE", "v3,v3,i32,h,i32->i32", x, y, z, x + dx * far, y + dy * far, z, ANYTHING, player, SOLID_GLASS)
     if type(test) ~= "number" or test == 0 then
         return nil, 0, 0
@@ -2707,7 +2780,7 @@ local function feel(player: string, x: number, y: number, z: number, dx: number,
         return nil, 0, 0
     end
     local away = (buffer.readf32(at, 0) - x) * dx + (buffer.readf32(at, 4) - y) * dy
-    return math.clamp(away, 0, far), buffer.readf32(normal, 0), buffer.readf32(normal, 4)
+    return math.clamp(away, 0, far), buffer.readf32(normal, 0), buffer.readf32(normal, 4), buffer.readstring(entity, 0, 16)
 end
 
 -- The middle of the place to board up, and the way it is looked at.
@@ -2733,6 +2806,248 @@ local function opening(player: string, x: number, y: number, z: number, fx: numb
     return x + fx * OPEN_SPOT, y + fy * OPEN_SPOT, fx, fy, "in the open"
 end
 
+-- The way the wall there faces, so that planks lie flat on it although you look at it from the side. A door frame or a
+-- shelf can face another way than the wall it is on, so several feelers have to agree on one. Where none do, such as in
+-- an open door, it goes by the corners of the room.
+local function straight(player: string, x: number, y: number, z: number, cx: number, cy: number, fx: number, fy: number): (number, number)
+    local hits = {}
+    local across, up = 0.0, 0.0
+    for i = 0, FEELERS - 1 do
+        local way = i * math.pi * 2 / FEELERS
+        local dx, dy = math.cos(way), math.sin(way)
+        local away, nx, ny = feel(player, x, y, z, dx, dy, FEELS)
+        local flat = math.sqrt(nx * nx + ny * ny)
+        if away ~= nil and flat > 0.7 then
+            local hit = { x = x + dx * away, y = y + dy * away, nx = -nx / flat, ny = -ny / flat }
+            table.insert(hits, hit)
+            local four = 4 * math.atan2(hit.ny, hit.nx)
+            across += math.cos(four)
+            up += math.sin(four)
+        end
+    end
+    local best, most, facing = nil, ENOUGH - 1, 0.0
+    for _, a in hits do
+        local ahead = a.nx * fx + a.ny * fy
+        if ahead > 0.2 then
+            local agree = 0
+            for _, b in hits do
+                if a.nx * b.nx + a.ny * b.ny > SAME_WAY and math.abs((b.x - cx) * a.nx + (b.y - cy) * a.ny) < SAME_WALL then
+                    agree += 1
+                end
+            end
+            if agree > most or (agree == most and best ~= nil and ahead > facing + 0.01) then
+                best, most, facing = a, agree, ahead
+            end
+        end
+    end
+    if best ~= nil then
+        return best.nx, best.ny
+    end
+    if #hits >= 6 and math.sqrt(across * across + up * up) / #hits > SQUARE then
+        local corner = math.atan2(up, across) / 4
+        local look = math.atan2(fy, fx)
+        local way = corner + math.round((look - corner) / (math.pi / 2)) * math.pi / 2
+        return math.cos(way), math.sin(way)
+    end
+    return fx, fy
+end
+
+Planks.feel = feel
+Planks.opening = opening
+Planks.straight = straight
+
+-- Where to feel from so that it meets what is in the middle of the screen: in third person the camera looks past your
+-- shoulder, half a metre beside you and more.
+function Planks.aim(player: string, x: number, y: number, z: number, fx: number, fy: number): (number, number)
+    local cx, cy = Game.call("CAMERA::GET_FINAL_RENDERED_CAM_COORD", "->v3")
+    if type(cx) ~= "number" or type(cy) ~= "number" then
+        return x, y
+    end
+    local aside = (cx - x) * fy - (cy - y) * fx
+    local off = math.abs(aside)
+    if off < 0.02 or off > SHOULDER then
+        return x, y
+    end
+    local sx, sy = fy * aside / off, -fx * aside / off
+    local free = feel(player, x, y, z, sx, sy, off + 0.1)
+    if free ~= nil then
+        return x, y -- something is between you and there
+    end
+    return x + sx * off, y + sy * off
+end
+
+-- The middle of a door that is an object of its own, and the way it faces.
+local function leaf(handle: string?, fx: number, fy: number): (number?, number)
+    if handle == nil or not Game.exists(handle) then
+        return nil, 0
+    end
+    local x, y = Game.position(handle)
+    local model = Game.call("ENTITY::GET_ENTITY_MODEL", "h->u64", handle)
+    if x == nil or model == nil then
+        return nil, 0
+    end
+    local low, high = buffer.create(16), buffer.create(16)
+    Game.call("MISC::GET_MODEL_DIMENSIONS", "u64,buf,buf->", model, low, high)
+    local size, middle = {}, {}
+    for axis = 1, 3 do
+        local a, b = buffer.readf32(low, axis * 4 - 4), buffer.readf32(high, axis * 4 - 4)
+        size[axis], middle[axis] = b - a, (a + b) / 2
+    end
+    local wide, thin = math.max(size[1], size[2]), math.min(size[1], size[2])
+    if size[3] < TALL[1] or size[3] > TALL[2] or wide < LEAF[1] or wide > LEAF[2] or thin > 0.35 then
+        return nil, 0
+    end
+    local heading = Game.call("ENTITY::GET_ENTITY_HEADING", "h->f32", handle) or 0.0
+    local c, s = math.cos(heading), math.sin(heading)
+    local nx, ny = -s, c -- its thin side
+    if size[1] < size[2] then
+        nx, ny = c, s
+    end
+    if math.abs(nx * fx + ny * fy) < SAME_WAY then
+        return nil, 0 -- it stands open
+    end
+    return x + middle[1] * c - middle[2] * s, y + middle[1] * s + middle[2] * c
+end
+
+-- The shut door or the window at a place on a wall: its middle and the way the wall is looked at. A door that is part of the
+-- building is known by its frame, as it lies a bit deeper than what is on both sides of it. Nil where there is only wall.
+function Planks.door_at(player: string, x: number, y: number, z: number, px: number, py: number, fx: number, fy: number): any
+    local nx, ny = straight(player, x, y, z, px, py, fx, fy)
+    local tx, ty = ny, -nx
+    local many = math.floor(SCAN / SCAN_STEP + 0.5)
+    local depths: { number } = {}
+    local best, off = nil, DOOR_WITHIN
+    for i = -many, many do
+        local aside = i * SCAN_STEP
+        local away, _, _, handle = feel(player, px + tx * aside - nx * BACK, py + ty * aside - ny * BACK, z, nx, ny, BACK + 0.6)
+        table.insert(depths, away or BACK + 0.6)
+        if away ~= nil and handle ~= nil then
+            local lx, ly = leaf(handle, nx, ny)
+            if lx ~= nil then
+                local far = math.abs((lx - px) * tx + (ly - py) * ty)
+                if far < off and math.abs((lx - px) * nx + (ly - py) * ny) < 0.5 then
+                    best, off = { x = lx, y = ly, nx = nx, ny = ny, how = "at a shut door" }, far
+                end
+            end
+        end
+    end
+    if best ~= nil then
+        return best
+    end
+    local from = 1
+    for i = 2, #depths + 1 do
+        if i <= #depths and math.abs(depths[i] - depths[i - 1]) < EDGE then
+            continue
+        end
+        local wide = (i - from) * SCAN_STEP
+        if from > 1 and i <= #depths and wide >= LEAF[1] and wide <= LEAF[2] and depths[from - 1] <= depths[from] - EDGE and depths[i] <= depths[i - 1] - EDGE then
+            local aside = ((from + i - 1) / 2 - many - 1) * SCAN_STEP
+            if math.abs(aside) < off then
+                off = math.abs(aside)
+                best = { x = px + tx * aside, y = py + ty * aside, nx = nx, ny = ny, how = "in a frame" }
+            end
+        end
+        from = i
+    end
+    return best
+end
+
+-- The closest plank to a place that is none of those we have up.
+local function loose_at(model: string, x: number, y: number, z: number, within: number): string?
+    local handle = Objects.find({ model = model, x = x, y = y, z = z, since = Game.now }, within)
+    if handle == nil or theirs[handle] or owner[handle] ~= nil then
+        return nil
+    end
+    local px, py, pz = Game.position(handle)
+    if px == nil or Game.distance(px, py, pz, x, y, z) > within + 0.05 then
+        return nil
+    end
+    return handle
+end
+
+-- The places around a door where a loose one can lie or hang.
+local function places(planks: { Plank }): { { number } }
+    local list = {}
+    if #planks == 0 then
+        return list
+    end
+    local x, y, low, high = 0.0, 0.0, math.huge, -math.huge
+    for _, p in planks do
+        x += p.x / #planks
+        y += p.y / #planks
+        low, high = math.min(low, p.z), math.max(high, p.z)
+    end
+    for _, z in { low - BELOW, (low + high) / 2 } do
+        for _, far in AROUND do
+            for turn = 0, 3 do
+                table.insert(list, { x + far * math.cos(turn * math.pi / 2), y + far * math.sin(turn * math.pi / 2), z, LOOSE_WITHIN })
+            end
+        end
+    end
+    for i = 2, #planks do
+        local a, b = planks[i - 1], planks[i]
+        local half = Game.distance(a.x, a.y, a.z, b.x, b.y, b.z) / 2
+        table.insert(list, { (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2, math.min(half * 0.9, LOOSE_WITHIN) })
+    end
+    return list
+end
+
+-- Call before a set is made: what lies there now stays when the loose ones are taken away.
+function Planks.look_around(planks: { any }, model: string)
+    for plank, since in waiting do
+        if Game.now - since < FIND_FOR then
+            return -- one of ours that is on its way would be taken for theirs
+        end
+        waiting[plank] = nil
+    end
+    for _, at in places(planks) do
+        local handle = loose_at(model, at[1], at[2], at[3], at[4])
+        if handle ~= nil then
+            theirs[handle] = true
+        end
+    end
+end
+
+local function delete(model: string, handle: string)
+    Objects.remove({ model = model, x = 0, y = 0, z = 0, handle = handle, since = Game.now })
+end
+
+-- The game can show one late, after another was made for it, or let one fall that was not found in time. One look at a time.
+local function take_loose(planks: { Plank })
+    local set = looks[planks]
+    if set == nil then
+        set = { again_at = 0.0, at = 0, places = places(planks) }
+        looks[planks] = set
+    end
+    if #set.places == 0 or Game.now < set.again_at then
+        return
+    end
+    set.again_at = Game.now + LOOSE_EVERY
+    for plank, since in waiting do
+        if Game.now - since < FIND_FOR then
+            return -- it could be that one
+        end
+        waiting[plank] = nil
+    end
+    set.at = set.at % #set.places + 1
+    local at = set.places[set.at]
+    local model = planks[1].object.model
+    local handle = loose_at(model, at[1], at[2], at[3], at[4])
+    local again: any = planks[set.at]
+    if handle == nil and again ~= nil and again.again ~= nil and again.object.handle ~= nil then
+        -- The one it was made for can have come after all, and then both are in the same place and only one can be found. So
+        -- ours steps aside for the look, within the same moment.
+        local ours, put = again.object.handle, "ENTITY::SET_ENTITY_COORDS_NO_OFFSET"
+        Game.call(put, "h,v3,b,b,b,f32->", ours, again.x, again.y, again.z + 5, false, false, false, 0.0)
+        handle = loose_at(model, again.x, again.y, again.z, FOUND_WITHIN)
+        Game.call(put, "h,v3,b,b,b,f32->", ours, again.x, again.y, again.z, false, false, false, 0.0)
+    end
+    if handle ~= nil then
+        Host.log("planks: a loose one is taken away")
+        delete(model, handle)
+    end
+end
+
 local function cross(a: { number }, b: { number }): { number }
     return { a[2] * b[3] - a[3] * b[2], a[3] * b[1] - a[1] * b[3], a[1] * b[2] - a[2] * b[1] }
 end
@@ -2753,6 +3068,11 @@ function Planks.turn(long: number, thin: number, along: { number }, into: { numb
     return { pitch, math.atan2(-ax[3], az[3]), math.atan2(-ay[1], ay[2]) }, axes
 end
 
+-- Whether the game has given us a plank yet.
+function Planks.ready(): boolean
+    return choose() ~= nil
+end
+
 -- Puts them up in front of you. Returns them and where they are, or nothing when the game has no plank that fits.
 function Planks.put_up(player: string, x: number, y: number, z: number, heading: number): ({ Plank }?, number, number)
     local w = choose()
@@ -2760,6 +3080,7 @@ function Planks.put_up(player: string, x: number, y: number, z: number, heading:
         return nil, 0, 0
     end
     local cx, cy, fx, fy, how = opening(player, x, y, z, -math.sin(heading), math.cos(heading))
+    fx, fy = straight(player, x, y, z, cx, cy, fx, fy)
     local planks: { Plank } = {}
     local many = cfg.house_planks
     for i = 1, many do
@@ -2778,7 +3099,12 @@ function Planks.put_up(player: string, x: number, y: number, z: number, heading:
                 spot[n] -= axes[axis][n] * w.middle[axis]
             end
         end
-        table.insert(planks, { object = Objects.create(w.model, spot[1], spot[2], spot[3]), turn = turn, x = spot[1], y = spot[2], z = spot[3] })
+        table.insert(planks, { turn = turn, x = spot[1], y = spot[2], z = spot[3] } :: any)
+    end
+    Planks.look_around(planks, w.model)
+    for _, plank in planks do
+        plank.object = Objects.create(w.model, plank.x, plank.y, plank.z)
+        waiting[plank] = Game.now
     end
     Host.log(string.format("safehouse: %d planks %s, %s", many, how, w.model))
     return planks, cx, cy
@@ -2789,18 +3115,56 @@ function Planks.fix(planks: { Plank })
     for _, plank in planks do
         local object = plank.object
         if object.handle == nil and Game.now - object.since < FIND_FOR then
-            local handle = Objects.find(object, if Game.now - object.since > FALLS_AFTER then FALLS else FOUND_WITHIN)
-            for _, other in planks do
-                if other.object.handle == handle then
-                    handle = nil -- that one has its place already
-                    break
+            local late = Game.now - object.since > FALLS_AFTER
+            waiting[plank] = object.since
+            local handle = loose_at(object.model, plank.x, plank.y, plank.z, FOUND_WITHIN)
+            if handle == nil and late then
+                -- The closest one can be its neighbour, so it is looked for further down too.
+                for _, down in FURTHER_DOWN do
+                    handle = handle or loose_at(object.model, plank.x, plank.y, plank.z - down, FALLS / 2)
                 end
             end
             if handle ~= nil then
                 object.handle = handle
+                owner[handle], waiting[plank] = plank, nil
                 Game.call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", handle, true)
                 Game.call("ENTITY::SET_ENTITY_ROTATION", "h,v3,i32,b->", handle, plank.turn[1], plank.turn[2], plank.turn[3], 2, true)
                 Game.call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", handle, plank.x, plank.y, plank.z, false, false, false, 0.0)
+            end
+        end
+    end
+    take_loose(planks)
+end
+
+-- Doors and people push planks over, so each one goes back to its place. One that is gone is made again.
+function Planks.keep(planks: { Plank })
+    for _, plank in planks do
+        local object = plank.object
+        local any: any = plank
+        if Game.now >= (any.looked or 0) then
+            any.looked = Game.now + 0.4
+            local handle = object.handle
+            if handle ~= nil and Game.exists(handle) then
+                local x, y, z = Game.position(handle)
+                if x ~= nil then
+                    any.off = Game.distance(x, y, z, plank.x, plank.y, plank.z)
+                    if any.off > 0.05 or not any.held then
+                        any.held = true
+                        Game.call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", handle, true, true)
+                        Game.call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", handle, plank.x, plank.y, plank.z, false, false, false, 0.0)
+                    end
+                end
+                Game.call("ENTITY::SET_ENTITY_ROTATION", "h,v3,i32,b->", handle, plank.turn[1], plank.turn[2], plank.turn[3], 2, true)
+                Game.call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", handle, true)
+            elseif Game.now - object.since > FIND_FOR and (any.again or 0) < 3 then
+                if handle ~= nil then
+                    owner[handle] = nil
+                end
+                any.again = (any.again or 0) + 1
+                any.held = nil
+                Host.log("planks: one was gone, so it is made again")
+                plank.object = Objects.create(object.model, plank.x, plank.y, plank.z)
+                waiting[plank] = Game.now
             end
         end
     end
@@ -2808,7 +3172,19 @@ end
 
 function Planks.take_down(planks: { Plank })
     for _, plank in planks do
-        Objects.remove(plank.object)
+        local object = plank.object
+        local handle = object.handle or loose_at(object.model, plank.x, plank.y, plank.z, FALLS)
+        waiting[plank] = nil
+        if handle ~= nil then
+            owner[handle] = nil
+            delete(object.model, handle)
+        end
+    end
+    for _, plank in planks do -- and any that were in the same place
+        local handle = loose_at(plank.object.model, plank.x, plank.y, plank.z, FOUND_WITHIN)
+        if handle ~= nil then
+            delete(plank.object.model, handle)
+        end
     end
 end
 
@@ -2879,7 +3255,7 @@ function Pocket.give(item: any, player: string): (boolean, string)
         return false, "Your pockets are full of those"
     end
     mine.count += 1
-    return true, string.format("In your pocket. %s or D-pad left to use it", UseKey.name())
+    return true, string.format("In your pocket. %s or D-pad left to use it", Settings.values.use_key)
 end
 
 -- One that would be wasted stays in your pocket.
@@ -3478,10 +3854,10 @@ parts["core/score"] = function()
 
 local Events = require("@/core/events")
 local Game = require("@/core/game")
-local Hits = require("@/core/hits")
+local Hits = require("@/core/joined_screens")("core/hits")
 local Host = require("@/host")
 local Notices = require("@/ui/notices")
-local Presets = require("@/core/presets")
+local Presets = require("@/core/joined_screens")("core/presets")
 local Settings = require("@/core/settings")
 local Zombies = require("@/core/zombies")
 
@@ -3557,7 +3933,7 @@ function Score.beat_it()
     if Score.easy or Score.practice then
         return
     end
-    local on = Score.level()
+    local on = string.gsub(Score.level(), ", Infection$", "")
     if on == "Hardcore" or on == "Have Fun Dyin" then
         Host.save("beat_hardcore", true)
     end
@@ -3649,7 +4025,7 @@ local Rules = require("@/core/rules")
 local Settings = require("@/core/settings")
 local Shots = require("@/core/joined_2")("core/shots")
 
-local PROOF_BULLET = 0x1 -- the game's bit for bullets
+local PROOF_BULLET, PROOF_FIRE = 0x1, 0x2 -- the game's bits for bullets and for fire
 local TYPES = { 4, 5 } -- the game's damage types: bullets, and rubber ones
 local NO_CRITICAL_HITS = 209 -- the game's flag: a shot in the head is not the end by itself
 local PART = 0.01 -- of the harm; with none at all the game might not count it as a hit
@@ -3666,6 +4042,9 @@ local listeners: { () -> () } = {}
 
 local Shield = {}
 
+Shield.fireproof = {} :: { [string]: boolean } -- whom fire doesn't hurt; see addons/rare.luau
+Shield.apart = {} :: { [string]: boolean } -- characters of ours: if a bullet does one real harm, only that one is protected the hard way (then it is false)
+
 Settings.switch({ tab = "Display", key = "real_hits", label = "Bullets really hit", help = "Brings the game's own blood. Off, zombies only stagger. They die of the same things.", default = true })
 
 -- Whether bullets go in. Without the game's blood there is no reason for it.
@@ -3675,8 +4054,8 @@ end
 
 -- Protects one from bullets, or stops doing so.
 function Shield.set(ped: string, on: boolean)
-    local real = on and Shield.real()
-    Game.call("ENTITY::SET_ENTITY_PROOFS", "h,u32,b->", ped, if on and not real then PROOF_BULLET else 0, false)
+    local real = on and Shield.real() and Shield.apart[ped] ~= false
+    Game.call("ENTITY::SET_ENTITY_PROOFS", "h,u32,b->", ped, (if on and not real then PROOF_BULLET else 0) + (if Shield.fireproof[ped] then PROOF_FIRE else 0), false)
     if real or soft[ped] then
         for _, kind in TYPES do
             Game.call("PED::_SET_PED_DAMAGE_TYPE_MODIFIER", "h,i32,f32->", ped, kind, if real then PART else 1.0)
@@ -3684,6 +4063,11 @@ function Shield.set(ped: string, on: boolean)
         Game.call("PED::SET_PED_CONFIG_FLAG", "h,i32,b->", ped, NO_CRITICAL_HITS, real)
     end
     soft[ped] = if real then true else nil
+end
+
+-- Once more, after `fireproof` has changed.
+function Shield.set_again(z: any)
+    Shield.set(z.ped, Shots.proof() and not z.boss)
 end
 
 -- Your bullet has just hit it.
@@ -3708,7 +4092,12 @@ function Shield.absorbs(ped: string, lost: number): boolean
         Host.log(string.format("real hit: the bullet took %d health", lost))
     end
     Game.call("ENTITY::CLEAR_ENTITY_LAST_DAMAGE_ENTITY", "h->", ped) -- or what others do to it next would count as yours
-    if lost > SCRATCH then
+    if lost > SCRATCH and Shield.apart[ped] then
+        Shield.apart[ped] = false
+        Host.log(string.format("real hits: your bullet took %d from a rare one, so that one is fully protected", lost))
+        Shield.set(ped, true)
+        return false
+    elseif lost > SCRATCH then
         Shield.leaked("your bullet took " .. lost)
         return false
     end
@@ -4642,22 +5031,104 @@ parts["core/use_key"] = function()
 --
 -- One key for whatever a mode has for you to do, such as putting up a board.
 
+local Events = require("@/core/events")
+local Game = require("@/core/game")
 local Host = require("@/host")
 local Settings = require("@/core/settings")
 
 Settings.choice({ tab = "Keys", key = "use_key", label = "Do it", help = "Boards in Safehouse, the list in Last Bus Out, what you keep in Rounds. D-pad left on a controller.", default = "Z", was = { "B", "X" }, unless = { "power_key" }, options = { "Z", "B", "G", "X", "MOUSE4", "NUMPAD4" } })
 
+local OwnPrompt = require("@/core/joined_rare")("core/own_prompt")
+
 local UseKey = {}
 
-function UseKey.pressed(): boolean
-    if Host.screens ~= nil and Host.screens.busy() then
-        return false -- the key is for the panel or a list
+-- Which of the two you play with, for the words on the screen. They change only after the other one was in use for a moment
+-- and the first one was not, so that a nudge or a controller that is only plugged in changes nothing. A key counts more than
+-- the controller, because some programs turn keys into presses of a controller. The right stick does not count at all,
+-- because they turn a mouse into that.
+local KEYS = { "W", "A", "S", "D", "E", "SPACE", "LMB", "RMB" }
+local BUTTONS = { "DPAD_LEFT", "DPAD_UP", "DPAD_DOWN", "DPAD_RIGHT", "A", "B", "X", "Y", "LT", "RT" }
+local STICKS = { "LX", "LY" }
+local PUSHED, LOOKS_EVERY = 0.4, 0.1
+local CHANGES_AFTER, FORGETS_AFTER, STAYS = 0.6, 2.0, 5.0 -- seconds: in use, not in use, and the least between two changes
+local on_pad, next_look = false, 0.0
+local other_for, other_at, changed_at = 0.0, 0.0, -math.huge
+
+local function in_use(): (boolean, boolean) -- keys, controller
+    local key = Host.key_held(Settings.values.use_key)
+    for _, name in KEYS do
+        key = key or Host.key_held(name)
     end
-    return Host.key_pressed(Settings.values.use_key) or Host.button_pressed("DPAD_LEFT")
+    local pad = false
+    for _, name in STICKS do
+        pad = pad or math.abs(Host.stick(name)) > PUSHED
+    end
+    for _, name in BUTTONS do
+        pad = pad or Host.button_held(name)
+    end
+    return key, pad and not key
+end
+
+Events.on("tick", function()
+    if Game.now < next_look then
+        return
+    end
+    next_look = Game.now + LOOKS_EVERY
+    local key, pad = in_use()
+    local same, other = if on_pad then pad else key, if on_pad then key else pad
+    if same or Game.now - other_at > FORGETS_AFTER then
+        other_for = 0.0
+    end
+    if not other then
+        return
+    end
+    other_for, other_at = other_for + LOOKS_EVERY, Game.now
+    if other_for >= CHANGES_AFTER and Game.now - changed_at >= STAYS then
+        on_pad, other_for, changed_at = not on_pad, 0.0, Game.now
+        Host.log("keys: the words now name " .. (if on_pad then "the controller" else "the keyboard"))
+    end
+end)
+
+Settings.switch({ tab = "Keys", key = "pad_picture", label = "Picture of the button", help = "With a controller: a small D-pad beside the words, with the side to press lit up.", default = true })
+
+-- Beside words that say "D-pad left": a D-pad with its left side lit up. `rect` draws one, as x, y, width, height, color.
+function UseKey.picture(words: string, rect: (...any) -> (), x: number, y: number, size: number, ground: any, plain: any, lit: any)
+    if not on_pad or not Settings.values.pad_picture or string.find(words, "D-pad left", 1, true) == nil then
+        return
+    end
+    local arm = math.floor(size * 0.26)
+    local from = (size - arm * 3) / 2
+    rect(x, y, size, size, ground, 6)
+    rect(x + from + arm, y + from, arm, arm * 3, plain, 2)
+    rect(x + from + arm, y + from + arm, arm * 2, arm, plain, 2)
+    rect(x + from, y + from + arm, arm, arm, lit, 2)
+end
+
+function UseKey.on_pad(): boolean
+    return on_pad
+end
+
+-- Words with {do it}, {bite} and {settings} in them, for what you play with right now.
+function UseKey.fill(words: string): string
+    local cfg = Settings.values
+    words = string.gsub(words, "{do it}", UseKey.name())
+    words = string.gsub(words, "{bite}", if on_pad then "the button on them" else tostring(cfg.bite_key))
+    return (string.gsub(words, "{settings}", if on_pad then "LB + D-pad down" else tostring(cfg.panel_key)))
+end
+
+function UseKey.pressed(): boolean
+    if Host.phone_has_keys or (Host.screens ~= nil and Host.screens.busy()) then
+        return false -- the key is for the app on the phone, the panel or a list
+    end
+    if Host.key_pressed(Settings.values.use_key) or Host.button_pressed("DPAD_LEFT") then
+        OwnPrompt.key_used()
+        return true
+    end
+    return OwnPrompt.pressed()
 end
 
 function UseKey.name(): string
-    return Settings.values.use_key
+    return if on_pad then "D-pad left" else Settings.values.use_key
 end
 
 return UseKey
@@ -5244,12 +5715,14 @@ end
 -- optional).
 function Wave.tick(player: string, most: number, every: number, on_ready: ((Zombies.Zombie) -> ())?, where: (() -> (number?, number, number))?)
     write_off()
-    if #Zombies.list + #coming >= most or Game.now < next_at then
+    if #Zombies.list + #coming >= math.min(most, Zombies.limit) or Game.now < next_at then
         return
     end
     next_at = Game.now + every
     local x, y, z = nil, 0.0, 0.0
-    if where ~= nil then
+    if Zombies.no_room() then
+        x = nil
+    elseif where ~= nil then
         x, y, z = where()
     else
         x, y, z = Spots.near(player, AWAY, true)
@@ -5611,6 +6084,7 @@ return function(name: string): any
     if part == nil then
         part = parts[name]()
         made[name] = part
+        parts[name] = nil -- it ran, so what only that needed can go
     end
     return part
 end

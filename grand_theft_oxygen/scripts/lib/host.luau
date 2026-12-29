@@ -117,7 +117,25 @@ local function with_spares(add: ((any) -> ()) -> (), name: string, fn: (any) -> 
     end
 end
 
--- Two of these at most: VISE takes 8 functions per script.
+-- For what the parts below can leave to later in the same frame. One of these has no spare: when it is stopped, `later` stays full,
+-- which is how the one that fills it finds out.
+Host.later = {} :: { [number]: (() -> ())? }
+Host.has_later = false
+function Host.add_later(many: number)
+    Host.has_later = true
+    for i = 1, many do
+        local ok = pcall(vise.on_tick, function()
+            local fn = Host.later[i]
+            Host.later[i] = nil
+            if fn ~= nil then
+                fn()
+            end
+        end)
+        Host.has_later = Host.has_later and ok
+    end
+end
+
+-- Two of these at most, with two for later: VISE takes 8 functions per script.
 function Host.every_frame(name: string, fn: (number) -> (), stopped: () -> ())
     with_spares(vise.on_tick, name, fn, stopped)
 end
@@ -333,16 +351,29 @@ function Host.claim_phone(id: number, on: boolean)
     ask_phone("overlay_set", id, on, "GTO")
 end
 
+Host.phone_has_keys = false -- while our app is open on it
 function Host.phone_is_out(): boolean
     return ask_phone("is_open") == true
 end
 
 -- Marks on the minimap: add_entity_blip, remove_blip, tick and cleanup.
 local trackers: { any } = {}
+Host.sign = nil :: ((string, any) -> any)? -- quests/icons.luau: what a mark for somebody with a name looks like
+Host.name_mark = nil :: any
 function Host.new_map_marks(): any
     local tracker = WorldNav.BlipTracker.new()
     table.insert(trackers, tracker)
-    local pin = tracker.add_coord_blip
+    local plain = tracker.add_coord_blip
+    local function pin(self: any, x: number, y: number, z: number, opts: any): any
+        if type(opts) ~= "table" or opts.who == nil or Host.sign == nil then
+            return plain(self, x, y, z, opts)
+        end
+        local id = plain(self, x, y, z, Host.sign(opts.who, opts))
+        if id ~= nil then
+            Host.name_mark(id, opts.who)
+        end
+        return id
+    end
     tracker.add_coord_blip = function(self: any, x: number, y: number, z: number, opts: any)
         return pin(self, x, y, z, in_color(opts))
     end
@@ -634,15 +665,50 @@ end
 -- "Press this button" on someone, with our own words. Nil when this VISE cannot.
 local has_prompts, Prompts = pcall(require, "prompt_helpers")
 
-function Host.new_prompt(ped: string, words: string): number?
+function Host.new_prompt(ped: string, words: string): (number?, string?)
     if not has_prompts then
-        return nil
+        return nil, "this VISE has no prompts"
     end
     local id, problem = Prompts.on(ped, words, 0, 0, 0.6)
     if problem ~= nil then
         Host.log("prompt: " .. tostring(problem))
     end
-    return id
+    return id, problem
+end
+
+-- The same at a place in the world.
+function Host.new_prompt_at(x: number, y: number, z: number, words: string): (number?, string?)
+    if not has_prompts or type(Prompts.at) ~= "function" then
+        return nil, "this VISE has no prompts for a place"
+    end
+    return Prompts.at(x, y, z, words)
+end
+
+-- Other words on it. False when that did not work.
+function Host.prompt_text(id: number, words: string): boolean
+    return type(Prompts.set_text) == "function" and Prompts.set_text(id, words) == true
+end
+
+-- One on the screen, wherever you look. Nil and why not when this VISE has none.
+function Host.new_screen_prompt(words: string): (number?, string?)
+    local ui = vise.gameui
+    if type(ui) ~= "table" or type(ui.prompt) ~= "function" or type(ui.prompt_pressed) ~= "function" or type(ui.prompt_hide) ~= "function" then
+        return nil, "this VISE has no prompts on the screen"
+    end
+    local ok, id, why = pcall(ui.prompt, words)
+    if not ok or type(id) ~= "number" or id == 0 then
+        return nil, tostring(if ok then why else id)
+    end
+    return id, nil
+end
+
+function Host.screen_prompt_pressed(id: number): boolean
+    local ok, yes = pcall((vise.gameui :: any).prompt_pressed, id)
+    return ok and yes == true
+end
+
+function Host.hide_screen_prompt(id: number)
+    pcall((vise.gameui :: any).prompt_hide, id)
 end
 
 function Host.prompt_pressed(id: number): boolean
