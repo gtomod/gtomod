@@ -11,6 +11,12 @@ that last long enough evolve. Twelve modes, three quests, seven evolved zombies 
 
 ![Our seven evolved zombies: Overtime Otis, Vacuum Viv, Gator Gus, Taxi Terry, Barbecue Barry, Whistle Wendy and Snorkel Sid](docs/images/zombies.png)
 
+*The cute ones, on Rated Cute and Rated Ouch.*
+
+![The gruesome gang: Overtime Otis, Vacuum Viv, Gator Gus, Taxi Terry, Barbecue Barry, Whistle Wendy, Snorkel Sid and Patient Zero, rotten and bloody](docs/images/gruesome-gang.png)
+
+*New in alpha 1.7: the same gang, gruesome, from Rated Yikes up. These are renders of the models in the mod, not gameplay. [Credits](CREDITS.md).*
+
 [![Patient Zero, a purple brute with an exposed pink brain. Watch the teaser](docs/images/teaser.png)](https://gtomod.github.io/teaser.mp4)
 
 *These are renders of our own characters, and the teaser is animated with them. It isn't gameplay.*
