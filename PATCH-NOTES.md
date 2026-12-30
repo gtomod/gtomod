@@ -149,7 +149,7 @@ Fixes for alpha 1.7, a switch for the whole mod, and a yard for the RV.
 - Quests: some goals lay in the road or behind a fence _(Fix in, not confirmed)_
 
 ### Build 97: Bob keeps the change
-_The first alpha 1.7. Test versions ran for up to 66 minutes on Vodka Continued, without a crash. If it gives you trouble, go back to 96._
+_The first alpha 1.7. 97b replaces it, so use that one._
 
 An infection meter, upgrades that last, a base on wheels, and zombies that go after whoever shoots.
 
@@ -1672,7 +1672,7 @@ One file, three infected and a lot of running.
 - Up to build 89, the phone's selection jumps to the first app after you close the GTO app. Build 91 puts that right.
 - In the neighborhood around Jason's house, a tester couldn't use a weapon on build 89. Build 91 tries to give it back to you while a mode runs, but we don't know yet whether that works.
 - Torn bellies and the red rings of shotgun holes could sit up to 14 cm off on a bent body. They should sit much closer now, but nobody has checked it in the real game.
-- The game can get slower the longer it runs, over an hour or more. We saw it on VODKA with several mods at once, also with our scripts taken out, and don't know the cause yet. Starting the game again cures it.
+- The game can get slower the longer it runs, over an hour or more. We saw it on VODKA with several mods at once, also with our scripts taken out, and don't know the cause yet. Starting the game again cures it. On Vodka Continued and Tequila, our 2 hour runs held up fine.
 - With VISE's own setting Live hover previews on, the game gets slower once you have looked through its list of weapons, until you restart it. The installer switches it off once. Switch it on again if you like it.
 - The experimental version of Tequila (tequila-native.exe) isn't supported. Play the normal one.
 - The game can halt for a split second when something plays or shows up for the first time.
@@ -1685,7 +1685,7 @@ One file, three infected and a lot of running.
 - After about an hour of playing, the game once warned that it was low on graphics memory. We don't know the cause yet. Start the game again if you see that.
 - The new grab hasn't been tried with a gun in your hand, or on stairs and slopes.
 - When a zombie grabs somebody on the street, that person sometimes stood still instead of fighting back. In an hour on build 73 it happened in 8 of 101 grabs. Build 77 should put an end to that, and we haven't seen it there.
-- An update of VODKA can empty the scripts folder. It happened once, with 0.9.2: our settings, best scores and a part of VISE were gone. Since build 51 the installer puts back the copy it kept at your last install. To keep the very newest scores, copy scripts\.data before you update VODKA or LarpCity.
+- An update of VODKA, Vodka Continued, Tequila, LarpCity or LMB can empty the scripts folder. It happened with VODKA 0.9.2: our settings, best scores and a part of VISE were gone. Since build 51 the installer puts back the copy it kept at your last install. To keep the very newest scores, copy scripts\.data before you update.
 - Builds 38 and 40 each crashed once, within half a minute of an Outbreak ending with many zombies still alive. Build 42 changed the ending. On build 50 an Outbreak ended with 24 zombies alive, on the same PC as the crash of 40, and the game kept running. Tell us right away if it still happens to you. Builds before 42 can still crash. Save your game before you play.
 - The districts in Play as the zombie are our own estimate, not the game's real borders.
 - Not checked in the real game yet: much of what is new in builds 40 to 96, the blood, police uniforms (build 31), and points for a zombie that dies a moment after your shot (build 34).
