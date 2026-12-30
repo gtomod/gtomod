@@ -129,7 +129,7 @@ the Criminal Profile of Jason and Lucia. You can switch it off with **Profile st
 lets arms and legs come off zombies you shoot, and does nothing until you switch that on. `gto-phone.asi` makes room on the phone's
 screen while our app is open, and puts your icons and wallpaper back afterwards. `gto-bodies.asi` lets a limb that came off lie on
 the ground and wounds go into the body, and does nothing until you switch one of those on. It keeps one digit in a small file,
-`%LOCALAPPDATA%\GrandTheftOxygen\depth.txt`. The others open no files, and none of them uses the internet. They aren't signed, so a virus scanner may question them. You can close the game and delete any of them. The rest of
+`%LOCALAPPDATA%\GrandTheftOxygen\depth.txt`. The others open no files, and none of them uses the internet. Their source is in [native](native), and you can build the very same files from it. They aren't signed, so a virus scanner may question them. You can close the game and delete any of them. The rest of
 the mod works without them.
 
 **About VISE:** if yours is missing or too old, its own installer puts version 1.1.0 in. It is the official release, unchanged. Our installer also switches off Live hover previews in the VISE Menu, once, because looking through the weapons with it slows the game down until a restart. You can switch it on again. It
@@ -238,8 +238,8 @@ sell it or present it as your own: share the link to this page instead. The full
 
 This page is the only official download.
 
-The mod's scripts are in [grand_theft_oxygen](grand_theft_oxygen) for anyone who wants to read them, under the same [terms](LICENSE). To play,
-use the download button at the top: the scripts alone aren't the whole mod.
+The mod's scripts are in [grand_theft_oxygen](grand_theft_oxygen), and the source of its four plugins is in [native](native), for anyone who wants
+to read them, under the same [terms](LICENSE). To play, use the download button at the top: these files alone aren't the whole mod.
 
 ## Credits
 
