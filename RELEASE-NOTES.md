@@ -6,7 +6,38 @@ Newest first.
 
 An infection meter, upgrades that last, a base on wheels, and zombies that go after whoever shoots. **Make a manual save before you update, and another one before you start a quest.** Your settings, scores and Holdout base stay.
 
-When it starts, the game says "Alpha 1.7, version 97a".
+When it starts, the game says "Alpha 1.7, version 97b".
+
+### Fixed since alpha 1.7 came out
+
+If the game says version 97a when it starts, download alpha 1.7 again and run **Install or update** once more. Then it says 97b. The setup then makes the new characters and bones. Your settings, scores and Holdout base stay.
+
+- **The game could close in a long session.** It only has room for 400 people, cars and objects held by mods and its own story, and ours filled it up. The mod gives them back now, and makes nothing extra when it gets tight
+- Bare bones could sit at an angle on zombies that move. They are lighter and thicker now, too
+- Bodies piled up where you fight in one spot. Fewer stay now, and the oldest vanish while you look elsewhere
+- Zombies could grab you through bars and fences
+- Our card covered the game's own buttons, such as Switch seats, Throw and Drop. It moves up now
+- The purple face of the criminal profile flashed when you hurt a zombie
+- You could see power-up cans through walls, and breath was drawn over people in front of it
+- Holdout: somebody could stand at a boarded door all night
+- Holdout: the infection never went down without meds. Under 60% it heals by itself now
+- The Clean-Up Crew van started in the road
+- Escort: Dr. Gale Force couldn't get into a car whose door was blocked
+- Last Bus Out: most people stood in the aisle. Up to 10 can sit now
+- Zombies outside could grab you through the closed door of a city bus
+- Wounds and guts could stay behind after a long match
+- A zombie that grabs you while you crouch bends down now, if you use our own way of wrestling
+- No zombies came when you started in a wide open field
+- A mode you started right after a mission could end at once. Now it waits until you are back
+- Holdout: zombies pulled you out of the RV before you could drive off. You get 6 seconds of peace after getting in
+- Vacuum Viv's dust turned the whole picture white in the sun
+- Quests: some goals lay in the road or behind a fence
+
+Also new:
+
+- **One switch for the whole mod.** **Whole mod**, the first line under Options and on our page in the VISE Menu, turns everything off, and on again without a restart. Your progress stays. An idea by khaosm0nst3r
+- **A yard for the RV.** In Holdout, camp now comes with a fenced yard beside the RV, with one gap to board up. It needs level, free ground on one side. To switch it off, with Advanced on: Play, Holdout, Fenced yard at the RV
+- **A lifelike Bob and Dr. Gale Force** from Rated Yikes up. The cartoon ones stay on Rated Cute and Rated Ouch. To switch them off, with Advanced on: Looks, Style, blood and costumes, Lifelike Bob and Gale
 
 ### New
 
@@ -78,6 +109,17 @@ When it starts, the game says "Alpha 1.7, version 97a".
 Test versions ran for up to 66 minutes on Vodka Continued, without a crash. We haven't checked these yet, so tell us how they go:
 
 - This version on VODKA, Tequila and LarpCity, and with AMD cards
+- What we fixed since alpha 1.7 came out:
+  - Fewer bodies where you fight in one spot
+  - No grabs through bars and fences
+  - No purple face when you hurt a zombie
+  - Cans behind walls, and breath behind people
+  - Holdout: infection that heals by itself
+  - Dr. Gale Force and blocked car doors
+  - Zombies at a city bus that stands still
+  - The 6 seconds of peace in the RV
+  - Quest goals off the road and within reach. We have only seen that in one mission
+  - Sessions longer than two and a half hours
 - The new hint box with pictures of the buttons, and the RV's new hints
 - Start over at 0, and Bring my progress back
 - Zombies that go after cops and gangs who shoot
@@ -104,19 +146,15 @@ Test versions ran for up to 66 minutes on Vodka Continued, without a crash. We h
 - Before you update VODKA, Vodka Continued, Tequila or LarpCity, copy the `scripts` folder next to its .exe to a safe place. An update can empty it, and your settings and best scores are in it.
 - Outbreak and Rounds have been played the most. Holdout and the quests are brand new, and the other modes have mostly had one or two short test runs.
 - **Save before a quest.** If the game saves by itself in the middle of one and you load that save, you are still in the other city. **Take me back now**, under Extras, Detour, puts you back.
-- Some goals in the quests lie in odd places, such as beside a road or behind a fence. **Skip this part**, under Extras, Missions, gets you on.
+- If you can't get to a goal in a quest, **Skip this part**, under Extras, Missions, gets you on.
 - More than 24 zombies at once can slow the game down, and the game may not have room for as many as you ask for.
 - Holdout's nights are hard. You can make them easier on the Play page, down to Relaxed.
-- Bare bones can sit a few centimeters off on zombies that move
+- VISE's own **Warp Into Nearest Vehicle**, under Vehicle in the VISE Menu, freezes the game, also without a mode of ours running. Get into cars the normal way.
+- In Holdout, don't make camp while the RV stands in water. The game lets you, and then your camp stands in it, too.
+- In Holdout, F at the stash beside the RV can put you in the RV, and a body in the gap of the yard can offer Pick up on the same key. Take a step to the side and press again.
 - You can't walk around inside the RV
 - Difficulty numbers are early guesses. Tell us what is too easy or too hard.
-- A small purple face can show up when you hurt a zombie. The score of your criminal profile is put back right away.
-- The Clean-Up Crew van starts in the road.
-- In Escort, Dr. Gale Force can't get into a car that is wedged against something. Get out and he carries on.
-- Breath and mist can be drawn over people standing in front of them.
-- You can see power-up cans through walls.
-- A zombie that grabs you while you crouch hardly bends down.
-- In Last Bus Out, most people stand in the aisle, because mods can only use one passenger seat.
+- With the game's own wrestling moves, a zombie that grabs you while you crouch makes you both stand up.
 - Colored and rotten zombies copy the face of one man or one woman, so they look alike.
 - Backspace goes back in our menu, but another mod may react to it too. Q and END work as well.
 - Small yellow hearts can show up on some props. Our mod doesn't draw them; another mod may.

@@ -535,11 +535,26 @@ parts["powers/dust_cloud"] = function()
 local Game = require("@/core/joined_base")("core/game")
 local Look = require("@/core/joined_screens")("ui/look")
 local Puffs = require("@/core/joined_screens")("ui/puffs")
+local Settings = require("@/core/joined_base")("core/settings")
 local Zombies = require("@/core/zombies")
 
 local ACROSS = 5.0 -- metres from its middle to its edge
 local MOST_SAVED = 8.0 -- seconds of air one zombie can save in its whole life, so outbreaks still burn out
-local SMOKE_GRENADE = 13 -- the game's own grey smoke
+local SMOKE_GRENADE = 13 -- the game's own grey smoke, which turns white in the sun and then fills the whole picture
+local BROWN = { 124, 106, 84 }
+local SUN_UP, SUN_DOWN = 6, 20 -- by the game's clock
+
+Settings.choice({ tab = "Powers", key = "dust_smoke", label = "Smoke in Viv's dust", help = "The game's own smoke makes her cloud thicker, but the sun turns it white.", default = "Without sun", options = { "Without sun", "Always", "Never" } })
+
+local cfg = Settings.values
+
+local function takes_smoke(): boolean
+    if cfg.dust_smoke ~= "Without sun" then
+        return cfg.dust_smoke == "Always"
+    end
+    local hour = Game.call("CLOCK::GET_CLOCK_HOURS", "->i32")
+    return type(hour) == "number" and (hour < SUN_UP or hour >= SUN_DOWN)
+end
 
 local saved: { [any]: number } = setmetatable({}, { __mode = "k" }) :: any
 
@@ -555,15 +570,18 @@ return {
         use.at = { use.x, use.y, use.height }
         use.z.still_until = Game.now -- she carries on while it hangs there
         use.z.tasked_at = -100.0
-        Game.call("FIRE::ADD_EXPLOSION", "v3,i32,f32,b,b,f32->", use.x, use.y, use.height - 0.8, SMOKE_GRENADE, 0.0, false, false, 0.0)
+        use.smokes = takes_smoke()
+        if use.smokes then
+            Game.call("FIRE::ADD_EXPLOSION", "v3,i32,f32,b,b,f32->", use.x, use.y, use.height - 0.8, SMOKE_GRENADE, 0.0, false, false, 0.0)
+        end
     end,
     frame = function(use, into, dt)
         local x, y, height = use.at[1], use.at[2], use.at[3]
         use.next = use.next or 0
         if into >= use.next then
-            use.next = into + 0.16
+            use.next = into + (if use.smokes then 0.16 else 0.1) -- alone it has to be thicker
             local turn, out = math.random() * math.pi * 2, math.sqrt(math.random()) * ACROSS * 0.8
-            Puffs.add({ x = x + math.cos(turn) * out, y = y + math.sin(turn) * out, z = height + math.random() * 1.2 - 0.6, vz = 0.15, life = 2.5, size = 2.6, thick = 0.75, color = Look.DUST })
+            Puffs.add({ x = x + math.cos(turn) * out, y = y + math.sin(turn) * out, z = height + math.random() * 1.2 - 0.6, vz = 0.15, life = 2.5, size = if use.smokes then 2.6 else 3.0, thick = if use.smokes then 0.75 else 0.85, color = BROWN })
         end
         for _, z in Zombies.everyone() do
             if Game.exists(z.ped) then
@@ -4171,7 +4189,7 @@ local leaving: { { prop: any, ped: string, gone_at: number } } = {}
 local lying: { Lying } = {}
 local here: { [string]: boolean } = {} -- the models that this game has
 local looked_for_models = -math.huge
-local next_look, lines = 0.0, 0
+local next_look, lines, next_count = 0.0, 0, 300.0
 
 -- Whether any belly can tear: from hits on it, or below a shotgun's hole.
 local function wanted(): boolean
@@ -4222,13 +4240,7 @@ end
 -- On the ground ---------------------------------------------------------------------------------------
 
 local function take_away(one: Lying)
-    local object = one.object
-    if object.handle == nil then
-        object.handle = Objects.find(object, FOUND_WITHIN)
-    end
-    if object.handle ~= nil then
-        Objects.remove(object)
-    end
+    Objects.remove(one.object)
 end
 
 -- Beside the body, on the side that the belly faces.
@@ -4558,8 +4570,8 @@ local function follow(one: Open, dt: number)
     local fine, problem = Host.update_worn_prop(prop, dt, true, one.ped)
     if not fine then
         Host.problem("guts: " .. tostring(problem))
-        one.prop, one.settled = nil, true
-        without_before(one)
+        one.settled = true
+        take_off(one)
         return
     end
     if one.settled then
@@ -4657,13 +4669,19 @@ Events.on("tick", function(dt)
     for i = #leaving, 1, -1 do
         local one = leaving[i]
         Host.update_worn_prop(one.prop, dt, false, if Game.exists(one.ped) then one.ped else Game.NOBODY)
-        if Game.now >= one.gone_at then
+        if Game.now >= one.gone_at and Host.is_tidy(one.prop) then
             table.remove(leaving, i)
         end
     end
     if Game.now >= next_look then
         next_look = Game.now + LOOK_EVERY
         look()
+    end
+    if Game.now >= next_count then
+        next_count = Game.now + 300
+        if #open + #begun + #lying + #leaving > 0 then
+            Host.log(string.format("counts: %d torn bellies, %d small wounds, guts hang from %d, %d on the ground, %d wounds being taken away", #open, #begun, (Strands.count()), #lying, #leaving))
+        end
     end
 end)
 
@@ -5261,6 +5279,814 @@ Events.on("unload", function()
 end)
 
 return true
+end
+
+parts["core/passengers"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- People who wait at a stop and get on your vehicle. Zombies leave them alone; what goes wrong with them is up
+-- to the mode.
+
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
+local Host = require("@/host")
+local Ride = require("@/core/joined_2")("core/ride")
+local Settings = require("@/core/joined_base")("core/settings")
+local Spots = require("@/core/joined_2")("core/spots")
+
+local GETS_IN_WITHIN = 9.0 -- seconds to walk to the door, then they are simply in
+local AT_THE_SIDE = 1.3 -- metres from the bus that count as being there
+local RUNS = 2.0
+local LOOK_EVERY = 0.5
+local TRY_EVERY = 4.0
+local NEVER_IN = 4.0 -- seconds of putting somebody in a seat without the game doing it
+local STANDING = 10 -- how many can stand in the aisle, behind each other
+local FLOOR = 0.3 -- how far up in a bus its floor is, as part of the whole height
+local FRONT, BACK = 2.8, 1.2 -- metres kept free at both ends
+local FROM_WALL = 0.55 -- metres from the side of the bus to the middle of somebody who sits
+-- People sitting on a bench or a chair, for men and women, as the game plays them in the street. The next one is tried
+-- when the game doesn't take one.
+local SITTING = { 0xD764A948, 0x3168E410, 0xCE2530B4 }
+-- What the game has them do on the seats of its buses, for men and women. Only the names; the movement stays in the game.
+local BUS_POSES = { [true] = { "male_a", "male_b" }, [false] = { "female_a", "female_b" } }
+local POSE_FILE, POSE_CLIP = "ambient@scenarios@vehicle@interior@bus@sit@%s@average@base", "base"
+local POSE_LOADS = 6.0 -- seconds
+local SETTLES = 0.6 -- seconds after which they are moved until they fit the seat
+local ON_CUSHION, ANKLES = 0.12, 0.1 -- metres from the seat up to the hips, and from the floor to the ankles
+local FIT_MOST = 1.2 -- metres
+local SITS_AFTER = 0.3 -- seconds from letting go of what they did until the pose
+local LOOKS_AFTER = 1.5 -- seconds until it must be on
+local LOOKS_AGAIN = 3.0
+local SLIPS_AFTER = 0.8 -- seconds
+local SLIPS = 1.0 -- metres from the place at which somebody is not held any more
+local SIT_TRIES = 6 -- then they stand
+
+local MODELS = {
+    "a_f_x_aa_tourist_casual_xxl_low_00",
+    "a_m_x_aa_sportsfan_casual_mixed_mid_00",
+    "a_f_x_aa_golfer_sport_mixed_mid_00",
+    "a_m_x_aa_tourist_casual_xxl_low_00",
+    "a_f_x_aa_sportsfan_casual_mixed_mid_00",
+    "a_m_x_aa_golfer_sport_mixed_mid_00",
+    "a_f_x_aa_hospitalpatients_mixed_mixed_mid_00",
+    "a_m_x_aa_hospitalpatients_mixed_mixed_mid_00",
+}
+
+type Passenger = {
+    name: string,
+    state: string, -- "coming" (not in the world yet), "waiting", "boarding" or "aboard"
+    x: number,
+    y: number,
+    z: number,
+    ped: string?,
+    seat: number?,
+    stands: number?, -- in the aisle, counted from the front, when the game had no seat
+    since: number, -- when the state began
+    sits: boolean?, -- on a place next to the aisle instead of in it
+    sit_at: number?, -- when to ask for the pose
+    look_at: number?, -- when to see whether it is on
+    sit_tries: number?,
+    sat: boolean?, -- the pose has been on
+    pose: string?, -- the file of the pose
+    fix: { number }?, -- metres they were moved so that they fit the seat
+    fits: boolean?, -- that has been done
+    slips: number?, -- how often the bus had to take hold of them again
+}
+
+local Passengers = {}
+
+local cfg = Settings.values
+
+Passengers.list = {} :: { Passenger }
+
+local spawner = Host.new_spawner()
+local game = 0
+local next_look = 0.0
+
+local function ready(p: Passenger, ped: string)
+    p.ped, p.state, p.since = ped, "waiting", Game.now
+    Game.call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", ped, true, true)
+    Game.call("ENTITY::SET_ENTITY_INVINCIBLE", "h,b->", ped, true)
+    Game.call("PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", ped, true)
+    Game.call("PED::SET_PED_FLEE_ATTRIBUTES", "h,i32,b->", ped, 0, false)
+    Game.call("PED::SET_PED_CONFIG_FLAG", "h,i32,b->", ped, 634, true) -- no chatting
+    Game.call("TASK::TASK_STAND_STILL", "h,i32->", ped, -1)
+end
+
+local function bring(p: Passenger, x: number, y: number, z: number, tries: number)
+    local this_game = game
+    spawner:spawn_async({ model = MODELS[math.random(#MODELS)], x = x, y = y, z = z, behavior = "none", timeout_ms = 8000 }, function(ped: string?, problem: string?)
+        if ped ~= nil then
+            spawner:untrack(ped)
+        end
+        if this_game ~= game or table.find(Passengers.list, p) == nil then
+            if ped ~= nil then
+                Game.delete_ped(ped)
+            end
+        elseif ped ~= nil then
+            ready(p, ped)
+        elseif tries > 1 then
+            bring(p, x, y, z, tries - 1)
+        else
+            Host.problem(p.name .. " could not appear: " .. tostring(problem))
+            table.remove(Passengers.list, table.find(Passengers.list, p))
+        end
+    end)
+end
+
+-- Somebody waiting at a place. They get on by themselves once Passengers.board is called.
+function Passengers.add(name: string, x: number, y: number, z: number): Passenger
+    local px, py, pz = Spots.around(x, y, z, 5)
+    if px == nil or math.abs(pz - z) > 1.5 then -- not on a roof over the stop
+        px, py, pz = x, y, z
+    end
+    local p: Passenger = { name = name, state = "coming", x = px, y = py, z = pz, ped = nil, seat = nil, stands = nil, since = Game.now }
+    table.insert(Passengers.list, p)
+    bring(p, px, py, pz, 3)
+    return p
+end
+
+-- Where on the bus: 0 is the very front and 1 the back.
+function Passengers.part(p: Passenger): number
+    return if p.stands ~= nil then p.stands / STANDING else (p.seat or 0) / Passengers.seats()
+end
+
+function Passengers.aboard(): { Passenger }
+    local list = {}
+    for _, p in Passengers.list do
+        if p.state == "aboard" then
+            table.insert(list, p)
+        end
+    end
+    table.sort(list, function(a, b)
+        return Passengers.part(a) < Passengers.part(b)
+    end)
+    return list
+end
+
+function Passengers.seats(): number
+    local seats = if Ride.vehicle ~= nil then Game.call("VEHICLE::GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS", "h->i32", Ride.vehicle) else nil
+    return if type(seats) == "number" and seats > 0 then seats else 3
+end
+
+-- "in the front", "in the middle" or "in the back".
+function Passengers.where(p: Passenger): string
+    local part = Passengers.part(p)
+    return if part < 0.34 then "in the front" elseif part < 0.67 then "in the middle" else "in the back"
+end
+
+local told: string? = nil -- the vehicle whose seats are in the log
+
+local function tell_seats()
+    if told == Ride.vehicle then
+        return
+    end
+    told = Ride.vehicle
+    local words = {}
+    for seat = -1, Passengers.seats() - 1 do
+        table.insert(words, string.format("%d %s", seat, tostring(Game.call("VEHICLE::IS_VEHICLE_SEAT_FREE", "h,i32->b", Ride.vehicle, seat))))
+    end
+    Host.log(string.format("seats for passengers: %s; free: %s", tostring(Game.call("VEHICLE::GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS", "h->i32", Ride.vehicle)), table.concat(words, ", ")))
+end
+
+-- The inside of the bus. Its seats are scenery, and the game doesn't say where they are, so lines are dropped onto them from
+-- above, a few in every frame.
+type Seat = { x: number, y: number, up: number, turn: number }
+type Cabin = { vehicle: string, half: number, rear: number, floor: number, seats: { Seat }, lanes: { { x: number, ups: { [number]: number } } }, from: number, to: number, guess: number, floors: { number }, next: number, done: boolean }
+local STEP, RAYS, OVER, UNDER = 0.15, 16, 1.6, 0.5 -- metres, lines in a frame, metres above and below where the floor should be
+local LOWEST, HIGHEST, SHORTEST, ONE_LONG = 0.28, 0.65, 0.29, 0.75 -- metres: how high a seat is, and how long from front to back
+local FLOORS = 6
+local LOOKS_UP = 1.25 -- metres above and below the guess in which the floor is looked for
+local STEPS_UP = 0.9 -- metres: how much higher than in the middle the floor may be, as at the back of a city bus
+local WINDOW, AISLE = 0.4, 0.8 -- metres from the outside of the bus to the middle of somebody at the window, and next to the aisle
+local WIDEST = 1.27 -- metres from the middle to the side of a bus, where it can't be felt; its size counts the mirrors
+local LEGROOM = 1.3 -- metres from the rear wall within which nobody faces it
+local WALL, FLESH = 0.09, 0.08 -- metres: how thick the side is, and how much there is of somebody round a bone
+local cabin: Cabin? = nil
+
+-- How far from one place to another a line gets until it meets the bus, both as the bus sees them. Nil when it doesn't.
+local function meets(vehicle: string, from: { number }, to: { number }): number?
+    local ax, ay, az = Game.call("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", "h,v3->v3", vehicle, from[1], from[2], from[3])
+    local bx, by, bz = Game.call("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", "h,v3->v3", vehicle, to[1], to[2], to[3])
+    if type(ax) ~= "number" or type(bx) ~= "number" then
+        return nil
+    end
+    local test = Game.call("SHAPETEST::START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE", "v3,v3,i32,h,i32->i32", ax, ay, az, bx, by, bz, 2, Game.NOBODY, 7)
+    if type(test) ~= "number" or test == 0 then
+        return nil
+    end
+    local hit, at, normal, entity = buffer.create(16), buffer.create(16), buffer.create(16), buffer.create(16)
+    if Game.call("SHAPETEST::GET_SHAPE_TEST_RESULT", "i32,buf,buf,buf,buf,b->u32", test, hit, at, normal, entity, false) ~= 2 or buffer.readi32(hit, 0) == 0 or buffer.readstring(entity, 0, 16) ~= vehicle then
+        return nil
+    end
+    return Game.distance(ax, ay, az, buffer.readf32(at, 0), buffer.readf32(at, 4), buffer.readf32(at, 8))
+end
+
+local function drop(vehicle: string, x: number, y: number, top: number, bottom: number): number?
+    local far = meets(vehicle, { x, y, top }, { x, y, bottom })
+    return if far ~= nil then top - far else nil
+end
+
+-- How far its sides are from its middle: lines from outside, as the size of the model has the mirrors in it.
+local function find_sides(c: Cabin)
+    local found = {}
+    for i = 1, 5 do
+        local y = c.from + (c.to - c.from) * i / 6
+        for _, side in { -1, 1 } do
+            local far = meets(c.vehicle, { side * (c.half + 0.5), y, c.floor + 0.8 }, { side * 0.6, y, c.floor + 0.8 })
+            if far ~= nil then
+                table.insert(found, c.half + 0.5 - far)
+            end
+        end
+    end
+    table.sort(found)
+    c.half = if #found >= 3 then found[math.ceil(#found / 2)] else math.min(c.half, WIDEST)
+    local rears = {} -- and where its rear wall is, from behind
+    for _, x in { -0.6, 0, 0.6 } do
+        local far = meets(c.vehicle, { x, c.rear - 0.5, c.floor + 0.8 }, { x, c.rear + 1, c.floor + 0.8 })
+        if far ~= nil then
+            table.insert(rears, c.rear - 0.5 + far)
+        end
+    end
+    table.sort(rears)
+    c.rear = if #rears >= 2 then rears[2] else c.rear
+    c.lanes = { { x = 0, ups = {} } } -- the floor along the aisle first
+    for _, off in { WINDOW, AISLE } do
+        for _, side in { -1, 1 } do
+            if c.half - off > 0.2 then
+                table.insert(c.lanes, { x = side * (c.half - off), ups = {} })
+            end
+        end
+    end
+end
+
+local function open_cabin(vehicle: string): Cabin
+    local low, high = buffer.create(16), buffer.create(16)
+    Game.call("MISC::GET_MODEL_DIMENSIONS", "u64,buf,buf->", Game.call("ENTITY::GET_ENTITY_MODEL", "h->u64", vehicle), low, high)
+    local bottom, top, half = buffer.readf32(low, 8), buffer.readf32(high, 8), buffer.readf32(high, 0)
+    local floor = bottom + (top - bottom) * FLOOR
+    return { vehicle = vehicle, half = half, rear = buffer.readf32(low, 4), floor = floor, guess = floor, seats = {}, lanes = {}, from = buffer.readf32(low, 4) + 0.4, to = buffer.readf32(high, 4) - FRONT + 0.4, floors = {}, next = 0, done = false }
+end
+
+-- The seats along one line from the back to the front.
+local function seats_of(c: Cabin, lane: { x: number, ups: { [number]: number } }, many: number)
+    local first: number? = nil
+    local floor = c.floor
+    for i = 0, many + 1 do -- the first place where the floor was felt counts for what is behind it
+        local here = c.lanes[1].ups[i]
+        if here ~= nil and here > c.floor - 0.2 and here < c.floor + STEPS_UP then
+            floor = here
+            break
+        end
+    end
+    for i = 0, many + 1 do
+        local up = lane.ups[i]
+        local here = c.lanes[1].ups[i]
+        if here ~= nil and here > c.floor - 0.2 and here < c.floor + STEPS_UP then
+            floor = here
+        end
+        local sits = up ~= nil and up - floor >= LOWEST and up - floor <= HIGHEST
+        if sits and first == nil then
+            first = i
+        elseif not sits and first ~= nil then
+            local from, to = first, i - 1
+            first = nil
+            local long = (to - from + 1) * STEP
+            if long >= SHORTEST then
+                local people = math.max(1, math.floor(long / ONE_LONG + 0.35))
+                local behind, ahead = 0, 0 -- how high it goes on: that is the back of the seat
+                for k = 1, 3 do
+                    behind = math.max(behind, lane.ups[from - k] or 0)
+                    ahead = math.max(ahead, lane.ups[to + k] or 0)
+                end
+                for n = 1, people do
+                    local at = from + (to - from) * (n - 0.5) / people
+                    table.insert(c.seats, { x = lane.x, y = c.from + at * STEP, up = lane.ups[math.floor(at + 0.5)] or up or c.floor + 0.45, turn = if ahead > behind + 0.1 and c.from + at * STEP - c.rear > LEGROOM then math.pi else 0 })
+                end
+            end
+        end
+    end
+end
+
+local function finish(c: Cabin, many: number)
+    local at_windows = {}
+    for i, lane in c.lanes do
+        if i > 1 then
+            seats_of(c, lane, many)
+        end
+        if i == 3 then
+            at_windows = table.clone(c.seats)
+        end
+    end
+    local all = #c.seats
+    if #at_windows >= STANDING then
+        c.seats = at_windows
+    end
+    table.sort(c.seats, function(a, b)
+        return a.y > b.y
+    end)
+    local picked = {}
+    for i = 1, math.min(STANDING, #c.seats) do -- spread over the whole bus
+        table.insert(picked, c.seats[if #c.seats <= STANDING then i else 1 + math.floor((i - 1) * (#c.seats - 1) / (STANDING - 1) + 0.5)])
+    end
+    c.seats, c.done = picked, true
+    Host.log(string.format("bus: %d seats felt, %d of them used, the floor is %.2f m from its middle (%.2f by its size), its side %.2f m, its rear %.2f m", all, #picked, c.floor, c.guess, c.half, c.rear))
+    for _, seat in picked do
+        Host.log(string.format("bus: a seat %.2f m to the right, %.1f m along, %.2f m up%s", seat.x, seat.y, seat.up - c.floor, if seat.turn ~= 0 then ", facing the rear" else ""))
+    end
+end
+
+local function look_inside(c: Cabin): boolean
+    local many = math.max(0, math.floor((c.to - c.from) / STEP))
+    for _ = 1, RAYS do
+        local n = c.next
+        c.next += 1
+        if n < FLOORS then
+            local up = drop(c.vehicle, 0, c.from + (c.to - c.from) * (n + 0.5) / FLOORS, c.guess + LOOKS_UP, c.guess - LOOKS_UP)
+            if up ~= nil and math.abs(up - c.guess) < 0.6 then
+                table.insert(c.floors, up)
+            end
+            if n == FLOORS - 1 and #c.floors >= 2 then
+                table.sort(c.floors)
+                c.floor = c.floors[math.ceil(#c.floors / 2)]
+            end
+            if n == FLOORS - 1 then
+                find_sides(c)
+            end
+        else
+            local lane = c.lanes[(n - FLOORS) // (many + 1) + 1]
+            if lane == nil then
+                finish(c, many)
+                return true
+            end
+            lane.ups[(n - FLOORS) % (many + 1)] = drop(c.vehicle, lane.x, c.from + (n - FLOORS) % (many + 1) * STEP, c.floor + OVER, c.floor - UNDER) :: number
+        end
+    end
+    return false
+end
+
+-- The place somebody without a seat of the game has on a seat of the scenery.
+local function seat_at(spot: number): Seat?
+    return if cabin ~= nil and cabin.done and cabin.vehicle == Ride.vehicle then cabin.seats[spot] else nil
+end
+
+local function has_seats(): boolean
+    return cabin ~= nil and cabin.done and cabin.vehicle == Ride.vehicle and #cabin.seats >= 2
+end
+
+local function free_standing(): number?
+    local taken: { [number]: boolean } = {}
+    for _, p in Passengers.list do
+        if p.stands ~= nil then
+            taken[p.stands] = true
+        end
+    end
+    local free = {}
+    for i = 1, STANDING do
+        if not taken[i] then
+            table.insert(free, i)
+        end
+    end
+    if cfg.bus_sit and has_seats() then -- the seats first
+        local with_seat = {}
+        for _, i in free do
+            if seat_at(i) ~= nil then
+                table.insert(with_seat, i)
+            end
+        end
+        free = if #with_seat > 0 then with_seat else free
+    end
+    return if #free > 0 then free[math.random(#free)] else nil
+end
+
+-- Where somebody without a seat of the game goes, seen from the middle of the bus: in the aisle behind each other, or in
+-- rows of two along the sides.
+local function place(spot: number, sits: boolean): (number, number, number, number?)
+    local seat = if sits then seat_at(spot) else nil
+    if seat ~= nil then
+        local inward = cfg.bus_sit_in / 100
+        return seat.x - (if seat.x > 0 then inward else -inward), seat.y + cfg.bus_sit_on / 100, (cabin :: Cabin).floor + 1 + cfg.bus_sit_up / 100, seat.turn
+    end
+    local low, high = buffer.create(16), buffer.create(16)
+    Game.call("MISC::GET_MODEL_DIMENSIONS", "u64,buf,buf->", Game.call("ENTITY::GET_ENTITY_MODEL", "h->u64", Ride.vehicle), low, high)
+    local back, bottom = buffer.readf32(low, 4) + BACK, buffer.readf32(low, 8)
+    local front, top = buffer.readf32(high, 4) - FRONT, buffer.readf32(high, 8)
+    if front < back then
+        front, back = 0, 0
+    end
+    local floor = if cabin ~= nil and cabin.done and cabin.vehicle == Ride.vehicle then cabin.floor else bottom + (top - bottom) * FLOOR
+    local z = floor + 1 -- the middle of a body is a metre above its feet
+    if not sits then
+        return 0, front - (front - back) * (spot - 1) / (STANDING - 1), z
+    end
+    local rows = STANDING / 2
+    local row = math.floor((spot - 1) / 2)
+    local half = if cabin ~= nil and cabin.done and cabin.vehicle == Ride.vehicle then cabin.half else math.min(buffer.readf32(high, 0), WIDEST)
+    local x = math.max(0, half - FROM_WALL - cfg.bus_sit_in / 100)
+    return if spot % 2 == 1 then -x else x, front - (front - back) * row / (rows - 1) + cfg.bus_sit_on / 100, z + cfg.bus_sit_up / 100
+end
+
+local function hold(p: Passenger): (number, number)
+    local x, y, z, turn = place(p.stands :: number, p.sits == true)
+    if p.sits and p.fix ~= nil then
+        x, y, z = x + p.fix[1], y + p.fix[2], z + p.fix[3]
+    end
+    Game.call("ENTITY::ATTACH_ENTITY_TO_ENTITY", "h,h,i32,v3,v3,b,b,b,b,i32->", p.ped, Ride.vehicle, -1, x, y, z, 0, 0, if turn ~= nil and turn ~= 0 then turn * Host.attach_unit() else 0, false, false, false, false, 2)
+    return y, z
+end
+
+-- The game's buses have few seats that people can use, so the others sit along the sides or stand, held to the bus.
+local function stand(p: Passenger): boolean
+    local spot = p.stands or free_standing()
+    if spot == nil or p.ped == nil then
+        return false
+    end
+    p.seat, p.stands, p.state, p.since = nil, spot, "aboard", Game.now
+    p.sits, p.sat, p.sit_tries, p.look_at = cfg.bus_sit and (not has_seats() or seat_at(spot) ~= nil), false, 0, nil
+    p.pose, p.fix, p.fits, p.slips = nil, nil, false, 0
+    p.sit_at = if p.sits then Game.now + SITS_AFTER else nil
+    Game.call("TASK::CLEAR_PED_TASKS_IMMEDIATELY", "h,b,b->", p.ped, false, false)
+    if not p.sits then
+        Game.call("TASK::TASK_STAND_STILL", "h,i32->", p.ped, -1)
+    end
+    local y, z = hold(p)
+    Host.log(string.format("%s %s, %.1f m along and %.1f m up", p.name, if p.sits then "gets a place at the side" else "stands in the aisle", y, z))
+    Events.fire("got_on", p)
+    return true
+end
+
+-- Whether they are where they belong. In the real game a sitting pose let go of the bus, and they stayed hanging outside.
+local function slipped(p: Passenger): boolean
+    local x, y = Game.position(p.ped)
+    local bx, by = Game.position(Ride.vehicle)
+    local heading = Game.call("ENTITY::GET_ENTITY_HEADING", "h->f32", Ride.vehicle)
+    if x == nil or bx == nil or type(heading) ~= "number" then
+        return false
+    end
+    local side, ahead = place(p.stands :: number, true)
+    if p.fix ~= nil then
+        side, ahead = side + p.fix[1], ahead + p.fix[2]
+    end
+    local wx = bx + side * math.cos(heading) - ahead * math.sin(heading)
+    local wy = by + side * math.sin(heading) + ahead * math.cos(heading)
+    return Game.distance(x, y, 0, wx, wy, 0) > SLIPS + Ride.speed() * 0.1
+end
+
+local function stand_up(p: Passenger, why: string)
+    p.sits, p.look_at, p.sit_at = false, nil, nil
+    Game.call("TASK::CLEAR_PED_TASKS_IMMEDIATELY", "h,b,b->", p.ped, false, false)
+    Game.call("TASK::TASK_STAND_STILL", "h,i32->", p.ped, -1)
+    hold(p)
+    Host.log(p.name .. " " .. why .. ", so they stand")
+end
+
+local no_pose = false -- the game has the file but doesn't play it
+
+-- The file of a pose for this one: "" while it loads, nil when there is none.
+local function pose_for(p: Passenger): string?
+    if no_pose then
+        return nil
+    elseif p.pose == nil then
+        local two = BUS_POSES[Game.call("PED::IS_PED_MALE", "h->b", p.ped) ~= false]
+        p.pose = string.format(POSE_FILE, two[math.random(#two)])
+    end
+    local there = Host.clips_ready(p.pose :: string)
+    if there == nil then
+        p.pose = nil
+        return nil
+    end
+    return if there then p.pose else ""
+end
+
+local function bone_at(ped: string, bone: string): (number?, number, number)
+    local number = Game.call("ENTITY::GET_ENTITY_BONE_INDEX_BY_NAME", "h,i32->i32", ped, Host.signed_hash(bone))
+    if type(number) ~= "number" or number < 0 then
+        return nil, 0, 0
+    end
+    local x, y, z = Game.call("ENTITY::GET_WORLD_POSITION_OF_ENTITY_BONE", "h,i32->v3", ped, number)
+    if type(x) ~= "number" or (x == 0 and y == 0) then
+        return nil, 0, 0
+    end
+    x, y, z = Game.call("ENTITY::GET_OFFSET_FROM_ENTITY_GIVEN_WORLD_COORDS", "h,v3->v3", Ride.vehicle, x, y, z)
+    return if type(x) == "number" then x else nil, y or 0, z or 0
+end
+
+-- Where the hips are in a pose is the game's business. So it is asked, and they are moved until the hips are over the seat, and on
+-- it, or the feet on the floor where no seat was felt.
+local OUTER = { "SKEL_L_UpperArm", "SKEL_R_UpperArm", "SKEL_L_Forearm", "SKEL_R_Forearm", "SKEL_L_Hand", "SKEL_R_Hand", "SKEL_L_Thigh", "SKEL_R_Thigh" }
+local REARMOST = { "SKEL_Head", "SKEL_Spine3", "SKEL_L_Forearm", "SKEL_R_Forearm", "SKEL_L_Calf", "SKEL_R_Calf", "SKEL_L_Foot", "SKEL_R_Foot" }
+local function settle(p: Passenger)
+    local x, y, z = place(p.stands :: number, true)
+    local hx, hy, hz = bone_at(p.ped :: string, "SKEL_Pelvis")
+    if hx == nil then
+        return
+    end
+    local seat, floor = seat_at(p.stands :: number), z - 1
+    local rise: number? = if seat ~= nil then floor + (seat.up - (cabin :: Cabin).floor) + ON_CUSHION - hz else nil
+    if rise == nil then
+        local lowest = math.huge
+        for _, bone in { "SKEL_L_Foot", "SKEL_R_Foot" } do
+            local fx, _, fz = bone_at(p.ped :: string, bone)
+            lowest = if fx ~= nil then math.min(lowest, fz) else lowest
+        end
+        rise = if lowest < math.huge then floor + ANKLES - lowest else 0
+    end
+    local fix = p.fix or { 0, 0, 0 }
+    local new = { fix[1] + x - hx, fix[2] + y - hy, fix[3] + rise :: number }
+    if math.max(math.abs(new[1]), math.abs(new[2]), math.abs(new[3])) > FIT_MOST then
+        Host.log(string.format("%s would have to move %.2f %.2f %.2f m to fit the seat, so they stay", p.name, new[1], new[2], new[3]))
+        return
+    end
+    -- Whatever of them is closest to the side of the bus stays inside.
+    local side, out = if x < 0 then -1 else 1, -math.huge
+    for _, bone in OUTER do
+        local bx = bone_at(p.ped :: string, bone)
+        out = if bx ~= nil then math.max(out, side * (bx + x - hx)) else out
+    end
+    local inward = if cabin ~= nil and cabin.done then math.clamp(out + FLESH - (cabin.half - WALL), 0, FIT_MOST) else 0
+    new[1] -= side * inward
+    local ahead = 0 -- the same for the rear wall
+    if cabin ~= nil and cabin.done then
+        for _, bone in REARMOST do
+            local bx, by = bone_at(p.ped :: string, bone)
+            ahead = if bx ~= nil then math.max(ahead, cabin.rear + WALL + FLESH - (by + y - hy)) else ahead
+        end
+        ahead = math.min(ahead, FIT_MOST)
+    end
+    new[2] += ahead
+    p.fix = new
+    hold(p)
+    Host.log(string.format("%s sits, moved %.2f %.2f %.2f m to fit %s, %.2f of it to stay inside and %.2f to clear the rear", p.name, new[1], new[2], new[3], if seat ~= nil then "a seat" else "the floor", inward, ahead))
+end
+
+-- With the game's own pose for a bus. True when that is looked after.
+local function keep_pose(p: Passenger): boolean
+    if p.sat and p.pose ~= nil and slipped(p) then
+        p.slips = (p.slips or 0) + 1
+        if p.slips :: number > 3 then
+            stand_up(p, "was not held by the bus any more")
+        else
+            hold(p)
+        end
+        return true
+    elseif p.sit_at ~= nil and Game.now >= p.sit_at then
+        local file = pose_for(p)
+        if file == nil then
+            return false
+        elseif file == "" then
+            if Game.now - p.since > POSE_LOADS then
+                stand_up(p, "got no pose in time")
+            end
+            return true
+        end
+        p.sit_tries = (p.sit_tries or 0) + 1
+        p.sit_at, p.look_at = nil, Game.now + SETTLES
+        local fine, why = Host.loop_clip(p.ped :: string, file, POSE_CLIP)
+        if not fine then
+            Host.log(p.name .. " does not take the pose: " .. tostring(why))
+        end
+        hold(p)
+        return true
+    elseif p.pose == nil then
+        return false
+    elseif p.look_at ~= nil and Game.now >= p.look_at then
+        p.look_at = Game.now + LOOKS_AGAIN
+        if Host.clip_plays(p.ped :: string, p.pose, POSE_CLIP) then
+            p.sat = true
+            if not p.fits then
+                p.fits = true
+                settle(p)
+            end
+        elseif (p.sit_tries or 0) < SIT_TRIES then
+            p.look_at, p.sit_at = nil, Game.now + SITS_AFTER
+        else
+            no_pose = not p.sat
+            stand_up(p, "would not sit")
+        end
+    end
+    return true
+end
+
+-- Gets somebody to sit, and sees to it that they stay that way.
+local function keep_sitting(p: Passenger)
+    if keep_pose(p) then
+        return
+    end
+    if p.look_at ~= nil and Game.now - p.since > SLIPS_AFTER and slipped(p) then
+        stand_up(p, "was no longer held by the bus")
+        return
+    end
+    if p.sit_at ~= nil and Game.now >= p.sit_at then
+        local tries = (p.sit_tries or 0) + 1
+        p.sit_tries, p.sit_at, p.look_at = tries, nil, Game.now + LOOKS_AFTER
+        -- how long (until told otherwise), whether to play sitting down, and what the game uses when left alone
+        Game.call("TASK::TASK_START_SCENARIO_IN_PLACE_HASH", "h,u32,i32,b,u32,f32,b->", p.ped, SITTING[(tries - 1) % #SITTING + 1], -1, false, 0, -1.0, false)
+    elseif p.look_at ~= nil and Game.now >= p.look_at then
+        local tries = p.sit_tries or 0
+        if Game.call("TASK::PED_HAS_USE_SCENARIO_TASK", "h->b", p.ped) == true then
+            if not p.sat then
+                Host.log(string.format("%s sits, pose %d", p.name, (tries - 1) % #SITTING + 1))
+            end
+            p.sat = true
+            p.look_at = Game.now + LOOKS_AGAIN
+            return
+        end
+        Game.call("TASK::CLEAR_PED_TASKS_IMMEDIATELY", "h,b,b->", p.ped, false, false)
+        if tries < SIT_TRIES then
+            p.look_at, p.sit_at = nil, Game.now + SITS_AFTER
+            return
+        end
+        stand_up(p, "would not sit")
+    end
+end
+
+-- Whether somebody has reached the side of the bus.
+local function is_beside(ped: string): boolean
+    local bus = Ride.vehicle
+    local x, y = Game.position(ped)
+    local bx, by = Game.position(bus)
+    local heading = Game.call("ENTITY::GET_ENTITY_HEADING", "h->f32", bus)
+    if x == nil or bx == nil or type(heading) ~= "number" then
+        return false
+    end
+    local low, high = buffer.create(16), buffer.create(16)
+    Game.call("MISC::GET_MODEL_DIMENSIONS", "u64,buf,buf->", Game.call("ENTITY::GET_ENTITY_MODEL", "h->u64", bus), low, high)
+    local dx, dy = x - bx, y - by
+    local aside, along = dx * math.cos(heading) + dy * math.sin(heading), dy * math.cos(heading) - dx * math.sin(heading)
+    local off_x = math.max(buffer.readf32(low, 0) - aside, aside - buffer.readf32(high, 0), 0)
+    local off_y = math.max(buffer.readf32(low, 4) - along, along - buffer.readf32(high, 4), 0)
+    return math.sqrt(off_x ^ 2 + off_y ^ 2) < AT_THE_SIDE
+end
+
+-- No seat for this one: they run to the bus, and only then stand in the aisle.
+local function run_to_it(p: Passenger): boolean
+    local spot = free_standing()
+    if spot == nil then
+        return false
+    end
+    p.stands, p.state, p.since = spot, "boarding", Game.now
+    Game.call("TASK::TASK_GO_TO_ENTITY", "h,h,i32,f32,f32->", p.ped, Ride.vehicle, -1, 1.0, RUNS)
+    return true
+end
+
+-- The seats a player and the game's own people have left, spread over the whole vehicle.
+local function free_seat(): number?
+    local taken: { [number]: boolean } = {}
+    for _, p in Passengers.list do
+        if p.seat ~= nil then
+            taken[p.seat] = true
+        end
+    end
+    local free = {}
+    for seat = 0, Passengers.seats() - 1 do
+        if not taken[seat] and Game.call("VEHICLE::IS_VEHICLE_SEAT_FREE", "h,i32->b", Ride.vehicle, seat) == true then
+            table.insert(free, seat)
+        end
+    end
+    return if #free > 0 then free[math.random(#free)] else nil
+end
+
+-- Everyone who waits gets on. Returns how many are not in yet, and how many there was no seat for.
+function Passengers.board(): (number, number)
+    local busy, no_seat = 0, 0
+    tell_seats()
+    for _, p in Passengers.list do
+        if p.state == "waiting" then
+            local seat = free_seat()
+            if seat == nil then
+                no_seat += if run_to_it(p) then 0 else 1
+            else
+                p.seat, p.state, p.since = seat, "boarding", Game.now
+                Game.call("TASK::TASK_ENTER_VEHICLE", "h,h,i32,i32,f32,i32->", p.ped, Ride.vehicle, 6000, seat, 2.0, 0)
+            end
+        end
+        if p.state == "boarding" or p.state == "coming" then
+            busy += 1
+        end
+    end
+    return busy, no_seat
+end
+
+-- Out of the vehicle, on their feet next to it. They are no longer on the list; returns their ped.
+function Passengers.put_off(p: Passenger): string?
+    local at = table.find(Passengers.list, p)
+    if at ~= nil then
+        table.remove(Passengers.list, at)
+    end
+    local ped = p.ped
+    if ped == nil or not Game.exists(ped) then
+        return nil
+    end
+    if p.stands ~= nil and p.state == "aboard" then
+        Game.call("ENTITY::DETACH_ENTITY", "h,b,b->", ped, true, false)
+    end
+    local x, y, z = Game.position(ped)
+    if Game.in_vehicle(ped) or p.sits then
+        Game.call("TASK::CLEAR_PED_TASKS_IMMEDIATELY", "h,b,b->", ped, false, false)
+    end
+    if x ~= nil then
+        local sx, sy, sz = Spots.around(x, y, z, 6)
+        if sx ~= nil then
+            Game.call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", ped, sx, sy, sz + 1, false, false, false, 0.0)
+        end
+    end
+    Game.call("ENTITY::SET_ENTITY_INVINCIBLE", "h,b->", ped, false)
+    Game.call("PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", ped, false)
+    return ped
+end
+
+-- Gives everyone back to the game: they get off and go about their day.
+function Passengers.clear()
+    game += 1
+    cabin, no_pose = nil, false
+    for _, p in table.clone(Passengers.list) do
+        local ped = Passengers.put_off(p)
+        if ped ~= nil then
+            Game.release(ped)
+        end
+    end
+    table.clear(Passengers.list)
+    spawner:cleanup("delete")
+end
+
+Events.on("tick", function(step)
+    spawner:tick(step)
+    if cfg.bus_sit and #Passengers.list > 0 and Ride.vehicle ~= nil and Game.exists(Ride.vehicle) then
+        local bus = Ride.vehicle :: string
+        if cabin == nil or cabin.vehicle ~= bus then
+            cabin = open_cabin(bus)
+        elseif not cabin.done and look_inside(cabin) then
+            for _, p in Passengers.list do -- whoever is on already goes to a seat
+                if p.state == "aboard" and p.stands ~= nil and p.ped ~= nil and Game.exists(p.ped) then
+                    if p.sits and has_seats() and seat_at(p.stands) == nil then
+                        stand_up(p, "found no seat left")
+                    else
+                        p.fix, p.fits = nil, false
+                        hold(p)
+                    end
+                end
+            end
+        end
+    end
+    if #Passengers.list == 0 or Game.now < next_look then
+        return
+    end
+    next_look = Game.now + LOOK_EVERY
+    for _, p in table.clone(Passengers.list) do
+        if p.ped ~= nil and not Game.exists(p.ped) then
+            if p.state ~= "coming" and Game.now - p.since > TRY_EVERY then -- the game took them away
+                p.ped, p.state, p.seat, p.stands, p.since = nil, "coming", nil, nil, Game.now
+                local vehicle = Ride.vehicle
+                local x, y, z = if vehicle ~= nil and Game.exists(vehicle) then Game.position(vehicle) else p.x, p.y, p.z
+                bring(p, x or p.x, y, z, 3)
+            end
+        elseif p.state == "boarding" and Ride.vehicle ~= nil and p.ped ~= nil then
+            if p.seat == nil then
+                local arrived = is_beside(p.ped)
+                if arrived or Game.now - p.since > GETS_IN_WITHIN then
+                    if not arrived then
+                        Host.log(p.name .. " did not reach the bus in time, so they are put in it")
+                    end
+                    stand(p)
+                end
+            elseif Game.in_vehicle(p.ped) then
+                p.state, p.since = "aboard", Game.now
+                Events.fire("got_on", p)
+            elseif Game.now - p.since > GETS_IN_WITHIN + NEVER_IN and stand(p) then
+                continue
+            elseif Game.now - p.since > GETS_IN_WITHIN then
+                Game.call("PED::SET_PED_INTO_VEHICLE", "h,h,i32->", p.ped, Ride.vehicle, p.seat)
+            end
+        elseif p.state == "aboard" and p.sits and p.ped ~= nil and Ride.vehicle ~= nil then
+            keep_sitting(p)
+        end
+    end
+end)
+
+-- So that you can see what a change does.
+for _, key in { "bus_sit_up", "bus_sit_in", "bus_sit_on" } do
+    Settings.on_change(key, function()
+        if Ride.vehicle == nil or not Game.exists(Ride.vehicle) then
+            return
+        end
+        for _, p in Passengers.list do
+            if p.sits and p.state == "aboard" and p.ped ~= nil and Game.exists(p.ped) then
+                hold(p)
+            end
+        end
+    end)
+end
+Events.on("ended", Passengers.clear)
+Events.on("unload", function()
+    Passengers.clear()
+    for _, two in BUS_POSES do
+        for _, who in two do
+            Host.drop_clips(string.format(POSE_FILE, who))
+        end
+    end
+end)
+
+return Passengers
 end
 
 return function(name: string): any

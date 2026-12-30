@@ -31,6 +31,7 @@ local Pause = require("@/core/joined_2")("core/pause")
 local Photo = require("@/core/joined_tricks")("core/photo")
 local Gore = require("@/core/joined")("core/gore")
 local Presets = require("@/core/joined_screens")("core/presets")
+local Power: any = nil -- last, once all the settings are in
 local Settings = require("@/core/joined_base")("core/settings")
 local Shop = require("@/core/joined_screens")("ui/shop")
 local Trial = require("@/core/joined_tricks")("core/trial")
@@ -61,6 +62,7 @@ for _, addon in addons do
 end
 
 Outbreak.load_modes()
+Power = require("@/core/joined_rare")("core/power")
 Trial.build()
 Presets.build()
 Gore.build()
@@ -73,9 +75,11 @@ Host.every_frame("menu", function(dt: number)
     History.tick(dt)
     Settings.tick(dt)
     Host.flush()
-    Moves.watch()
-    Host.keep_ears()
-    Sounds.tick()
+    if Power.runs() then
+        Moves.watch()
+        Host.keep_ears()
+        Sounds.tick()
+    end
     if Host.game_ready() then
         Pause.no_phone(Panel.is_open() or Photo.on() or Shop.is_open())
     end
@@ -106,14 +110,18 @@ Host.every_frame("menu", function(dt: number)
     local step = math.clamp(dt, 0.0, 0.25)
     Game.now += step
     Notices.tick(step)
-    Grab.watch()
-    if Host.key_pressed(Settings.values.start_key) then
-        Outbreak.toggle()
+    if Power.runs() then
+        Grab.watch()
+        if Host.key_pressed(Settings.values.start_key) then
+            Outbreak.toggle()
+        end
     end
     if not Host.game_ready() then
         return
     end
-    Photo.listen()
+    if Power.runs() then
+        Photo.listen()
+    end
     Menu.tick(Game.now)
     Panel.tick(dt)
     Pause.tick(Panel.is_open())
@@ -133,8 +141,11 @@ Host.every_frame("zombies", function(dt: number)
     if Photo.on() or Pause.on() or not Host.game_ready() then
         return
     end
-    Outbreak.tick(math.clamp(dt, 0.0, 0.25))
-    Puffs.tick()
+    local step = math.clamp(dt, 0.0, 0.25)
+    if Power.tick(step) then
+        Outbreak.tick(step)
+        Puffs.tick()
+    end
 end, Outbreak.stopped)
 Host.add_later(2)
 
@@ -143,7 +154,9 @@ Host.on_draw(function()
         return -- this text would sit on top of the panel
     end
     Notices.draw()
-    Events.fire("draw")
+    if Power.runs() then
+        Events.fire("draw")
+    end
 end)
 
 Host.on_unload(function()
@@ -151,7 +164,7 @@ Host.on_unload(function()
     Events.fire("unload")
     History.save()
     Host.flush()
-end)
+end, true)
 
 Host.log(Settings.summary())
 Host.log("ready, press " .. Settings.values.start_key .. " to start an outbreak")

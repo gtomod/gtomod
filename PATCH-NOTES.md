@@ -4,7 +4,7 @@ Alpha 1.7, builds 1 to 97.
 
 Grand Theft Oxygen went from one test script to twelve game modes and three quests in 97 builds. This page covers all of them, newest first.
 
-**Build 97 is the newest, and it is still an alpha. Test versions ran for up to 66 minutes on Vodka Continued, without a crash. Expect rough edges, and make a manual save before you play.**
+**Build 97b is the newest, and it is still an alpha. Test versions ran for up to 66 minutes on Vodka Continued, without a crash. Expect rough edges, and make a manual save before you play.**
 
 ## Highlights of builds 1 to 97
 
@@ -41,7 +41,7 @@ Grand Theft Oxygen went from one test script to twelve game modes and three ques
 - **A menu that stays simple.** Four pages, a mouse pointer, and time nearly stops while you are in it. Almost everything in the mod can be changed there.
 - **Easy to install.** One installer for the mod and its characters. It keeps your settings and scores when you update, and can switch back to an older version.
 
-## What's in build 97
+## What's in build 97b
 
 A bad batch of Vice Breeze canned air turned people into zombies. The germ behind it can't stand oxygen, so every breath is killing them. Outdoors most drop in about two minutes. Indoors, where the air is stale, they last twice as long and turn twice as many people.
 
@@ -112,10 +112,44 @@ A bad batch of Vice Breeze canned air turned people into zombies. The germ behin
 
 ## Every build, newest first
 
-A fix is marked confirmed only once somebody has seen it work in the real game: 98 of 201 so far. The rest passed our simulated game only.
+A fix is marked confirmed only once somebody has seen it work in the real game: 109 of 221 so far. The rest passed our simulated game only.
+
+### Build 97b: Room for one more
+_Newest, still called alpha 1.7. If it gives you trouble, go back to 97._
+
+Fixes for alpha 1.7, a switch for the whole mod, and a yard for the RV.
+
+**New**
+
+- One switch for the whole mod. Whole mod, the first line under Options and on our page in the VISE Menu, turns everything off, and on again without a restart. Your progress stays. An idea by khaosm0nst3r.
+- A yard for the RV. In Holdout, camp now comes with a fenced yard beside the RV, with one gap to board up. It needs level, free ground on one side. To switch it off, with Advanced on: Play, Holdout, Fenced yard at the RV.
+- A lifelike Bob and Dr. Gale Force from Rated Yikes up. The cartoon ones stay on Rated Cute and Rated Ouch. To switch them off, with Advanced on: Looks, Style, blood and costumes, Lifelike Bob and Gale.
+
+**Fixed**
+
+- The game could close in a long session. It only has room for 400 people, cars and objects held by mods and its own story, and ours filled it up. The mod gives them back now, and makes nothing extra when it gets tight _(Confirmed in game)_
+- Bare bones could sit at an angle on zombies that move. They are lighter and thicker now, too _(Confirmed in game)_
+- Bodies piled up where you fight in one spot. Fewer stay now, and the oldest vanish while you look elsewhere _(Fix in, not confirmed)_
+- Zombies could grab you through bars and fences _(Fix in, not confirmed)_
+- Our card covered the game's own buttons, such as Switch seats, Throw and Drop. It moves up now _(Confirmed in game)_
+- The purple face of the criminal profile flashed when you hurt a zombie _(Fix in, not confirmed)_
+- You could see power-up cans through walls, and breath was drawn over people in front of it _(Fix in, not confirmed)_
+- Holdout: somebody could stand at a boarded door all night _(Confirmed in game)_
+- Holdout: the infection never went down without meds. Under 60% it heals by itself now _(Fix in, not confirmed)_
+- The Clean-Up Crew van started in the road _(Confirmed in game)_
+- Escort: Dr. Gale Force couldn't get into a car whose door was blocked _(Fix in, not confirmed)_
+- Last Bus Out: most people stood in the aisle. Up to 10 can sit now _(Confirmed in game)_
+- Zombies outside could grab you through the closed door of a city bus _(Fix in, not confirmed)_
+- Wounds and guts could stay behind after a long match _(Confirmed in game)_
+- A zombie that grabs you while you crouch bends down now, if you use our own way of wrestling _(Confirmed in game)_
+- No zombies came when you started in a wide open field _(Confirmed in game)_
+- A mode you started right after a mission could end at once. Now it waits until you are back _(Confirmed in game)_
+- Holdout: zombies pulled you out of the RV before you could drive off. You get 6 seconds of peace after getting in _(Fix in, not confirmed)_
+- Vacuum Viv's dust turned the whole picture white in the sun _(Confirmed in game)_
+- Quests: some goals lay in the road or behind a fence _(Fix in, not confirmed)_
 
 ### Build 97: Bob keeps the change
-_Newest. Test versions ran for up to 66 minutes on Vodka Continued, without a crash. If it gives you trouble, go back to 96._
+_The first alpha 1.7. Test versions ran for up to 66 minutes on Vodka Continued, without a crash. If it gives you trouble, go back to 96._
 
 An infection meter, upgrades that last, a base on wheels, and zombies that go after whoever shoots.
 
@@ -1624,8 +1658,11 @@ One file, three infected and a lot of running.
 - **20 characters:** Adds Whistle Wendy and Snorkel Sid.
 - **First 16 characters:** Otis, Viv, Gus, Terry, Barry, Bob, Patient Zero and Dr. Gale Force, each Cartoony and Realistic. One double-click builds them on your PC from your own copy of the game.
 
-## Known issues in build 97
+## Known issues in build 97b
 
+- VISE's own Warp Into Nearest Vehicle, under Vehicle in the VISE Menu, freezes the game, also without a mode of ours running. Get into cars the normal way.
+- In Holdout, don't make camp while the RV stands in water. The game lets you, and then your camp stands in it, too.
+- In Holdout, F at the stash beside the RV can put you in the RV, and a body in the gap of the yard can offer Pick up on the same key. Take a step to the side and press again.
 - Save before a quest. If the game saves by itself in the middle of one and you load that save, you are still in the other city. Take me back now, under Extras, Detour, puts you back.
 - Some goals in the quests lie in odd places, such as beside a road or behind a fence. Skip this part, under Extras, Missions, gets you on.
 - More than 24 zombies at once can slow the game down, and the game may not have room for as many as you ask for.
@@ -1650,24 +1687,17 @@ One file, three infected and a lot of running.
 - When a zombie grabs somebody on the street, that person sometimes stood still instead of fighting back. In an hour on build 73 it happened in 8 of 101 grabs. Build 77 should put an end to that, and we haven't seen it there.
 - An update of VODKA can empty the scripts folder. It happened once, with 0.9.2: our settings, best scores and a part of VISE were gone. Since build 51 the installer puts back the copy it kept at your last install. To keep the very newest scores, copy scripts\.data before you update VODKA or LarpCity.
 - Builds 38 and 40 each crashed once, within half a minute of an Outbreak ending with many zombies still alive. Build 42 changed the ending. On build 50 an Outbreak ended with 24 zombies alive, on the same PC as the crash of 40, and the game kept running. Tell us right away if it still happens to you. Builds before 42 can still crash. Save your game before you play.
-- In Last Bus Out most people stand in the aisle, because mods can only use one passenger seat. Sitting is a try-out and starts off: in build 53 the people who sat hung in the air outside the bus.
 - The districts in Play as the zombie are our own estimate, not the game's real borders.
 - Not checked in the real game yet: much of what is new in builds 40 to 96, the blood, police uniforms (build 31), and points for a zombie that dies a moment after your shot (build 34).
 - The mouse in our settings didn't work on VODKA in builds 43 and 44. It works on VODKA since build 45, and the background is steady since 46. We don't know yet how it does on LarpCity.
-- A small purple face can show up when you fight zombies, although the program file already keeps most of it out of your criminal profile. Build 51 closes a gap we found. Hitting a real person still shows the face, as it should.
 - The mod has four small program files: gto-profile.asi since build 50, gto-limbs.asi since build 76, gto-phone.asi since build 89 and gto-bodies.asi since build 91. The first works on VODKA and LarpCity, the others have mostly been tried on VODKA and Tequila. A virus scanner may complain about them, as can happen with small new program files. You can delete them, and the rest of the mod still works.
 - Up to build 46, fighting zombies could bring the police. In 47 we saw no stars in one long Outbreak. Tell us if you still get any.
 - Up to build 54, new settings, best scores and the land you own can be gone after a restart, because VISE saves only 256 entries for a mod. Build 56 packs them together. Settings that were lost before have to be set once more.
 - Difficulty numbers are still early guesses, and build 35 changed them. In build 29 on Mid, standing still and fighting with fists got us killed in 42 seconds.
 - A dark red star with small icons can stay on the screen for a while. We think it is what the game remembers after a police chase, not something new you did.
 - A car could spin in circles while you were the zombie. We only have a guess at the cause. In build 53 zombies can't drive, so it shouldn't come up unless you allow it.
-- The Clean-Up Crew van still starts in the road.
-- In an Escort test run, Dr. Gale Force can't get into a car that is wedged against something. Get out and he carries on.
 - Colored and rotten zombies copy the face of one man or one woman, so they look alike. Bare feet keep their normal color.
-- Breath and mist can still be drawn over other people standing in front of them.
-- You can see power-up cans through walls, because we draw them on the screen.
 - Circles on the map can only have the colors the game has for them, so they are pink since build 58, or light blue or pale if you like. Before build 58, zombies had no marks at all. Now they show on the small map, but not on the big one.
-- A zombie that grabs you while you crouch hardly bends down.
 - Up to build 89, the punch key can still swing at Bob once while his shop is open. It can't hurt him.
 - Rounds is harder in build 56 than we meant. Build 58 puts that right.
 - In Last Bus Out, something stuck out of the front left of the bus once, in build 54. We haven't seen it since.

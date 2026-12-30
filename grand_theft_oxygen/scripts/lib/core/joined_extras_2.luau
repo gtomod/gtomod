@@ -22,7 +22,7 @@ local Outbreak = require("@/core/joined_2")("core/outbreak")
 local Rules = require("@/core/joined_base")("core/rules")
 local Settings = require("@/core/joined_base")("core/settings")
 local Spots = require("@/core/joined_2")("core/spots")
-local Vehicles = require("@/core/joined_2")("core/vehicles")
+local Vehicles = require("@/core/joined_rare")("core/vehicles")
 local Zombies = require("@/core/zombies")
 
 local MEDICS = { "s_f_x_aa_emt_00", "s_m_x_aa_emt_00" }
@@ -34,7 +34,10 @@ local NOT_WITHIN = 10.0 -- metres from you
 local WIDE = 1.5 -- metres around a body that have to be out of view
 local CALL_AFTER = 5.0 -- seconds after the end
 local TRIES_FOR = 25.0 -- seconds to wait for a place that you don't look at
-local KEEP_MOST = 40 -- the oldest of more than this go back to the game
+local KEEP_MOST = 40 -- the oldest of more than this go back to the game, when there is no upper limit
+local CLOSE = 4.0 -- metres from you, for those above the upper limit
+local WAIT_MOST = 20 -- that many above the upper limit can wait for you to look elsewhere; each takes one of the game's 400 places
+local TELL_EVERY = 300.0 -- seconds
 local KEEP_WITHIN = 110.0 -- metres from you; those further off go back as well
 local KEEP_AFTER = 150.0 -- seconds after the end
 local AWAY = 38.0 -- metres from you where they appear
@@ -48,6 +51,7 @@ local ONE_TAKES = 25.0 -- seconds; one they can't get to is taken away all the s
 
 Settings.switch({ tab = "Bodies", key = "bodies_go", label = "Old bodies vanish", help = "The oldest go first, while you look elsewhere.", default = true })
 Settings.number({ tab = "Bodies", key = "bodies_stay", label = "Bodies that can stay", help = "Only the ones above this number vanish.", default = 10, min = 0, max = 40, step = 1, presets = { 0, 5, 10, 20, 40 } })
+Settings.number({ tab = "Bodies", key = "bodies_most", label = "Most bodies at any time", help = "Above this the oldest vanish, even with Old bodies vanish off. Many bodies cost FPS. 0 is no limit.", default = 20, min = 0, max = 50, step = 5, presets = { 0, 10, 20, 30, 50 } })
 Settings.switch({ tab = "Bodies", key = "medics", label = "Paramedics", help = "They come for the bodies around you when a game is over.", default = true })
 
 type Body = { ped: string, since: number, x: number, y: number, z: number }
@@ -67,9 +71,48 @@ local ended_at = 0.0
 local visit = 0 -- goes up with each call, so that late answers are recognised
 local coming = 0
 local vanished, fetched = 0, 0
+local handed_back, tell_at = 0, TELL_EVERY -- bodies left to the game
 local told = false
 
+-- What the bodies cost, measured: a few seconds as it is, then without something, and so on.
+local KINDS = { "as it is", "bodies hidden", "bodies frozen", "bodies without shadow" }
+local TURNS = { 1, 2, 1, 3, 1, 4, 1, 2, 1, 3, 1, 4, 1 }
+local TURN_FOR, TURN_SETTLES = 4.0, 1.0
+local test: { turn: number, since: number, frames: { number }, seconds: { number } }? = nil
+local changed: { [string]: number } = {} -- the bodies a turn did something to, and what
+
+local function change(ped: string, kind: number, on: boolean)
+    if kind == 2 then
+        Game.call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", ped, not on)
+    elseif kind == 3 then
+        Game.call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", ped, on)
+    elseif kind == 4 then
+        Game.call("OBJECT::SET_ENTITY_FLAG_SUPPRESS_SHADOW", "h,b->", ped, on)
+    end
+end
+
+local function put_right(ped: string)
+    local kind = changed[ped]
+    if kind ~= nil then
+        changed[ped] = nil
+        if Game.exists(ped) then
+            change(ped, kind, false)
+        end
+    end
+end
+
+local function all_right()
+    while true do
+        local ped = next(changed)
+        if ped == nil then
+            return
+        end
+        put_right(ped)
+    end
+end
+
 local function give_back(ped: string)
+    put_right(ped)
     ours[ped], taken[ped], Game.kept[ped] = nil, nil, nil
     Game.release(ped)
 end
@@ -82,11 +125,28 @@ local function count(): number
     return many
 end
 
+local function out_of_sight(x: number, y: number, z: number): boolean
+    return Game.call("CAMERA::IS_SPHERE_VISIBLE", "v3,f32->b", x, y, z, WIDE) == false
+end
+
+-- How many can stay now, or nil for all of them.
+local function may_stay(): number?
+    local most: number? = if cfg.bodies_most > 0 then cfg.bodies_most else nil
+    if cfg.bodies_go then
+        return math.min(cfg.bodies_stay, most or math.huge)
+    end
+    return most
+end
+
+local function wanted(): boolean
+    return cfg.bodies_go or cfg.medics or cfg.bodies_most > 0
+end
+
 Zombies.keep_body = function(ped: string): boolean
-    if not (cfg.bodies_go or cfg.medics) or ours[ped] ~= nil then
+    if not wanted() or ours[ped] ~= nil then
         return ours[ped] ~= nil
     end
-    if count() >= KEEP_MOST then
+    if count() >= (if cfg.bodies_most > 0 then cfg.bodies_most + WAIT_MOST else KEEP_MOST) then
         local oldest: string?, since = nil, math.huge
         for other, at in ours do
             if at < since and not taken[other] then
@@ -96,7 +156,24 @@ Zombies.keep_body = function(ped: string): boolean
         if oldest == nil then
             return false
         end
-        give_back(oldest)
+        local px, py, pz = Game.position(Game.call("PLAYER::PLAYER_PED_ID", "->h"))
+        local goes: string?, its = nil, math.huge -- the oldest that you don't see
+        for other, at in ours do
+            if at < its and not taken[other] and px ~= nil and Game.now - at >= LIES_AT_LEAST and Game.exists(other) and Game.dead(other) then
+                local x, y, z = Game.position(other)
+                if x ~= nil and Game.distance(px, py, pz, x, y, z) > CLOSE and out_of_sight(x, y, z) then
+                    goes, its = other, at
+                end
+            end
+        end
+        if goes ~= nil and cfg.bodies_most > 0 then
+            ours[goes] = nil
+            Game.delete_ped(goes)
+            vanished += 1
+        else
+            give_back(oldest)
+            handed_back += 1
+        end
     end
     Game.call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", ped, true, true)
     ours[ped], Game.kept[ped] = Game.now, true
@@ -105,6 +182,7 @@ end
 
 -- One that gets up again is no body.
 Events.on("turned", function(z)
+    put_right(z.ped)
     ours[z.ped], Game.kept[z.ped] = nil, nil
 end)
 
@@ -146,19 +224,20 @@ local function remove(ped: string)
 end
 
 -- One a look at most: taking a crowd away in one frame is hard on the game.
-local function thin_out(player: string, list: { Body })
-    if #list <= cfg.bodies_stay then
+local function thin_out(player: string, list: { Body }, stay: number)
+    if #list <= stay then
         return
     end
     local function soon()
-        if Game.saves_work and #list - 1 > cfg.bodies_stay then
+        if Game.saves_work and #list - 1 > stay then
             next_look = math.min(next_look, Game.now + NEXT_GOES)
         end
     end
     local px, py, pz = Game.position(player)
-    for i = 1, #list - cfg.bodies_stay do
+    for i = 1, #list - stay do
         local b = list[i]
-        if px ~= nil and Game.now - b.since >= LIES_AT_LEAST and Game.distance(px, py, pz, b.x, b.y, b.z) > NOT_WITHIN and Game.call("CAMERA::IS_SPHERE_VISIBLE", "v3,f32->b", b.x, b.y, b.z, WIDE) == false then
+        local near = if cfg.bodies_most > 0 and i <= #list - cfg.bodies_most then CLOSE else NOT_WITHIN
+        if px ~= nil and Game.now - b.since >= LIES_AT_LEAST and Game.distance(px, py, pz, b.x, b.y, b.z) > near and out_of_sight(b.x, b.y, b.z) then
             remove(b.ped)
             soon()
             vanished += 1
@@ -206,6 +285,9 @@ end
 
 -- False when there is no place for them that you don't look at.
 local function call_them(player: string): boolean
+    if not Game.room("extra") then
+        return false
+    end
     local x, y, z = Spots.near(player, AWAY, true)
     if x == nil or seen(x, y, z) then
         return false
@@ -326,21 +408,100 @@ local function visit_goes_on(player: string, list: { Body })
     end
 end
 
+Settings.action({ tab = "Testing", key = "bodies_cost", label = "Measure what the bodies cost", help = "Takes a minute, with 10 bodies or more in view. Stand still and close the menu. They flicker. The numbers go into the log.", run = function()
+    if test == nil and count() >= 10 then
+        test = { turn = 0, since = 0.0, frames = { 0, 0, 0, 0 }, seconds = { 0.0, 0.0, 0.0, 0.0 } }
+        Notices.say("Measuring for a minute. Close the menu and stand still")
+    else
+        Notices.say(if test ~= nil then "It is measuring already" else "That takes 10 bodies on the ground")
+    end
+end })
+
+local function go_on_measuring(dt: number)
+    local t = test :: any
+    t.since += dt
+    if t.turn > 0 and t.since < TURN_FOR then
+        if t.since > TURN_SETTLES then
+            local kind = TURNS[t.turn]
+            t.frames[kind] += 1
+            t.seconds[kind] += dt
+        end
+        return
+    end
+    all_right()
+    t.turn, t.since = t.turn + 1, 0.0
+    local kind = TURNS[t.turn]
+    if kind == nil then
+        test = nil
+        for i, name in KINDS do
+            local ms = t.seconds[i] * 1000 / math.max(1, t.frames[i])
+            Host.log(string.format("bodies: %s, %.2f ms a frame, %.1f frames a second", name, ms, if ms > 0 then 1000 / ms else 0))
+        end
+        Notices.say("Measured. The numbers are in the log")
+    elseif kind > 1 then
+        local many = 0
+        for ped in ours do
+            if not taken[ped] and Game.exists(ped) and Game.dead(ped) then
+                changed[ped] = kind
+                change(ped, kind, true)
+                many += 1
+            end
+        end
+        Host.log(string.format("bodies: measuring, %d of them: %s", many, KINDS[kind]))
+    end
+end
+
+local MINUTE, WORTH = 60.0, 10
+local frames, seconds = 0, 0.0
+
+local function tell_minute(player: string, list: { Body })
+    local fast = frames / math.max(seconds, 0.001)
+    frames, seconds = 0, 0.0
+    if #list < WORTH then
+        return
+    end
+    local near, sight = 0, 0
+    local px, py, pz = Game.position(player)
+    for _, b in list do
+        if px ~= nil and Game.distance(px, py, pz, b.x, b.y, b.z) <= NOT_WITHIN then
+            near += 1
+        end
+        if not out_of_sight(b.x, b.y, b.z) then
+            sight += 1
+        end
+    end
+    Host.log(string.format("bodies: %d lie here, %d within %.0f m, %d in sight, %d zombies, %.1f frames a second in the last minute", #list, near, NOT_WITHIN, sight, #Zombies.list, fast))
+end
+
+local function tell(lie: number)
+    tell_at = Game.now + TELL_EVERY
+    if lie + vanished + handed_back > 0 then
+        Host.log(string.format("bodies: %d lie here, %d vanished, %d left to the game", lie, vanished, handed_back))
+    end
+end
+
 Events.on("started", function()
     call_at, told = nil, false
+    vanished, handed_back, tell_at = 0, 0, Game.now + TELL_EVERY
     send_home("a new game")
 end)
 
 Events.on("ended", function()
     ended_at, call_at = Game.now, Game.now + CALL_AFTER
-    if vanished > 0 then
-        Host.log(string.format("bodies: %d went while you looked elsewhere", vanished))
-    end
-    vanished = 0
+    tell(count())
+    vanished, handed_back = 0, 0
 end)
 
 Events.on("tick", function(dt)
     spawner:tick(dt)
+    if dt < 1 then -- not a loading screen
+        frames += 1
+        seconds += dt
+    end
+    if test ~= nil then
+        go_on_measuring(dt)
+        return
+    end
     if Game.now < next_look or (next(ours) == nil and parked == nil) then
         return
     end
@@ -350,6 +511,9 @@ Events.on("tick", function(dt)
         return
     end
     local list = lying(player)
+    if seconds >= MINUTE then
+        tell_minute(player, list)
+    end
     if parked ~= nil then
         if cfg.medics then
             visit_goes_on(player, list)
@@ -370,16 +534,21 @@ Events.on("tick", function(dt)
             call_at = Game.now + 2.0
         end
     end
-    if cfg.bodies_go then
-        thin_out(player, list)
+    if Game.now >= tell_at then
+        tell(#list)
+    end
+    local stay = may_stay()
+    if stay ~= nil then
+        thin_out(player, list, stay)
     end
     local done = Outbreak.phase == "off" and parked == nil and call_at == nil and Game.now - ended_at > KEEP_AFTER
-    if #list > 0 and (done or not (cfg.bodies_go or cfg.medics)) then
+    if #list > 0 and (done or not wanted()) then
         give_back(list[1].ped)
     end
 end)
 
 Events.on("unload", function()
+    all_right()
     send_home("the end", true)
     for ped in table.clone(ours) do
         give_back(ped)
@@ -419,6 +588,8 @@ local LOOK_EVERY = 0.5 -- seconds between checks for walls in the way
 local THINNER = 0.8 -- how much of it there is in the Base look
 
 Settings.switch({ tab = "Display", key = "show_breath", label = "Colored breath", help = "Gets thicker as the air gets to them.", default = true })
+
+Settings.switch({ tab = "Display", key = "breath_behind", label = "Breath stays behind people", help = "Whoever stands in front of breath or mist covers it.", default = true })
 
 -- Where the mouth and the face are. In metres. `up` is how far the mouth is above the middle of the body; without it the
 -- game is asked for the head, and the mouth is `under` that. Our own characters have it, because their heads are nowhere
@@ -569,6 +740,55 @@ Events.on("tick", function()
     for _, z in Zombies.everyone() do
         if Game.exists(z.ped) and not Zombies.is_lying(z) and not z.hidden then
             breathe(z, player, px, py, pz)
+        end
+    end
+end)
+
+-- The closest to the camera of those who may stand in front of breath or mist.
+local MOST_FRONT, FRONT_WITHIN, FRONT_EVERY = 10, 25.0, 0.3
+local front: { { ped: string, size: number, away: number } } = {}
+local front_at = 0.0
+Events.on("tick", function()
+    if not cfg.breath_behind or not Puffs.any() then
+        return
+    end
+    if Game.now >= front_at then
+        front_at = Game.now + FRONT_EVERY
+        table.clear(front)
+        local cx, cy, cz = Game.call("CAMERA::GET_FINAL_RENDERED_CAM_COORD", "->v3")
+        if type(cx) ~= "number" then
+            return
+        end
+        local function add(ped: string, size: number)
+            if Game.exists(ped) and not Game.dead(ped) then
+                local x, y, z = Game.position(ped)
+                local away = if x ~= nil then Game.distance(x, y, z, cx, cy, cz) else math.huge
+                if away < FRONT_WITHIN then
+                    table.insert(front, { ped = ped, size = size, away = away })
+                end
+            end
+        end
+        for _, z in Zombies.list do
+            if not z.hidden and not Zombies.is_lying(z) then
+                add(z.ped, z.size)
+            end
+        end
+        for _, ped in Zombies.people() do
+            add(ped, 1)
+        end
+        table.sort(front, function(a, b)
+            return a.away < b.away
+        end)
+        for i = #front, MOST_FRONT + 1, -1 do
+            front[i] = nil
+        end
+    end
+    for _, one in front do
+        if Game.exists(one.ped) then
+            local x, y, z = Game.position(one.ped)
+            if x ~= nil then
+                Puffs.person(x, y, z, one.size)
+            end
         end
     end
 end)
@@ -2449,6 +2669,8 @@ local TELL, SAYS = "gto.profile", "gto.profile.says"
 
 Settings.switch({ tab = "Police", key = "profile_kept", label = "Profile stays as it is", help = "Fighting zombies never counts for your criminal profile. Going for real people still does.", default = true })
 
+Settings.switch({ tab = "Police", key = "profile_quiet", label = "No purple face in a game", help = "The game hears of nothing you do to anybody, until you really go for people. Off: only what is known to be a zombie is kept out.", default = true })
+
 type Character = { name: string, key: number, score: number?, put_back: number }
 
 local cfg = Rules.values
@@ -2634,9 +2856,11 @@ Events.on("tick", function()
     end
     ask()
     switch("", cfg.profile_kept) -- also between games: a body can lie there for long
-    switch("all ", cfg.profile_kept and Zombies.you ~= nil)
+    local own_fault = Zombies.you == nil and Conduct.a_crime() and Conduct.since() < OWN_FAULT_FOR
+    -- The body that a cut-off head belongs to, somebody who is just getting another body: for the game those are people that
+    -- nobody told it about. Their changes were put back anyway, but by then the face had shown.
+    switch("all ", cfg.profile_kept and (Zombies.you ~= nil or (cfg.profile_quiet and Conduct.watching() and not own_fault)))
     if cfg.profile_kept and Conduct.watching() then
-        local own_fault = Zombies.you == nil and Conduct.a_crime() and Conduct.since() < OWN_FAULT_FOR
         for _, c in characters do
             look(c, own_fault)
         end
@@ -2669,6 +2893,7 @@ parts["addons/scorecard"] = function()
 -- What is on them comes from the mode: see `card` and `result` in modes.luau.
 
 local Daily = require("@/core/joined_tricks")("core/daily")
+local Drops = require("@/core/joined")("core/drops")
 local Events = require("@/core/joined_base")("core/events")
 local Fit = require("@/core/joined_screens")("ui/fit")
 local Game = require("@/core/joined_base")("core/game")
@@ -2747,7 +2972,7 @@ end
 
 -- Up to four numbers, two by two.
 local function draw_small(card: any)
-    local x, y = kit.draw.width() - SMALL_W - EDGE, 1080 - SMALL_H - EDGE
+    local x, y = kit.draw.width() - SMALL_W - EDGE, 1080 - SMALL_H - EDGE - Drops.card_up()
     if Game.now - gain_at < GAIN_FOR then
         tag(gain, x + 6, y - 14, Look.TEAL, false)
     elseif Daily.playing ~= nil then
@@ -3843,6 +4068,7 @@ local Notices = require("@/core/joined_base")("ui/notices")
 local OwnPrompt = require("@/core/joined_rare")("core/own_prompt")
 local Rules = require("@/core/joined_base")("core/rules")
 local Settings = require("@/core/joined_base")("core/settings")
+local Spots = require("@/core/joined_2")("core/spots")
 local Throws = require("@/core/joined_2")("core/throws")
 
 local BITE_LASTS = 2.0 -- seconds for one bite, the lunge included
@@ -3866,6 +4092,7 @@ local TELL_TIMES = 2 -- how often an outbreak explains how to get away
 local HEAD_UP = 0.6 -- metres from the middle of somebody standing up to the head bone, as the game told it
 local CROUCHES, LOWEST = 0.2, 0.7 -- metres lower than that: from here on it is a crouch, and this counts at most
 local STOOPS, STOOPS_BACK = 80, 0.35 -- degrees and metres, for every metre lower
+local HIPS, HIPS_BACK, HIPS_MOST = 110, 0.85, 60 -- the same when it bends at the hips as well, and degrees at most
 local SHOULDER = 0.18 -- metres to each side of the middle of the body
 local SHOULDER_UP = 0.38
 local NECK_UP = 0.55
@@ -3930,6 +4157,7 @@ type Grab = {
     head: number, -- the number of the target's head bone, -1 when there is none
     base: number, -- the middle of the target's body if it stood, reckoned from its head
     low: number, -- metres the target is lower than the zombie, because it crouches
+    good: { x: number, y: number, z: number }?, -- the last place you got to without anything solid in between
     spot: { x: number, y: number, z: number, at: number, slips: number }?, -- where you are kept, and since when
     yours: boolean, -- you are the zombie
     survives: boolean, -- the target gets away in the end, as you do
@@ -3967,8 +4195,10 @@ Settings.number({ tab = "Grabs", key = "struggle_presses", label = "Presses to b
 Settings.choice({ tab = "Grabs", key = "struggle_way", label = "How you break free", help = "One press of the button, or mash it as before.", default = "One press", options = { "One press", "Mash" } })
 Settings.number({ tab = "Grabs", key = "struggle_wait", label = "It holds on at least", help = "With one press. Pressing sooner counts, but it lets go after this.", unit = " s", default = 0.5, min = 0, max = 3, step = 0.1, presets = { 0, 0.5, 1, 2 } })
 Settings.choice({ tab = "Grabs", key = "grab_style", label = "How they grab", help = "The game's own wrestling moves, or ours: face to face, from behind, or arms out. Compare them in Testing.", default = REAL, was = WRESTLE, options = { REAL, WRESTLE, MIX, BEHIND, ARMS_OUT } })
+Settings.switch({ tab = "Grabs", key = "grab_walls", label = "No grabs through walls", help = "Nothing takes hold of you through bars, a fence, glass or the side of a bus, and no hold carries you to the other side.", default = true })
 Settings.switch({ tab = "Grabs", key = "grab_turns", label = "They turn you round", help = "When one gets you from behind, you end up face to face. The game's own moves always do that.", default = true })
 Settings.number({ tab = "Grabs", key = "wrestle_seconds", label = "Wrestle before the bite", help = "How long their victims can struggle, and you can still save them.", unit = " s", default = 1, min = 0, max = 5, step = 0.5, presets = { 0, 1, 2, 3 } })
+Settings.switch({ tab = "Grabs", key = "grab_stoops", label = "They bend down to you", help = "When you crouch, one that grabs you in our own way bends at the hips, down to your neck.", default = true })
 Settings.switch({ tab = "Grabs", key = "grab_close", label = "Hold them closer", help = "Chest to chest. Off leaves a little room between the two.", default = true, was = false })
 Settings.switch({ tab = "Grabs", key = "grab_away", label = "Faces out of your eyes", help = "In first person: a head that would cover your view leans away.", default = true })
 
@@ -3996,7 +4226,102 @@ function Grab.is_holding(ped: string): boolean
     return holding[ped] == true
 end
 
-function Grab.can_hold(target: string, player: string): boolean
+-- Bars are thin, so it takes many lines, at the hips and at the chest.
+local SOLID, HALF_WIDE = 1 + 16 + 64, 0.24 -- the city, things and glass; metres
+local LINES = 22 -- side by side, by turns at the hips and at the chest
+local WALL_EVERY = 0.4 -- seconds until the same one is looked at again
+local MOVES_ON, OTHER_FLOOR = 0.2, 2.0 -- metres
+local walled: { [string]: { is: boolean, at: number } } = {}
+
+local function solid(ax: number, ay: number, az: number, bx: number, by: number, bz: number, wide: number): boolean
+    local dx, dy = bx - ax, by - ay
+    local flat = math.sqrt(dx * dx + dy * dy)
+    if flat < 0.05 then
+        return false
+    end
+    local sx, sy = -dy / flat * wide, dx / flat * wide
+    for i = 0, LINES - 1 do
+        local aside, up = -1 + 2 * i / (LINES - 1), if i % 2 == 0 then -0.1 else 0.35
+        local hit = Spots.between(ax + sx * aside, ay + sy * aside, az + up, bx + sx * aside, by + sy * aside, bz + up, SOLID)
+        -- What somebody wears or carries is in nobody's way.
+        if hit ~= nil and not (Game.exists(hit) and Game.call("ENTITY::IS_ENTITY_ATTACHED", "h->b", hit) == true) then
+            return true
+        end
+    end
+    return false
+end
+
+-- Whether something solid stands between you and this one.
+local function is_walled(ped: string, target: string): boolean
+    if not cfg.grab_walls then
+        return false
+    end
+    local known = walled[ped]
+    if known ~= nil and Game.now < known.at then
+        return known.is
+    end
+    local x, y, z = Game.position(ped)
+    local tx, ty, tz = Game.position(target)
+    local is = x ~= nil and tx ~= nil and solid(x, y, z, tx, ty, tz, HALF_WIDE)
+    if is and (known == nil or not known.is) then
+        Host.log("grab: something solid is between you, so it can't take hold of you")
+    end
+    walled[ped] = { is = is, at = Game.now + WALL_EVERY }
+    return is
+end
+
+-- The bus somebody rides or stands in. Its roof is felt from above, because lines from inside find nothing.
+local VEHICLES, ROOF, LONG, HIGH = 2, 4.0, 7.5, 2.6 -- metres
+local aboard: { [string]: { bus: string?, at: number } } = {}
+local shut_out = false
+
+local function bus_of(ped: string): string?
+    local known = aboard[ped]
+    if known ~= nil and Game.now < known.at then
+        return known.bus
+    end
+    local x, y, z = Game.position(ped)
+    local bus = if x ~= nil then Spots.between(x, y, z + ROOF, x, y, z, VEHICLES) else nil
+    if bus ~= nil then
+        local low, high = buffer.create(16), buffer.create(16)
+        if Game.exists(bus) then
+            Game.call("MISC::GET_MODEL_DIMENSIONS", "u64,buf,buf->", Game.call("ENTITY::GET_ENTITY_MODEL", "h->u64", bus), low, high)
+        end
+        if buffer.readf32(high, 4) - buffer.readf32(low, 4) < LONG or buffer.readf32(high, 8) - buffer.readf32(low, 8) < HIGH then
+            bus = nil
+        end
+    end
+    aboard[ped] = { bus = bus, at = Game.now + WALL_EVERY }
+    return bus
+end
+
+-- Whether you are in a bus that this one is not in. At the wheel it is a car like any other, and they pull you out.
+Grab.sheltered = nil :: string? -- you, for a moment after you got into the RV
+function Grab.shut_in(player: string, ped: string?): boolean
+    if Grab.sheltered ~= nil and Grab.sheltered == player then
+        return true
+    end
+    local bus = if cfg.grab_walls then bus_of(player) else nil
+    if bus == nil or Game.call("VEHICLE::GET_PED_IN_VEHICLE_SEAT", "h,i32->h", bus, -1) == player then
+        shut_out = false
+        return false
+    end
+    local is = ped == nil or bus_of(ped) ~= bus
+    if is and not shut_out then
+        shut_out = true
+        Host.log("grab: you are in a bus, so only those in it can take hold of you")
+    end
+    return is
+end
+
+-- With `ped`, the one that wants to: not through a wall either, when it is you.
+function Grab.can_hold(target: string, player: string, ped: string?): boolean
+    if target == player and Grab.shut_in(player, ped) then
+        return false
+    end
+    if ped ~= nil and target == player and is_walled(ped, target) then
+        return false
+    end
     return not held[target] and not holding[target] and (target ~= player or (Game.now >= player_free_at and not Grab.slippery))
 end
 
@@ -4308,7 +4633,7 @@ local function clinch(g: Grab, x: number, y: number, z: number, tx: number, ty: 
         Game.call("ENTITY::SET_ENTITY_NO_COLLISION_ENTITY", "h,h,b->", g.target, g.ped, true)
     end
     if g.low > 0 then -- it bends down to somebody who crouches, and needs room for that
-        half += g.low * STOOPS_BACK / 2
+        half += g.low * (if cfg.grab_stoops then HIPS_BACK else STOOPS_BACK) / 2
     end
     if g.player then
         push_to(g.ped, x, y, z, tx - ax * half * 2, ty - ay * half * 2)
@@ -4378,6 +4703,13 @@ local function wrestle(g: Grab, x: number, y: number, z: number, tx: number, ty:
         g.bend_at = Game.now + BEND_EVERY
         if not (g.player and sees_from_own_eyes(tx, ty, tz)) then -- or you look at its head from the inside
             lean(g.ped, (if bites then 26 else 12 + pull * 60) + g.low * STOOPS)
+            if g.low > 0 and cfg.grab_stoops then
+                local fine, why = Bones.stoop(g.ped, math.min(g.low * HIPS, HIPS_MOST), BEND_LASTS_MS)
+                if not seen.hips then
+                    seen.hips = true
+                    Host.log("grab: " .. (if fine then "it bends at the hips too" else "its hips do not bend here: " .. tostring(why)))
+                end
+            end
         end
         if not g.player then
             lean(g.target, (if g.style == BEHIND then -10 else -15) + pull * 90)
@@ -4582,6 +4914,30 @@ local function with_moves(g: Grab, pair: Moves.Pair, dx: number, dy: number)
     end
 end
 
+-- The game's own moves carry you along and stop for nothing. True when that took you through something: then you are back
+-- where you were, and the hold is over.
+local function went_through(g: Grab, x: number, y: number, z: number): boolean
+    if not g.player or g.pinned or not cfg.grab_walls then
+        return false
+    end
+    local good = g.good
+    if good == nil or math.abs(z - good.z) > OTHER_FLOOR then
+        g.good = { x = x, y = y, z = z }
+        return false
+    end
+    local moved = Game.distance(x, y, 0, good.x, good.y, 0)
+    if moved < MOVES_ON then
+        return false
+    elseif not solid(good.x, good.y, good.z, x, y, z, HALF_WIDE * 0.6) then
+        g.good = { x = x, y = y, z = z }
+        return false
+    end
+    Host.log(string.format("grab: the hold moved you %.1f m through something solid, so you are back in front of it", moved))
+    let_go(g, true)
+    Game.call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", g.target, good.x, good.y, good.z, false, false, false, 0.0)
+    return true
+end
+
 local function update(g: Grab)
     if not Game.exists(g.ped) or not Game.exists(g.target) or Game.dead(g.ped) or Game.dead(g.target) then
         local killed = false
@@ -4603,6 +4959,9 @@ local function update(g: Grab)
     local tx, ty, tz = Game.position(g.target)
     if x == nil or tx == nil then
         let_go(g, true)
+        return
+    end
+    if went_through(g, tx, ty, tz) then
         return
     end
     local apart = Game.distance(x, y, z, tx, ty, tz)
@@ -4748,6 +5107,7 @@ function Grab.clear()
     for i = #grabs, 1, -1 do
         let_go(grabs[i], true)
     end
+    table.clear(walled)
     told = 0
 end
 

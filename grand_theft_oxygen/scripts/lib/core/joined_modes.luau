@@ -20,7 +20,7 @@ local Places = require("@/core/joined_modes")("escort/places")
 local Puffs = require("@/core/joined_screens")("ui/puffs")
 local Settings = require("@/core/joined_base")("core/settings")
 local Spots = require("@/core/joined_2")("core/spots")
-local Vehicles = require("@/core/joined_2")("core/vehicles")
+local Vehicles = require("@/core/joined_rare")("core/vehicles")
 
 local PLANE = "duster"
 local APPEARS_AT = 120.0 -- metres
@@ -1156,7 +1156,7 @@ local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 local Settings = require("@/core/joined_base")("core/settings")
 local Spots = require("@/core/joined_2")("core/spots")
-local Vehicles = require("@/core/joined_2")("core/vehicles")
+local Vehicles = require("@/core/joined_rare")("core/vehicles")
 
 local MODELS = { "primo", "stanier", "emperor", "intruder", "willard", "minivan", "granger", "futo" }
 local LOOK_EVERY = 1.5 -- seconds
@@ -1172,7 +1172,7 @@ local DOOR_TRIES = 4 -- a vehicle that was made a moment ago may not listen yet
 local CARS_TOLD = 12 -- lines in the log
 local SAYS_EVERY = 30.0 -- in the log
 
-type Car = { model: string, x: number, y: number, z: number, since: number, made: boolean, vehicle: string?, tries: number, both: boolean }
+type Car = { model: string, x: number, y: number, z: number, since: number, made: boolean, vehicle: string?, tries: number, both: boolean, known: any? }
 
 local cfg = Settings.values
 local City = {}
@@ -1251,12 +1251,18 @@ local function put_one(x: number, y: number, z: number)
             return
         end
     end
+    for _, car in (Game.cars or {}) :: any do -- and those of earlier
+        if Game.distance(sx, sy, 0, car.x, car.y, 0) < APART then
+            return
+        end
+    end
     next_model = next_model % #MODELS + 1
     local car: Car = { model = MODELS[next_model], x = sx, y = sy, z = sz, since = Game.now, made = false, vehicle = nil, tries = 0, both = math.random() < 0.4 }
     table.insert(cars, car)
     local turned = if math.random() < 0.7 then (math.random() - 0.5) * 0.6 else (math.random() - 0.5) * 2.6
     Vehicles.create(car.model, sx, sy, sz + 0.5, heading + turned, function(taken, order)
         car.made, car.since = taken, Game.now
+        car.known = if order ~= nil then order.car else nil
         if order ~= nil and order.blocked then
             car.made = false
         end
@@ -1294,15 +1300,16 @@ local function look(player: string)
                 end
             end
         elseif car.made then
-            local vehicle = Vehicles.find(car.model, car.x, car.y, car.z, STANDS_WITHIN)
+            local vehicle = Vehicles.find(car.model, car.x, car.y, car.z, STANDS_WITHIN) or (car.known and car.known.vehicle)
             if vehicle ~= nil then
                 leave(car, vehicle)
-            elseif Game.now - car.since > FOUND_WITHIN then
-                table.remove(cars, i)
+            elseif Game.now - car.since > FOUND_WITHIN and (car.known == nil or car.known.waits) then
+                table.remove(cars, i) -- addons/reserved.luau goes on looking for it, and counts it until then
             end
         end
     end
-    if #cars < math.floor(cfg.roam_cars * math.min(1, level * 1.4) + 0.5) then
+    local there = #cars + (if Game.cars_waiting ~= nil then Game.cars_waiting(x, y, GONE_AT) else 0)
+    if there < math.floor(cfg.roam_cars * math.min(1, level * 1.4) + 0.5) and Game.room("extra") then
         put_one(x, y, z)
     end
 end
@@ -3242,7 +3249,7 @@ local Host = require("@/host")
 local Kinds = require("@/core/joined_base")("core/kinds")
 local Notices = require("@/core/joined_base")("ui/notices")
 local Outbreak = require("@/core/joined_2")("core/outbreak")
-local Passengers = require("@/core/joined_screens")("core/passengers")
+local Passengers = require("@/core/joined_tricks")("core/passengers")
 local Ride = require("@/core/joined_2")("core/ride")
 local Route = require("@/core/joined_2")("core/route")
 local Score = require("@/core/joined_2")("core/score")
@@ -3286,7 +3293,7 @@ number("bus_turns", "They turn after", "Counted from when they get on.", " s", 1
 number("bus_zombies", "Zombies at a stop", "One more at every next stop.", "", 3, 0, 16, 1, { 0, 3, 6, 10 })
 Settings.switch({ tab = "Last Bus Out", key = "bus_route", label = "Show the way", help = "The next stop becomes your destination, by itself. Your own mark comes back after.", default = true })
 Settings.switch({ tab = "Last Bus Out", key = "bus_seats", label = "Bus with the most seats", help = "Asks the game which bus that is. Off: always the city bus.", default = true })
-Settings.switch({ tab = "Last Bus Out", key = "bus_sit", label = "Passengers sit", help = "Try-out. Off: they stand in the aisle.", default = false })
+Settings.switch({ tab = "Last Bus Out", key = "bus_sit", label = "Passengers sit", help = "On the seats, as the game's own people do in a bus. Off: they stand in the aisle.", default = true, was = false })
 Settings.number({ tab = "Last Bus Out", key = "bus_sit_up", label = "Sitting height", help = "Move the people who sit up or down, if they float or sink into the seats.", default = 0, min = -100, max = 100, step = 5, unit = " cm", presets = { -30, -15, 0, 15, 30 } })
 Settings.number({ tab = "Last Bus Out", key = "bus_sit_in", label = "Sitting inward", help = "Move the people who sit away from the windows, or closer to them.", default = 0, min = -50, max = 50, step = 5, unit = " cm", presets = { -20, -10, 0, 10, 20 } })
 Settings.number({ tab = "Last Bus Out", key = "bus_sit_on", label = "Sitting forward", help = "Move the people who sit to the front or the back, until they fit the seats.", default = 0, min = -100, max = 100, step = 5, unit = " cm", presets = { -40, -20, 0, 20, 40 } })
@@ -4636,7 +4643,7 @@ number("roam_full", "All of Leonida falls in", "With Win and lose off. 0: it onl
 Settings.switch({ tab = TAB, key = "roam_empties", label = "The city empties", help = "With Win and lose off: fewer drivers and people the more land they hold.", default = true })
 number("roam_drivers", "Drivers at the end", "How much of the traffic is left when they hold everything.", "%", 3, 0, 100, 1, { 0, 3, 10, 25, 50 })
 number("roam_people", "People at the end", "How many still walk about when they hold everything.", "%", 15, 0, 100, 5, { 0, 5, 15, 30, 50 })
-number("roam_cars", "Cars left behind", "Around you at most, once the city has fallen. 0 is none.", "", 8, 0, 16, 1, { 0, 4, 8, 12, 16 })
+Settings.number({ tab = TAB, key = "roam_cars", label = "Cars left behind", help = "Around you at most, once the city has fallen. 0 is none.", unit = "", default = 20, was = 8, min = 0, max = 40, step = 1, presets = { 0, 8, 20, 30, 40 } })
 number("roam_radio", "Radio calls at the end", "The time between two when they hold everything.", " s", 240, 15, 900, 15, { 15, 60, 120, 240, 600 })
 number("roam_haven", "Survivors are called at", "How much they hold when the radio sends you somewhere. 0 is never.", "%", 50, 0, 95, 5, { 0, 25, 50, 75 })
 number("roam_haven_for", "That place is safe for", "Then it falls, and there is another.", " min", 5, 1, 60, 1, { 2, 5, 10, 20 })
@@ -5394,7 +5401,7 @@ local function ask(what: () -> ()): () -> ()
 end
 
 Settings.choice({ tab = TAB, key = "test_who", label = "Zombie", help = "Who appears. All of them come eight at a time: Show it again brings the next ones.", default = names[1], options = names })
-Settings.choice({ tab = TAB, key = "test_look", label = "In which look", help = "Gruesome shows the rotten gang, and a runner of each. Bob and Dr. Gale Force stay as in Base.", default = EVERY_LOOK, options = { EVERY_LOOK, CARTOONY, BASE, GRUESOME }, renamed = { Realistic = BASE, Both = EVERY_LOOK } })
+Settings.choice({ tab = TAB, key = "test_look", label = "In which look", help = "Gruesome shows the rotten gang, and a runner of each. Bob and Dr. Gale Force are lifelike there.", default = EVERY_LOOK, options = { EVERY_LOOK, CARTOONY, BASE, GRUESOME }, renamed = { Realistic = BASE, Both = EVERY_LOOK } })
 Settings.action({
     tab = TAB,
     key = "test_show",

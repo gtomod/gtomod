@@ -445,7 +445,7 @@ local Shop = require("@/core/joined_screens")("ui/shop")
 local Spots = require("@/core/joined_2")("core/spots")
 local Ways = require("@/core/joined_quests")("quests/ways")
 local UseKey = require("@/core/joined_2")("core/use_key")
-local Vehicles = require("@/core/joined_2")("core/vehicles")
+local Vehicles = require("@/core/joined_rare")("core/vehicles")
 local Wave = require("@/core/joined_2")("core/wave")
 local Zombies = require("@/core/zombies")
 
@@ -479,6 +479,7 @@ local things: { any } = {}
 local lamps: { any } = {}
 local mists: { any } = {}
 local cars: { any } = {}
+local picks: { any } = {} -- what lies there to pick up
 local drivers: { any } = {}
 local mine: { [number]: boolean } = {} -- marks on the map
 local game = 0
@@ -597,13 +598,105 @@ local function on_the_road(x: number, y: number, z: number): boolean
     return Game.call("PATH::IS_POINT_ON_ROAD", "v3->b", x, y, z) == true
 end
 
--- Places for people on foot are looked at once more when you come close: far away the game knows no roofs and no lanes.
-local on_foot: { [any]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+-- Places for people on foot are looked at again when you come close, and once more closer up: far away the game knows no
+-- roofs, no lanes and no fences.
+local CLOSER = 40.0 -- metres
+local on_foot: { [any]: number } = setmetatable({}, { __mode = "k" }) :: any -- how close you have to be for the next look
 local next_check = 0.0
 
 local function for_feet(at: Place): Place
-    on_foot[at] = true
+    on_foot[at] = CHECKED_FROM
     return at
+end
+
+local CELL, CELLS = 3.0, 24 -- metres, and how many spots it looks at
+local ENOUGH = 8 -- spots, when the game knows only a part of what is around
+local BARRIER = 1.0 -- metres: what is lower you climb over
+local STEP_UP = 1.6 -- metres from one spot to the next
+local CITY = 1 + 16 -- of what a line can hit: the city and things, no cars and no people
+local ALSO_GLASS_AND_MESH = 4 -- the usual 7 looks through a wire fence
+local LEVEL = 0.8
+
+local function walled(a: Place, b: Place): boolean
+    local test = Game.call("SHAPETEST::START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE", "v3,v3,i32,h,i32->i32", a.x, a.y, a.z + BARRIER, b.x, b.y, b.z + BARRIER, CITY, Game.NOBODY, ALSO_GLASS_AND_MESH)
+    if type(test) ~= "number" or test == 0 then
+        return false
+    end
+    local hit, at, normal, entity = buffer.create(16), buffer.create(16), buffer.create(16), buffer.create(16)
+    return Game.call("SHAPETEST::GET_SHAPE_TEST_RESULT", "i32,buf,buf,buf,buf,b->u32", test, hit, at, normal, entity, false) == 2 and buffer.readi32(hit, 0) ~= 0
+end
+
+-- Whether there is no way on foot from here to the street: it feels its way there, round fences and walls. False too when
+-- the game doesn't know the ground or the street here yet.
+local function cut_off(from: Place): boolean
+    local sx, sy, _, _, fast = Spots.street(from.x, from.y, from.z, 60)
+    if sx == nil or fast then
+        return false
+    end
+    local open: { any } = { { x = from.x, y = from.y, z = from.z, left = Game.distance(from.x, from.y, 0, sx, sy, 0) } }
+    local seen = { ["0 0"] = true }
+    open[1].i, open[1].j = 0, 0
+    local dark = false -- some of it isn't loaded
+    for looked = 1, CELLS do
+        local best = 1
+        for n, spot in open do
+            if spot.left < open[best].left then
+                best = n
+            end
+        end
+        local here = table.remove(open, best)
+        if here == nil then
+            return not dark or looked > ENOUGH -- shut in
+        elseif here.left <= CELL + 0.5 or on_the_road(here.x, here.y, here.z) then
+            return false
+        end
+        for i = -1, 1 do
+            for j = -1, 1 do
+                local key = string.format("%d %d", here.i + i, here.j + j)
+                if not seen[key] then
+                    local x, y = here.x + i * CELL, here.y + j * CELL
+                    local floor = Spots.under(x, y, here.z + STEP_UP + 0.2)
+                    if floor == nil then
+                        dark = true
+                        continue
+                    end
+                    local there = { x = x, y = y, z = floor, i = here.i + i, j = here.j + j, left = Game.distance(x, y, 0, sx, sy, 0) }
+                    if math.abs(floor - here.z) <= STEP_UP and not walled(here, there) then
+                        seen[key] = true
+                        table.insert(open, there)
+                    end
+                end
+            end
+        end
+    end
+    return true
+end
+
+-- What is wrong with a place for somebody on foot, or nil. Nil too when the game doesn't know the ground there yet.
+local function trouble(at: Place): string?
+    local floor = Spots.under(at.x, at.y, at.z + 1.2)
+    if floor == nil then
+        return nil
+    elseif on_the_road(at.x, at.y, at.z) then
+        return "on a lane"
+    elseif has_a_roof(at.x, at.y, at.z) then
+        return "in a building"
+    elseif at.z - floor > SAME_LEVEL then
+        return "above the ground"
+    elseif Spots.is_perch(at.x, at.y, floor) then
+        return "on a wall"
+    elseif Spots.level(at.x, at.y, at.z + 1.2) < LEVEL then
+        return "on a slope"
+    elseif cut_off({ x = at.x, y = at.y, z = floor }) then
+        return "behind a fence"
+    end
+    return nil
+end
+
+-- What stands beside a place goes along when the place moves.
+local function goes_with(at: any, moved: () -> ())
+    at.tied = at.tied or {}
+    table.insert(at.tied, moved)
 end
 
 -- Whether it is only a strip between two halves of a road: further out in the same direction (dx, dy) cars go again.
@@ -624,17 +717,20 @@ function Kit.roadside(at: Place): Place
     if x == nil then
         return at
     end
-    local strip: Place? = nil
+    local strip: Place?, poor: Place? = nil, nil
     local function out_there(dx: number, dy: number, from: number): Place?
         for more = 0, 3 do -- a crossing is wider
             local far = from + more * 2.5
             local sx, sy = x + dx * far, y + dy * far
             if not on_the_road(sx, sy, z) then
                 local found = { x = sx, y = sy, z = z, heading = heading }
-                if not on_a_strip(sx, sy, z, dx, dy) then
+                if on_a_strip(sx, sy, z, dx, dy) then
+                    strip = strip or found
+                elseif trouble(found) == nil then
                     return found
+                else
+                    poor = poor or found
                 end
-                strip = strip or found
                 return nil
             end
         end
@@ -650,10 +746,10 @@ function Kit.roadside(at: Place): Place
         end
     end
     local found = out_there(side_x, side_y, curb) or out_there(-side_x, -side_y, curb) or out_there(-side_x, -side_y, curb + STRIP * 0.5)
-    if found == nil and strip ~= nil then
+    if found == nil and poor == nil and strip ~= nil then
         Host.log("quest: only the middle of a road here")
     end
-    return for_feet(found or strip or { x = x + side_x * HALF_A_STREET, y = y + side_y * HALF_A_STREET, z = z, heading = heading })
+    return for_feet(found or poor or strip or { x = x + side_x * HALF_A_STREET, y = y + side_y * HALF_A_STREET, z = z, heading = heading })
 end
 
 local ROOM, ROOM_FOR_A_CAN = 1.6, 0.6 -- metres between the middle of one and the next
@@ -688,25 +784,36 @@ local function step_aside(at: Place, but: any?)
             if is_free(x, y, at.z, but) and not on_the_road(x, y, at.z) and Spots.is_open_way(at.x, at.y, x, y, at.z + 1) then
                 Host.log(string.format("quest: %.1f m aside, something stood there", far))
                 at.x, at.y = x, y;
-                (at :: any).moves = true -- its mark goes along
+                (at :: any).moves = "once" -- its mark goes along
                 return
             end
         end
     end
 end
 
--- Somewhere near a place where you can get to: on the same level, and in the open unless the place itself has a roof.
-function Kit.beside(at: Place, away: number): Place
+local LOOKS = 4 -- so many bad ones, and it takes the side of the street
+
+local function somewhere_near(at: Place, away: number): Place
     local roof = has_a_roof(at.x, at.y, at.z)
+    local bad = 0
     for _ = 1, 12 do
         local x, y, z = Spots.around(at.x, at.y, at.z, away)
         if x ~= nil and math.abs(z - at.z) <= SAME_LEVEL and (roof or not has_a_roof(x, y, z)) and not on_the_road(x, y, z) and Game.distance(x, y, 0, at.x, at.y, 0) > 1 and is_free(x, y, z) then
             local found = { x = x, y = y, z = z }
-            return if roof then found else for_feet(found)
+            if roof then
+                return found
+            elseif trouble(found) == nil then
+                return for_feet(found)
+            end
+            bad += 1
+            if bad >= LOOKS then
+                break
+            end
         end
     end
     if not roof then
         local side = Kit.roadside(at)
+        on_foot[side] = nil
         if side ~= at and is_free(side.x, side.y, side.z) and Game.distance(side.x, side.y, 0, at.x, at.y, 0) <= away + WIDEST then
             return for_feet({ x = side.x, y = side.y, z = side.z })
         end
@@ -719,7 +826,24 @@ function Kit.beside(at: Place, away: number): Place
         end
         turn += math.pi / 4
     end
-    return { x = at.x + math.cos(turn) * aside, y = at.y + math.sin(turn) * aside, z = at.z }
+    local last = { x = at.x + math.cos(turn) * aside, y = at.y + math.sin(turn) * aside, z = at.z }
+    return if roof then last else for_feet(last)
+end
+
+local put: (at: Place, new: Place, why: string) -> ()
+
+-- Somewhere near a place where you can get to: on the same level, and in the open unless the place itself has a roof. It
+-- goes along when that place moves. When `at` is only a point near one, `with` is the place it belongs to.
+function Kit.beside(at: Place, away: number, with: Place?): Place
+    local found = somewhere_near(at, away)
+    local to = with or at
+    local dx, dy = at.x - to.x, at.y - to.y
+    goes_with(to, function()
+        local new = somewhere_near({ x = to.x + dx, y = to.y + dy, z = to.z }, away)
+        on_foot[new] = nil
+        put(found, new, "with what it stands beside")
+    end)
+    return found
 end
 
 -- A place that you see right now, up to so many metres before your eyes, where nothing stands between. Indoors too.
@@ -746,33 +870,85 @@ function Kit.in_view(away: number): Place?
     return nil
 end
 
--- Moves a place that turns out to be in a building or on a lane. The table stays the same, so whoever uses it goes along.
+-- Moves a place. The table stays the same, so whoever uses it goes along, and so does what is there already.
+function put(at: Place, new: Place, why: string)
+    Host.log(string.format("quest: a place moves %.0f m, it was %s", Kit.between(new, at), why))
+    at.x, at.y, at.z = new.x, new.y, new.z;
+    (at :: any).moves = "once" -- its mark goes along
+    for _, t in things do
+        if t.at == at and t.object ~= nil then
+            Objects.remove(t.object)
+            t.object = nil -- made again at the new place
+        end
+    end
+    for _, p in people do
+        if p.at == at and p.ped ~= nil and Game.exists(p.ped) then
+            Game.delete_ped(p.ped)
+            p.ped, p.next_try = nil, 0.0
+        end
+    end
+    for _, pick in picks do
+        if pick.at == at and not pick.taken then
+            Pickups.remove(pick.lies)
+            pick.lie()
+        end
+    end
+    for _, moved in (at :: any).tied or {} do
+        moved()
+    end
+end
+
+local FURTHEST = 45.0 -- metres that a place may move
+local ALONG = { 0, 14, -14, 28, -28 }
+
+-- The closest good side of the street, a bit up or down the road too.
+local function better(at: Place): Place?
+    local x, y, z, heading = Spots.street(at.x, at.y, at.z, 60)
+    if x == nil then
+        return nil
+    end
+    for _, along in ALONG do
+        local new = Kit.roadside({ x = x - math.sin(heading) * along, y = y + math.cos(heading) * along, z = z })
+        on_foot[new] = nil
+        if Kit.between(new, at) < FURTHEST and is_free(new.x, new.y, new.z) and trouble(new) == nil then
+            return new
+        end
+    end
+    return nil
+end
+
 local function check_places(you: Place)
     if Game.now < next_check then
         return
     end
-    next_check = Game.now + 0.5
-    for at in on_foot do
-        if Kit.between(you, at) < CHECKED_FROM then
-            on_foot[at] = nil
-            if Game.distance(you.x, you.y, 0, at.x, at.y, 0) > 12 and (has_a_roof(at.x, at.y, at.z) or on_the_road(at.x, at.y, at.z)) then
-                local new = Kit.roadside(at)
-                on_foot[new] = nil
-                if new ~= at and Kit.between(new, at) < 45 and not has_a_roof(new.x, new.y, new.z) then
-                    Host.log(string.format("quest: a place moves %.0f m, it was in a building or on a lane", Kit.between(new, at)))
-                    at.x, at.y, at.z = new.x, new.y, new.z;
-                    (at :: any).moves = true -- its mark goes along
-                end
-            end
-            return -- one at a time
+    next_check = Game.now + 0.25
+    for at, within in on_foot do
+        local far = Kit.between(you, at)
+        if far >= within or (far > 12 and Spots.under(at.x, at.y, at.z + 1.2) == nil) then
+            continue -- another time
         end
+        on_foot[at] = if within > CLOSER then CLOSER else nil
+        local why = if far > 12 then trouble(at) else nil -- never under your feet
+        if why ~= nil then
+            local new = better(at)
+            if new ~= nil then
+                put(at, new, why)
+            else
+                Host.log(string.format("quest: a place is %s, and there is no better one within %d m", why, FURTHEST))
+            end
+        end
+        return -- one at a time
     end
 end
 
 -- So many metres from a place, for a thing that must not stand on the spot itself.
 function Kit.next_to(at: Place, away: number): Place
     local turn = at.heading or 0 -- along the street, not onto it
-    return { x = at.x - math.sin(turn) * away, y = at.y + math.cos(turn) * away, z = at.z, heading = at.heading }
+    local found = { x = at.x - math.sin(turn) * away, y = at.y + math.cos(turn) * away, z = at.z, heading = at.heading }
+    goes_with(at, function()
+        put(found, { x = at.x - math.sin(turn) * away, y = at.y + math.cos(turn) * away, z = at.z }, "with what it stands beside")
+    end)
+    return found
 end
 
 -- The closest one of a list of { x, y, z, name }, no closer than `least`, or nil.
@@ -784,6 +960,19 @@ end
 -- A place on the straight line between two, `share` of the way, moved to a street.
 function Kit.on_the_way(a: Place, b: Place, share: number): Place
     return Kit.at_street({ x = a.x + (b.x - a.x) * share, y = a.y + (b.y - a.y) * share, z = a.z + (b.z - a.z) * share }, 60)
+end
+
+-- Where you stand when a mission begins: beside the street, if the place is on it.
+function Kit.off_the_road(at: Place): Place
+    if not on_the_road(at.x, at.y, at.z) then
+        return at
+    end
+    local side = Kit.roadside(at)
+    on_foot[side] = nil
+    if Kit.between(side, at) > 30 or trouble(side) ~= nil then
+        return at
+    end
+    return { x = side.x, y = side.y, z = side.z, heading = at.heading }
 end
 
 function Kit.mark(at: Place, color: number?, scale: number?, who: string?): number?
@@ -998,14 +1187,33 @@ local SIGN = "prop_am_sign_busstop_02a"
 
 -- A bus stop to see from the wheel: a shelter behind those who wait at `at`, and a sign beside them.
 function Kit.bus_stop(at: Place, road: Place, kind: number)
-    local dx, dy = at.x - road.x, at.y - road.y
-    local far = math.sqrt(dx * dx + dy * dy)
-    if far > 1 then
+    local function where(): (Place?, Place, number)
+        local x, y = road.x, road.y
+        local sx, sy = Spots.street(at.x, at.y, at.z, 30) -- it can have moved up the road
+        if sx ~= nil and Game.distance(at.x, at.y, 0, x, y, 0) > WIDEST then
+            x, y = sx, sy
+        end
+        local dx, dy = at.x - x, at.y - y
+        local far = math.sqrt(dx * dx + dy * dy)
+        if far <= 1 then
+            return nil, at, 0
+        end
         dx, dy = dx / far, dy / far
-        local to_the_road = math.atan2(dx, -dy)
-        Kit.thing(SHELTERS[(kind - 1) % #SHELTERS + 1], { x = at.x + dx * 3, y = at.y + dy * 3, z = at.z }, to_the_road)
-        Kit.thing(SIGN, { x = at.x - dy * 4, y = at.y + dx * 4, z = at.z }, to_the_road)
+        return { x = at.x + dx * 3, y = at.y + dy * 3, z = at.z }, { x = at.x - dy * 4, y = at.y + dx * 4, z = at.z }, math.atan2(dx, -dy)
+    end
+    local shelter_at, sign_at, turn = where()
+    if shelter_at ~= nil then
+        local shelter = Kit.thing(SHELTERS[(kind - 1) % #SHELTERS + 1], shelter_at, turn)
+        local sign = Kit.thing(SIGN, sign_at, turn)
         Kit.lamp(at, { 255, 220, 150 }, 12)
+        goes_with(at, function()
+            local new, new_sign, new_turn = where()
+            if new ~= nil then
+                shelter.heading, sign.heading = new_turn, new_turn
+                put(shelter_at, new, "with its bus stop")
+                put(sign_at, new_sign, "with its bus stop")
+            end
+        end)
     end
 end
 
@@ -1024,17 +1232,23 @@ end
 
 -- Something to walk over. `taken` runs once.
 function Kit.pick_up(at: Place, model: string, taken: () -> (), color: { number }?)
-    Pickups.add({
-        x = at.x,
-        y = at.y,
-        z = at.z,
-        model = model,
-        color = color or Look.YELLOW,
-        on_take = function(): boolean
-            taken()
-            return true
-        end,
-    })
+    local pick: any = { at = at, taken = false }
+    function pick.lie()
+        pick.lies = Pickups.add({
+            x = at.x,
+            y = at.y,
+            z = at.z,
+            model = model,
+            color = color or Look.YELLOW,
+            on_take = function(): boolean
+                pick.taken = true
+                taken()
+                return true
+            end,
+        })
+    end
+    pick.lie()
+    table.insert(picks, pick)
 end
 
 -- A vehicle that stands at a place, for you to take or to look at. The first of these models the game has.
@@ -1671,6 +1885,7 @@ function Kit.stop()
     for id in table.clone(mine) do
         Kit.unmark(id)
     end
+    table.clear(picks)
     Pickups.clear()
     Kit.end_fight()
     Companion.close()
@@ -2298,7 +2513,7 @@ require("@/core/joined_base")("ui/notices")
 require("@/core/joined_2")("core/spots")
 require("@/core/joined_2")("core/stores")
 require("@/core/joined_base")("core/events")
-require("@/core/joined_screens")("core/passengers")
+require("@/core/joined_tricks")("core/passengers")
 require("@/core/joined_2")("core/ride")
 require("@/core/joined")("core/hold")
 require("@/core/joined_quests")("quests/ways")
@@ -2532,9 +2747,26 @@ local can_mark: number? = nil
 local checked_open = false
 local next_think = 0.0
 local travelled, restored = false, false -- on the way home
+local afterwards: string? = nil -- the mode you started before you were back
+local WINDS_UP = { between = true, back = true, settling = true, comparing = true }
+
+-- Whether a mode has to wait until you are back: it would run in the other city, and the way home would end it. `name` is nil
+-- for the one that is picked in the settings.
+function Outbreak.waits(name: string?): boolean
+    if not WINDS_UP[phase] or (name == nil and Outbreak.phase ~= "off") then
+        return false -- with no name and a game on, it is the quest that you end
+    end
+    afterwards = name or cfg.mode
+    Host.log(string.format("detour: %s waits until you are back", afterwards :: string))
+    Notices.say(string.format("%s starts when you are back", afterwards :: string))
+    return true
+end
 
 local function go(to: string)
     phase, since = to, 0.0
+    if to == "leaving" or to == "can" then
+        afterwards = nil -- another trip
+    end
     if to == "off" then
         Events.fire("trying", false)
     end
@@ -3380,10 +3612,8 @@ local function bring_bob(p: any)
     if model == nil then
         return
     end
-    local x, y, z = Spots.around(p.x, p.y, p.z, 5)
-    if x == nil then
-        x, y, z = p.x, p.y, p.z
-    end
+    local spot = Kit.beside({ x = p.x, y = p.y, z = p.z }, 5)
+    local x, y, z = spot.x, spot.y, spot.z
     p.coming, p.next_try = true, Game.now + BOB_EVERY
     spawner:spawn_async({ model = model, x = x, y = y, z = z, behavior = "none", timeout_ms = 8000 }, function(ped: string?, problem: string?)
         p.coming = false
@@ -3459,6 +3689,7 @@ local function drop(why: string, forget: boolean)
         Host.save(OPEN, "")
         before = nil
     end
+    afterwards = nil
     go("off")
 end
 
@@ -3504,6 +3735,12 @@ local function think_between(player: string)
         if roam ~= nil then
             roam.quest = { quiet = true }
         end
+        return
+    elseif afterwards ~= nil then -- that is an answer too
+        if asked_on then
+            Shop.close()
+        end
+        head_back("done")
         return
     elseif since < fade + END_BLACK + 0.5 or asked_on then
         if asked_on and not Shop.is_open() and since > fade + END_BLACK + 1.5 then
@@ -3653,6 +3890,11 @@ local function finish(is: Notes)
     before = nil
     Host.save(OPEN, "")
     go("off")
+    local next_mode = afterwards
+    afterwards = nil
+    if next_mode ~= nil then
+        Outbreak.play(next_mode)
+    end
     if was == nil then
         return
     end

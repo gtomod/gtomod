@@ -26,6 +26,8 @@ have mostly had one or two short test runs in the real game. Expect bugs, and ma
 
 ## New in alpha 1.7
 
+**Fixed since it came out:** a crash in long sessions, grabs through fences, bones that sat wrong and more. If the game says version 97a when it starts, download alpha 1.7 again and run **Install or update** once more. Then it says 97b. [What changed](RELEASE-NOTES.md)
+
 - **An infection meter.** Hits fill it, fresh air drains it. When it is full, you turn. A bite no longer decides everything, and the difficulty you pick changes how fast it goes
 - **Keepers, upgrades that last.** Every game earns Bob Bucks. Spend them on nine upgrades at Bob's that help in your next game, from Thick Skin to a Hand-Me-Down Gun
 - **Holdout on wheels.** Make an RV your base, drive it where you like and set up camp there. Campfires warm your people and heal you
@@ -39,6 +41,9 @@ have mostly had one or two short test runs in the real game. Expect bugs, and ma
 - **One look for Vice Breeze.** The can that started it all looks the same everywhere now: a sunset, a palm and a gust of wind. The bad ones have an angry face
 - **A calmer settings menu.** It shows the everyday settings. Switch on **Advanced** under Options to see all of them. What you changed stays as it is
 - **Messages you can read.** They come one at a time now, and warnings go first. The card with the keys shows after the first page
+- **One switch for the whole mod.** **Whole mod**, the first line under Options and on our page in the VISE Menu, turns everything off, and on again without a restart. Your progress stays. An idea by khaosm0nst3r
+- **A yard for the RV.** In Holdout, camp now comes with a fenced yard beside the RV, with one gap to board up. It needs level, free ground on one side. To switch it off, with Advanced on: Play, Holdout, Fenced yard at the RV
+- **A lifelike Bob and Dr. Gale Force** from Rated Yikes up. The cartoon ones stay on Rated Cute and Rated Ouch. To switch them off, with Advanced on: Looks, Style, blood and costumes, Lifelike Bob and Gale
 
 **Updating?** Your settings, scores and Holdout base stay. You get the infection meter. For the old ways, open the settings with **END** and choose Difficulty, Combat and infection.
 
@@ -183,12 +188,13 @@ You can change all of them under Options, Keys. On a controller, hold LB and pre
 - An update of VODKA, Vodka Continued, Tequila or LarpCity can empty the `scripts` folder next to its .exe. Your settings and best scores are in
   it, so copy that folder to a safe place first.
 - If you can't move after a grab, open VISE's own menu with **Insert** and choose Self, Animation Player, **Stop Animation**.
+- VISE's own **Warp Into Nearest Vehicle**, under Vehicle in the VISE Menu, freezes the game, also without a mode of ours running. Get into cars the normal way.
 - The torn bellies need our characters. If you installed only the mod, they stay off.
 - The game can get slower the longer it runs, over an hour or more. We saw it on VODKA with several mods at once, also with our scripts taken out, and don't know the cause yet. Starting the game again cures it.
 - With VISE's own setting Live hover previews on, the game gets slower once you have looked through its list of weapons, until you restart it. The installer switches it off once. Switch it on again if you like it.
 - The experimental version of Tequila (tequila-native.exe) isn't supported. Play the normal one.
 - **Save before a quest.** If the game saves by itself in the middle of one and you load that save, you are still in the other city. **Take me back now**, under Extras, Detour, puts you back.
-- Some goals in the quests lie in odd places, such as beside a road or behind a fence. **Skip this part**, under Extras, Missions, gets you on.
+- If you can't get to a goal in a quest, **Skip this part**, under Extras, Missions, gets you on.
 - More than 24 zombies at once can slow the game down, and the game may not have room for as many as you ask for.
 - Holdout's nights are hard. You can make them easier on the Play page, down to Relaxed.
 - Difficulty numbers are early guesses. Tell us what is too easy or too hard.

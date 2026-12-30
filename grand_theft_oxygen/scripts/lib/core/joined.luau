@@ -992,6 +992,11 @@ function Bones.lean(ped: string, degrees: number, ms: number): (boolean, string?
     end)
 end
 
+-- Bends somebody forward at the hips, on top of that. Our plugin has no such bend, so it takes VISE.
+function Bones.stoop(ped: string, degrees: number, ms: number): (boolean, string?)
+    return tip(ped, "skel_spine0", degrees, ms)
+end
+
 return Bones
 end
 
@@ -1419,6 +1424,7 @@ local Look = require("@/core/joined_screens")("ui/look")
 local Notices = require("@/core/joined_base")("ui/notices")
 local Puffs = require("@/core/joined_screens")("ui/puffs")
 local Rules = require("@/core/joined_base")("core/rules")
+local Settings = require("@/core/joined_base")("core/settings")
 local Spots = require("@/core/joined_2")("core/spots")
 local Zombies = require("@/core/zombies")
 
@@ -1433,7 +1439,9 @@ local LOST_FOR = 6.0
 local CATCHES_UP_AT = 14.0
 local GETS_IN_FROM = 12.0
 local GETS_IN_WITHIN = 7.0 -- seconds to walk to the door, then they are simply in
-local SEATS = 6
+local STUCK_FOR = 2.5 -- seconds without getting any closer, and not climbing in either
+local IN_EVERY = 0.6 -- seconds from one way of putting them in to the next
+local IN_TRIES, IN_RESTS = 6, 8.0 -- and after so many, seconds until it starts over
 local SPRAY_EVERY = 7.0
 local SPRAY_REACH = 4.0
 local HEALS_EVERY = 25.0 -- seconds without a bite to get over one
@@ -1453,6 +1461,8 @@ type Person = {
     talks: boolean,
 }
 
+Settings.switch({ tab = "Escort", key = "companion_warps", label = "In at once when doors are blocked", help = "Whoever comes with you is simply in the car when it stands against something. Off: after 7 seconds.", default = true })
+
 local Companion = {}
 
 -- "off", "waiting" (to be found), "following", "staying", "down" or "gone"
@@ -1471,6 +1481,8 @@ local helped_since: number? = nil
 local bitten_at = 0.0
 local behind_since: number? = nil
 local wants_in_since: number? = nil
+local closest, closer_at = math.huge, 0.0 -- on the way to the car
+local in_tries, next_in = 0, 0.0
 local next_try, next_think, next_task, next_spray, next_fall, next_words = 0.0, 0.0, 0.0, 0.0, 0.0, 0.0
 local game = 0
 local LIES_FOR = 6.0 -- seconds
@@ -1729,19 +1741,47 @@ local function stand()
     Game.call("TASK::TASK_STAND_STILL", "h,i32->", ped, -1)
 end
 
-local function free_seat(vehicle: string): number?
-    for seat = 0, SEATS - 1 do
+-- Only seats that it has: about any other one the game says that it isn't free. `skip` so many of them, for another try.
+local function free_seat(vehicle: string, skip: number?): number?
+    local many = Game.call("VEHICLE::GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS", "h->i32", vehicle)
+    local free = {}
+    for seat = 0, (if type(many) == "number" and many >= 0 then math.min(many, 15) else 6) - 1 do
         if Game.call("VEHICLE::IS_VEHICLE_SEAT_FREE", "h,i32->b", vehicle, seat) == true then
-            return seat
+            table.insert(free, seat)
         end
     end
-    return nil
+    return if #free > 0 then free[(skip or 0) % #free + 1] else nil
+end
+
+-- The door may be against a wall. Then they are simply in: a few ways of that, one after the other.
+local function put_in(vehicle: string)
+    in_tries += 1
+    next_in = Game.now + IN_EVERY
+    local seat = free_seat(vehicle, math.floor((in_tries - 1) / 2))
+    if seat == nil then
+        return
+    end
+    if in_tries > 1 then
+        Game.call("TASK::CLEAR_PED_TASKS_IMMEDIATELY", "h,b,b->", ped, false, false)
+    end
+    if in_tries % 2 == 1 then
+        Game.call("PED::SET_PED_INTO_VEHICLE", "h,h,i32->", ped, vehicle, seat)
+    else
+        Game.call("TASK::TASK_WARP_PED_INTO_VEHICLE", "h,h,i32->", ped, vehicle, seat)
+    end
+    if in_tries >= IN_TRIES then
+        Host.log(string.format("companion: %d ways into the car failed, again in %.0f s", in_tries, IN_RESTS))
+        in_tries, next_in = 0, Game.now + IN_RESTS
+    end
 end
 
 -- Into the vehicle you are in. True while there is nothing else to do.
 local function ride(vehicle: string, away: number): boolean
     if Game.in_vehicle(ped :: string) then
-        wants_in_since = nil
+        if in_tries > 1 then
+            Host.log(string.format("companion: in the car at try %d", in_tries))
+        end
+        wants_in_since, in_tries, next_in = nil, 0, 0.0
         return Game.call("PED::GET_VEHICLE_PED_IS_USING", "h,b->h", ped, false) == vehicle
     end
     local seat = free_seat(vehicle)
@@ -1749,16 +1789,29 @@ local function ride(vehicle: string, away: number): boolean
         return false -- a bike with no room; they catch up on foot
     end
     if wants_in_since == nil then
-        wants_in_since = Game.now
+        wants_in_since, closest, closer_at, in_tries, next_in = Game.now, away, Game.now, 0, 0.0
         if away <= GETS_IN_FROM then
             Game.call("TASK::TASK_ENTER_VEHICLE", "h,h,i32,i32,f32,i32->", ped, vehicle, 5000, seat, 2.0, 0)
         end
-    elseif away > GETS_IN_FROM * 2 or Game.now - wants_in_since > GETS_IN_WITHIN then
-        wants_in_since = nil
-        Game.call("PED::SET_PED_INTO_VEHICLE", "h,h,i32->", ped, vehicle, seat)
+        return true
+    end
+    if away < closest - 0.3 then
+        closest, closer_at = away, Game.now
+    end
+    local stuck = Rules.values.companion_warps and away <= GETS_IN_FROM and Game.now - closer_at > STUCK_FOR and Game.call("PED::IS_PED_GETTING_INTO_A_VEHICLE", "h->b", ped) ~= true
+    if in_tries == 0 and next_in == 0 and not (stuck or away > GETS_IN_FROM * 2 or Game.now - (wants_in_since :: number) > GETS_IN_WITHIN) then
+        return true
+    elseif Game.now < next_in then
+        return true
+    end
+    if in_tries == 0 then
+        if stuck then
+            Host.log("companion: nothing opens for them, so they are put in the car")
+        end
         Companion.say("ride")
         set_target()
     end
+    put_in(vehicle)
     return true
 end
 
@@ -2366,21 +2419,60 @@ local HINT_EVERY = 4.0
 local CARD_TOP = 1080 - 236 - 24 -- the small scorecard; what is on is listed above it
 
 type Can = { key: string, name: string, color: { number }, help: string, lasts: string? }
-type Lying = { can: Can, pickup: Pickups.Pickup, goes_at: number }
+type Lying = { can: Can, pickup: Pickups.Pickup, goes_at: number, look_at: number?, hidden: boolean?, there: number? }
 
 local TAB = "Cans"
 Settings.number({ tab = "Rounds", key = "can_chance", label = "Power-up cans", help = "How many of your kills leave one. What each does is under Extras.", unit = "%", default = 4, min = 0, max = 100, step = 1, presets = { 0, 4, 8, 15, 30 } })
 Settings.number({ tab = TAB, key = "can_seconds", label = "They stay for", help = "Then they are gone. They blink at the end.", unit = " s", default = 20, min = 5, max = 120, step = 5, presets = { 10, 20, 40, 60 } })
 Settings.number({ tab = TAB, key = "bought_seconds", label = "Bought ones stay for", help = "Cans that you paid for at the machine.", unit = " s", default = 120, min = 10, max = 600, step = 10, presets = { 30, 60, 120, 300 } })
+Settings.switch({ tab = TAB, key = "cans_through", label = "Show cans through walls", help = "Off: a can that something stands in front of is hidden, as anything else would be.", default = false })
 for _, can in cans :: { Can } do
     Settings.switch({ tab = TAB, key = can.key, label = can.name, help = can.help, default = true })
 end
 Settings.number({ tab = TAB, key = "glass_seconds", label = "Glass Lungs lasts", help = "How long any hit kills.", unit = " s", default = 30, min = 5, max = 120, step = 5, presets = { 15, 30, 60 } })
 Settings.number({ tab = TAB, key = "double_seconds", label = "Double Bubble lasts", help = "How long you get double points.", unit = " s", default = 60, min = 10, max = 180, step = 5, presets = { 30, 60, 90 } })
 
+Settings.number({ tab = "Display", key = "card_lift", label = "Card higher in a vehicle", help = "Also while you hold somebody or can throw something, to keep the game's own buttons free. 0 is off.", unit = "", default = 150, min = 0, max = 500, step = 10, presets = { 0, 100, 150, 200, 300 } })
+
 local cfg = Rules.values
 local kit = Host.screens
 local Drops = {}
+
+local LIFTS = 700 -- a second, on a screen that is 1080 high
+local lifted, lift_to, lift_look, lift_last = 0.0, 0.0, 0.0, 0.0
+local UNARMED = 0xA2719263
+local held, can_throw = { 0, 0 }, { false, false } -- by hand
+-- Somebody you carry or hold on to, or something in either hand that can be thrown: "Throw" and "Drop" are where the card is.
+local function has_buttons(you: string): boolean
+    for hand = 1, 2 do
+        local out = buffer.create(16)
+        local weapon = if Game.call("WEAPON::GET_CURRENT_PED_WEAPON", "h,buf,i32,b->b", you, out, hand - 1, false) == true then buffer.readu32(out, 0) else 0
+        if weapon ~= held[hand] then
+            held[hand] = weapon
+            can_throw[hand] = weapon ~= 0 and weapon ~= UNARMED and (Game.call("WEAPON::IS_WEAPON_MELEE_WEAPON", "u32->b", weapon) == true or Game.call("WEAPON::_IS_WEAPON_THROWABLE", "u32->b", weapon) == true)
+            if cfg.testing_tools then
+                Host.log(string.format("card: hand %d has 0x%08X%s", hand, weapon, if can_throw[hand] then ", which can be thrown" else ""))
+            end
+        end
+        if can_throw[hand] then
+            return true
+        end
+    end
+    return Game.call("ENTITY::_GET_IS_CARRYING_SOMETHING", "h->b", you) == true or Game.call("PED::GET_PED_IS_GRAPPLING", "h->b", you) == true
+end
+
+-- How far up the small card is right now, and with it what stands on it.
+function Drops.card_up(): number
+    if Game.now >= lift_look or Game.now < lift_last then
+        lift_look = Game.now + 0.2
+        local you = Game.call("PLAYER::PLAYER_PED_ID", "->h")
+        lift_to = if cfg.card_lift > 0 and Game.valid(you) and (Game.in_vehicle(you) or has_buttons(you)) then cfg.card_lift else 0
+    end
+    local most = math.clamp(Game.now - lift_last, 0, 1) * LIFTS
+    lift_last = Game.now
+    lifted += math.clamp(lift_to - lifted, -most, most)
+    return lifted
+end
 
 local open = false
 local lying: { Lying } = {}
@@ -2388,7 +2480,7 @@ local useless: { [string]: boolean } = {} -- cans that do nothing in this mode
 local bag: { Can } = {} -- each one comes once before any comes again
 local on_until: { [string]: number } = {}
 local next_hint = 0.0
-local shown: { { x: number, y: number, size: number, color: { number }, name: string? } } = {}
+local shown: { { x: number, y: number, size: number, color: { number }, seen: number, name: string? } } = {}
 
 local function is_on(key: string): boolean
     return (on_until[key] or 0) > Game.now
@@ -2524,7 +2616,7 @@ end
 
 -- Where the strips above the scorecard end, for whoever wants to put another one there.
 function Drops.bars_top(): number
-    local top = CARD_TOP - 14
+    local top = CARD_TOP - 14 - Drops.card_up()
     for _, can in cans :: { Can } do
         if can.lasts ~= nil and is_on(can.key) then
             top -= 50
@@ -2555,8 +2647,30 @@ function Drops.clear()
     table.clear(shown)
 end
 
+-- They are drawn over the picture, so whether something stands in front is for us to find out: the city, cars and things.
+local IN_FRONT, LOOKS_EVERY, FADES = 1 + 2 + 16, 0.12, 6.0
+local pictured_at = 0.0
+local function how_visible(l: Lying, x: number, y: number, z: number, dt: number): number
+    if cfg.cans_through then
+        return 1
+    end
+    if l.look_at == nil or Game.now >= l.look_at then
+        l.look_at = Game.now + LOOKS_EVERY
+        local cx, cy, cz = Game.call("CAMERA::GET_FINAL_RENDERED_CAM_COORD", "->v3")
+        local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
+        local yours = if Game.valid(player) and Game.in_vehicle(player) then Game.call("PED::GET_VEHICLE_PED_IS_USING", "h,b->h", player, false) else player
+        l.hidden = type(cx) == "number" and Spots.between(cx, cy, cz, x, y, z, IN_FRONT, yours) ~= nil
+    end
+    local to = if l.hidden then 0 else 1
+    local there = l.there or to
+    l.there = there + math.clamp(to - there, -dt * FADES, dt * FADES)
+    return l.there :: number
+end
+
 local function place_pictures()
     table.clear(shown)
+    local dt = math.clamp(Game.now - pictured_at, 0, 0.5)
+    pictured_at = Game.now
     if kit == nil or #lying == 0 then
         return
     end
@@ -2575,9 +2689,10 @@ local function place_pictures()
         local z = p.z + HOVERS + math.sin(Game.now * 2.5 + i) * 0.07
         local sx, sy = Game.on_screen(p.x, p.y, z)
         local _, above = Game.on_screen(p.x, p.y, z + 0.5)
-        if sx ~= nil and above ~= 0 then
+        local seen = if sx ~= nil and above ~= 0 then how_visible(l, p.x, p.y, z, dt) else 0
+        if seen > 0.02 then
             local size = math.clamp(math.abs(sy - above) * 2 * 1080 * TALL, SMALLEST, LARGEST)
-            local picture = { x = sx * width, y = sy * 1080, size = size, color = l.can.color, name = nil }
+            local picture = { x = sx * width, y = sy * 1080, size = size, color = l.can.color, seen = seen, name = nil }
             table.insert(shown, picture)
             if away < nearest_away then
                 nearest, nearest_away = picture :: any, away
@@ -2619,13 +2734,13 @@ if kit ~= nil then
         local picture = if #shown > 0 then kit.draw.picture("@/assets/can.png") else nil
         for _, s in shown do
             if picture ~= nil then
-                kit.draw.image(picture, s.x - s.size / 2, s.y - s.size / 2, s.size, s.size, { s.color[1], s.color[2], s.color[3], 1 }, { 0, 0, 0.25, 0.5 })
+                kit.draw.image(picture, s.x - s.size / 2, s.y - s.size / 2, s.size, s.size, { s.color[1], s.color[2], s.color[3], s.seen }, { 0, 0, 0.25, 0.5 })
             end
-            if s.name ~= nil then
+            if s.name ~= nil and s.seen > 0.5 then
                 kit.draw.text(string.upper(s.name), s.x, s.y - s.size / 2 - 30, { size = 24, face = "heavy", color = s.color, align = "center" })
             end
         end
-        local top = CARD_TOP - 14
+        local top = CARD_TOP - 14 - Drops.card_up()
         for _, can in cans :: { Can } do
             if can.lasts ~= nil and is_on(can.key) then
                 local words = string.format("%s  %d", string.upper(can.name), math.ceil(on_until[can.key] - Game.now))
@@ -2669,7 +2784,7 @@ local Spots = require("@/core/joined_2")("core/spots")
 
 local TELL, SAYS = "gto.pieces", "gto.pieces.says"
 local BELOW, ASIDE, NEAR = 10.0, 4.0, 1.5 -- metres: where stand-ins are made, how far from each other, and where they are looked for
-local COMES_WITHIN_MS, DRESSED_WITHIN = 4000, 3.0
+local COMES_WITHIN, LATEST_MS, DRESSED_WITHIN = 4.0, 60000, 3.0 -- seconds, and how long one that is late is waited for to take it away
 local SETTLES = 0.12 -- seconds from the clothes to when they are on
 local LATE = 1.5 -- seconds: what isn't ready by then doesn't fall any more
 local KEPT = 8.0 -- seconds a stand-in waits for somebody who was hit
@@ -3056,9 +3171,17 @@ local function to_state(s: StandIn, state: string)
     s.state, s.since = state, Game.now
 end
 
-local function let_go_of_clothes(s: StandIn)
+-- One that may still be loading is let go a while later, as core/skins does.
+local LET_GO_AFTER = 10.0
+local loading: { { collection: number, at: number } } = {}
+
+local function let_go_of_clothes(s: StandIn, loaded: boolean?)
     if s.collection ~= nil then
-        Skins.release(s.collection)
+        if s.state == "dresses" and not loaded then
+            table.insert(loading, { collection = s.collection, at = Game.now })
+        else
+            Skins.release(s.collection)
+        end
         s.collection, s.look = nil, nil
     end
 end
@@ -3175,7 +3298,7 @@ local function make(z: any): StandIn?
     s.ours = z.rare
     table.insert(all, s)
     local px, py = x + ((place - 1) % 4) * ASIDE, y + ((place - 1) // 4) * ASIDE
-    spawner:spawn_async({ model = s.model, x = px, y = py, z = height - BELOW, snap_ground = false, search_radius = NEAR, behavior = "none", timeout_ms = COMES_WITHIN_MS }, function(ped: string?, problem: string?)
+    spawner:spawn_async({ model = s.model, x = px, y = py, z = height - BELOW, snap_ground = false, search_radius = NEAR, behavior = "none", timeout_ms = LATEST_MS }, function(ped: string?, problem: string?)
         if ped == nil then
             note("no stand-in: " .. tostring(problem))
             remove(s)
@@ -3222,7 +3345,9 @@ local function dress_for(s: StandIn, kind: string)
         return
     end
     s.kind = kind
-    if s.state ~= "comes" and s.state ~= "hides" and s.state ~= "naked" then
+    if s.state == "dresses" then
+        s.again = true -- first what loads now has to be there
+    elseif s.state ~= "comes" and s.state ~= "hides" and s.state ~= "naked" then
         let_go_of_clothes(s)
         to_state(s, "naked")
         Host.tell_plugin(TELL, "none " .. in_hex(s.ped :: string))
@@ -3843,7 +3968,7 @@ local function go_on(s: StandIn, dt: number): boolean
         note("part " .. s.part .. " does not fall, its stand-in was not ready in time: it still " .. s.state)
         return false
     elseif s.state == "comes" then
-        return true -- the spawner says when it does not come
+        return waited < COMES_WITHIN -- the spawner says when it comes later, and then it goes at once
     elseif s.ped == nil or not Game.exists(s.ped) then
         if s.part ~= nil then
             note("part " .. s.part .. " is gone: the game has taken it")
@@ -3861,8 +3986,14 @@ local function go_on(s: StandIn, dt: number): boolean
     elseif s.state == "dresses" then
         s.look = s.look or Game.call("MISC::_GET_APPEARANCE_OF_OUTFIT_COLLECTION", "i32->h", s.collection)
         if Game.valid(s.look) and Game.call("MISC::_HAS_OUTFIT_REQUEST_LOADED", "h->b", s.look) == true then
+            if s.again then -- it is for something else by now
+                s.again = nil
+                let_go_of_clothes(s, true)
+                to_state(s, "naked")
+                return true
+            end
             Game.call("INVENTORY::_APPLY_INVENTORY_ITEM_TO_PED", "h,h,b->b", s.ped, s.look, false)
-            let_go_of_clothes(s)
+            let_go_of_clothes(s, true)
             to_state(s, "settles")
         end
         return waited < DRESSED_WITHIN
@@ -3928,6 +4059,9 @@ Events.on("tick", function(dt)
     end
     spawner:tick(dt)
     send_away()
+    if loading[1] ~= nil and Game.now - loading[1].at >= LET_GO_AFTER then
+        Skins.release((table.remove(loading, 1) :: any).collection)
+    end
     for ped, before in worn do
         if Game.now - before.at > LATE * 2 then -- its stand-in was dressed already
             Skins.release(before.collection)

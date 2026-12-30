@@ -34,7 +34,7 @@ body:
     id: version
     attributes:
       label: Mod version
-      description: The number shows on screen when the mod loads. Alpha 1.7 says version 97a.
+      description: The number shows on screen when the mod loads. Alpha 1.7 says version 97b.
       placeholder: "73"
     validations:
       required: true

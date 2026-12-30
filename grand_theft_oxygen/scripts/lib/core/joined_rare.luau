@@ -261,12 +261,15 @@ Settings.number({ tab = "Limbs", key = "limb_bone_most", label = "Most bare bone
 
 type Limb = Bodies.Limb
 -- `rest`: how the bones sit on the upper arm or the thigh, `long`: from that bone to the elbow or the knee, `held_by`: whether they hang there now.
-type One = { ped: string, limb: Limb, prop: any, at: number, done: ((boolean) -> ())?, rest: any?, long: number, look_at: number, bad: number, held_by: string?, told: number, sits: { any } }
+type One = { ped: string, limb: Limb, prop: any, at: number, done: ((boolean) -> ())?, rest: any?, long: number, look_at: number, bad: number, held_by: string?, told: number, sits: { any }, ups: { { number } }, seen: { { { number } } }, looks: number, failed: number, turns: number, right: boolean, pause: number, reach: number, was: any? }
 
 local cfg = Rules.values
 local LOOK_CLOSE, CLOSE_FOR, LOOK_LATER, TELL_EVERY = 0.06, 4.0, 0.5, 5.0 -- seconds
 local OFF, LENGTH = 0.7, 0.06 -- metres: an arm that swings or wrestles is up to half a metre further by the time it is asked
-local SITS_MOST = 9
+local SITS_MOST = 15
+local LOOKS, PICTURES = 8, 2 -- how many times they are looked at, and how many pictures an object may be behind
+local AGREE, AGREE_MORE, AGREE_MOST = 1.5, 0.5, 4.0 -- degrees: looks further apart than that don't count, after each failure a bit more is fine
+local RIGHT_WITHIN, TURNS_MOST, AFTER_A_PIN, SAME_LONG = 1.5, 4, 0.25, 0.03 -- degrees, times, seconds, metres
 local TRIES_THERE, MOST_BAD = 3, 8
 local all: { One } = {}
 local leaving: { { prop: any, ped: string, gone_at: number } } = {}
@@ -389,6 +392,37 @@ function Bare.spray(ped: string, limb: Limb, size: number)
     end
 end
 
+-- The middle of some directions, and how far they are from it, in degrees.
+local function apart(ups: { { number } }): (number, number, number, number)
+    local x, y, z, sum = 0.0, 0.0, 0.0, 0.0
+    for _, up in ups do
+        x, y, z = x + up[1], y + up[2], z + up[3]
+    end
+    x, y, z = unit(x, y, z)
+    for _, up in ups do
+        sum += math.deg(math.acos(math.clamp(x * up[1] + y * up[2] + z * up[3], -1, 1)))
+    end
+    return sum / math.max(1, #ups), x, y, z
+end
+
+-- A forearm is stiff, so every look has to give the same. While it swings that is so only when the places and the turns of the bones
+-- are of the same picture. So each turn is held against the places of its own picture and against those of the one before, and
+-- what agrees best counts.
+local function middle_of(sits: { any }): (any, number, number, boolean)
+    local late, ups, late_ups = {}, {}, {}
+    for _, s in sits do
+        table.insert(ups, { s.loc[1][3], s.loc[2][3], s.loc[3][3] })
+        if s.late ~= nil then
+            table.insert(late, s.late)
+            table.insert(late_ups, { s.late.loc[1][3], s.late.loc[2][3], s.late.loc[3][3] })
+        end
+    end
+    local now, before = apart(ups), apart(late_ups)
+    local older = #late >= 3 and before < now
+    local o, m = require("body_prop")._math.middle_of(if older then late else sits)
+    return { o = o, m = m }, now, before, older
+end
+
 -- Puts the bones into the limb. `done` is told once whether they are in.
 function Bare.put(z: any, limb: Limb, done: (boolean) -> ())
     local ped = z.ped
@@ -426,13 +460,12 @@ function Bare.put(z: any, limb: Limb, done: (boolean) -> ())
         if #sits == 0 then
             return nil
         end
-        local o, m = require("body_prop")._math.middle_of(sits)
-        return { o = o, m = m }
+        return middle_of(sits)
     end
     prop.standing_still = function(): boolean
         return true
     end
-    table.insert(all, { ped = ped, limb = limb, prop = prop, at = Game.now, done = done, rest = nil, long = 0.0, look_at = 0.0, bad = 0, held_by = nil, told = 0.0, sits = sits })
+    table.insert(all, { ped = ped, limb = limb, prop = prop, at = Game.now, done = done, rest = nil, long = 0.0, look_at = 0.0, bad = 0, held_by = nil, told = 0.0, sits = sits, ups = {}, seen = { {}, {}, {} }, looks = 0, failed = 0, turns = 0, right = false, pause = 0.0, reach = 0.0, was = nil })
 end
 
 -- What a bone of the body has as its own place and axes, in the world.
@@ -453,20 +486,103 @@ local function length_of(ped: string, limb: Limb): number?
     return if a ~= nil and b ~= nil then Game.distance(a.x, a.y, a.z, b.x, b.y, b.z) else nil
 end
 
+local function reach_of(ped: string, limb: Limb): number?
+    local a, b = Bodies.bone(ped, limb.bones[2]), Bodies.bone(ped, limb.bones[3])
+    return if a ~= nil and b ~= nil then Game.distance(a.x, a.y, a.z, b.x, b.y, b.z) else nil
+end
+
+-- Where the bones go on, seen from the bone they hang on. That one is the elbow itself, or the knee, and the ankle is right below it.
+local function joint_at(one: One, m: any, otherwise: any): any
+    local reach = if one.limb.leg then reach_of(one.ped, one.limb) else 0.0
+    return if reach ~= nil then { -reach * m[1][3], -reach * m[2][3], -reach * m[3][3] } else otherwise
+end
+
 -- The object that hangs there is a picture behind the bones while an arm swings. Lined up by it, the bones ended up 7 cm beside the elbow
 -- in the real game. So where they belong is worked out from the bones alone, which are asked in one go.
 local function learn(one: One)
     local bone, frame = bone_of(one.ped, one.limb.bones[2]), frame_of(one.ped, one.limb)
     if bone ~= nil and frame ~= nil and #one.sits < SITS_MOST then
-        local sit = Rests.seen_from(bone, frame)
-        table.insert(one.sits, { off = sit.o, loc = sit.m })
+        local sit, late = Rests.seen_from(bone, frame), nil
+        if one.was ~= nil then
+            late = Rests.seen_from(bone, one.was)
+            late = { off = joint_at(one, late.m, sit.o), loc = late.m }
+        end
+        table.insert(one.sits, { off = joint_at(one, sit.m, sit.o), loc = sit.m, late = late })
+        one.was = frame
     end
+end
+
+-- In the real game bones went on up to 54 degrees off while the limb swung, and stayed so. So once on, they are looked at: by where
+-- the elbow and the wrist are, or the knee and the ankle, it is known which way they should point. An object is a picture or two behind
+-- the bones, so each look is held against those pictures too, and the one that gives the same each time counts. Then they are
+-- turned about the joint.
+local function turn_right(one: One)
+    local prop = one.prop
+    if one.right or one.held_by ~= nil or Game.now < one.pause or prop.stage ~= "worn" or prop.obj == nil or prop.loc == nil or prop.off_b == nil or type(prop.frame) ~= "function" then
+        return
+    end
+    local want, is, reach = frame_of(one.ped, one.limb), prop:frame(prop.obj), reach_of(one.ped, one.limb)
+    if want == nil or is == nil or reach == nil or math.abs(reach - one.reach) > SAME_LONG then
+        return
+    end
+    table.insert(one.ups, 1, { want.m[1][3], want.m[2][3], want.m[3][3] })
+    if #one.ups <= PICTURES then
+        return
+    end
+    one.ups[PICTURES + 2] = nil
+    for back, up in one.ups do -- where they should point, as the object itself sees it: straight up when all is right
+        table.insert(one.seen[back], {
+            is.m[1][1] * up[1] + is.m[2][1] * up[2] + is.m[3][1] * up[3],
+            is.m[1][2] * up[1] + is.m[2][2] * up[2] + is.m[3][2] * up[3],
+            is.m[1][3] * up[1] + is.m[2][3] * up[2] + is.m[3][3] * up[3],
+        })
+    end
+    one.looks += 1
+    if one.looks < LOOKS then
+        return
+    end
+    local least, x, y, z = math.huge, 0.0, 0.0, 1.0
+    for _, ups in one.seen do
+        local far, a, b, c = apart(ups)
+        if far < least then
+            least, x, y, z = far, a, b, c
+        end
+        table.clear(ups)
+    end
+    table.clear(one.ups)
+    one.looks, one.pause = 0, Game.now + AFTER_A_PIN
+    if least > math.min(AGREE_MOST, AGREE + one.failed * AGREE_MORE) then
+        one.failed += 1
+        return
+    end
+    local off = math.deg(math.acos(math.clamp(z, -1, 1)))
+    if off <= RIGHT_WITHIN or one.turns >= TURNS_MOST or z < -0.5 then
+        one.right = true
+        note(string.format("%s: they point %.1f degrees from where they should, by looks %.1f apart, turned %d times", one.limb.name, off, least, one.turns))
+        return
+    end
+    local c = 1 / (1 + z) -- the shortest turn from straight up to there
+    local turn = { { 1 - x * x * c, -x * y * c, x }, { -x * y * c, 1 - y * y * c, y }, { -x, -y, z } }
+    local loc, at = {}, prop.off_b
+    for row = 1, 3 do
+        loc[row] = {}
+        for k = 1, 3 do
+            loc[row][k] = prop.loc[row][1] * turn[1][k] + prop.loc[row][2] * turn[2][k] + prop.loc[row][3] * turn[3][k]
+        end
+    end
+    if one.limb.leg then -- its place is the ankle, that of an arm the elbow, which is the joint itself
+        at = joint_at(one, loc, at)
+    end
+    prop:pin_at(at, loc)
+    one.turns += 1
+    note(string.format("%s: turned into place, they were %.1f degrees off, by looks %.1f apart", one.limb.name, off, least))
 end
 
 -- Kept while the limb is still whole, for the case below.
 local function remember(one: One)
     local upper, frame = bone_of(one.ped, one.limb.bones[1]), frame_of(one.ped, one.limb)
     one.long = length_of(one.ped, one.limb) or 0.0
+    one.reach = reach_of(one.ped, one.limb) or 0.0
     if upper ~= nil and frame ~= nil then
         one.rest = Rests.seen_from(upper, frame)
     end
@@ -556,7 +672,7 @@ Events.on("tick", function(dt)
         local done = one.done
         if not fine then
             Host.problem("bones: " .. tostring(problem))
-            table.remove(all, i)
+            take_away(i)
             if done ~= nil then
                 done(false)
             end
@@ -564,6 +680,11 @@ Events.on("tick", function(dt)
             if one.prop:is_worn() then
                 one.done = nil
                 remember(one)
+                if #one.sits > 0 and one.prop.fit ~= nil then -- by all the looks, before the flesh comes off
+                    local rest, now, before, older = middle_of(one.sits)
+                    one.prop:pin_at(rest.o, rest.m)
+                    note(string.format("%s: the looks are %.1f degrees apart, %.1f with the places of the picture before, which %s", one.limb.name, now, before, if older then "count" else "don't count"))
+                end
                 local o = one.prop.off_b
                 note(string.format("in the limb after %.1f s, by %d looks at its bones, %s cm from the bone it is on", Game.now - one.at, #one.sits, if type(o) == "table" then string.format("%.1f", math.sqrt(o[1] ^ 2 + o[2] ^ 2 + o[3] ^ 2) * 100) else "?"))
                 done(true)
@@ -574,12 +695,14 @@ Events.on("tick", function(dt)
             end
         elseif not still_held(one) then
             take_away(i)
+        else
+            turn_right(one)
         end
     end
     for i = #leaving, 1, -1 do
         local one = leaving[i]
         Host.update_worn_prop(one.prop, dt, false, if Game.exists(one.ped) then one.ped else Game.NOBODY)
-        if Game.now >= one.gone_at then
+        if Game.now >= one.gone_at and Host.is_tidy(one.prop) then
             table.remove(leaving, i)
         end
     end
@@ -632,6 +755,8 @@ local RESTS_BELOW, RESTS_AFTER, WAKES = 0.0012, 0.6, 0.04
 local LOOK_EVERY, CARES_EVERY = 0.25, 0.5
 local TIDY = 10.0
 local STILL = 1.0
+local SPOTS, SPOT_APART, SPOT_BELOW = 63, 0.7, 8.0 -- where they are made: so many places, metres from one to the next, and under the wound
+local spot = 0
 
 Settings.switch({ tab = "Guts", key = "gut_hang", label = "Guts hang out and swing", help = "While it walks. They lie still once it is down.", default = true, everyday = true })
 Settings.number({ tab = "Guts", key = "gut_hang_long", label = "How long they hang", help = "One of the two is a piece shorter. More pieces cost more frames.", unit = " pieces", default = 3, min = 1, max = 6, step = 1, presets = { 2, 3, 4, 6 } })
@@ -829,7 +954,7 @@ local function new_piece(one: Hanging, strand: Strand, i: number): Piece?
         looks = 1,
         own_frame = true,
         log = function(text: string)
-            if string.find(text, "giving up", 1, true) ~= nil then
+            if string.find(text, "giving up", 1, true) ~= nil or string.find(text, "turn up", 1, true) ~= nil or string.find(text, "leaving it", 1, true) ~= nil then
                 Host.log("guts: a piece that hangs: " .. text)
             end
         end,
@@ -840,6 +965,17 @@ local function new_piece(one: Hanging, strand: Strand, i: number): Piece?
     end
     prop.standing_still = function(): boolean
         return true
+    end
+    spot = spot % SPOTS + 1
+    local dx, dy, target = (spot % 8) * SPOT_APART, (spot // 8) * SPOT_APART, prop.target
+    if type(target) == "function" then
+        prop.target = function(self: any, body: any): (any, any)
+            local where, axes = target(self, body)
+            if self.stage == "none" then -- where it is made
+                where = { where[1] + dx, where[2] + dy, where[3] - SPOT_BELOW }
+            end
+            return where, axes
+        end
     end
     return { prop = prop, off = nil, loc = nil, cared = 0.0 }
 end
@@ -974,7 +1110,7 @@ function Strands.tick(dt: number, is_down: (string) -> boolean)
     for i = #leaving, 1, -1 do
         local one = leaving[i]
         Host.update_worn_prop(one.prop, dt, false, if Game.exists(one.ped) then one.ped else Game.NOBODY)
-        if Game.now >= one.gone_at then
+        if Game.now >= one.gone_at and Host.is_tidy(one.prop) then
             table.remove(leaving, i)
         end
     end
@@ -3441,7 +3577,7 @@ local function meets(z: Zombies.Zombie, player: string)
         return
     elseif Game.now < next_grab or theirs ~= nil or infected ~= nil or turned_at ~= nil or not cfg.grabs then
         return
-    elseif not Grab.can_hold(player, player) or Game.call("PED::IS_PED_RAGDOLL", "h->b", player) == true then
+    elseif not Grab.can_hold(player, player, z.ped) or Game.call("PED::IS_PED_RAGDOLL", "h->b", player) == true then
         return
     end
     next_grab = Game.now + cfg.inf_hold + cfg.inf_rest
@@ -3855,7 +3991,7 @@ function Infection.bar(): (number?, string, { number })
         return nil, "", Look.YELLOW
     end
     local high = level >= HIGH_FROM
-    local words = if infected ~= nil then "You are turning" elseif Infection.keeper ~= nil then (if high then "You need meds" else "") elseif air == "fresh" then "Fresh air clears it" elseif air == "stale" then Infection.stay_in or "Stale air. Get outside" elseif high then "Get to fresh air" else ""
+    local words = if infected ~= nil then "You are turning" elseif Infection.keeper ~= nil then (if level >= 60 then "You need meds" else "") elseif air == "fresh" then "Fresh air clears it" elseif air == "stale" then Infection.stay_in or "Stale air. Get outside" elseif high then "Get to fresh air" else ""
     if air == "stale" and words ~= "" and Outbreak.mode ~= nil and Outbreak.mode.name == "Last Breath" and infected == nil and Infection.keeper == nil then
         words = "Bad air. Get to a pocket"
     end
@@ -4162,6 +4298,1064 @@ Events.on("unload", function()
 end)
 
 return OwnPrompt
+end
+
+parts["core/vehicles"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Puts one of the game's vehicles in the world.
+
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
+local Host = require("@/host")
+
+local LOADS_WITHIN = 10.0 -- seconds
+local WHEELS = 0.4 -- metres that the middle of a vehicle may be up without a lift
+local KEEP_FOR = 3.0 -- the model stays loaded this long after the game took the request
+
+type Order = { model: string, x: number, y: number, z: number, heading: number, since: number, made_at: number?, on_done: (boolean, any?) -> (), wish: any?, blocked: boolean? }
+
+local Vehicles = {}
+
+local orders: { Order } = {}
+
+-- `on_done` hears whether the game took the request. It appears a moment later, and the game does not say
+-- which vehicle it is. The heading is in radians. `wish` is for core/room: how many metres it may go aside when something
+-- stands there. `on_done` also gets the order with the place it has now, `blocked` when there was no room at all.
+function Vehicles.create(model: string, x: number, y: number, z: number, heading: number, on_done: (boolean, any?) -> (), wish: any?)
+    if Game.call("STREAMING::IS_MODEL_VALID", "u64->b", Host.model_hash(model)) ~= true then
+        on_done(false)
+        return
+    elseif not Game.room("any") then
+        on_done(false, { blocked = true })
+        return
+    end
+    Game.call("STREAMING::REQUEST_MODEL", "u64->", Host.model_hash(model))
+    table.insert(orders, { model = model, x = x, y = y, z = z, heading = heading, since = Game.now, on_done = on_done, wish = wish })
+end
+
+local function release(index: number)
+    local o = table.remove(orders, index) :: Order
+    Game.call("STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", "u64->", Host.model_hash(o.model))
+end
+
+-- True for the last look at this one.
+local function step(o: Order): boolean
+    if o.made_at ~= nil then
+        return Game.now - o.made_at > KEEP_FOR
+    end
+    local hash = Host.model_hash(o.model)
+    if Game.call("STREAMING::HAS_MODEL_LOADED", "u64->b", hash) == true then
+        local low, high = buffer.create(16), buffer.create(16)
+        Game.call("MISC::GET_MODEL_DIMENSIONS", "u64,buf,buf->", hash, low, high)
+        local room = require("@/core/joined_extras")("core/room").ready(o, low, high)
+        if room == "wait" then
+            o.since = Game.now
+            return false
+        elseif room == "no" then
+            o.blocked = true
+            o.on_done(false, o)
+            return true
+        end
+        local z = o.z + math.clamp(-buffer.readf32(low, 8) - WHEELS, 0, 3) -- so that a tall one is not made in the road
+        local taken: any = nil
+        if Host.can_track() then
+            local request = Game.call("VISE::_CREATE_VEHICLE_TRACKED", "u64,v3,f32->u32", hash, o.x, o.y, z, o.heading)
+            taken = if type(request) == "number" and request > 0 then 1 else 0;
+            (o :: any).request = if taken == 1 then request else nil
+        else
+            taken = Game.call("VISE::_CREATE_VEHICLE", "u64,v3,f32->i32", hash, o.x, o.y, z, o.heading)
+        end
+        if taken == 1 then
+            o.made_at = Game.now
+            Game.tally["VISE::_CREATE_VEHICLE"] += if (o :: any).request ~= nil then 1 else 0
+            if Game.car_made ~= nil then
+                (o :: any).car = Game.car_made(o)
+            end
+            o.on_done(true, o)
+            return false
+        elseif taken ~= 0 then -- 0 means its queue is full, so ask again
+            o.on_done(false)
+            return true
+        end
+    end
+    if Game.now - o.since > LOADS_WITHIN then
+        o.on_done(false)
+        return true
+    end
+    return false
+end
+
+-- The game wants to be told what to look for, and what each number stands for is not written down.
+local LOOKS = { 70, 127, 0, 16386, 23 }
+local known_look: number? = nil
+
+-- One of this model that stands within so many metres of a place, or nil when the game names none.
+function Vehicles.find(model: string, x: number, y: number, z: number, within: number): string?
+    local known = if Game.car_at ~= nil then Game.car_at(model, x, y, within) else nil
+    if known ~= nil then
+        return known
+    end
+    for _, look in if known_look ~= nil then { known_look } else LOOKS do
+        local vehicle = Game.call("VEHICLE::GET_CLOSEST_VEHICLE", "v3,f32,u64,i32->h", x, y, z, within, Host.model_hash(model), look)
+        if Game.exists(vehicle) then
+            if known_look == nil then
+                known_look = look
+                Host.log(string.format("vehicles are found with %d", look))
+            end
+            if Game.car_found ~= nil then
+                Game.car_found(model, x, y, vehicle)
+            end
+            return vehicle
+        end
+    end
+    return nil
+end
+
+local NO_LIST = 0x10000
+local MOST_NEAR = 64
+
+-- The vehicles around you. The list is of the same kind as the one of people; see Game.add_people_near.
+local function around(player: string): { string }
+    local out = buffer.create(16)
+    Game.call("PED::GET_PED_NEARBY_VEHICLES", "h,buf->", player, out)
+    local address = buffer.readu32(out, 4) * 4294967296 + buffer.readu32(out, 0)
+    local head = if address >= NO_LIST then Host.read_memory(address, 0x28) else nil
+    if head == nil or buffer.readu32(head, 0x10) ~= 16 then
+        return {}
+    end
+    local count = math.min(buffer.readu32(head, 0x08), MOST_NEAR)
+    local list = if count > 0 then Host.read_memory(address + 0x28, count * 16) else nil
+    local found = {}
+    if list == nil then
+        return found
+    end
+    for i = 0, count - 1 do
+        local vehicle = buffer.readstring(list, i * 16, 16)
+        if Game.exists(vehicle) then
+            table.insert(found, vehicle)
+        end
+    end
+    return found
+end
+
+Vehicles.around = around
+
+-- How many vehicles are around you, and in how many of them somebody sits at the wheel.
+function Vehicles.near(player: string): (number, number)
+    local all, driven = around(player), 0
+    for _, vehicle in all do
+        if Game.call("VEHICLE::IS_VEHICLE_SEAT_FREE", "h,i32->b", vehicle, -1) == false then
+            driven += 1
+        end
+    end
+    return #all, driven
+end
+
+-- How many of those around you are wrecks.
+function Vehicles.wrecks(player: string): number
+    local wrecks = 0
+    for _, vehicle in around(player) do
+        if Game.dead(vehicle) then
+            wrecks += 1
+        end
+    end
+    return wrecks
+end
+
+-- The plane or helicopter this ped is in, or nil.
+function Vehicles.aircraft(ped: string): string?
+    if not Game.in_vehicle(ped) then
+        return nil
+    end
+    local vehicle = Game.call("PED::GET_VEHICLE_PED_IS_USING", "h,b->h", ped, false)
+    if not Game.valid(vehicle) then
+        return nil
+    end
+    local model = Game.call("ENTITY::GET_ENTITY_MODEL", "h->u64", vehicle)
+    local flies = Game.call("VEHICLE::IS_THIS_MODEL_A_PLANE", "u64->b", model) == true or Game.call("VEHICLE::IS_THIS_MODEL_A_HELI", "u64->b", model) == true
+    return if flies then vehicle else nil
+end
+
+-- Seats -----------------------------------------------------------------------------------------------
+
+local SEATS_WITHIN = 4.0 -- seconds
+type Question = { models: { string }, seats: { [string]: number }, since: number, on_done: ({ string }) -> () }
+local questions: { Question } = {}
+
+-- Puts these models in order, the one with the most seats first. Those the game does not have or does not load in time
+-- come last, in the order they had.
+function Vehicles.by_seats(models: { string }, on_done: ({ string }) -> ())
+    for _, model in models do
+        if Game.call("STREAMING::IS_MODEL_VALID", "u64->b", Host.model_hash(model)) == true then
+            Game.call("STREAMING::REQUEST_MODEL", "u64->", Host.model_hash(model))
+        end
+    end
+    table.insert(questions, { models = models, seats = {}, since = Game.now, on_done = on_done })
+end
+
+local function let_seats_go(q: Question)
+    for _, model in q.models do
+        if Game.call("STREAMING::IS_MODEL_VALID", "u64->b", Host.model_hash(model)) == true then
+            Game.call("STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", "u64->", Host.model_hash(model))
+        end
+    end
+end
+
+-- True once it is answered.
+local function count_seats(q: Question): boolean
+    local open = 0
+    for _, model in q.models do
+        local hash = Host.model_hash(model)
+        if q.seats[model] == nil and Game.call("STREAMING::IS_MODEL_VALID", "u64->b", hash) == true then
+            if Game.call("STREAMING::HAS_MODEL_LOADED", "u64->b", hash) == true then -- the game reads it from the model
+                local seats = Game.call("VEHICLE::GET_VEHICLE_MODEL_NUMBER_OF_SEATS", "u64->i32", hash)
+                q.seats[model] = if type(seats) == "number" and seats >= 0 and seats < 200 then seats else 0
+            else
+                open += 1
+            end
+        end
+    end
+    if open > 0 and Game.now - q.since < SEATS_WITHIN then
+        return false
+    end
+    local sorted, words, place = table.clone(q.models), {}, {}
+    for i, model in q.models do
+        place[model] = i
+        table.insert(words, model .. " " .. tostring(q.seats[model] or "not known"))
+    end
+    table.sort(sorted, function(a, b)
+        local x, y = q.seats[a] or -1, q.seats[b] or -1
+        return if x ~= y then x > y else place[a] < place[b]
+    end)
+    Host.log("seats: " .. table.concat(words, ", "))
+    q.on_done(sorted)
+    return true
+end
+
+Events.on("tick", function()
+    for i = #questions, 1, -1 do
+        local q = questions[i]
+        if count_seats(q) then
+            table.remove(questions, i)
+            let_seats_go(q)
+        end
+    end
+    for i = #orders, 1, -1 do
+        if step(orders[i]) then
+            release(i)
+        end
+    end
+end)
+local function drop_all()
+    for i = #orders, 1, -1 do
+        release(i)
+    end
+    for _, q in questions do
+        let_seats_go(q)
+    end
+    table.clear(questions)
+end
+Events.on("ended", drop_all)
+Events.on("unload", drop_all)
+
+return Vehicles
+end
+
+parts["core/power"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- One switch for the whole mod, first under Options and first on our page in the VISE Menu. Switched off, whatever is going on
+-- ends as if you ended it yourself, a quest brings you back to your story first, and then every part gives back what it holds,
+-- as it does when VISE takes the mod out. After that nothing of ours runs but the two menus that switch it on again.
+--
+-- A part needs nothing extra for this: what it does on "unload" is all it takes. It has to be able to go on after that.
+
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
+local Host = require("@/host")
+local Notices = require("@/core/joined_base")("ui/notices")
+local Outbreak = require("@/core/joined_2")("core/outbreak")
+local Settings = require("@/core/joined_base")("core/settings")
+local Shop = require("@/core/joined_screens")("ui/shop")
+local Stage = require("@/core/joined_base")("ui/stage")
+local Travel = require("@/core/joined_2")("core/travel")
+local UseKey = require("@/core/joined_2")("core/use_key")
+local Zombies = require("@/core/zombies")
+
+local has_quests, Detour = pcall(function(): any
+    return require("@/core/joined_quests")("addons/detour") -- without the quests the switch still works
+end)
+
+local QUIET = 1.5 -- seconds without anything going on before it is all given back: what was asked for may still come
+local QUIET_MOST = 8.0 -- and no longer than this
+local HOME_MOST = 90.0 -- seconds that a quest may take to bring you back
+local ASK_AGAIN = 3.0 -- seconds
+local A_FRAME = 6 -- parts that give back what they hold, a frame
+local TELLS_AFTER = 3.0 -- seconds in the city
+
+local Power = {}
+
+-- "on", "ending" (what was going on comes to its end), "clearing" or "off"
+local stage = if Settings.picked("mod_on") == false then "off" else "on"
+local since, quiet, ask_at = 0.0, 0.0, 0.0
+local at = 0
+local tells = if stage == "off" and Settings.values.show_loaded then TELLS_AFTER else 0.0
+Stage.off = stage == "off"
+
+-- What the player wants, also while it is still on its way.
+function Power.wanted(): boolean
+    return Settings.picked("mod_on") ~= false
+end
+
+-- Whether the rest of the mod runs.
+function Power.runs(): boolean
+    return stage == "on" or stage == "ending"
+end
+
+function Power.stage(): string
+    return stage
+end
+
+local function go(to: string)
+    stage = to
+    since, quiet, ask_at, at = 0.0, 0.0, 0.0, 0
+    Host.log("switch: " .. to)
+end
+
+-- True when everything has come to its end.
+local function has_ended(step: number): boolean
+    since += step
+    local trip = if has_quests then Detour.phase() else "off"
+    if trip ~= "off" and since < HOME_MOST then
+        if since >= ask_at then
+            ask_at = since + ASK_AGAIN
+            local home = Settings.item("detour_home")
+            if home ~= nil and home.run ~= nil and trip ~= "back" and trip ~= "settling" and trip ~= "comparing" then
+                home.run()
+            end
+        end
+        quiet = 0
+        return false
+    end
+    if Outbreak.phase ~= "off" then
+        Outbreak.finish("Switching off", true)
+        quiet = 0
+        return false
+    end
+    quiet += step
+    return quiet >= QUIET and (quiet >= QUIET_MOST or not (Zombies.is_ending() or Travel.busy() or Host.something_comes()))
+end
+
+-- True when every part has given back what it holds. A few in each frame, so that VISE never finds it too much.
+local function has_cleared(): boolean
+    if at == 0 then
+        at = 1
+        Zombies.clear(true)
+        return false
+    end
+    local from = at
+    at += A_FRAME -- before it runs: one that breaks is not run again
+    if Events.fire_some("unload", from, A_FRAME) then
+        return false
+    end
+    Host.say_goodbye()
+    Host.hush()
+    return true
+end
+
+-- Every frame. True when the rest of the mod is to run in it.
+function Power.tick(step: number): boolean
+    local wanted = Power.wanted()
+    if stage == "on" then
+        if not wanted then
+            go("ending")
+            if Shop.is_open() then
+                Shop.close()
+            end
+        end
+        return true
+    elseif stage == "ending" then
+        if wanted then
+            go("on")
+        elseif has_ended(step) then
+            go("clearing")
+            Stage.off = true
+        end
+        return Power.runs()
+    elseif stage == "clearing" then
+        if has_cleared() then
+            go("off")
+            tells = 0
+            Notices.clear()
+            Notices.say("Grand Theft Oxygen is off")
+        end
+        return false
+    end
+    if wanted then
+        go("on")
+        Stage.off = false
+        Notices.say("Grand Theft Oxygen is on")
+        return true
+    end
+    -- Switched off in an earlier game: said once, because nothing else shows that the mod is there.
+    if tells > 0 and not Game.screen_hidden() and Game.exists(Game.call("PLAYER::PLAYER_PED_ID", "->h")) then
+        tells -= step
+        if tells <= 0 then
+            local key = if UseKey.on_pad() then "LB + D-pad down" else Settings.values.panel_key
+            Notices.say("Grand Theft Oxygen is off. Switch it on " .. (if key ~= nil then "with " .. key else "in the VISE Menu"))
+        end
+    end
+    return false
+end
+
+return Power
+end
+
+parts["addons/reserved"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- The game has 400 places for people, vehicles and objects that scripts hold on to, its own story included. With all of them
+-- taken it stops. So this keeps a list of what we hold, takes our cars away again once you are far off and don't see them, and
+-- says when there is no room for more.
+
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
+local Host = require("@/host")
+local Settings = require("@/core/joined_base")("core/settings")
+local Vehicles = require("@/core/joined_rare")("core/vehicles")
+
+local PLACES = 400
+-- Up to which we go on. "extra" is for what nobody misses, "any" for what a game needs.
+local UP_TO = { extra = 300, zombie = 350, any = 380 }
+local STORY = 130 -- places left to the story while nobody can tell how many it takes
+local LIST_AT, HAS, IN_USE = 0x7BC4FD8, 0x0C, 0x10 -- where the game keeps the number, in the version that all runners start
+
+local TELLS_EVERY, TELLS_SOON = 60.0, 15.0 -- seconds
+local LOOK_EVERY = 1.0
+local MOST_CARS = 50 -- above this the ones that wait go sooner
+local AWAY, AWAY_SOON = 180.0, 90.0 -- metres from you at which one goes, never where you see it
+local LAST_ONE = 400.0 -- and the one you drove last
+local TAKEN_WITHIN = 20.0 -- seconds in which whoever asked for a car finds it
+local LOST_AFTER = 900.0
+local STAYS_FOR = 60 -- looks, one a second, until the log says why one does not go
+local MOST_MISSING = 12 -- cars that nobody has found; above that no extra ones are made
+local STREAMED = 200.0 -- metres within which looking for one makes sense
+local GIVEN_FOR = 5.0 -- seconds until the game has to have let go of something
+local A_LOOK = 80 -- things of the list
+local MARK, GIVE = "ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "ENTITY::SET_ENTITY_AS_NO_LONGER_NEEDED"
+
+type Car = { model: string, x: number, y: number, z: number, since: number, next: number, request: number?, vehicle: string?, taken: boolean, waits: boolean, stays: number? }
+type Thing = { kind: string?, given: number?, tries: number }
+
+local cars: { Car } = {}
+local by: { [string]: Car } = {}
+local held: { [string]: Thing } = {}
+local order: { string } = {}
+local cursor = 0
+local searching = false
+local refused = 0
+local made, went, lost, births, asked = 0, 0, 0, 0, 0
+local stuck = { person = 0, vehicle = 0 } :: { [string]: number }
+local places: number? = nil
+local most, next_look, next_word = 0, 0.0, 5.0
+local full = false
+local stays_told = 0
+Game.cars = cars
+
+-- Cars ---------------------------------------------------------------------------------------------
+
+function Game.car_made(o: any): Car
+    local car: Car = { model = o.model, x = o.x, y = o.y, z = o.z, since = Game.now, next = Game.now + 3, request = o.request, vehicle = nil, taken = false, waits = false }
+    table.insert(cars, car)
+    made += 1
+    asked += if car.request ~= nil then 1 else 0
+    return car
+end
+
+-- One that VISE has told us of, for whoever looks for it there.
+function Game.car_at(model: string, x: number, y: number, within: number): string?
+    if searching then
+        return nil
+    end
+    for _, car in cars do
+        if car.vehicle ~= nil and car.model == model and Game.distance(x, y, 0, car.x, car.y, 0) <= within and Game.exists(car.vehicle) then
+            car.taken, car.waits = true, false
+            return car.vehicle
+        end
+    end
+    return nil
+end
+
+-- Somebody has found one: it is the one that was made closest to there and has not been found yet.
+function Game.car_found(model: string, x: number, y: number, vehicle: string)
+    local car: Car? = by[vehicle]
+    if car == nil then
+        local near = 30.0
+        for _, one in cars do
+            local far = if one.vehicle == nil and one.model == model then math.max(math.abs(one.x - x), math.abs(one.y - y)) else math.huge
+            if far < near then
+                car, near = one, far
+            end
+        end
+        if car == nil then
+            return
+        end
+        if births < 3 then
+            births += 1
+            Host.log("reserved: a car we made is " .. (if Game.call("ENTITY::IS_ENTITY_A_MISSION_ENTITY", "h->b", vehicle) == true then "ours from the start" else "not ours by itself"))
+        end
+        car.vehicle, by[vehicle] = vehicle, car
+    end
+    if not searching then
+        (car :: Car).taken, (car :: Car).waits = true, false
+    end
+end
+
+-- Instead of giving a car of ours back: it stays where it is until you are far off. False when it is none of ours.
+function Game.car_waits(vehicle: string): boolean
+    local car = by[vehicle]
+    if car == nil then
+        return false
+    end
+    car.taken, car.waits = false, true
+    return true
+end
+
+-- How many wait within so many metres.
+function Game.cars_waiting(x: number, y: number, within: number): number
+    local many = 0
+    for _, car in cars do
+        if car.waits and Game.distance(x, y, 0, car.x, car.y, 0) <= within then
+            many += 1
+        end
+    end
+    return many
+end
+
+local function forget(i: number)
+    local car = table.remove(cars, i) :: Car
+    if car.vehicle ~= nil then
+        by[car.vehicle] = nil
+    end
+end
+
+local function seen(x: number, y: number, z: number): boolean
+    return Game.call("CAMERA::IS_SPHERE_VISIBLE", "v3,f32->b", x, y, z, 4.0) ~= false
+end
+
+-- The game crashes when one goes that somebody sits in. Only seats that it has: any other counts as not free.
+local function is_empty(vehicle: string): boolean
+    local passengers = Game.call("VEHICLE::GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS", "h->i32", vehicle)
+    if type(passengers) ~= "number" or passengers < 0 or passengers > 15 then
+        return false
+    end
+    for seat = -1, passengers - 1 do
+        if Game.call("VEHICLE::IS_VEHICLE_SEAT_FREE", "h,i32->b", vehicle, seat) == false then
+            return false
+        end
+    end
+    return true
+end
+
+local function take_away(vehicle: string)
+    Game.call(MARK, "h,b,b->", vehicle, true, true)
+    local handle = buffer.create(16)
+    buffer.writestring(handle, 0, vehicle, 16)
+    Game.gone[vehicle] = true
+    Game.call("VEHICLE::DELETE_VEHICLE", "buf->", handle)
+    went += 1
+end
+
+local function give(entity: string)
+    local handle = buffer.create(16)
+    buffer.writestring(handle, 0, entity, 16)
+    Game.call(GIVE, "buf->", handle)
+end
+
+-- VISE says which car it was, a moment after it was asked for. An old VISE can't, and then it has to be looked for.
+local function hear()
+    asked = 0
+    for i = #cars, 1, -1 do
+        local car = cars[i]
+        if car.request ~= nil then
+            local state, vehicle = Game.call("VISE::_CREATE_RESULT", "u32->i32,h", car.request)
+            if state == 1 and Game.now - car.since < LOST_AFTER then
+                asked += 1
+                continue
+            end
+            Game.call("VISE::_CREATE_RELEASE", "u32->b", car.request) -- only the number, not the car
+            car.request = nil
+            if state == 2 and Game.exists(vehicle) and by[vehicle] == nil then
+                if car.vehicle ~= nil then
+                    by[car.vehicle] = nil -- another one of this kind stood there
+                end
+                Game.call(MARK, "h,b,b->", vehicle, true, true)
+                car.vehicle, by[vehicle] = vehicle, car
+            elseif state == 3 and car.vehicle == nil then
+                refused += 1
+                forget(i)
+            end
+        end
+    end
+end
+
+-- One that nobody has found yet: first where it was put, then around it, then among all that are near you.
+local function search(car: Car, player: string)
+    searching = true
+    local age = Game.now - car.since
+    for _, within in if age < 10 then { 6.0 } else { 6.0, 20.0 } do
+        local vehicle = Vehicles.find(car.model, car.x, car.y, car.z, within)
+        if vehicle ~= nil and by[vehicle] == car then
+            break
+        end
+    end
+    if car.vehicle == nil and age >= 10 then
+        local model = string.upper(tostring(Host.model_hash(car.model)))
+        for _, vehicle in Vehicles.around(player) do
+            if by[vehicle] == nil and Game.call("ENTITY::IS_ENTITY_A_MISSION_ENTITY", "h->b", vehicle) == true and string.upper(tostring(Game.call("ENTITY::GET_ENTITY_MODEL", "h->u64", vehicle))) == model then
+                car.vehicle, by[vehicle] = vehicle, car
+                break
+            end
+        end
+    end
+    searching = false
+    if car.vehicle ~= nil then
+        Game.call(MARK, "h,b,b->", car.vehicle, true, true)
+    end
+end
+
+local function look_at_cars(player: string)
+    local px, py = Game.position(player)
+    if px == nil then
+        return
+    end
+    local mine = if Game.in_vehicle(player) then Game.call("PED::GET_VEHICLE_PED_IS_USING", "h,b->h", player, false) else nil
+    local last = Game.call("PLAYER::GET_PLAYERS_LAST_VEHICLE", "->h")
+    local away = if #cars > MOST_CARS or not Game.room("extra") then AWAY_SOON else AWAY
+    local furthest, far_off = nil, away
+    for i = #cars, 1, -1 do
+        local car = cars[i]
+        local vehicle = car.vehicle
+        if vehicle == nil then
+            local age = Game.now - car.since
+            car.waits = car.waits or age > TAKEN_WITHIN
+            if age > LOST_AFTER then
+                lost += 1
+                forget(i)
+            elseif car.request == nil and age > 3 and Game.now >= car.next and Game.distance(px, py, 0, car.x, car.y, 0) < STREAMED then
+                car.next = Game.now + (if age < 60 then 3 else 15)
+                search(car, player)
+            end
+        elseif not Game.exists(vehicle) then
+            forget(i)
+        else
+            local x, y, z = Game.position(vehicle)
+            if x ~= nil then
+                car.x, car.y, car.z = x, y, z
+                local far = Game.distance(px, py, 0, x, y, 0)
+                if car.waits and vehicle ~= mine and far > far_off then
+                    local why = if vehicle == last and far <= LAST_ONE then "the one you drove last" elseif seen(x, y, z) then "in sight" elseif not is_empty(vehicle) then "somebody sits in it" else nil
+                    if why == nil then
+                        furthest, far_off = i, far
+                    else
+                        car.stays = (car.stays or 0) + 1
+                        if car.stays == STAYS_FOR and stays_told < 10 then
+                            stays_told += 1
+                            Host.log(string.format("reserved: a car %.0f m away should go, but stays: %s", far, why))
+                        end
+                    end
+                end
+            end
+        end
+    end
+    if furthest ~= nil then -- one at a time
+        local vehicle = cars[furthest].vehicle :: string
+        forget(furthest)
+        take_away(vehicle)
+    end
+end
+
+-- Everything else ----------------------------------------------------------------------------------
+
+function Game.marked(entity: any)
+    if not Game.valid(entity) then
+        return
+    end
+    local thing = held[entity]
+    if thing == nil then
+        held[entity] = { kind = nil, given = nil, tries = 0 }
+        table.insert(order, entity)
+    else
+        thing.given, thing.tries = nil, 0
+    end
+end
+
+function Game.given(entity: string)
+    local thing = held[entity]
+    if thing ~= nil and thing.given == nil then
+        thing.given = Game.now
+    end
+end
+
+local function kind_of(entity: string): string
+    if by[entity] ~= nil or Game.call("ENTITY::IS_ENTITY_A_VEHICLE", "h->b", entity) == true then
+        return "vehicle"
+    end
+    return if Game.call("ENTITY::IS_ENTITY_A_PED", "h->b", entity) == true then "person" else "object"
+end
+
+-- Whether the game still holds what we gave back. If so it is given back once more, and somebody far off is taken away.
+local function check(entity: string, thing: Thing, player: string): boolean
+    if Game.now - (thing.given :: number) < GIVEN_FOR then
+        return true
+    end
+    local kind = thing.kind :: string
+    -- An object that isn't ours any more is never asked about: the game stopped while its objects were being asked.
+    if kind == "object" or Game.call("ENTITY::IS_ENTITY_A_MISSION_ENTITY", "h->b", entity) ~= true then
+        return false
+    end
+    if thing.tries == 0 then
+        stuck[kind] += 1
+        if stuck[kind] <= 3 then
+            Host.log("reserved: a " .. kind .. " was given back, but the game still holds it")
+        end
+    end
+    thing.tries += 1
+    thing.given = Game.now + thing.tries * GIVEN_FOR
+    local tries = thing.tries
+    if tries <= 2 then
+        Game.call(MARK, "h,b,b->", entity, true, true)
+        give(entity)
+    elseif kind == "person" then
+        local x, y, z = Game.position(entity)
+        local px, py = Game.position(player)
+        if x ~= nil and px ~= nil and Game.distance(x, y, 0, px, py, 0) > AWAY_SOON and not seen(x, y, z) and not Game.in_vehicle(entity) then
+            Game.delete_ped(entity)
+            return false
+        end
+    end
+    thing.given, thing.tries = Game.now + tries * GIVEN_FOR, tries -- the mark above has emptied these
+    return true
+end
+
+local function sweep(player: string)
+    for _ = 1, math.min(A_LOOK, #order) do
+        cursor = if cursor >= #order then 1 else cursor + 1
+        local entity = order[cursor]
+        local thing = held[entity]
+        local stays = not Game.gone[entity] and Game.exists(entity)
+        if stays then
+            thing.kind = thing.kind or kind_of(entity)
+            if thing.given ~= nil then
+                stays = check(entity, thing, player)
+            end
+        end
+        if not stays then
+            held[entity] = nil
+            order[cursor] = order[#order]
+            order[#order] = nil
+            cursor -= 1
+        end
+    end
+end
+
+-- How full it is -----------------------------------------------------------------------------------
+
+local list_at: number? = nil
+
+-- How many of the places are taken, or nil in a version of the game where the number is somewhere else.
+local function in_use(): number?
+    if list_at == nil then
+        local base = tonumber(Game.call("VISE::_GAME_IMAGE_BASE", "->u64") or 0)
+        list_at = if base ~= nil and base > 0 then base + LIST_AT else 0
+    end
+    local where = if (list_at :: number) > 0 then Host.read_memory(list_at :: number, 8) else nil
+    local address = if where ~= nil then buffer.readu32(where, 4) * 4294967296 + buffer.readu32(where, 0) else 0
+    local head = if address > 0x10000 and address < 2 ^ 47 then Host.read_memory(address, 0x18) else nil
+    if head == nil or buffer.readu32(head, HAS) ~= PLACES or buffer.readu32(head, IN_USE) > PLACES then
+        return nil
+    end
+    return buffer.readu32(head, IN_USE)
+end
+
+-- What sits in the places, for the log. Only reads memory and asks the game nothing, all of it in one frame, so nothing in the list
+-- can go away meanwhile. Does nothing where the list looks different.
+local A_PLACE, A_READ = 120, 4096 -- bytes; more than that VISE doesn't read at once
+local THING, KIND, MARKED, MODEL_DATA, MODEL = 0x68, 0x30, 0xE8, 0x20, 0x60
+local KIND_NAMES = { [2] = "cars", [3] = "people", [4] = "objects" }
+local model_names: { [string]: string } = {}
+do
+    local hash = Host.model_hash
+    Host.model_hash = function(name: string): any
+        local model = hash(name)
+        model_names[string.upper(tostring(model))] = name
+        return model
+    end
+end
+
+local function pointer(b: buffer, at: number): number?
+    local address = buffer.readu32(b, at + 4) * 4294967296 + buffer.readu32(b, at)
+    return if address > 0x10000 and address < 2 ^ 47 then address else nil
+end
+
+local function read(address: number, size: number): buffer?
+    local all = buffer.create(size)
+    for at = 0, size - 1, A_READ do
+        local part = Host.read_memory(address + at, math.min(A_READ, size - at))
+        if part == nil then
+            return nil
+        end
+        buffer.copy(all, at, part)
+    end
+    return all
+end
+
+type Contents = { taken: number, kinds: { [string]: number }, loose: { [string]: number }, models: { [string]: { [string]: number } } }
+
+local function contents(): Contents?
+    local where = if (list_at or 0) > 0 then Host.read_memory(list_at :: number, 8) else nil
+    local list = if where ~= nil then pointer(where, 0) else nil
+    local head = if list ~= nil then Host.read_memory(list, 0x30) else nil
+    if head == nil or buffer.readu32(head, 0x08) ~= A_PLACE or buffer.readu32(head, HAS) ~= PLACES then
+        return nil
+    end
+    local first, marks_at = pointer(head, 0x00), pointer(head, 0x28)
+    local marks = if marks_at ~= nil then read(marks_at, PLACES * 4) else nil
+    local all = if first ~= nil and marks ~= nil then read(first, PLACES * A_PLACE) else nil
+    if all == nil then
+        return nil
+    end
+    local found: Contents = { taken = 0, kinds = {}, loose = {}, models = {} }
+    local seen_models: { [number]: string } = {}
+    for i = 0, PLACES - 1 do
+        if bit32.band(buffer.readu32(marks :: buffer, i * 4), 0x1FFFF) ~= 0x1FFFF then
+            continue -- a free one can still hold an old address
+        end
+        found.taken += 1
+        local at = pointer(all, i * A_PLACE + THING)
+        local thing = if at ~= nil then Host.read_memory(at, MARKED + 4) else nil
+        local kind = if thing ~= nil then KIND_NAMES[buffer.readu8(thing, KIND)] or "others" else "empty"
+        found.kinds[kind] = (found.kinds[kind] or 0) + 1
+        if thing == nil then
+            continue
+        end
+        if bit32.band(buffer.readu32(thing, MARKED), 0x380000) ~= 0x180000 then
+            found.loose[kind] = (found.loose[kind] or 0) + 1
+        end
+        local data = pointer(thing, MODEL_DATA)
+        if data ~= nil then
+            local model = seen_models[data]
+            if model == nil then
+                local number = Host.read_memory(data + MODEL, 8)
+                model = if number ~= nil then string.format("0X%08X%08X", buffer.readu32(number, 4), buffer.readu32(number, 0)) else "unknown"
+                model = model_names[model] or model
+                seen_models[data] = model
+            end
+            local many = found.models[kind] or {}
+            found.models[kind] = many
+            many[model] = (many[model] or 0) + 1
+        end
+    end
+    return found
+end
+
+local function most_of(models: { [string]: number }?, lines: number): string
+    local list = {}
+    for model, n in models or {} do
+        table.insert(list, { model = model, n = n })
+    end
+    table.sort(list, function(a, b)
+        return a.n > b.n or a.n == b.n and a.model < b.model
+    end)
+    local words = {}
+    for i = 1, math.min(lines, #list) do
+        table.insert(words, list[i].n .. " x " .. list[i].model)
+    end
+    return if #words > 0 then table.concat(words, ", ") else "none"
+end
+
+local lists_failed = 0
+
+local function tell_contents()
+    if places == nil or lists_failed >= 3 then
+        return
+    end
+    local now = in_use()
+    local c = contents()
+    if c == nil or now == nil or c.taken ~= now then
+        lists_failed += 1
+        Host.log("reserved: what is in the places can't be read, " .. (if c == nil then "the list looks different" else string.format("%d marked, but %s in use", c.taken, tostring(now))))
+        return
+    end
+    local k, l = c.kinds, c.loose
+    Host.log(string.format("reserved: in the places are %d people, %d cars, %d objects, %d others, %d empty; no longer reserved but still in one: %d people, %d cars, %d objects",
+        k.people or 0, k.cars or 0, k.objects or 0, k.others or 0, k.empty or 0, l.people or 0, l.cars or 0, l.objects or 0))
+    Host.log("reserved: objects in them: " .. most_of(c.models.objects, 10))
+    Host.log("reserved: people in them: " .. most_of(c.models.people, 4) .. "; cars: " .. most_of(c.models.cars, 4))
+end
+
+local function ours(): (number, number, number, number)
+    local people, vehicles, objects, waiting = 0, #cars, 0, 0
+    for entity, thing in held do
+        if thing.kind == "person" then
+            people += 1
+        elseif thing.kind == "vehicle" and by[entity] == nil then
+            vehicles += 1
+        end
+    end
+    for _, car in cars do
+        waiting += if car.waits then 1 else 0
+    end
+    objects = math.max(0, Game.tally["VISE::_CREATE_OBJECT"] - Game.tally["OBJECT::DELETE_OBJECT"])
+    return people, vehicles, objects, waiting
+end
+
+function Game.room(what: string): boolean
+    local up_to = UP_TO[what]
+    if what == "extra" then
+        local missing = 0
+        for _, car in cars do
+            missing += if car.vehicle == nil then 1 else 0
+        end
+        if missing >= MOST_MISSING then
+            return false
+        end
+    end
+    if places ~= nil then
+        return places < up_to
+    end
+    local people, vehicles, objects = ours()
+    return people + vehicles + objects < up_to - STORY
+end
+
+local function tell()
+    local people, vehicles, objects, waiting = ours()
+    local not_found = 0
+    for _, car in cars do
+        not_found += if car.vehicle == nil then 1 else 0
+    end
+    Host.log(string.format(
+        "reserved: %s of %d places in use, %d at most so far; ours are %d people, %d cars (%d wait, %d not found), %d objects",
+        if places ~= nil then tostring(places) else "unknown", PLACES, most, people, vehicles, waiting, not_found, objects
+    ))
+    Host.log(string.format("reserved: %d cars made, %d taken away, %d never came, %d never found; given back but still held: %d people, %d vehicles", made, went, refused, lost, stuck.person, stuck.vehicle))
+    tell_contents()
+end
+
+-- For the tests, and only by the button: which people and cars in the whole game are reserved, and how many of them we know. A
+-- slice a frame, each from a list that is new, because the game crashes when it is asked about somebody who has gone. Objects
+-- are left out: the game stopped when they were asked about. What people and cars don't take is theirs.
+local KINDS = { [0] = "person", [1] = "vehicle" }
+local SLICE = 400
+local count: any = nil
+
+local function start_count()
+    count = { kind = 0, at = 0, all = 0, known = 0, before = 0, models = {} }
+end
+
+local function count_all()
+    local c = count
+    local many = Game.call("VISE::_POOL_SNAPSHOT", "i32->i32", c.kind)
+    many = if type(many) == "number" then many else 0
+    for i = c.at, math.min(c.at + SLICE, many) - 1 do
+        local entity = Game.call("VISE::_POOL_SNAPSHOT_AT", "i32,i32->h", c.kind, i)
+        if Game.exists(entity) and Game.call("ENTITY::IS_ENTITY_A_MISSION_ENTITY", "h->b", entity) == true then
+            c.all += 1
+            if held[entity] ~= nil or by[entity] ~= nil then
+                c.known += 1
+            end
+            local model = tostring(Game.call("ENTITY::GET_ENTITY_MODEL", "h->u64", entity))
+            c.models[model] = (c.models[model] or 0) + 1
+        end
+    end
+    c.at += SLICE
+    if c.at < many then
+        return
+    end
+    local names = {}
+    for model, n in c.models do
+        table.insert(names, { model = model, n = n })
+    end
+    table.sort(names, function(a, b)
+        return a.n > b.n
+    end)
+    local words = {}
+    for i = 1, math.min(6, #names) do
+        table.insert(words, names[i].n .. " x " .. names[i].model)
+    end
+    Host.log(string.format("reserved: in the whole game %d of %d are reserved, kind %s, %d of them known to us; most: %s", c.all, many, KINDS[c.kind], c.known, table.concat(words, ", ")))
+    if c.kind == 0 then
+        count = { kind = 1, at = 0, all = 0, known = 0, before = c.all, models = {} }
+        return
+    end
+    count = nil
+    local taken = in_use()
+    if taken ~= nil then
+        Host.log(string.format("reserved: %d of %d places in use, so about %d are objects", taken, PLACES, math.max(0, taken - c.before - c.all)))
+    end
+end
+
+Settings.action({ tab = "Testing", key = "reserved_now", label = "Count what is reserved", help = "People and cars that scripts hold on to. The numbers go into the log.", run = function()
+    start_count()
+    tell()
+end })
+
+Events.on("tick", function()
+    if count ~= nil then
+        count_all()
+    end
+    if asked > 0 then
+        hear()
+    end
+    if Game.now < next_look then
+        return
+    end
+    next_look = Game.now + LOOK_EVERY
+    local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
+    if not Game.exists(player) then
+        return
+    end
+    places = in_use()
+    most = math.max(most, places or 0)
+    look_at_cars(player)
+    sweep(player)
+    local room = Game.room("extra")
+    if room == full then
+        full = not room
+        Host.log(if full then "reserved: getting full, or too many cars not found, so nothing extra is made for now" else "reserved: there is room again")
+        next_word = Game.now
+    end
+    if Game.now >= next_word then
+        next_word = Game.now + (if full then TELLS_SOON else TELLS_EVERY)
+        tell()
+    end
+end)
+
+-- Whatever a game had stays in the street until you have gone.
+Events.on("ended", function()
+    for _, car in cars do
+        car.taken, car.waits = false, true
+    end
+end)
+
+Events.on("unload", function()
+    local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
+    for i = #cars, 1, -1 do
+        local vehicle, x, y, z = cars[i].vehicle, cars[i].x, cars[i].y, cars[i].z
+        forget(i)
+        if vehicle ~= nil and Game.exists(vehicle) then
+            local px, py = Game.position(player)
+            if px ~= nil and Game.distance(px, py, 0, x, y, 0) > AWAY_SOON and not seen(x, y, z) and is_empty(vehicle) then
+                take_away(vehicle)
+            else
+                give(vehicle)
+            end
+        end
+    end
+end)
+
+return { cars = cars, held = held, tell = tell, places = function() return places end }
 end
 
 parts["addons/vice_breeze"] = function()

@@ -89,7 +89,7 @@ function Run.new(spec: any): any
 
     function Mission.wake(from: any, first: boolean): any
         if first then
-            m.first_at = spec.wake(m, from)
+            m.first_at = Kit.off_the_road(spec.wake(m, from))
         end
         local s = spec.steps[saved]
         local at = if s.wake ~= nil then s.wake(m) else nil
@@ -1099,7 +1099,7 @@ local Events = require("@/core/joined_base")("core/events")
 local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 local Kit = require("@/core/joined_quests")("quests/kit")
-local Passengers = require("@/core/joined_screens")("core/passengers")
+local Passengers = require("@/core/joined_tricks")("core/passengers")
 local Ride = require("@/core/joined_2")("core/ride")
 local Run = require("@/core/joined_quests")("quests/run")
 local Spots = require("@/core/joined_2")("core/spots")
@@ -2745,7 +2745,7 @@ Loop[1] = Run.new({
         m.data.people = {}
         for i, who in VISITORS do
             local turn = i * 1.6
-            local at = Kit.beside({ x = m.places.stand.x + math.cos(turn) * (14 + i * 4), y = m.places.stand.y + math.sin(turn) * (14 + i * 4), z = m.places.stand.z }, 3)
+            local at = Kit.beside({ x = m.places.stand.x + math.cos(turn) * (14 + i * 4), y = m.places.stand.y + math.sin(turn) * (14 + i * 4), z = m.places.stand.z }, 3, m.places.stand)
             Kit.person("visitor" .. i, who, at)
             m.data.people[i] = at
         end
@@ -2804,6 +2804,7 @@ Loop[1] = Run.new({
                     local ped = Kit.let_go("visitor" .. near)
                     if ped ~= nil then
                         Game.scare_up(ped, player, false)
+                        Game.release(ped)
                     end
                     m.helped += 1
                     m.trip.say("You", { ({ "Go home!", "Not that way! The other way!", "Leave the towel!", "Run now, ask later!" })[near] }, 2)
@@ -3833,7 +3834,7 @@ Side[2] = mission({
             m.places[stop.id] = Kit.beside(last, 7)
         end
         m.places.far_side = Kit.beside(Kit.street(last, 230), 6)
-        m.places.exhaust = Kit.on_the_way(last, m.places.far_side, 0.5)
+        m.places.exhaust = Kit.roadside(Kit.on_the_way(last, m.places.far_side, 0.5)) -- not in the lane
         return { x = at.x, y = at.y, z = at.z, heading = Kit.way(at, m.places.tunnel) }
     end,
     start = function(m)
@@ -4114,7 +4115,7 @@ Side[5] = mission({
         m.places.plugs = {}
         for i = 1, PLUGS do
             local turn = i / PLUGS * math.pi * 2
-            m.places.plugs[i] = Kit.beside({ x = m.places.door.x + math.cos(turn) * 19, y = m.places.door.y + math.sin(turn) * 19, z = m.places.door.z }, 4)
+            m.places.plugs[i] = Kit.beside({ x = m.places.door.x + math.cos(turn) * 19, y = m.places.door.y + math.sin(turn) * 19, z = m.places.door.z }, 4, m.places.door)
         end
         return { x = m.places.cold.x, y = m.places.cold.y, z = m.places.cold.z, heading = Kit.way(m.places.cold, m.places.door) }
     end,
@@ -4126,7 +4127,8 @@ Side[5] = mission({
         end
         Kit.lamp(m.places.door, { 235, 245, 255 }, 14)
         for i = 1, 2 do
-            Kit.person("guard" .. i, GUARD, Kit.on_the_way(m.places.plugs[i], m.places.plugs[i + 1], 0.5))
+            local a, b = m.places.plugs[i], m.places.plugs[i + 1]
+            Kit.person("guard" .. i, GUARD, Kit.beside({ x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, z = (a.z + b.z) / 2 }, 2, m.places.door)) -- between two fans, not in the street
         end
     end,
     think = function(m, _, dt)

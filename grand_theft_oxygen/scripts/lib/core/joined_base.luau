@@ -82,6 +82,7 @@ Settings.choice({ tab = "Clean-Up Crew", key = "fan_place", label = "Where the f
 number("fan_up", "Fan higher or lower", "If it floats or hides something. Moves while you watch.", " cm", 0, -100, 100, 5, { -30, -10, 0, 10, 30 })
 number("fan_ahead", "Fan forward or back", "", " cm", 0, -100, 100, 5, { -30, -10, 0, 10, 30 })
 
+Settings.switch({ tab = "Clean-Up Crew", key = "crew_aside", label = "Van stands beside the road", help = "Off: at the side of the road, but on it.", default = true })
 number("fan_turn", "Turn the fan round", "If it blows at the van or to the side.", " degrees", 0, 0, 270, 90, { 0, 90, 180, 270 })
 
 local cfg = Settings.values
@@ -193,6 +194,13 @@ function Mode.start(player: string)
     local vx, vy, vz, heading = nil, 0.0, 0.0, 0.0
     if x ~= nil then
         vx, vy, vz, heading = Spots.parking(x + VAN_AWAY, y, z, 150)
+        if vx ~= nil and cfg.crew_aside then
+            local bx, by, bz = Spots.beside_road(vx, vy, vz, heading)
+            Host.log(if bx ~= nil then string.format("the van goes %.0f m off that, beside the road", Game.distance(bx, by, 0, vx, vy, 0)) else "no room beside the road, so the van stands at its side")
+            if bx ~= nil then
+                vx, vy, vz = bx, by, bz
+            end
+        end
     end
     if vx == nil or not add_nest(player) then
         Host.log(string.format("no street: at %.0f %.0f %.0f, for %s", x or 0, y, z, if vx == nil then "the van" else "an outbreak"))
@@ -2656,6 +2664,7 @@ local Settings = require("@/core/joined_base")("core/settings")
 local TAKE_ME, SHOW_ME, MY_OWN = "Take me there", "Show the way", "I'll pick my own"
 local CLOSE_MARKS, ALL_MARKS = "What is close", "Everything"
 local EASY, NORMAL, HARD = "Relaxed", "Normal", "Rough"
+local DRIVERS, OTHER_SIDE, NO_YARD = "Driver's side", "Other side", "Off"
 local A_BUILDING, AN_RV = "A building", "An RV"
 
 local function number(key: string, label: string, help: string, unit: string, default: number, min: number, max: number, step: number, presets: { number })
@@ -2679,14 +2688,17 @@ Settings.choice({ tab = "Holdout", key = "holdout_marks", label = "Marks on the 
 Settings.switch({ tab = "Holdout", key = "holdout_shoppers", label = "Passers-by in your base", help = "Off, nobody new walks in while you are home.", default = false })
 number("holdout_seen", "People you see there", "Fewer is easier on the game. The others still help.", "", 3, 0, 6, 1, { 0, 2, 3, 6 })
 Settings.switch({ tab = "Holdout", key = "holdout_die", label = "People can die", help = "Off, they only get hurt, and the sick get better by themselves.", default = true })
-number("holdout_germs", "Germs in a bite", "Only without the infection meter. At 100 you have a fever and lose health until you take meds. 0 is off.", "", 5, 0, 50, 5, { 0, 5, 10, 20 })
+number("holdout_germs", "Germs in a bite", "Only without the infection meter. At 100 you have a fever until you take meds.", "", 5, 0, 50, 5, { 0, 5, 10, 20 })
+number("holdout_heals", "Infection heals", "A minute, while nothing gets at you. From 60% on it takes meds.", "%", 15, 0, 60, 5, { 0, 5, 15, 30 })
 number("holdout_bite", "Bites hurt", "Compared with the other modes. How rough it is changes this too.", "%", 60, 0, 200, 10, { 30, 60, 100, 150 })
 number("holdout_first", "Bites before you have a base", "Compared with later. Below 100 they also come one at a time.", "%", 40, 0, 200, 10, { 20, 40, 70, 100 })
 number("holdout_rest", "Rest between holds", "How long nothing can grab you after one let go.", " s", 9, 1, 30, 1, { 4, 9, 14, 20 })
 number("holdout_rv_price", "Price of an RV", "In cred, on the list at your stash.", "", 250, 0, 1000, 50, { 0, 100, 250, 500 })
 number("holdout_rv_km", "RV: km for 1 fuel", "Without fuel it runs on food, and then on nerves. 0 is free.", " km", 2, 0, 20, 1, { 0, 1, 2, 5 })
+Settings.choice({ tab = "Holdout", key = "holdout_yard", label = "Fenced yard at the RV", help = "", default = DRIVERS, options = { DRIVERS, OTHER_SIDE, NO_YARD } })
+number("holdout_rv_peace", "RV: peace after getting in", "Nobody pulls you out for so long.", " s", 6, 0, 30, 1, { 0, 3, 6, 15 })
 number("holdout_warm", "Campfires heal", "Health a second next to one, while no zombie is close. 0 is off.", "%", 2, 0, 20, 1, { 0, 1, 2, 5 })
-Settings.switch({ tab = "Holdout", key = "holdout_closed", label = "Customers leave your base", help = "A store you claimed is closed: whoever shops or works there goes home. Off: they stay.", default = true })
+Settings.switch({ tab = "Holdout", key = "holdout_closed", label = "Customers leave your base", help = "Whoever shops or works in a store you claimed goes home.", default = true })
 Settings.switch({ tab = "Holdout", key = "holdout_mercy", label = "A break when badly hurt", help = "No new ones come while you have little health left.", default = true })
 Settings.switch({ tab = "Holdout", key = "holdout_stale", label = "Stale air", help = "Boarded up tight with no fan, the air goes bad and makes zombies stronger.", default = true })
 number("holdout_tanks", "Tanks in a chapter", "Big tanks of bad air to shut off. From the next chapter on.", "", 3, 1, 6, 1, { 1, 2, 3, 5 })
@@ -3008,12 +3020,13 @@ function Stage.message(wide: number, from: number): number
 end
 
 Stage.clear = false -- true: nothing but the game itself, and what is part of the scene
+Stage.off = false -- true: the mod is switched off, see core/power.luau
 Stage.card_ends = 0 -- how far down a card at the top left reaches, so that others stay below it. 0: there is none
 
 -- Runs every frame while there is something to draw on. Only when Host.screens is there.
 function Stage.hud(draw: () -> ())
     Host.screens.hud(function()
-        if not Stage.clear then
+        if not Stage.clear and not Stage.off then
             draw()
         end
     end)
@@ -3849,6 +3862,16 @@ Settings.info({
     end,
 })
 
+local LIFELIKE, BASE_TOO, NEVER = "Gruesome looks", "Base too", "Never"
+Settings.choice({
+    tab = "Zombies",
+    key = "lifelike_people",
+    label = "Lifelike Bob and Gale",
+    help = "Which looks have the lifelike Bob and Dr. Gale Force. Never: as they were before.",
+    default = LIFELIKE,
+    options = { LIFELIKE, BASE_TOO, NEVER },
+})
+
 Settings.switch({ tab = "Zombies", key = "sculpted_runners", label = "Sculpted runners", help = "Off: ordinary people with bloody skin.", default = false })
 
 -- Whether this kind changes only the skin and the way someone moves, and not the body.
@@ -4003,6 +4026,12 @@ end
 function Kinds.character(name: string, stand_ins: { string }): string?
     local cartoony, realistic = Kinds.model_for(name), Kinds.model_for(name .. " Real")
     local wanted = if Kinds.realistic() then { realistic, cartoony } else { cartoony, realistic }
+    -- Bob and Dr. Gale Force have a lifelike one too. With mixed looks it comes whenever the Base one would.
+    local lifelike = Kinds.model_for(name .. " Gruesome")
+    is_model_of_ours(lifelike)
+    if Kinds.realistic() and (cfg.lifelike_people == BASE_TOO or cfg.lifelike_people == LIFELIKE and cfg.look ~= BASE) then
+        table.insert(wanted, 1, lifelike)
+    end
     is_model_of_ours(cartoony)
     is_model_of_ours(realistic)
     for _, model in stand_ins do
@@ -4119,7 +4148,7 @@ local TAB_OF_MODE = { ["Play as the zombie"] = "Your zombie", ["Scavenger hunt"]
 -- changes the look is never among what makes it harder, whichever file it is in.
 local MOVED: { [string]: { string } } = {
     Zombies = { "color_power" },
-    Style = { "look", "blood", "real_hits", "blood_spray", "heads_burst", "sick_skin", "show_breath", "silly_heads", "silly_backs", "costumes", "gruesome_gang", "sculpted_runners", "runner_lean" },
+    Style = { "look", "blood", "real_hits", "blood_spray", "heads_burst", "sick_skin", "show_breath", "silly_heads", "silly_backs", "costumes", "gruesome_gang", "lifelike_people", "sculpted_runners", "runner_lean" },
     Colors = { "marks" },
     ["Fog looks"] = { "fog_clouds", "fog_ring", "fog_car", "fog_road", "fog_dark", "fog_haze" },
     Sounds = { "sounds_on", "sound_volume", "sound_set", "zombie_voices", "voices_volume", "breathing", "bite_volume", "horde_volume", "sound_walls", "heart_volume", "heart_below" },
@@ -4254,6 +4283,7 @@ end
 
 local Pages = {}
 
+Settings.switch({ tab = "Options", key = "mod_on", label = "Whole mod", help = "Off: what is going on ends, and nothing of ours is left in your game until you switch it on again. Your progress stays.", default = true, everyday = true, stays = true })
 Settings.switch({ tab = "Options", key = "testing_tools", label = "Testing tools", help = "Adds a Testing page with the test buttons and the guided test. For testers.", default = false })
 Settings.switch({ tab = "Options", key = "advanced", label = "Advanced", help = "Shows every setting there is. Off: only the everyday ones. What you changed keeps working.", default = false })
 
@@ -4303,8 +4333,15 @@ function Pages.build()
     end
 end
 
+local function is_off(): boolean
+    return Settings.picked("mod_on") == false
+end
+
 -- The names of the pages that can be opened now.
 function Pages.names(): { string }
+    if is_off() then
+        return { "Play" }
+    end
     local names = {}
     for _, page in PAGES do
         if not page.tools or cfg.testing_tools then
@@ -4373,6 +4410,10 @@ end
 -- What is on a page.
 function Pages.rows(name: string): { Row }
     local list: { Row } = {}
+    if is_off() then
+        local item = Settings.item("mod_on") :: Settings.Item
+        return { { kind = "item", label = "", help = "Grand Theft Oxygen is switched off. Switch it on to play, and all the other settings are back too.", item = item } }
+    end
     if name == "Play" then
         for _, key in PLAY do
             local item = Settings.item(key)
@@ -4425,9 +4466,12 @@ function Pages.rows(name: string): { Row }
         end
     end
     if name == "Options" then
+        table.insert(list, 1, line(Settings.item("mod_on") :: Settings.Item))
         table.insert(list, { kind = "reset", label = "Reset everything", help = "Settings go back to the values the mod came with. Your own presets and your progress stay." })
         for _, item in by_tab.Options do
-            table.insert(list, line(item))
+            if item.key ~= "mod_on" then
+                table.insert(list, line(item))
+            end
         end
     end
     return list
@@ -4546,6 +4590,16 @@ function Events.fire(name: string, ...: any)
     end
 end
 
+-- So many of them from this one on. False when there are none left. For what would be too much for one frame.
+function Events.fire_some(name: string, from_here: number, many: number): boolean
+    local list = handlers[name] or {}
+    if from_here > #list then
+        return false
+    end
+    Events.run_all(name, list, from_here, math.min(#list, from_here + many - 1), 0)
+    return true
+end
+
 function Events.run_all(name: string, list: { any }, from_here: number, to_there: number, passed: number, ...: any)
     clock += passed
     for i = from_here, to_there do
@@ -4630,6 +4684,7 @@ type Item = {
     closes: boolean?, -- action: close the panel first
     shown: (() -> boolean)?, -- not there while this says no. Only in our own screen
     text: (() -> string)?, -- info
+    stays: boolean?, -- true: a reset leaves it as it is
     everyday: boolean?, -- true: also shown without Advanced, see EVERYDAY in ui/pages.luau
     has_help: boolean?, -- info: can be stepped onto, to read its help
 }
@@ -4780,7 +4835,7 @@ end
 
 function Settings.reset()
     for _, item in Settings.items do
-        if item.default ~= nil and own[item.key] ~= item.default then
+        if item.default ~= nil and own[item.key] ~= item.default and not item.stays then
             Settings.set(item.key, item.default)
         end
     end
@@ -4848,7 +4903,12 @@ Game.tally = {
     ["VISE::_CREATE_VEHICLE"] = 0,
     ["OBJECT::DELETE_OBJECT"] = 0,
     ["VEHICLE::DELETE_VEHICLE"] = 0,
+    ["ENTITY::SET_ENTITY_AS_MISSION_ENTITY"] = 0,
 } :: { [string]: number }
+-- addons/reserved.luau puts its own here: whether the game can hold more for us.
+function Game.room(_what: string): boolean
+    return true
+end
 Game.calls = 0 -- all of them
 Game.calls_now = 0
 Events.count_calls = function(): number
@@ -4998,6 +5058,9 @@ function Game.call(name: string, signature: string, ...: any): ...any
     local times = Game.tally[name]
     if times ~= nil then
         Game.tally[name] = times + 1
+        if Game.marked ~= nil and name == "ENTITY::SET_ENTITY_AS_MISSION_ENTITY" then
+            Game.marked(first)
+        end
     end
     return answer(name, pcall(Host.call_native, name, signature, ...))
 end
@@ -5088,9 +5151,15 @@ Game.kept = {} :: { [string]: boolean }
 -- Gives a body back to the game to clean up.
 function Game.release(ped: string)
     if not Game.kept[ped] and Game.exists(ped) then
+        if Game.car_waits ~= nil and Game.car_waits(ped) then
+            return
+        end
         local handle = buffer.create(16)
         buffer.writestring(handle, 0, ped, 16)
         Game.call("ENTITY::SET_ENTITY_AS_NO_LONGER_NEEDED", "buf->", handle)
+        if Game.given ~= nil then
+            Game.given(ped)
+        end
     end
 end
 
@@ -5625,6 +5694,13 @@ local function accept(row: Pages.Row): boolean
         return not item.closes
     elseif item.key == "mode" then
         picking = table.find(Pages.modes(), Settings.values.mode) or 1
+    elseif item.key == "mod_on" then
+        local on = not Settings.values.mod_on
+        Settings.set("mod_on", on)
+        if on then
+            to_top()
+        end
+        return on
     elseif item.kind ~= "number" then
         change(item, 1)
     end
@@ -5856,11 +5932,11 @@ function screen:update(dt: number): boolean
     end
     local stay = true
     if input.pressed("left") and not only_keys then
-        if row.item ~= nil then
+        if row.item ~= nil and row.item.key ~= "mod_on" then
             change(row.item, -1)
         end
     elseif input.pressed("right") and not only_keys then
-        if row.item ~= nil then
+        if row.item ~= nil and row.item.key ~= "mod_on" then
             change(row.item, 1)
         end
     elseif input.pressed("accept") then

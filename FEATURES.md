@@ -40,7 +40,7 @@ The newly turned punch and kick, and the evolved ones grab you for a moment. You
 - **It drains** after 4 seconds without a hit. Fans, broken windows and the pockets in Last Breath are fresh air, and that works in a fight, too. Indoors, and in bad air, it takes four times as long.
 - **Half of it goes** with a Second Wind can, a Pure Oxygen can or Bob's Big Breath. **Nose Plugs** and **body armor** each halve what a hit adds.
 - **A crowd, or a hit from behind,** makes it worse.
-- In a quest you go back to the last safe point. In Holdout, meds and a good night bring it down.
+- In a quest you go back to the last safe point. In Holdout, meds and a good night bring it down, and under 60% it heals by itself. 🟡
 
 Under Difficulty, Combat and infection, **How you get infected** set to Chance brings back alpha 1.6, where one unlucky hit is enough. **Combat: Classic** is the way before that, where they hold you and bite. Best scores of the three are kept apart.
 
@@ -70,7 +70,7 @@ Claim a store by clearing it out, and pick where your stash goes. 🟢 By day yo
 - **People** at the pink marks. Invite them, walk them home, and take them along if you like. They have skills and quirks. 🟢 People at work in the rooms haven't been seen in the real game yet. 🟡
 - **Eight rooms for five places:** beds, veggies, sick bay, workbench, fan, lookout, radio and lounge. 🟡
 - **Infested places** that grow until you clear them, **outposts** that send supplies, and **tanks of bad air** with a big one guarding each. 🟢
-- **An RV as your base.** Get one for 250 cred from the Radio list at your stash, or start with one. Drive, get out, and make camp next to it. It has room for three rooms. The longer you stay, the more zombies find you. 🟢
+- **An RV as your base.** Get one for 250 cred from the Radio list at your stash, or start with one. Drive, get out, and make camp next to it. It has room for three rooms. The longer you stay, the more zombies find you. 🟢 A fenced yard stands beside it, with one gap to board up. 🟢
 - **Campfires** outside your base, or anywhere in the city. They warm your people, save food and heal you while no zombie is close. 🟢
 - **Winning:** shut off all the tanks and hold one last night. Then a harder chapter begins with the same base. 🟡
 
@@ -125,7 +125,7 @@ Seven kinds, each with a power it warns you about first. All seven have been see
 
 ## The gruesome gang
 
-Our evolved zombies and Patient Zero have a rotten, real-looking version for the Gruesome looks, from Rated Yikes up. 🟢 About one in three that evolve becomes one of them, one of each at a time. On Rated Cute and Rated Ouch you meet the cute ones. **Gruesome gang**, under Looks, Style, blood and costumes, switches them off.
+Our evolved zombies and Patient Zero have a rotten, real-looking version for the Gruesome looks, from Rated Yikes up. 🟢 About one in three that evolve becomes one of them, one of each at a time. On Rated Cute and Rated Ouch you meet the cute ones. **Gruesome gang**, under Looks, Style, blood and costumes, switches them off. Bob and Dr. Gale Force have a lifelike version from Rated Yikes up, too. 🟢
 
 ## Five rare zombies
 
@@ -291,6 +291,7 @@ Add any of 16 twists to a game. Highly contagious has been played with. 🟢 The
 ## Settings and testing
 
 - **Our own settings screen** on END. Six simple pages, and time nearly stops while you are in it. 🟢 It shows the everyday settings. **Advanced**, under Options, shows all of them. 🟢 There is a mouse pointer too. 🟢 It hasn't been checked on LarpCity yet. 🟡
+- **Whole mod**, the first line under Options and on our page in the VISE Menu, turns everything off and on again without a restart. 🟢
 - **Start over at 0**, under Options, wipes your progress in the mod. It asks first, and you can take it back until you play again. 🟡
 - **Measure what the mod costs**, under Testing, shows what our script takes on your PC. 🟢
 - **Testing tools** you switch on under Options: a mode that puts any character in front of you, in any look, with any power. 🟢

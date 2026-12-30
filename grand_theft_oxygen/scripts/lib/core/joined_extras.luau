@@ -570,7 +570,7 @@ local Fallen = require("@/core/joined")("core/fallen")
 local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 local Rules = require("@/core/joined_base")("core/rules")
-local Vehicles = require("@/core/joined_2")("core/vehicles")
+local Vehicles = require("@/core/joined_rare")("core/vehicles")
 local Zombies = require("@/core/zombies")
 
 local Notices = require("@/core/joined_base")("ui/notices")
@@ -630,6 +630,7 @@ local function tell()
         tally["VISE::_REQUEST_MODEL_OUTFIT"], tally["MISC::_RELEASE_OUTFIT_REQUEST"], tally["VISE::_CREATE_OBJECT"], tally["OBJECT::DELETE_OBJECT"], tally["VISE::_CREATE_VEHICLE"], tally["VEHICLE::DELETE_VEHICLE"]
     ))
     Host.log("counts: scripts a frame: " .. costs())
+    Host.log(string.format("counts: worn on bodies: %d objects asked for, %d deleted by us", Host.worn_asked, Host.worn_deleted))
 end
 
 -- With more zombies than usual, or more asked for: every ten seconds how many there are and what they cost.
@@ -4000,7 +4001,7 @@ Events.on("tick", function(dt)
     for i = #leaving, 1, -1 do
         local w = leaving[i]
         Host.update_worn_prop(w.prop, dt, false, Game.NOBODY)
-        if Game.now >= w.off_at :: number + TIDY then
+        if Game.now >= w.off_at :: number + TIDY and Host.is_tidy(w.prop) then
             table.remove(leaving, i)
         end
     end

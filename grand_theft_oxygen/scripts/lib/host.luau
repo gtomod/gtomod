@@ -155,12 +155,26 @@ function Host.on_draw(fn: () -> ())
 end
 
 -- Runs when the mod is reloaded or removed while the game goes on, not when the game closes.
-function Host.on_unload(fn: () -> ())
+local farewells: { () -> () } = {}
+function Host.on_unload(fn: () -> (), whole: boolean?)
+    if not whole then
+        table.insert(farewells, fn)
+    end
     vise.on_unload(function(reason: string)
         if reason ~= "shutdown" then
             fn()
         end
     end)
+end
+
+-- The same without leaving, for core/power.luau. Not the one of main.luau, `whole`, which is for the mod as a whole.
+function Host.say_goodbye()
+    for _, fn in farewells do
+        local ok, problem = pcall(fn)
+        if not ok then
+            Host.problem("a part could not give back what it holds: " .. tostring(problem))
+        end
+    end
 end
 
 -- A plugin in this package. The two talk with words, over VISE's events. Nobody hears it when there is no plugin.
@@ -209,9 +223,32 @@ end
 
 -- Spawns characters while the game runs: spawn_async, untrack, tick and cleanup.
 local spawners: { any } = {}
+local MOST_KNOWN = 300
+local known: { [string]: boolean }, in_order = {}, {} :: { string } -- who was handed out, by any of them
+local function remember(ped: any)
+    if type(ped) ~= "string" or known[ped] then
+        return
+    end
+    known[ped] = true
+    table.insert(in_order, ped)
+    if #in_order > MOST_KNOWN then
+        known[table.remove(in_order, 1) :: string] = nil
+    end
+end
+
 function Host.new_spawner(): any
     local spawner = NpcDirector.Director.new({ default_cleanup_mode = "delete" })
     table.insert(spawners, spawner)
+    local leaves_out = spawner._exclude_map
+    if type(leaves_out) == "function" then
+        spawner._exclude_map = function(self: any): any
+            local all = leaves_out(self)
+            for ped in known do
+                all[ped] = true
+            end
+            return all
+        end
+    end
     for _, what in { "tick", "cleanup" } do
         local real = spawner[what]
         spawner[what] = function(...: any): ...any
@@ -225,10 +262,21 @@ function Host.new_spawner(): any
     spawner.spawn_async = function(self: any, spec: any, done: any): any
         return ask(self, spec, done and function(...: any)
             Host.moment()
+            remember((...))
             done(...)
         end)
     end
     return spawner
+end
+
+-- Whether somebody who was asked for is still on the way.
+function Host.something_comes(): boolean
+    for _, spawner in spawners do
+        if type(spawner._pending) == "table" and #spawner._pending > 0 then
+            return true
+        end
+    end
+    return false
 end
 
 Host.POLICE_WEAPONS = NpcDirector.LOADOUTS.POLICE_OFFICER -- a `loadout` for spawn_async
@@ -669,6 +717,21 @@ Host.rest_of = nil :: any -- set by core/rests
 
 function Host.new_worn_prop(spec: any): any
     local prop = require("body_prop").new(spec)
+    prop.only_worn = true
+    for _, model in spec.models do
+        local ours = false
+        for _, start in Host.ONLY_WORN do
+            ours = ours or string.find(model, start) ~= nil
+        end
+        prop.only_worn = prop.only_worn and ours
+    end
+    local drop = prop.drop
+    if type(drop) == "function" then
+        prop.drop = function(self: any, handle: string)
+            Host.worn_deleted += 1
+            drop(self, handle)
+        end
+    end
     if spec.head ~= nil and type(prop.target) == "function" then
         prop.want_bone = spec.head
         on_the_head(prop, spec.head, spec.is_straight)
@@ -698,12 +761,59 @@ function Host.may_search_bones(): boolean
     return true
 end
 
+-- Whether nothing that was asked for can still come. VISE forgets a request after 300 seconds by itself.
+function Host.is_tidy(prop: any): boolean
+    return (type(prop.asked) ~= "table" or #prop.asked == 0) and (type(prop.leftover) ~= "table" or #prop.leftover == 0)
+end
+
 -- Call every frame. False when it broke, and why. A wound that is on hangs there by itself, so it is only looked after a few times a second.
 local CARE_EVERY = 0.25
 local let_go = 0
+Host.worn_asked, Host.worn_deleted = 0, 0 -- for the log. Those that go with their body are in neither.
+
+-- What was asked for and comes when nobody wants it any more falls to the street at once. VISE looks for it once a second and only
+-- 10 cm around where it was asked for, so it was never found and stayed in the game for good. So it is looked for in every frame,
+-- and what slipped through all the same is looked for further around. Only models that nothing but bodies wear: a hat may be a
+-- thing that belongs in the street.
+local FELL_WITHIN, FELL_AFTER, FELL_EVERY = 3.0, 1.0, 1.0 -- metres, seconds
+Host.ONLY_WORN = { "^gto_torn_", "^gto_belly_", "^gto_bone_", "^gto_gut_link", "^gto_chest_hole" }
+local open_asks: { [any]: boolean } = setmetatable({}, { __mode = "k" }) :: any -- of those that still want what they asked for
+Host.worn_found = 0
+
+local function is_open(prop: any): boolean
+    return type(prop.asked) == "table" and #prop.asked > 0
+end
+
+local function look_where_it_fell(prop: any)
+    if not prop.only_worn or (prop.clock or 0) < (prop.fell_at or 0) then
+        return
+    end
+    prop.fell_at = prop.clock + FELL_EVERY
+    for i = #prop.asked, 1, -1 do
+        local ask, taken = prop.asked[i], prop.clock - prop.asked[i].t < FELL_AFTER
+        for other in open_asks do -- it may be somebody else's, who has yet to find it
+            if other ~= prop and not taken then
+                for _, their in other.asked do
+                    taken = taken or their.model == ask.model and math.abs(their.at[1] - ask.at[1]) + math.abs(their.at[2] - ask.at[2]) < 3 * FELL_WITHIN
+                end
+            end
+        end
+        local handle = if taken then nil else prop:find(ask.at, FELL_WITHIN, ask.model)
+        if handle ~= nil and handle ~= prop.obj then
+            prop:drop(handle)
+            table.remove(prop.asked, i)
+            Host.worn_found += 1
+            if Host.worn_found <= 20 then
+                Host.log(string.format("wounds: one that came too late had fallen down, taken away (%d so far)", Host.worn_found))
+            end
+        end
+    end
+end
 
 function Host.update_worn_prop(prop: any, dt: number, wanted: boolean, ped: string): (boolean, string?)
-    if wanted and prop.sparing and prop.stage == "worn" and prop.kept and prop.ped == ped then
+    local open = is_open(prop)
+    local spare = open and (not wanted or prop.obj ~= nil)
+    if wanted and prop.sparing and prop.stage == "worn" and prop.kept and prop.ped == ped and not open then
         prop.owed = (prop.owed or 0) + dt
         if prop.owed < CARE_EVERY then
             return true, nil
@@ -717,8 +827,18 @@ function Host.update_worn_prop(prop: any, dt: number, wanted: boolean, ped: stri
             end
         end
     end
-    local had = prop.obj
+    local had, was = prop.obj, prop.stage
+    if spare and type(prop.since_sweep) == "number" and (type(prop.leftover) ~= "table" or #prop.leftover == 0) then -- a second between two tries to delete
+        prop.since_sweep = math.huge -- VISE looks right now, not once a second
+    end
     local fine, problem = pcall(prop.update, prop, dt, wanted, ped)
+    if spare and is_open(prop) then
+        pcall(look_where_it_fell, prop)
+    end
+    open_asks[prop] = if wanted and prop.obj == nil and is_open(prop) then true else nil
+    if was == "none" and prop.stage == "spawning" then
+        Host.worn_asked += 1
+    end
     if prop.obj ~= had then
         Host.moment()
     end
@@ -939,6 +1059,16 @@ function Host.hold_clip(ped: string, file: string, clip: string): (boolean, stri
     return status == "playing" or status == "queued", status
 end
 
+-- Has somebody do a movement over and over until they are told something else.
+function Host.loop_clip(ped: string, file: string, clip: string): (boolean, string?)
+    local ok, result = pcall(vise.anim.play, ped, file, clip, { loop = true, hold_last_frame = false, blend_in = 0.2, blend_out = 0.2, start_phase = math.random() * 0.4 + 0.01, rate = 1, upper_body = false, secondary = false, timeout = 5 })
+    if not ok then
+        return false, tostring(result)
+    end
+    local status = if type(result) == "table" then result.status else tostring(result)
+    return status == "playing" or status == "queued", status
+end
+
 function Host.clip_plays(ped: string, file: string, clip: string): boolean
     local ok, plays = pcall(vise.anim.is_playing, ped, file, clip, 3)
     return ok and plays == true
@@ -1042,6 +1172,16 @@ end
 
 function Host.stop_sound(id: number)
     pcall(vise.audio.stop, id)
+end
+
+-- Silences all that still plays.
+function Host.hush()
+    for _, list in { placed, at_ears } do
+        for _, id in list do
+            Host.stop_sound(id)
+        end
+        table.clear(list)
+    end
 end
 
 -- Reads a sound without letting it be heard. The first time a file is opened can hold the game up for a tenth of a second.
@@ -1179,6 +1319,21 @@ function Host.counts(): { [string]: number }
         end
     end
     return out
+end
+
+-- Whether VISE can say which car it has made.
+local tracks: boolean? = nil
+function Host.can_track(): boolean
+    if tracks == nil then
+        local all = true
+        for _, name in { "VISE::_CREATE_VEHICLE_TRACKED", "VISE::_CREATE_RESULT", "VISE::_CREATE_RELEASE" } do
+            local ok, there = pcall(vise.native.resolve, name)
+            all = all and ok and there ~= nil
+        end
+        tracks = all
+        Host.log(if all then "cars: VISE says which one it made" else "cars: VISE doesn't say which one it made, so they are looked for")
+    end
+    return tracks == true
 end
 
 -- What the scripts have cost since they were loaded: ticks and milliseconds of each, and the memory in KB. Ours too.
