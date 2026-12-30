@@ -4,7 +4,7 @@ Alpha 1.7, builds 1 to 97.
 
 Grand Theft Oxygen went from one test script to twelve game modes and three quests in 97 builds. This page covers all of them, newest first.
 
-**Build 97b is the newest, and it is still an alpha. Test versions ran for up to 66 minutes on Vodka Continued, without a crash. Expect rough edges, and make a manual save before you play.**
+**Build 97b is the newest, and it is still an alpha. Test versions ran for over 2 hours on Vodka Continued and 2 hours on Tequila, without a crash. Expect rough edges, and make a manual save before you play.**
 
 ## Highlights of builds 1 to 97
 

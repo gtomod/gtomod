@@ -106,9 +106,9 @@ Also new:
 
 ### Not seen in the real game yet
 
-Test versions ran for up to 66 minutes on Vodka Continued, without a crash. We haven't checked these yet, so tell us how they go:
+Test versions ran for over 2 hours on Vodka Continued and 2 hours on Tequila, without a crash. We haven't checked these yet, so tell us how they go:
 
-- This version on VODKA, Tequila and LarpCity, and with AMD cards
+- This version on VODKA and LarpCity, and with AMD cards
 - What we fixed since alpha 1.7 came out:
   - Fewer bodies where you fight in one spot
   - No grabs through bars and fences
