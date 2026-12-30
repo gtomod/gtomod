@@ -185,14 +185,15 @@ You can change all of them under Options, Keys. On a controller, hold LB and pre
 
 - The first install takes about ten minutes, because the characters and skins are made on your PC.
 - After a game update, the characters stop working until you run **Install or update** again.
-- An update of VODKA, Vodka Continued, Tequila or LarpCity can empty the `scripts` folder next to its .exe. Your settings and best scores are in
+- An update of VODKA, Vodka Continued, Tequila, LarpCity or LMB can empty the `scripts` folder next to its .exe. Your settings and best scores are in
   it, so copy that folder to a safe place first.
 - If you can't move after a grab, open VISE's own menu with **Insert** and choose Self, Animation Player, **Stop Animation**.
 - VISE's own **Warp Into Nearest Vehicle**, under Vehicle in the VISE Menu, freezes the game, also without a mode of ours running. Get into cars the normal way.
 - The torn bellies need our characters. If you installed only the mod, they stay off.
-- The game can get slower the longer it runs, over an hour or more. We saw it on VODKA with several mods at once, also with our scripts taken out, and don't know the cause yet. Starting the game again cures it.
+- The game can get slower the longer it runs, over an hour or more. We saw it on VODKA with several mods at once, also with our scripts taken out, and don't know the cause yet. Starting the game again cures it. On Vodka Continued and Tequila, our 2 hour runs held up fine.
 - With VISE's own setting Live hover previews on, the game gets slower once you have looked through its list of weapons, until you restart it. The installer switches it off once. Switch it on again if you like it.
 - The experimental version of Tequila (tequila-native.exe) isn't supported. Play the normal one.
+- In Holdout, don't make camp while the RV stands in water, or your camp stands in it too. At the stash beside the RV, F can put you in the RV instead. Take a step to the side and press again.
 - **Save before a quest.** If the game saves by itself in the middle of one and you load that save, you are still in the other city. **Take me back now**, under Extras, Detour, puts you back.
 - If you can't get to a goal in a quest, **Skip this part**, under Extras, Missions, gets you on.
 - More than 24 zombies at once can slow the game down, and the game may not have room for as many as you ask for.
