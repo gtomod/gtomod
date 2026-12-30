@@ -85,7 +85,7 @@ local TURNED = 0.05 -- radians that it may turn while it stands there
 local LITTLE, NORMAL, LOTS = "A little", "Normal", "A lot"
 local BURSTS = { [LITTLE] = { pieces = 5, size = 0.7 }, [NORMAL] = { pieces = 10, size = 1.0 }, [LOTS] = { pieces = 16, size = 1.4 } }
 local POOLS = 2 -- so many blasts' worth of pieces
-local MADE_EVERY, MOVED_EVERY, FOUND_WITHIN, GIVES_UP = 0.06, 4.0, 0.2, 3.0
+local MADE_EVERY, MOVED_EVERY, FOUND_WITHIN, GIVES_UP = 0.06, 4.0, 0.2, 60.0
 local BELOW, APART, FAR = 9.0, 0.45, 25.0 -- metres: under you, from one to the next, and how far off they may be left behind
 local KEPT_FOR = 45.0 -- seconds after you put the shotgun away
 local FALLS = 9.8
@@ -754,7 +754,8 @@ local function lining(one: One, dt: number)
     local fine, problem = Host.update_worn_prop(prop, dt, true, one.ped)
     if not fine then
         Host.problem("holes: " .. tostring(problem))
-        one.prop, one.settled, one.empty = nil, true, true
+        unline(one)
+        one.settled, one.empty = true, true
     elseif one.settled then
         local text = Bodies.settle(one.rests, prop, one.ped, one.state == "done" or one.state == "falls" and Game.dead(one.ped))
         if text ~= nil then
@@ -1006,7 +1007,7 @@ Events.on("tick", function(dt)
     for i = #leaving, 1, -1 do
         local one = leaving[i]
         Host.update_worn_prop(one.prop, dt, false, if Game.exists(one.ped) then one.ped else Game.NOBODY)
-        if Game.now >= one.gone_at then
+        if Game.now >= one.gone_at and Host.is_tidy(one.prop) then
             table.remove(leaving, i)
         end
     end
@@ -1863,6 +1864,7 @@ parts["core/objects"] = function()
 --
 -- Puts the game's own objects in the world and takes them away again.
 
+local Events = require("@/core/joined_base")("core/events")
 local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 
@@ -1876,12 +1878,34 @@ local Objects = {}
 local BRANDS = { prop_am_beer_logger_can_01a = "can", prop_am_energy_blackdragon_can_01a = "can", prop_am_icebox_01a = "sign" }
 Objects.branded = setmetatable({}, { __mode = "k" }) :: any -- what is Vice Breeze, and which picture it gets: see addons/vice_breeze.luau
 
--- The game does not hand over what it makes, so it has to be looked for.
+local ours: { [any]: boolean } = setmetatable({}, { __mode = "k" }) :: any -- what `create` made
+local whose: { [string]: any } = setmetatable({}, { __mode = "v" }) :: any -- which of them a handle belongs to
+local late: { { object: Object, until_at: number } } = {} -- not there yet when it was taken away
+local LATE_FOR, next_late = 60.0, 0.0 -- seconds
+local BESIDES = { 0, 1, 0.5, 1.5, 0.25, 1.25, 0.75, 1.75 } -- half turns
+
+-- The game does not hand over what it makes, so it has to be looked for. It only ever names the closest one, so when that is
+-- another of ours, it is asked again from places around, until it names one that is nobody's.
 function Objects.find(object: Object, within: number?): string?
+    local near = within or NEAR
+    local model = Host.model_hash(object.model)
     for _, mission in { true, false } do
-        local handle = Game.call("OBJECT::GET_CLOSEST_OBJECT_OF_TYPE", "v3,f32,u64,u64,b->h", object.x, object.y, object.z, within or NEAR, Host.model_hash(object.model), 0, mission)
+        local handle = Game.call("OBJECT::GET_CLOSEST_OBJECT_OF_TYPE", "v3,f32,u64,u64,b->h", object.x, object.y, object.z, near, model, 0, mission)
         if Game.exists(handle) then
-            return handle
+            if not ours[object] then
+                return handle
+            elseif whose[handle] == nil or whose[handle] == object then
+                whose[handle] = object
+                return handle
+            end
+            for _, turn in BESIDES do
+                local x, y = object.x + math.cos(turn * math.pi) * near, object.y + math.sin(turn * math.pi) * near
+                handle = Game.call("OBJECT::GET_CLOSEST_OBJECT_OF_TYPE", "v3,f32,u64,u64,b->h", x, y, object.z, near, model, 0, mission)
+                if Game.exists(handle) and (whose[handle] == nil or whose[handle] == object) then
+                    whose[handle] = object
+                    return handle
+                end
+            end
         end
     end
     return nil
@@ -1891,6 +1915,7 @@ function Objects.create(model: string, x: number, y: number, z: number): Object
     Game.call("VISE::_CREATE_OBJECT", "u64,v3,b->i32", Host.model_hash(model), x, y, z, false)
     local object: Object = { model = model, x = x, y = y, z = z, handle = nil, since = Game.now }
     Objects.branded[object] = BRANDS[model]
+    ours[object] = true
     return object
 end
 
@@ -1911,10 +1936,30 @@ function Objects.remove(object: Object)
     if handle ~= nil and Game.exists(handle) then
         local out = buffer.create(16)
         buffer.writestring(out, 0, handle, 16)
-        Game.gone[handle] = true -- two of the same close together can share the one that was found
+        Game.gone[handle] = true
+        whose[handle] = nil
         Game.call("OBJECT::DELETE_OBJECT", "buf->", out)
+    elseif object.handle == nil and ours[object] and string.sub(object.model, 1, 4) == "gto_" then -- the game has none of those itself
+        table.insert(late, { object = object, until_at = Game.now + LATE_FOR })
     end
 end
+
+Events.on("tick", function()
+    if #late == 0 or Game.now < next_late then
+        return
+    end
+    next_late = Game.now + 1
+    for i = #late, 1, -1 do
+        local one = late[i]
+        if Game.now >= one.until_at then
+            table.remove(late, i)
+        elseif Objects.find(one.object, 4.0) ~= nil then
+            table.remove(late, i)
+            Host.log(one.object.model .. " came late, so it is taken away now")
+            Objects.remove(one.object)
+        end
+    end
+end)
 
 -- Every frame until it has a handle, for something as tall as a machine: it stands straight, turned to `heading`, however
 -- the ground slopes, and nothing knocks it over.
@@ -1995,13 +2040,28 @@ local started_at = 0.0
 local next_note = 0.0
 local save: number? = nil -- the story save this game was started in
 
+-- Whether the player has switched the whole mod off, see core/power.luau.
+local function is_off(): boolean
+    if Settings.picked("mod_on") ~= false then
+        return false
+    end
+    Notices.say("Grand Theft Oxygen is switched off. Switch it on first")
+    return true
+end
+
 -- Starts the picked mode, or ends the one that is running, on the next frame.
 function Outbreak.toggle()
+    if is_off() then
+        return
+    end
     want_toggle = true
 end
 
 -- Starts this mode on the next frame, whichever one is picked in the settings. Another one that is running ends.
 function Outbreak.play(name: string)
+    if is_off() then
+        return
+    end
     want_mode = name
 end
 
@@ -2173,10 +2233,13 @@ local splits = true
 
 function Outbreak.tick(step: number)
     local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
+    if (want_toggle or want_mode ~= nil) and Outbreak.waits ~= nil and Outbreak.waits(want_mode) then
+        want_toggle, want_mode = false, nil -- a quest winds up first and starts it then
+    end
     if want_toggle then
         want_toggle = false
         if Outbreak.phase ~= "off" then
-            Outbreak.finish("The outbreak is over")
+            Outbreak.finish(if Outbreak.mode ~= nil and Outbreak.mode.name == "Holdout" then "See you at your base" else "The outbreak is over")
         elseif Game.valid(player) then
             start(player)
         end
@@ -3388,7 +3451,7 @@ parts["core/ride"] = function()
 local Events = require("@/core/joined_base")("core/events")
 local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
-local Vehicles = require("@/core/joined_2")("core/vehicles")
+local Vehicles = require("@/core/joined_rare")("core/vehicles")
 
 local APPEARS_AT = 80.0 -- metres
 local CLOSE = 25.0 -- metres from where it was put; whatever you get into there is the one
@@ -3442,7 +3505,11 @@ end
 
 -- The game crashes when a vehicle goes that was not made by a script, or that has people in it.
 local function is_empty(vehicle: string): boolean
-    for seat = -1, 7 do
+    local passengers = Game.call("VEHICLE::GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS", "h->i32", vehicle)
+    if type(passengers) ~= "number" or passengers < 0 or passengers > 15 then
+        return false
+    end
+    for seat = -1, passengers - 1 do -- a seat that it doesn't have counts as not free
         if Game.call("VEHICLE::IS_VEHICLE_SEAT_FREE", "h,i32->b", vehicle, seat) == false then
             return false
         end
@@ -4271,11 +4338,14 @@ function Spots.near(ped: string, away: number, hidden: boolean): (number?, numbe
     end
     local fx, fy, fz = nil, 0.0, 0.0
     local from = math.random() * math.pi * 2
-    for i = 1, 8 do
+    for i = 1, 16 do
+        if i == 9 and fx ~= nil then
+            break -- off the pavement only when there is none
+        end
         local turn = from + i * math.pi / 4
         local x, y = px + math.cos(turn) * away, py + math.sin(turn) * away
         local out = buffer.create(16)
-        if Game.call("PATH::GET_SAFE_COORD_FOR_PED", "v3,b,buf,i32->b", x, y, pz, true, out, 0) == true then
+        if Game.call("PATH::GET_SAFE_COORD_FOR_PED", "v3,b,buf,i32->b", x, y, pz, i <= 8, out, 0) == true then
             local sx, sy, sz = buffer.readf32(out, 0), buffer.readf32(out, 4), buffer.readf32(out, 8)
             local d = Game.distance(sx, sy, sz, px, py, pz)
             if d > away * 0.5 and d < away * 1.5 then
@@ -4397,6 +4467,20 @@ local function blocked(ax: number, ay: number, bx: number, by: number, z: number
     return Game.call("SHAPETEST::GET_SHAPE_TEST_RESULT", "i32,buf,buf,buf,buf,b->u32", test, hit, at, normal, entity, false) == 2 and buffer.readi32(hit, 0) ~= 0
 end
 
+-- The first thing on the line from one place to another, of what `kinds` adds up to: 1 the city, 2 vehicles, 16 things, 64 glass.
+-- Its handle, which is no entity for the city itself. Nil when nothing is in the way.
+function Spots.between(ax: number, ay: number, az: number, bx: number, by: number, bz: number, kinds: number, not_this: string?): string?
+    local test = Game.call("SHAPETEST::START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE", "v3,v3,i32,h,i32->i32", ax, ay, az, bx, by, bz, kinds, not_this or Game.NOBODY, 7)
+    if type(test) ~= "number" or test == 0 then
+        return nil
+    end
+    local hit, at, normal, entity = buffer.create(16), buffer.create(16), buffer.create(16), buffer.create(16)
+    if Game.call("SHAPETEST::GET_SHAPE_TEST_RESULT", "i32,buf,buf,buf,buf,b->u32", test, hit, at, normal, entity, false) ~= 2 or buffer.readi32(hit, 0) == 0 then
+        return nil
+    end
+    return buffer.readstring(entity, 0, 16)
+end
+
 -- How many metres it is open this way before something of the city stands in it, up to `most`. Cars and people don't count.
 function Spots.open_for(x: number, y: number, z: number, dx: number, dy: number, most: number): number
     local test = Game.call("SHAPETEST::START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE", "v3,v3,i32,h,i32->i32", x, y, z, x + dx * most, y + dy * most, z, CITY, Game.NOBODY, 7)
@@ -4507,6 +4591,60 @@ function Spots.parking(x: number, y: number, z: number, within: number): (number
     end
     Host.log(string.format("parking: %.0f %.0f %.0f, the street is said to go %.2f, it stands %.2f, %.0f points after %d places", bx, by, bz, told, bh, best, tries))
     return bx, by, bz, bh
+end
+
+local VAN_LONG, VAN_WIDE = 3.4, 1.35 -- metres from the middle of a van to its ends and its sides
+local UNEVEN = 0.7 -- metres between its wheels at most
+local MOST_ASKED = 160 -- questions to the game
+local ALONG = { 0, 8, -8, 16, -16, 26, -26, 38, -38 } -- metres
+
+-- A level place beside the road for a van, close to one at its side as Spots.parking gives it, with nothing between the two. Nil
+-- when there is none: a street with houses to its edge.
+function Spots.beside_road(x: number, y: number, z: number, heading: number): (number?, number, number)
+    local fx, fy = -math.sin(heading), math.cos(heading)
+    local rx, ry = fy, -fx
+    local asked = 0
+    local function level(cx: number, cy: number): number?
+        local least, most = math.huge, -math.huge
+        for _, p in { { 0, 0 }, { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } } do
+            local px, py = cx + fx * VAN_LONG * p[1] + rx * VAN_WIDE * p[2], cy + fy * VAN_LONG * p[1] + ry * VAN_WIDE * p[2]
+            asked += 2
+            local ground = Spots.under(px, py, z + 2.5)
+            if ground == nil or on_road(px, py, ground) then
+                return nil
+            end
+            least, most = math.min(least, ground), math.max(most, ground)
+            if most - least > UNEVEN or math.abs(ground - z) > STEEP then
+                return nil
+            end
+        end
+        return most
+    end
+    for _, along in ALONG do
+        local sx, sy = x + fx * along, y + fy * along
+        for _, side in { 1, -1 } do
+            for aside = if side == 1 then 2 else 7, if side == 1 then 10 else 17, 1.5 do
+                if asked > MOST_ASKED then
+                    return nil, 0, 0
+                end
+                local cx, cy = sx + rx * aside * side, sy + ry * aside * side
+                asked += 1
+                local ground = if on_road(cx, cy, z) then nil else level(cx, cy)
+                if ground ~= nil then
+                    asked += 5
+                    local free = not blocked(sx, sy, cx, cy, ground + 1)
+                    for _, w in { -VAN_WIDE, 0, VAN_WIDE } do
+                        free = free and not blocked(cx + rx * w - fx * VAN_LONG, cy + ry * w - fy * VAN_LONG, cx + rx * w + fx * VAN_LONG, cy + ry * w + fy * VAN_LONG, ground + 1)
+                    end
+                    local top = if free then Spots.under(cx, cy, ground + 7) else nil
+                    if free and (top == nil or top < ground + 1) then
+                        return cx, cy, ground
+                    end
+                end
+            end
+        end
+    end
+    return nil, 0, 0
 end
 
 -- The one of these { x, y, z } places closest to a point, but no closer than `least`. Nil when none is
@@ -5218,245 +5356,6 @@ function UseKey.name(): string
 end
 
 return UseKey
-end
-
-parts["core/vehicles"] = function()
--- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
---
--- Puts one of the game's vehicles in the world.
-
-local Events = require("@/core/joined_base")("core/events")
-local Game = require("@/core/joined_base")("core/game")
-local Host = require("@/host")
-
-local LOADS_WITHIN = 10.0 -- seconds
-local WHEELS = 0.4 -- metres that the middle of a vehicle may be up without a lift
-local KEEP_FOR = 3.0 -- the model stays loaded this long after the game took the request
-
-type Order = { model: string, x: number, y: number, z: number, heading: number, since: number, made_at: number?, on_done: (boolean, any?) -> (), wish: any?, blocked: boolean? }
-
-local Vehicles = {}
-
-local orders: { Order } = {}
-
--- `on_done` hears whether the game took the request. It appears a moment later, and the game does not say
--- which vehicle it is. The heading is in radians. `wish` is for core/room: how many metres it may go aside when something
--- stands there. `on_done` also gets the order with the place it has now, `blocked` when there was no room at all.
-function Vehicles.create(model: string, x: number, y: number, z: number, heading: number, on_done: (boolean, any?) -> (), wish: any?)
-    if Game.call("STREAMING::IS_MODEL_VALID", "u64->b", Host.model_hash(model)) ~= true then
-        on_done(false)
-        return
-    end
-    Game.call("STREAMING::REQUEST_MODEL", "u64->", Host.model_hash(model))
-    table.insert(orders, { model = model, x = x, y = y, z = z, heading = heading, since = Game.now, on_done = on_done, wish = wish })
-end
-
-local function release(index: number)
-    local o = table.remove(orders, index) :: Order
-    Game.call("STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", "u64->", Host.model_hash(o.model))
-end
-
--- True for the last look at this one.
-local function step(o: Order): boolean
-    if o.made_at ~= nil then
-        return Game.now - o.made_at > KEEP_FOR
-    end
-    local hash = Host.model_hash(o.model)
-    if Game.call("STREAMING::HAS_MODEL_LOADED", "u64->b", hash) == true then
-        local low, high = buffer.create(16), buffer.create(16)
-        Game.call("MISC::GET_MODEL_DIMENSIONS", "u64,buf,buf->", hash, low, high)
-        local room = require("@/core/joined_extras")("core/room").ready(o, low, high)
-        if room == "wait" then
-            o.since = Game.now
-            return false
-        elseif room == "no" then
-            o.blocked = true
-            o.on_done(false, o)
-            return true
-        end
-        local z = o.z + math.clamp(-buffer.readf32(low, 8) - WHEELS, 0, 3) -- so that a tall one is not made in the road
-        local taken = Game.call("VISE::_CREATE_VEHICLE", "u64,v3,f32->i32", hash, o.x, o.y, z, o.heading)
-        if taken == 1 then
-            o.made_at = Game.now
-            o.on_done(true, o)
-            return false
-        elseif taken ~= 0 then -- 0 means its queue is full, so ask again
-            o.on_done(false)
-            return true
-        end
-    end
-    if Game.now - o.since > LOADS_WITHIN then
-        o.on_done(false)
-        return true
-    end
-    return false
-end
-
--- The game wants to be told what to look for, and what each number stands for is not written down.
-local LOOKS = { 70, 127, 0, 16386, 23 }
-local known_look: number? = nil
-
--- One of this model that stands within so many metres of a place, or nil when the game names none.
-function Vehicles.find(model: string, x: number, y: number, z: number, within: number): string?
-    for _, look in if known_look ~= nil then { known_look } else LOOKS do
-        local vehicle = Game.call("VEHICLE::GET_CLOSEST_VEHICLE", "v3,f32,u64,i32->h", x, y, z, within, Host.model_hash(model), look)
-        if Game.exists(vehicle) then
-            if known_look == nil then
-                known_look = look
-                Host.log(string.format("vehicles are found with %d", look))
-            end
-            return vehicle
-        end
-    end
-    return nil
-end
-
-local NO_LIST = 0x10000
-local MOST_NEAR = 64
-
--- The vehicles around you. The list is of the same kind as the one of people; see Game.add_people_near.
-local function around(player: string): { string }
-    local out = buffer.create(16)
-    Game.call("PED::GET_PED_NEARBY_VEHICLES", "h,buf->", player, out)
-    local address = buffer.readu32(out, 4) * 4294967296 + buffer.readu32(out, 0)
-    local head = if address >= NO_LIST then Host.read_memory(address, 0x28) else nil
-    if head == nil or buffer.readu32(head, 0x10) ~= 16 then
-        return {}
-    end
-    local count = math.min(buffer.readu32(head, 0x08), MOST_NEAR)
-    local list = if count > 0 then Host.read_memory(address + 0x28, count * 16) else nil
-    local found = {}
-    if list == nil then
-        return found
-    end
-    for i = 0, count - 1 do
-        local vehicle = buffer.readstring(list, i * 16, 16)
-        if Game.exists(vehicle) then
-            table.insert(found, vehicle)
-        end
-    end
-    return found
-end
-
--- How many vehicles are around you, and in how many of them somebody sits at the wheel.
-function Vehicles.near(player: string): (number, number)
-    local all, driven = around(player), 0
-    for _, vehicle in all do
-        if Game.call("VEHICLE::IS_VEHICLE_SEAT_FREE", "h,i32->b", vehicle, -1) == false then
-            driven += 1
-        end
-    end
-    return #all, driven
-end
-
--- How many of those around you are wrecks.
-function Vehicles.wrecks(player: string): number
-    local wrecks = 0
-    for _, vehicle in around(player) do
-        if Game.dead(vehicle) then
-            wrecks += 1
-        end
-    end
-    return wrecks
-end
-
--- The plane or helicopter this ped is in, or nil.
-function Vehicles.aircraft(ped: string): string?
-    if not Game.in_vehicle(ped) then
-        return nil
-    end
-    local vehicle = Game.call("PED::GET_VEHICLE_PED_IS_USING", "h,b->h", ped, false)
-    if not Game.valid(vehicle) then
-        return nil
-    end
-    local model = Game.call("ENTITY::GET_ENTITY_MODEL", "h->u64", vehicle)
-    local flies = Game.call("VEHICLE::IS_THIS_MODEL_A_PLANE", "u64->b", model) == true or Game.call("VEHICLE::IS_THIS_MODEL_A_HELI", "u64->b", model) == true
-    return if flies then vehicle else nil
-end
-
--- Seats -----------------------------------------------------------------------------------------------
-
-local SEATS_WITHIN = 4.0 -- seconds
-type Question = { models: { string }, seats: { [string]: number }, since: number, on_done: ({ string }) -> () }
-local questions: { Question } = {}
-
--- Puts these models in order, the one with the most seats first. Those the game does not have or does not load in time
--- come last, in the order they had.
-function Vehicles.by_seats(models: { string }, on_done: ({ string }) -> ())
-    for _, model in models do
-        if Game.call("STREAMING::IS_MODEL_VALID", "u64->b", Host.model_hash(model)) == true then
-            Game.call("STREAMING::REQUEST_MODEL", "u64->", Host.model_hash(model))
-        end
-    end
-    table.insert(questions, { models = models, seats = {}, since = Game.now, on_done = on_done })
-end
-
-local function let_seats_go(q: Question)
-    for _, model in q.models do
-        if Game.call("STREAMING::IS_MODEL_VALID", "u64->b", Host.model_hash(model)) == true then
-            Game.call("STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", "u64->", Host.model_hash(model))
-        end
-    end
-end
-
--- True once it is answered.
-local function count_seats(q: Question): boolean
-    local open = 0
-    for _, model in q.models do
-        local hash = Host.model_hash(model)
-        if q.seats[model] == nil and Game.call("STREAMING::IS_MODEL_VALID", "u64->b", hash) == true then
-            if Game.call("STREAMING::HAS_MODEL_LOADED", "u64->b", hash) == true then -- the game reads it from the model
-                local seats = Game.call("VEHICLE::GET_VEHICLE_MODEL_NUMBER_OF_SEATS", "u64->i32", hash)
-                q.seats[model] = if type(seats) == "number" and seats >= 0 and seats < 200 then seats else 0
-            else
-                open += 1
-            end
-        end
-    end
-    if open > 0 and Game.now - q.since < SEATS_WITHIN then
-        return false
-    end
-    local sorted, words, place = table.clone(q.models), {}, {}
-    for i, model in q.models do
-        place[model] = i
-        table.insert(words, model .. " " .. tostring(q.seats[model] or "not known"))
-    end
-    table.sort(sorted, function(a, b)
-        local x, y = q.seats[a] or -1, q.seats[b] or -1
-        return if x ~= y then x > y else place[a] < place[b]
-    end)
-    Host.log("seats: " .. table.concat(words, ", "))
-    q.on_done(sorted)
-    return true
-end
-
-Events.on("tick", function()
-    for i = #questions, 1, -1 do
-        local q = questions[i]
-        if count_seats(q) then
-            table.remove(questions, i)
-            let_seats_go(q)
-        end
-    end
-    for i = #orders, 1, -1 do
-        if step(orders[i]) then
-            release(i)
-        end
-    end
-end)
-local function drop_all()
-    for i = #orders, 1, -1 do
-        release(i)
-    end
-    for _, q in questions do
-        let_seats_go(q)
-    end
-    table.clear(questions)
-end
-Events.on("ended", drop_all)
-Events.on("unload", drop_all)
-
-return Vehicles
 end
 
 parts["core/view"] = function()

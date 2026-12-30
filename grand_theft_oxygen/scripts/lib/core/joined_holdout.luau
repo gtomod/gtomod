@@ -51,6 +51,9 @@ type Base = {
     vy: number,
     vz: number,
     vh: number,
+    yard: number, -- how deep the fenced yard is, below 0 on the left of the RV, 0 for none; and half of the RV's size
+    yw: number,
+    yl: number,
     stays: number, -- nights at this place with the RV
     driven: number, -- metres since the last fuel
     stash: { [string]: number },
@@ -74,12 +77,12 @@ function Kept.new(name: string, x: number, y: number, z: number, sx: number, sy:
         chapter = 1, day = 1, left = -1, cred = 100, mood = 60, sick = 0, boards = 3, kills = 0, held = 0, won = 0, warned = false, open = false,
         stash = { food = 4, meds = 1, wood = 4, ammo = 1, fuel = 1 },
         rooms = {}, walls = {}, people = {}, nests = {}, tanks = {}, posts = {},
-        rv = false, road = false, vx = 0, vy = 0, vz = 0, vh = 0, stays = 0, driven = 0,
+        rv = false, road = false, vx = 0, vy = 0, vz = 0, vh = 0, stays = 0, driven = 0, yard = 0, yw = 1.3, yl = 3.9,
     }
 end
 
 local NUMBERS = { "x", "y", "z", "sx", "sy", "sz", "chapter", "day", "left", "cred", "mood", "sick", "boards", "kills", "held", "won" }
-local WHEELS = { "vx", "vy", "vz", "vh", "stays", "driven" } -- only written down for a base on wheels
+local WHEELS = { "vx", "vy", "vz", "vh", "stays", "driven", "yard", "yw", "yl" } -- only written down for a base on wheels
 
 local function n(value: number): string
     local text = string.gsub(string.format("%.3f", value), "%.?0+$", "")
@@ -689,6 +692,7 @@ local Notices = require("@/core/joined_base")("ui/notices")
 local Objects = require("@/core/joined_2")("core/objects")
 local Planks = require("@/core/joined_2")("core/planks")
 local Puffs = require("@/core/joined_screens")("ui/puffs")
+local Yard = require("@/core/joined_holdout")("base/yard")
 local Zombies = require("@/core/zombies")
 
 local APPEARS, GOES = 35.0, 70.0 -- metres
@@ -784,6 +788,7 @@ end
 
 function Walls.hide(b: any)
     shown = false
+    Yard.hide()
     for wall in table.clone(built) do
         hide_wall(wall)
     end
@@ -898,6 +903,10 @@ function Walls.place(b: any, room: any, player: string): boolean
             return false
         end
     end
+    if Yard.active(b) and not Yard.free(b, rx, ry) then
+        Notices.say(if Yard.has(b, rx, ry, 0.7) then "That is in the way between the RV and the gap" else "Inside the fence, and not right at it")
+        return false
+    end
     if close then
         Notices.say("Something stands there already. Turn a bit or take a step aside")
         return false
@@ -975,6 +984,18 @@ local function looks(player: string): number
     return heading or Game.call("ENTITY::GET_ENTITY_HEADING", "h->f32", player) or 0.0
 end
 
+-- The gap in the fence, when it is open and you stand at it and look there.
+local function at_gate(b: any, x: number, y: number, z: number, fx: number, fy: number): any
+    local gate = Yard.gate(b)
+    local dx, dy = gate.x - x, gate.y - y
+    local away = math.sqrt(dx * dx + dy * dy)
+    if away > 3 or Yard.closed(b) or not Yard.has(b, x, y) or dx * fx + dy * fy < 0.6 * away then
+        return nil
+    end
+    gate.z = z
+    return gate
+end
+
 -- What you look at from inside: "boards", "sure" when the next press takes them down, "door" for a door or window without
 -- any, or nil, and where that is. It feels around a lot, so not for every frame.
 function Walls.look(b: any, player: string): (string?, any)
@@ -987,6 +1008,10 @@ function Walls.look(b: any, player: string): (string?, any)
     local at = faced(b, player, x, y, z, fx, fy)
     if at ~= nil then
         return if asked ~= nil and asked.wall == b.walls[at] and Game.now <= asked.till then "sure" else "boards", b.walls[at]
+    end
+    if Yard.active(b) then
+        local gate = at_gate(b, x, y, z, fx, fy)
+        return if gate ~= nil then "door" else nil, gate
     end
     local eye_x, eye_y = Planks.aim(player, x, y, z, fx, fy)
     local far = Planks.feel(player, eye_x, eye_y, z, fx, fy, WALL_WITHIN)
@@ -1038,6 +1063,10 @@ function Walls.use(b: any, player: string, holds: number): boolean
             return true
         end
     end
+    local gate = if Yard.active(b) then at_gate(b, x, y, z, fx, fy) else nil
+    if gate == nil and Yard.active(b) then
+        return false
+    end
     if b.boards < 1 then
         if b.stash.wood < 1 then
             Notices.say("No boards and no wood left. Look for bags of wood on your map")
@@ -1050,8 +1079,8 @@ function Walls.use(b: any, player: string, holds: number): boolean
     -- The door you look at, then a window or anything else solid there, then the closest door. What it feels in the real world is
     -- not always right, so a second press puts one up where you look, whatever it feels.
     local from_x, from_y = x, y
-    local facing, closest = nil, nil
-    for _, o in Boards.openings(player) do
+    local facing, closest = gate, nil
+    for _, o in if gate ~= nil then {} else Boards.openings(player) do
         if not boarded(b, o.x, o.y, z) then
             closest = closest or o
             facing = facing or (if (o.x - x) * fx + (o.y - y) * fy > 0.5 * o.away then o else nil)
@@ -1085,7 +1114,9 @@ function Walls.use(b: any, player: string, holds: number): boolean
     -- before it makes any, because taking some down again can take others along.
     local fx2, fy2 = -math.sin(heading), math.cos(heading)
     local bx, by = Planks.opening(player, from_x, from_y, z, fx2, fy2)
-    if pick ~= nil then
+    if gate ~= nil then
+        bx, by, from_x, from_y = gate.x, gate.y, gate.x - fx2 * 1.1, gate.y - fy2 * 1.1
+    elseif pick ~= nil then
         local best = math.huge
         for _, back in IN_FRONT do
             local ax, ay = pick.x - fx2 * back, pick.y - fy2 * back
@@ -1100,7 +1131,7 @@ function Walls.use(b: any, player: string, holds: number): boolean
         Notices.say("That one is boarded up already")
         return false
     end
-    local planks, wx, wy = Planks.put_up(player, from_x, from_y, z, heading)
+    local planks, wx, wy = Planks.put_up(player, from_x, from_y, z, heading, gate)
     local wall: any = { x = bx, y = by, z = z, holds = holds, planks = {}, heading = heading }
     if planks ~= nil then
         wall.x, wall.y = wx, wy
@@ -1128,6 +1159,8 @@ function Walls.batter(b: any, player: string, step: number): { string }
     if px == nil then
         return broke
     end
+    local fenced = Yard.active(b)
+    local in_yard = fenced and Yard.has(b, px, py)
     for _, zombie in Zombies.list do
         local x, y, z = nil, 0.0, 0.0
         if Game.exists(zombie.ped) and not Game.dead(zombie.ped) then
@@ -1138,9 +1171,10 @@ function Walls.batter(b: any, player: string, step: number): { string }
         end
         local yours = Game.distance(x, y, 0, px, py, 0)
         local busy = false
+        local kept_out = fenced and not Yard.has(b, x, y)
         for _, wall in b.walls do
             local off = Game.distance(x, y, z, wall.x, wall.y, wall.z)
-            if (off <= STOPS_WITHIN and Game.distance(wall.x, wall.y, 0, px, py, 0) < yours) or (off <= OUTSIDE_WITHIN and inside and room_of(zombie.ped) == 0) then
+            if (off <= STOPS_WITHIN and Game.distance(wall.x, wall.y, 0, px, py, 0) < yours) or (off <= OUTSIDE_WITHIN and inside and room_of(zombie.ped) == 0) or (off <= STOPS_WITHIN and in_yard and kept_out) then
                 local before = at_it[wall] or 0
                 local harm = if before >= AT_ONCE then 0 elseif before > 0 then step * ONE_MORE else step
                 at_it[wall] = before + 1
@@ -1162,7 +1196,7 @@ function Walls.batter(b: any, player: string, step: number): { string }
                 break
             end
         end
-        if busy then
+        if busy or kept_out then
             continue
         end
         for _, room in b.rooms do
@@ -1246,6 +1280,15 @@ function Crew.drop(p: any)
             remove(i)
         end
     end
+end
+
+function Crew.has(ped: string): boolean
+    for _, body in bodies do
+        if body.ped == ped then
+            return true
+        end
+    end
+    return false
 end
 
 function Crew.count(): number
@@ -1716,13 +1759,15 @@ parts["base/rv"] = function()
 
 local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
-local Vehicles = require("@/core/joined_2")("core/vehicles")
+local Vehicles = require("@/core/joined_rare")("core/vehicles")
 
 local MODELS = { "journey", "boxville", "taco" } -- the first one that this game has
 local APPEARS, FAR = 90.0, 220.0 -- metres
 local FOUND_WITHIN, LOOKS_WITHIN = 5.0, 9.0 -- seconds, metres
+local LOST_WITHIN = 40.0 -- metres around its place in which one that rolled away is looked for
 local TRY_EVERY = 3.0
 local TRIES = 6
+local WAITS_FOR_YOU = 2 -- times that it waits for its own place to be free, with the camp up, before it takes one close by
 local BROKEN_FOR = 3.0 -- seconds, so that one odd answer does not count
 
 local Rv = {}
@@ -1732,6 +1777,8 @@ local model: string? = nil
 local asked_at: number? = nil
 local next_try, tries = 0.0, 0
 local broken_since: number? = nil
+local in_the_way = 0
+local sheltered: string? = nil -- you, while nobody can pull you out
 local put_at: any = nil -- where the one that was asked for came to stand, when something was in the way
 
 local function the_model(): string?
@@ -1741,6 +1788,10 @@ local function the_model(): string?
         end
     end
     return nil
+end
+
+function Rv.model(): string?
+    return model
 end
 
 function Rv.exists(): boolean
@@ -1761,7 +1812,17 @@ function Rv.where(): (number?, number, number, number)
     return x, y, z, Game.call("ENTITY::GET_ENTITY_HEADING", "h->f32", vehicle) or 0.0
 end
 
+-- One that was made and was not where it should be. The game keeps places for only 400 such things, so none may be forgotten.
+local function lost(): string?
+    local by = put_at
+    local found = if by ~= nil and model ~= nil then Vehicles.find(model, by.x, by.y, by.z, LOST_WITHIN) else nil
+    return if found ~= nil and Game.call("ENTITY::IS_ENTITY_A_MISSION_ENTITY", "h->b", found) == true then found else nil
+end
+
 local function let_go(delete: boolean)
+    if vehicle == nil and asked_at ~= nil then
+        vehicle = lost()
+    end
     if vehicle ~= nil and Game.exists(vehicle) then
         if delete then
             local out = buffer.create(16)
@@ -1772,7 +1833,31 @@ local function let_go(delete: boolean)
             Game.release(vehicle)
         end
     end
-    vehicle, asked_at, broken_since, tries, next_try = nil, nil, nil, 0, 0
+    vehicle, asked_at, put_at, broken_since, tries, next_try, in_the_way = nil, nil, nil, nil, 0, 0, 0
+    if sheltered ~= nil then
+        Rv.shelter(sheltered)
+    end
+end
+
+local STAYS_IN = 215 -- the game's number for a ped nobody can pull out of a vehicle
+local got_in: number? = nil
+
+-- For a few seconds after you got in nobody pulls you out, so that you get it going. A few times a second.
+function Rv.shelter(player: string)
+    got_in = if Rv.inside(player) then got_in or Game.now else nil
+    local peace = require("@/core/joined_base")("core/settings").values.holdout_rv_peace
+    local now = if got_in ~= nil and Game.now - got_in < peace then player else nil
+    if now == sheltered then
+        return
+    end
+    local ped = now or sheltered :: string
+    sheltered = now
+    require("@/core/joined_extras_2")("core/grab").sheltered = now
+    if Game.exists(ped) then
+        Game.call("PED::SET_PED_CONFIG_FLAG", "h,i32,b->", ped, STAYS_IN, now ~= nil)
+        Game.call("PED::_SET_PED_CAN_BE_PULLED_OUT_OF_VEHICLE", "h,b->", ped, now == nil)
+    end
+    Host.log(if now ~= nil then string.format("holdout: you are in the RV, and nobody pulls you out for %d s", peace) else "holdout: the peace in the RV is over")
 end
 
 -- With you in it, it stays in the world and is only not ours any more.
@@ -1840,24 +1925,579 @@ function Rv.think(b: any, x: number, y: number)
                 asked_at, next_try = nil, Game.now + TRY_EVERY
                 if now ~= nil and now.blocked then
                     tries -= 1 -- the way gets free again
+                    in_the_way += 1
+                    if in_the_way == 1 and not b.road then
+                        require("@/core/joined_base")("ui/notices").say("Something is in the way of your RV. Step back a little")
+                    end
                 end
             end
-        end, { within = 24, clear = true, must = false })
+        end, { within = if b.road or in_the_way >= WAITS_FOR_YOU then 24 else 0, clear = true, must = false })
         return
     end
     local by = put_at or { x = b.vx, y = b.vy, z = b.vz }
     local found = Vehicles.find(model :: string, by.x, by.y, by.z, LOOKS_WITHIN)
+    local late = Game.now - (asked_at :: number) > FOUND_WITHIN + 25
+    if found == nil and late then
+        found = lost()
+        if found ~= nil then
+            Host.log("holdout: the RV was not at its place, but close by")
+        end
+    end
     if found ~= nil then
-        vehicle, asked_at, tries = found, nil, 0
+        vehicle, asked_at, tries, in_the_way = found, nil, 0, 0
         Game.call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", found, true, true)
         Game.call("VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY", "h,b,i32,b->b", found, true, 0, true)
         Host.log(string.format("holdout: the RV stands at %.0f %.0f %.0f, a %s", by.x, by.y, by.z, model :: string))
-    elseif Game.now - (asked_at :: number) > FOUND_WITHIN + 25 then
+    elseif late then
         asked_at, next_try = nil, Game.now + TRY_EVERY
     end
 end
 
 return Rv
+end
+
+parts["base/yard"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Holdout: the yard of a camp with the RV. A fence runs from one end of the RV around to the other, on the side of its door,
+-- with one gap that is boarded up like a door. The stash, the rooms and your people are inside, and you get in and out of the
+-- RV there. Kept with the base: `yard` is how deep it is, below 0 on the left and above on the right, 0 for none; `yw` and
+-- `yl` are half of the RV's width and length.
+--
+-- A place in it is given by two numbers: metres from the middle of the RV out into the yard, and metres toward its front.
+
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
+local Host = require("@/host")
+local Objects = require("@/core/joined_2")("core/objects")
+local Spots = require("@/core/joined_2")("core/spots")
+local Zombies = require("@/core/zombies")
+
+-- The first that this game has and that is the size of a fence, best looking first.
+local MODELS = {
+    "prop_am_fence_metal_scrap_01a", "prop_am_fence_metal_scrap_01b", "prop_am_fence_metal_construction_01a", "prop_am_fence_metal_construction_01b",
+    "prop_am_fence_metal_corg_01a", "prop_am_fence_metal_corg_01b", "prop_am_fence_metal_corg_02a", "prop_am_fence_metal_mesh_01a", "prop_am_fence_metal_mesh_01b",
+    "prop_am_fence_chainlink_01a", "prop_am_fence_chainlink_02a", "prop_am_fence_chainlink_04a", "prop_am_fence_chainlink_08a", "prop_am_fence_chainlink_09a", "prop_am_fence_bamboo_01a",
+}
+local LONG, TALL, THIN = { 1.7, 4.6 }, { 1.4, 3.0 }, 0.8 -- metres
+local GIVES_UP = 15.0 -- seconds after which it does without the models that have not come
+local GAP = 1.7 -- metres
+local DEPTHS = { 6, 5 } -- metres from the side of the RV, the first that has room
+local WIDE, FAR_END = 1.3, 3.9 -- half of an RV, when the game does not say
+local BACK_IN = 0.35 -- metres that the fence begins from the ends of the RV
+local FIND_FOR, FOUND_WITHIN = 5.0, 0.7
+local LOOKS_EVERY = 1.0
+local AGAIN = 3 -- times one that is gone is made again
+local AT_GATE = 2.0 -- metres
+local MINDS_WITHIN = 25.0 -- metres from its middle at which they look for the gate
+local WALKS_EVERY, KEEPS = 1.2, 0.8 -- seconds
+local LOST_AFTER = 15.0 -- seconds
+
+type Fence = { model: string, long: number, turned: boolean, low: number, mx: number, my: number }
+type Piece = { object: Objects.Object?, x: number, y: number, z: number, heading: number, a: number, l: number, looked: number, again: number }
+
+local Yard = {}
+
+local fence: Fence? = nil
+local asked_at: number? = nil
+local given_up = false
+local pieces: { Piece } = {}
+local taken: { [string]: boolean } = {}
+local shown_for: string? = nil
+local outside: { [any]: { number } } = setmetatable({}, { __mode = "k" }) :: any -- by zombie: where it last was outside of the fence
+local inside: { [any]: boolean } = setmetatable({}, { __mode = "k" }) :: any -- those that got in by the gap
+local walk: { [any]: number } = setmetatable({}, { __mode = "k" }) :: any
+local wants: { [any]: number } = setmetatable({}, { __mode = "k" }) :: any -- by zombie: since when it looks for the gap
+local thrown = 0
+local guarded_at = -math.huge
+
+local function size_of(model: string): ({ number }?, { number }?)
+    local low, high = buffer.create(16), buffer.create(16)
+    Game.call("MISC::GET_MODEL_DIMENSIONS", "u64,buf,buf->", Host.model_hash(model), low, high)
+    local a, b = {}, {}
+    for i = 1, 3 do
+        a[i], b[i] = buffer.readf32(low, i * 4 - 4), buffer.readf32(high, i * 4 - 4)
+    end
+    return a, b
+end
+
+-- Whether there is something to build a fence of. Asks for it early, as its size is only known once it is loaded; nil while
+-- that is not known yet.
+function Yard.ready(): boolean?
+    if fence ~= nil then
+        return true
+    elseif given_up then
+        return false
+    end
+    local first = asked_at == nil
+    asked_at = asked_at or Game.now
+    local late = Game.now - (asked_at :: number) > GIVES_UP
+    for _, model in MODELS do
+        local hash = Host.model_hash(model)
+        if Game.call("STREAMING::IS_MODEL_VALID", "u64->b", hash) ~= true then
+            continue
+        elseif Game.call("STREAMING::HAS_MODEL_LOADED", "u64->b", hash) ~= true then
+            if first then
+                Game.call("STREAMING::REQUEST_MODEL", "u64->", hash)
+            end
+            if not late then
+                return nil
+            end
+            continue
+        end
+        local a, b = size_of(model)
+        local dx, dy, dz = b[1] - a[1], b[2] - a[2], b[3] - a[3]
+        local long, thin = math.max(dx, dy), math.min(dx, dy)
+        if long >= LONG[1] and long <= LONG[2] and dz >= TALL[1] and dz <= TALL[2] and thin <= THIN then
+            fence = { model = model, long = long, turned = dy > dx, low = a[3], mx = (a[1] + b[1]) / 2, my = (a[2] + b[2]) / 2 }
+            Host.log(string.format("holdout: the yard's fence is %s, %.2f m long and %.2f m high", model, long, dz))
+            break
+        end
+    end
+    if fence == nil then
+        given_up = true
+        Host.log("holdout: this game has no fence that fits, so the RV gets no yard")
+    end
+    Yard.let_go()
+    return fence ~= nil
+end
+
+-- The ones that were only asked for to know their size.
+function Yard.let_go()
+    for _, model in MODELS do
+        if fence == nil or model ~= fence.model then
+            Game.call("STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", "u64->", Host.model_hash(model))
+        end
+    end
+end
+
+function Yard.active(b: any): boolean
+    return b ~= nil and b.rv == true and not b.road and (b.yard or 0) ~= 0
+end
+
+local function side(b: any): number
+    return if b.yard < 0 then -1 else 1
+end
+
+-- From the world to the yard's own two numbers, and back.
+local function from(b: any, x: number, y: number): (number, number)
+    local dx, dy = x - b.vx, y - b.vy
+    local c, s = math.cos(b.vh), math.sin(b.vh)
+    return (dx * c + dy * s) * side(b), dy * c - dx * s
+end
+
+function Yard.at(b: any, a: number, l: number): (number, number)
+    local c, s = math.cos(b.vh), math.sin(b.vh)
+    local aside = a * side(b)
+    return b.vx + aside * c - l * s, b.vy + aside * s + l * c
+end
+
+local function edge(b: any): number
+    return b.yw + math.abs(b.yard)
+end
+
+local function half(b: any): number
+    return b.yl - BACK_IN
+end
+
+-- Whether a place is inside of the fence, `by` metres or more.
+function Yard.has(b: any, x: number, y: number, by: number?): boolean
+    local a, l = from(b, x, y)
+    local off = by or 0
+    return a > b.yw - 0.3 + off and a < edge(b) - off and math.abs(l) < half(b) - off
+end
+
+-- Metres from the fence for somebody outside of it.
+function Yard.off(b: any, x: number, y: number): number
+    local a, l = from(b, x, y)
+    local da, dl = math.max(a - edge(b), b.yw - a, 0), math.max(math.abs(l) - half(b), 0)
+    return math.sqrt(da * da + dl * dl)
+end
+
+-- The gap: its middle, and the way out through it.
+function Yard.gate(b: any): any
+    local x, y = Yard.at(b, edge(b), 0)
+    local ox, oy = Yard.at(b, edge(b) + 1, 0)
+    return { x = x, y = y, nx = ox - x, ny = oy - y, gate = true }
+end
+
+function Yard.closed(b: any): boolean
+    local gate = Yard.gate(b)
+    for _, wall in b.walls do
+        if Game.distance(wall.x, wall.y, 0, gate.x, gate.y, 0) < 1.0 then
+            return true
+        end
+    end
+    return false
+end
+
+-- Where you step out of the RV, a step from its door, or with `out` in front of the gap.
+function Yard.door(b: any, out: boolean?): (number, number)
+    if out then
+        return Yard.at(b, edge(b) + 1.6, 0)
+    end
+    return Yard.at(b, b.yw + 0.9, math.min(1.6, half(b) - 1))
+end
+
+function Yard.middle(b: any): (number, number)
+    return Yard.at(b, (b.yw + edge(b)) / 2 + 0.3, 0)
+end
+
+local function ground(x: number, y: number, z: number): number?
+    local floor = Spots.under(x, y, z + 1.2)
+    return if floor ~= nil and math.abs(floor - z) < 2.5 then floor else nil
+end
+
+-- Whether there is traffic: a parking lot or a driveway is a road to the game too, but none of its streets goes through there.
+local LANES, STREET_WITHIN = 10.0, 60.0 -- metres from the middle of a street, and how far off its closest point may be
+function Yard.in_traffic(x: number, y: number, z: number): boolean
+    if Game.call("PATH::IS_POINT_ON_ROAD", "v3->b", x, y, z) ~= true then
+        return false
+    end
+    local out, heading = buffer.create(16), buffer.create(16)
+    if Game.call("PATH::GET_CLOSEST_VEHICLE_NODE_WITH_HEADING", "v3,buf,buf,i32->b", x, y, z, out, heading, 0) ~= true then
+        return true
+    end
+    local dx, dy, way = x - buffer.readf32(out, 0), y - buffer.readf32(out, 4), buffer.readf32(heading, 0)
+    return dx * dx + dy * dy < STREET_WITHIN ^ 2 and math.abs(dx * math.cos(way) + dy * math.sin(way)) < LANES
+end
+
+local STREET, UNEVEN, SOLID = "a street is too close", "the ground is not level", "something solid is in the way"
+local STANDS_IN_WAY = 1 + 2 + 16 -- the city, vehicles and things; no people and no bushes
+Yard.why = SOLID -- why the last one had no room
+
+-- Half of the RV's width and length.
+local function rv_size(model: string?): (number, number)
+    if model ~= nil then
+        local low, high = size_of(model)
+        local w, h = (high[1] - low[1]) / 2, (high[2] - low[2]) / 2
+        if w >= 0.9 and w <= 1.8 and h >= 2.6 and h <= 6 then
+            return w, h
+        end
+    end
+    return WIDE, FAR_END
+end
+
+-- Why there is no room for this one, or nil when there is.
+local function in_its_way(trial: any, floor: number): string?
+    local out, ends = edge(trial), half(trial)
+    local rows = { trial.yw + 0.8, trial.yw + math.abs(trial.yard) / 2, out }
+    local at: { { { number } } } = {}
+    for i, a in rows do
+        at[i] = {}
+        for k, l in { -ends, 0, ends } do
+            local x, y = Yard.at(trial, a, l)
+            local here = ground(x, y, floor)
+            if here == nil or math.abs(here - floor) > 0.85 then
+                return UNEVEN
+            elseif Yard.in_traffic(x, y, here) then
+                return STREET
+            end
+            at[i][k] = { x, y, here + 0.8 }
+        end
+    end
+    local function shut(p: { number }, q: { number }): boolean
+        return Spots.between(p[1], p[2], p[3], q[1], q[2], q[3], STANDS_IN_WAY) ~= nil
+    end
+    for i = 1, 3 do
+        if shut(at[i][1], at[i][2]) or shut(at[i][2], at[i][3]) or shut(at[1][i], at[3][i]) then
+            return SOLID
+        end
+    end
+    return nil
+end
+
+-- How deep a yard fits next to the RV at its place, on this side, 1 or -1, or else on the other one, and half of the RV's width
+-- and length. 0 when there is no room, and `why` says what is wrong with the side that was asked for.
+function Yard.fits(b: any, way: number, model: string?): (number, number, number)
+    local wide, long = rv_size(model)
+    local floor = ground(b.vx, b.vy, b.vz)
+    if floor == nil then
+        Yard.why = UNEVEN
+        return 0, wide, long
+    end
+    local trial: any = { vx = b.vx, vy = b.vy, vh = b.vh, yw = wide, yl = long }
+    local why: string? = nil
+    for _, side in { way, -way } do
+        for _, depth in DEPTHS do
+            trial.yard = depth * side
+            local wrong = in_its_way(trial, floor)
+            if wrong == nil then
+                return depth * side, wide, long
+            end
+            why = why or wrong
+        end
+    end
+    Yard.why = why or SOLID
+    return 0, wide, long
+end
+
+-- Whether a room may stand there: inside, and not on the way from the gap to the RV's door.
+function Yard.free(b: any, x: number, y: number): boolean
+    local a, l = from(b, x, y)
+    return Yard.has(b, x, y, 0.7) and math.abs(l) > 1.2 and not (l > 0 and a < b.yw + 2)
+end
+
+-- The stash and the rooms go where there is a place for them inside. What stands well already stays.
+-- `floor` is how high you stand there.
+function Yard.arrange(b: any, floor: number)
+    local out, ends = edge(b), half(b)
+    local function put(a: number, l: number): (number, number, number)
+        local x, y = Yard.at(b, a, l)
+        return x, y, ground(x, y, floor - 1) or floor
+    end
+    b.sx, b.sy = put(b.yw + 0.9, -(ends - 0.8))
+    b.sz = floor
+    b.x, b.y = Yard.middle(b)
+    b.z = floor
+    local slots = { { out - 1.1, ends - 1.1 }, { out - 1.1, -(ends - 1.0) }, { b.yw + 2.9, -(ends - 0.9) }, { out - 2.6, ends - 1.0 }, { out - 1.0, 1.4 }, { out - 1.0, -1.4 } }
+    local rooms = table.clone(b.rooms)
+    table.sort(rooms, function(p, q)
+        return (if p.kind == "fire" then 0 else 1) < (if q.kind == "fire" then 0 else 1)
+    end)
+    local stand = { { b.sx, b.sy } }
+    local function clear(x: number, y: number): boolean
+        for _, one in stand do
+            if Game.distance(x, y, 0, one[1], one[2], 0) < 1.3 then
+                return false
+            end
+        end
+        return true
+    end
+    for _, room in rooms do
+        local fire = room.kind == "fire"
+        local a = from(b, room.x, room.y)
+        if not (Yard.free(b, room.x, room.y) and clear(room.x, room.y) and (not fire or a > b.yw + 2.6)) then
+            for _, slot in slots do
+                local x, y, z = put(slot[1], slot[2])
+                if clear(x, y) then
+                    room.x, room.y, room.z = x, y, z
+                    break
+                end
+            end
+        end
+        table.insert(stand, { room.x, room.y })
+        -- Whoever stays there stands on the side of the yard's middle.
+        local dx, dy = b.x - room.x, b.y - room.y
+        local off = math.max(math.sqrt(dx * dx + dy * dy), 0.1)
+        room.sx, room.sy, room.sz = room.x + dx / off * 1.1, room.y + dy / off * 1.1, floor
+    end
+end
+
+local function plan(b: any): { Piece }
+    local f = fence :: Fence
+    local list: { Piece } = {}
+    local dx, dy = Yard.at(b, 0, 1)
+    dx, dy = dx - b.vx, dy - b.vy -- toward the front of the RV
+    local ox, oy = Yard.at(b, 1, 0)
+    ox, oy = ox - b.vx, oy - b.vy -- out into the yard
+    -- As many as it takes from one place on, side by side or a bit over each other.
+    local function run(a: number, l: number, to_a: number, to_l: number, long: number)
+        local many = math.max(1, math.ceil(long / f.long - 0.03))
+        local step = if many > 1 then (long - f.long) / (many - 1) else 0
+        local wx, wy = dx * to_l + ox * to_a, dy * to_l + oy * to_a
+        for i = 1, many do
+            local far = f.long / 2 + step * (i - 1)
+            local pa, pl = a + to_a * far, l + to_l * far
+            local x, y = Yard.at(b, pa, pl)
+            local heading = if f.turned then math.atan2(-wx, wy) else math.atan2(wy, wx)
+            local c, s = math.cos(heading), math.sin(heading)
+            local floor = ground(x, y, b.z - 1) or b.z - 1
+            table.insert(list, { object = nil, x = x - f.mx * c + f.my * s, y = y - f.mx * s - f.my * c, z = floor - f.low, heading = heading, a = pa, l = pl, looked = 0, again = 0 })
+        end
+    end
+    local out, ends = edge(b), half(b)
+    for _, way in { 1, -1 } do
+        run(out, way * GAP / 2, 0, way, ends - GAP / 2)
+        run(b.yw, way * ends, 1, 0, out - b.yw)
+    end
+    return list
+end
+
+function Yard.hide()
+    for _, piece in pieces do
+        local object = piece.object
+        if object ~= nil then
+            object.handle = object.handle or Objects.find(object, FOUND_WITHIN)
+            if object.handle ~= nil then
+                Objects.remove(object)
+            end
+        end
+    end
+    table.clear(pieces)
+    table.clear(taken)
+    shown_for = nil
+end
+
+local function set_up(piece: Piece, handle: string)
+    Game.call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", handle, piece.x, piece.y, piece.z, false, false, false, 0.0)
+    Game.call("ENTITY::SET_ENTITY_ROTATION", "h,v3,i32,b->", handle, 0, 0, piece.heading, 2, true)
+    Game.call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", handle, true)
+end
+
+-- Every frame, with how far you are from the base.
+function Yard.tick(b: any, away: number)
+    if not Yard.active(b) or away > 85 then
+        if shown_for ~= nil then
+            Yard.hide()
+        end
+        return
+    end
+    local now = string.format("%.1f %.1f %.2f %.1f", b.vx, b.vy, b.vh, b.yard)
+    if shown_for ~= nil and shown_for ~= now then
+        Yard.hide()
+    end
+    if shown_for == nil then
+        if away > 65 or not Yard.ready() or not Game.room("extra") then
+            return
+        end
+        shown_for = now
+        pieces = plan(b)
+        for _, piece in pieces do
+            piece.object = Objects.create((fence :: Fence).model, piece.x, piece.y, piece.z)
+        end
+        Host.log(string.format("holdout: the yard stands, %.0f m deep on the %s, %d pieces of fence", math.abs(b.yard), if b.yard < 0 then "left" else "right", #pieces))
+    end
+    for _, piece in pieces do
+        local object = piece.object :: Objects.Object
+        if object.handle == nil then
+            if Game.now - object.since < FIND_FOR then
+                local handle = Objects.find(object, FOUND_WITHIN)
+                if handle ~= nil and not taken[handle] then
+                    local x, y = Game.position(handle)
+                    if x ~= nil and Game.distance(x, y, 0, piece.x, piece.y, 0) <= FOUND_WITHIN + 0.1 then
+                        object.handle = handle
+                        taken[handle] = true
+                        Game.call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", handle, true, true)
+                        set_up(piece, handle)
+                    end
+                end
+            elseif piece.again < AGAIN then
+                piece.again += 1
+                piece.object = Objects.create(object.model, piece.x, piece.y, piece.z)
+            end
+        elseif Game.now >= piece.looked then
+            piece.looked = Game.now + LOOKS_EVERY * (0.8 + 0.4 * math.random())
+            local handle = object.handle :: string
+            if Game.exists(handle) then
+                local x, y, z = Game.position(handle)
+                if x ~= nil and Game.distance(x, y, z, piece.x, piece.y, piece.z) > 0.08 then
+                    set_up(piece, handle)
+                end
+            elseif piece.again < AGAIN then
+                piece.again += 1
+                taken[handle] = nil
+                piece.object = Objects.create(object.model, piece.x, piece.y, piece.z)
+            end
+        end
+    end
+end
+
+-- The piece of the fence that they walk up to: the one closest to a place.
+local function closest_piece(a: number, l: number): string?
+    local best, off = nil, math.huge
+    for _, piece in pieces do
+        local handle = if piece.object ~= nil then piece.object.handle else nil
+        local far = math.abs(piece.a - a) + math.abs(piece.l - l)
+        if handle ~= nil and far < off and Game.exists(handle) then
+            best, off = handle, far
+        end
+    end
+    return best
+end
+
+-- A few times a second: nobody gets through the fence, and those who are after somebody inside go around to the gap.
+function Yard.guard(b: any, player: string)
+    if shown_for == nil or #pieces == 0 then
+        return
+    end
+    local closed = Yard.closed(b)
+    local px, py = Game.position(player)
+    local out, ends = edge(b), half(b)
+    local seen_out = Game.now - guarded_at < 1
+    guarded_at = Game.now
+    for _, zombie in table.clone(Zombies.list) do
+        local x, y, z = nil, 0.0, 0.0
+        if Game.exists(zombie.ped) and not Game.dead(zombie.ped) and zombie ~= Zombies.you then
+            x, y, z = Game.position(zombie.ped)
+        end
+        if x == nil then
+            continue
+        end
+        local a, l = from(b, x, y)
+        if Yard.has(b, x, y, 0.15) and math.abs(z - b.z) < 3 then
+            local was = outside[zombie]
+            local wa, wl = 0, 0
+            if was ~= nil then
+                wa, wl = from(b, was[1], was[2])
+            end
+            if inside[zombie] or was == nil or not seen_out or (not closed and wa > out - 0.3 and math.abs(wl) < 2.5) then
+                inside[zombie] = true -- it came in by the gap, or turned in here
+            else
+                thrown += 1
+                if thrown <= 10 then
+                    Host.log(string.format("holdout: one came through the fence, and is put back out: %.1f %.1f", a, l))
+                end
+                Game.call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", zombie.ped, was[1], was[2], was[3], false, false, false, 0.0)
+            end
+            continue
+        end
+        if Yard.off(b, x, y) > 0.35 then
+            outside[zombie], inside[zombie] = { x, y, z }, nil
+        end
+        if inside[zombie] or Game.distance(x, y, 0, b.x, b.y, 0) > MINDS_WITHIN then
+            wants[zombie] = nil
+            continue
+        end
+        local tx, ty = px, py
+        if zombie.target ~= nil and zombie.target ~= player and Game.exists(zombie.target) then
+            tx, ty = Game.position(zombie.target)
+        end
+        if tx == nil or not (Yard.has(b, tx, ty) or (tx == px and Game.in_vehicle(player) and Yard.off(b, tx, ty) < 3)) then
+            wants[zombie] = nil
+            continue
+        end
+        local gate = Yard.gate(b)
+        if Game.distance(x, y, 0, gate.x, gate.y, 0) <= (if closed then AT_GATE else 1.6) then
+            wants[zombie] = nil
+            continue -- it is at the boards, or can walk in
+        end
+        -- One that doesn't find the way around is helped along, best while you don't look, so that a night can end.
+        wants[zombie] = wants[zombie] or Game.now
+        local since = Game.now - wants[zombie]
+        if since > LOST_AFTER * 3 or (since > LOST_AFTER and Game.call("ENTITY::IS_ENTITY_ON_SCREEN", "h->b", zombie.ped) ~= true) then
+            wants[zombie] = nil
+            local gx, gy = Yard.at(b, out + 2.2, (if l < 0 then -1 else 1) * (0.5 + 1.5 * math.random()))
+            local floor = ground(gx, gy, b.z - 1)
+            if floor ~= nil and not Zombies.is_grabbing(zombie) then
+                Host.log(string.format("holdout: one didn't find the way to the gap in %.0f s, and is put there", since))
+                Game.call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", zombie.ped, gx, gy, floor + 1, false, false, false, 0.0)
+                continue
+            end
+        end
+        if Game.now >= (walk[zombie] or 0) and not Zombies.is_grabbing(zombie) then
+            walk[zombie] = Game.now + WALKS_EVERY
+            local to: string? = nil
+            if a < out - 0.3 then -- beside it or behind the RV: first around the corner
+                to = closest_piece(out, (if l < 0 then -1 else 1) * ends)
+            else
+                to = closest_piece(out, (if l < 0 then -1 else 1) * GAP / 2)
+            end
+            if to ~= nil then
+                zombie.still_until = math.max(zombie.still_until, Game.now + WALKS_EVERY + KEEPS) -- no other plans meanwhile
+                Game.call("TASK::TASK_GO_TO_ENTITY", "h,h,i32,f32,f32->", zombie.ped, to, -1, 1.2, 2.0)
+            end
+        end
+    end
+end
+
+Events.on("ended", function()
+    Yard.hide()
+    fence, asked_at, given_up = nil, nil, false -- a slow start is no reason to do without it in the next game
+end)
+Events.on("unload", Yard.hide)
+
+return Yard
 end
 
 parts["base/guide"] = function()
@@ -1994,6 +2634,7 @@ local Stores = require("@/core/joined_2")("core/stores")
 local Travel = require("@/core/joined_2")("core/travel")
 local UseKey = require("@/core/joined_2")("core/use_key")
 local Walls = require("@/core/joined_base")("base/walls")
+local Yard = require("@/core/joined_holdout")("base/yard")
 local Wave = require("@/core/joined_2")("core/wave")
 local Zombies = require("@/core/zombies")
 
@@ -2047,6 +2688,7 @@ local ROOMS_MOST, ROOMS_ON_WHEELS = 5, 3
 local A_BUILDING, AN_RV = "A building", "An RV"
 local BREAKS_COST = 2 -- wood to repair a room
 local FEVER_WARNS, FEVER = 60, 100
+local HEALS_AFTER = 10.0 -- seconds since the last bite
 local FEVER_METERED = 75 -- with the infection meter, where a full one is the end
 local FEVER_EVERY = 3.0
 local TIGHT = 4 -- boards that let no air in at all
@@ -2125,7 +2767,7 @@ local function metered(): boolean
 end
 
 -- The infection meter shows the germs, and what raises it raises them. Meds, mornings and the sick bay take them off again.
-local Germs = {}
+local Germs = { rose_at = -math.huge }
 
 function Germs.get(): number
     if base == nil then
@@ -2137,6 +2779,9 @@ end
 
 function Germs.add(amount: number)
     local now = math.clamp(Germs.get() + amount, 0, 100)
+    if amount > 0 then
+        Germs.rose_at = Game.now
+    end
     if base == nil then
         loose = now
     else
@@ -2576,6 +3221,8 @@ local function next_step(): string
         return UseKey.fill("stop somewhere you like, get out and press {do it} at the RV to make camp")
     elseif not base.open and #base.walls == 0 then
         return UseKey.fill("go inside, look at a door and press {there} to board it up")
+    elseif Yard.active(base) and not Yard.closed(base) then
+        return UseKey.fill("board up the gap in the fence: look at it from inside and press {there}")
     elseif dusk and base.open then
         return UseKey.fill("stay at your camp. Ready early? Press {there} at your stash and start the night")
     elseif dusk then
@@ -2589,9 +3236,9 @@ local function next_step(): string
             end
         end
     end
-    if base.sick >= FEVER_WARNS - 20 and base.stash.meds > 0 then
+    if base.sick >= FEVER_WARNS and base.stash.meds > 0 then
         return "take meds at your stash, against the infection"
-    elseif base.sick >= FEVER_WARNS - 20 then
+    elseif base.sick >= FEVER_WARNS then
         for _, site in sites do
             if site.good == "meds" then
                 return "get a bag of meds against the infection, it is on your map"
@@ -2885,6 +3532,7 @@ end
 
 do
 local ROLLS_FROM = 12.0 -- metres it moves before the camp counts as packed
+local ROLLS_IN_YARD = 1.5
 local JUMPS = 80.0 -- metres in one look that were no driving
 local NEW_PLACE = 500.0 -- metres from the last camp for new supplies
 local TOO_FAR = 1500.0 -- metres at which an infested place is somebody else's trouble
@@ -2987,6 +3635,49 @@ function Wheels.burn_fuel(metres: number)
     end
 end
 
+-- How deep a yard there would be here and half of the RV's size, or nil when none is wanted or the game has no fence for it.
+function Wheels.yard_here(): (number?, number, number)
+    if cfg.holdout_yard == "Off" or Yard.ready() ~= true then
+        return nil, 0, 0
+    end
+    return Yard.fits(base, if cfg.holdout_yard == "Other side" then 1 else -1, Rv.model())
+end
+
+-- Puts the fence up around your side of the camp, and everything in it. False when there is no room.
+function Wheels.fence_in(player: string): boolean
+    local yard, wide, long = Wheels.yard_here()
+    local x, y, z = Game.position(player)
+    if yard == nil or yard == 0 or x == nil then
+        return false
+    end
+    base.yard, base.yw, base.yl = yard, wide, long
+    local mx, my = Yard.middle(base)
+    local floor, there = Spots.under(x, y, z + 0.3), Spots.under(mx, my, z + 1)
+    Yard.arrange(base, if floor ~= nil and there ~= nil and math.abs(there - floor) < 1.5 then z + there - floor else z)
+    Wheels.into_yard(player, "you are in the yard")
+    tell(UseKey.fill("Your yard is up. The gap in the fence is the only way in: look at it and press {there} to board it up"))
+    return true
+end
+
+-- Boards, rooms and people are put away and stand anew, with the yard or without.
+function Wheels.change_yard(player: string, up: boolean): boolean
+    if up and (Wheels.yard_here() or 0) == 0 then
+        return false
+    end
+    Walls.hide(base)
+    Crew.clear()
+    FreshAir.clear()
+    Fire.clear()
+    base.fan_on = false
+    base.boards += #base.walls
+    base.walls, base.yard = {}, 0
+    if up then
+        Wheels.fence_in(player)
+    end
+    save()
+    return true
+end
+
 function Wheels.make_camp(player: string)
     local x, y, z = Game.position(player)
     if x == nil then
@@ -3000,7 +3691,9 @@ function Wheels.make_camp(player: string)
     base.road = false
     base.sx, base.sy, base.sz = Wheels.off_the_road(x + dx / off * 1.1, y + dy / off * 1.1, z)
     Wheels.stash_ok = base
+    base.yard = 0
     Wheels.unpack_rooms(z)
+    Wheels.fence_in(player)
     if far > NEW_PLACE then
         base.stays = 0
     end
@@ -3056,25 +3749,56 @@ function Wheels.fits(x: number, y: number, z: number, heading: number): number?
     return floor
 end
 
+-- Whether you get there on foot: about as high as you are, and not between the walls of a ramp.
+local CLIMB, OPEN_FOR = 5.0, 14.0 -- metres
+function Wheels.in_reach(x: number, y: number, floor: number, heading: number, z: number): boolean
+    if math.abs(floor - z) > CLIMB then
+        return false
+    end
+    for _, way in { 1, -1 } do
+        local dx, dy = math.cos(heading) * way, math.sin(heading) * way
+        if Spots.open_for(x + dx * 2, y + dy * 2, floor + 1.5, dx, dy, OPEN_FOR) >= OPEN_FOR then
+            return true
+        end
+    end
+    return false
+end
+
 function Wheels.parking(x: number, y: number, z: number): (number?, number, number, number)
     local bx, by, bz, bh = nil, 0.0, 0.0, 0.0
+    local spare: { number }? = nil
+    local worst: { number }? = nil -- hard to get to
     for _, from in AROUND_HERE do
         local px, py, pz, heading = Spots.parking(x + from[1], y + from[2], z, 40)
         if px ~= nil then
-            if bx == nil then
+            if bx == nil or (math.abs(bz - z) > CLIMB and math.abs(pz - z) <= CLIMB) then
                 bx, by, bz, bh = px, py, pz, heading
             end
             for _, off in OFF_THE_STREET do
                 for _, way in { 1, -1 } do
                     local sx, sy = px + math.cos(heading) * off * way, py + math.sin(heading) * off * way
                     local floor = Wheels.fits(sx, sy, pz, heading)
-                    if floor ~= nil then
-                        Host.log(string.format("holdout: the RV parks %.0f m off the street", off))
-                        return sx, sy, floor, heading
+                    if floor ~= nil and not Wheels.in_reach(sx, sy, floor, heading, z) then
+                        worst = worst or { sx, sy, floor, heading }
+                    elseif floor ~= nil then
+                        -- Best where its yard has room too.
+                        local yard = if cfg.holdout_yard == "Off" then nil else Yard.fits({ vx = sx, vy = sy, vz = floor + 1, vh = heading }, if cfg.holdout_yard == "Other side" then 1 else -1, nil)
+                        if yard ~= 0 then
+                            Host.log(string.format("holdout: the RV parks %.0f m off the street%s", off, if yard ~= nil then ", with room for its yard" else ""))
+                            return sx, sy, floor, heading
+                        end
+                        spare = spare or { sx, sy, floor, heading }
                     end
                 end
             end
         end
+    end
+    if spare ~= nil then
+        Host.log("holdout: the RV parks off the street, without room for a yard")
+        return spare[1], spare[2], spare[3], spare[4]
+    elseif worst ~= nil and (math.abs(worst[3] - z) <= CLIMB or math.abs(bz - z) > CLIMB) then
+        Host.log("holdout: the RV parks where it is hard to get to on foot")
+        return worst[1], worst[2], worst[3], worst[4]
     end
     Host.log("holdout: no room off the street, the RV parks at the side of it")
     return bx, by, bz, bh
@@ -3122,6 +3846,65 @@ function Wheels.get_rv(player: string): boolean
     return true
 end
 
+-- For the test runs: puts the RV and you where its yard has room, the closest such place, and makes camp.
+local RINGS, SPOTS, AT_ONCE = 9, 16, 12 -- rings of so many spots around you, and how many of them it looks at in one go
+function Wheels.try_yard(player: string, try: number): (boolean, string?)
+    if try == 1 then
+        Wheels.looked, Wheels.found = 0, nil
+    end
+    if Yard.ready() == nil then
+        return false
+    elseif Yard.ready() == false or cfg.holdout_yard == "Off" then
+        return false, "There is no fence for it, or the yard is switched off"
+    end
+    local x, y, z = Game.position(player)
+    if x == nil then
+        return false
+    elseif Wheels.found ~= nil then
+        local vx, vy, vz, vh = Rv.where()
+        if vx == nil or Game.now - Wheels.found < 1.5 then
+            return false -- it is still on its way
+        end
+        Wheels.follow(vx, vy, vz, vh)
+        Wheels.make_camp(player)
+        if base.yard == 0 then
+            return false, "No room after all: " .. Yard.why .. ". Go to another open place and try again"
+        end
+        return true
+    end
+    local way = if cfg.holdout_yard == "Other side" then 1 else -1
+    for _ = 1, AT_ONCE do
+        local n = Wheels.looked
+        if n >= RINGS * SPOTS then
+            return false, "No open place within 130 m. Go to a lawn, a lot or a beach and try again"
+        end
+        Wheels.looked = n + 1
+        local far, turn = 15 + n // SPOTS * 14, n % SPOTS * math.pi * 2 / SPOTS
+        local sx, sy = x + math.cos(turn) * far, y + math.sin(turn) * far
+        for i = 0, 3 do
+            local heading = i * math.pi / 4
+            local floor = Wheels.fits(sx, sy, z - 1, heading)
+            local yard = if floor ~= nil then Yard.fits({ vx = sx, vy = sy, vz = floor + 1, vh = heading }, way, Rv.model()) else 0
+            if floor ~= nil and yard ~= 0 then
+                Walls.hide(base)
+                Crew.clear()
+                FreshAir.clear()
+                Fire.clear()
+                Rv.remove(player)
+                base.rooms, base.walls, base.camp_x, base.yard = {}, {}, nil, 0
+                base.name, base.rv, base.road, base.open, base.stays, base.driven = "The RV", true, true, true, 0, 0
+                base.boards, base.stash.wood = math.max(base.boards, 8), math.max(base.stash.wood, 40)
+                Wheels.follow(sx, sy, floor, heading)
+                Wheels.seen_at, Wheels.found = nil, Game.now
+                local side = if yard < 0 then -1 else 1
+                Travel.to(player, sx + math.cos(heading) * 5 * side, sy + math.sin(heading) * 5 * side, floor, nil)
+                return false
+            end
+        end
+    end
+    return false
+end
+
 function Wheels.start_on_wheels(player: string): boolean
     local x, y, z = Game.position(player)
     if x == nil then
@@ -3147,6 +3930,7 @@ function Wheels.look_after_rv(player: string, x: number, y: number, z: number)
     end
     Wheels.next_rv = Game.now + 0.25
     Rv.think(base, x, y)
+    Rv.shelter(player)
     local vx, vy, vz, heading = Rv.where()
     if vx == nil then
         Wheels.seen_at = nil
@@ -3159,6 +3943,11 @@ function Wheels.look_after_rv(player: string, x: number, y: number, z: number)
             Wheels.follow(vx, vy, vz, heading)
             Wheels.make_camp(player)
         end
+        if Yard.active(base) then
+            base.boards += #base.walls -- without the RV the fence has a side too few
+            base.walls, base.yard = {}, 0
+            Yard.hide()
+        end
         base.rv, base.name = false, "The camp"
         Rv.abandon()
         Notices.warn("The RV is done for. The camp stays where it is. You can get another one at the stash")
@@ -3168,8 +3957,20 @@ function Wheels.look_after_rv(player: string, x: number, y: number, z: number)
     local in_it = Rv.inside(player)
     local last = Wheels.seen_at
     Wheels.seen_at = { vx, vy }
+    if cfg.holdout_yard ~= "Off" then
+        Yard.ready() -- so that it knows its fence before you make camp
+    end
+    -- Out of the RV is into the yard, whichever side the game let you out on.
+    if in_it then
+        Wheels.was_in = true
+    elseif Wheels.was_in and not Game.in_vehicle(player) then
+        Wheels.was_in = false
+        if Yard.active(base) and not Yard.has(base, x, y) and Yard.off(base, x, y) < 5 then
+            Wheels.into_yard(player, "out of the RV into the yard")
+        end
+    end
     if not base.road then
-        if in_it and Game.distance(vx, vy, 0, base.vx, base.vy, 0) > ROLLS_FROM then
+        if in_it and Game.distance(vx, vy, 0, base.vx, base.vy, 0) > (if Yard.active(base) then ROLLS_IN_YARD else ROLLS_FROM) then
             Wheels.pack_up()
             Wheels.follow(vx, vy, vz, heading)
             save()
@@ -3229,6 +4030,23 @@ end
 -- soon as you look away, or after a while. The same for those who queue at a board.
 Wheels.leaving = {}
 Wheels.next_look = 0.0
+
+local STORY = { string.upper(tostring(Host.model_hash("player_story000_00"))), string.upper(tostring(Host.model_hash("player_story000_01"))) }
+-- Staff and customers that the game's own script holds on to. They want out like the others, and stood at the boards all night.
+function Wheels.is_staff(ped: string, player: string): boolean
+    return ped ~= player
+        and Game.exists(ped)
+        and not Game.dead(ped)
+        and not Game.is_nobody(ped)
+        and not Zombies.is_cast(ped)
+        and ped ~= Companion.body()
+        and not Crew.has(ped)
+        and Game.call("PED::IS_PED_HUMAN", "h->b", ped) == true
+        and Game.call("PED::IS_PED_A_PLAYER", "h->b", ped) ~= true
+        and not Game.in_vehicle(ped)
+        and table.find(STORY, string.upper(tostring(Game.call("ENTITY::GET_ENTITY_MODEL", "h->u64", ped)))) == nil
+end
+
 function Wheels.close_shop(player: string, away: number)
     if not cfg.holdout_closed or base.open or base.road or away > 15 or Game.now < Wheels.next_look then
         return
@@ -3244,10 +4062,11 @@ function Wheels.close_shop(player: string, away: number)
         local far = if x ~= nil then Game.distance(x, y, z, base.x, base.y, base.z) else math.huge
         local room = if far <= 20 then Game.call("INTERIOR::GET_INTERIOR_FROM_ENTITY", "h->i32", ped) else 0
         local inside = interior ~= 0 and room == interior
-        if far > 20 or not (inside or Walls.closest(base, x :: number, y, z) <= 2) or Zombies.is_zombie(ped) or not Game.is_bystander(ped, player) or Game.is_cop(ped) then
+        if far > 20 or not (inside or Walls.closest(base, x :: number, y, z) <= 2) or Zombies.is_zombie(ped) or Game.is_cop(ped) or not (Game.is_bystander(ped, player) or Wheels.is_staff(ped, player)) then
             Wheels.leaving[ped] = nil
         elseif Wheels.leaving[ped] == nil then
             Wheels.leaving[ped] = Game.now
+            Host.log(string.format("holdout: somebody has to leave your base, %s, %s", if Game.is_bystander(ped, player) then "of the street" else "of the game's own", if inside then "inside" else "at the boards"))
             Game.scare_up(ped, player, false)
             if inside and not Wheels.told_closed then
                 Wheels.told_closed = true
@@ -3622,7 +4441,7 @@ end)
 
 Events.on("bites_you", function()
     if base ~= nil and Outbreak.phase ~= "off" and Outbreak.mode == Mode and not metered() then
-        base.sick = math.min(120, base.sick + cfg.holdout_germs)
+        base.sick, Germs.rose_at = math.min(120, base.sick + cfg.holdout_germs), Game.now
     end
 end)
 
@@ -3685,7 +4504,21 @@ local function put(player: string, x: number, y: number, z: number, why: string)
     end
 end
 
+-- Next to the door of the RV, inside of the fence, or with `out` in front of the gap.
+function Wheels.into_yard(player: string, why: string, out: boolean?)
+    local x, y, z = Game.position(player)
+    if x ~= nil and Yard.has(base, x, y) == (out == true) then
+        x, y = Yard.door(base, out)
+        local floor = Spots.under(x, y, base.z + 0.5)
+        put(player, x, y, if floor ~= nil and math.abs(floor + 1 - base.z) < 1.5 then floor + 1 else base.z, why)
+    end
+end
+
 local function go_in(player: string)
+    if Yard.active(base) then
+        Wheels.into_yard(player, "you go into the yard")
+        return
+    end
     local x, y, z = Game.position(player)
     if x ~= nil then
         way_out = { x, y, z }
@@ -3695,6 +4528,10 @@ local function go_in(player: string)
 end
 
 local function go_out(player: string)
+    if Yard.active(base) then
+        Wheels.into_yard(player, "you step out of the yard", true)
+        return
+    end
     local out: any = way_out
     if out == nil then
         out = Spots.closest(Stores :: any, base.x, base.y, 0, CLOSE_TO_IT)
@@ -3800,7 +4637,21 @@ local function stash_items(items: { any }, player: string)
         Notices.say(UseKey.fill("Look where the stash should be and press {do it}"))
         return ""
     end)
-    if not base.open then
+    if base.rv and not base.road and (base.yard ~= 0 or (cfg.holdout_yard ~= "Off" and Yard.ready() == true)) then
+        local up = base.yard == 0
+        add(if up then "Fence in a yard" else "Take the fence down", "", if up then "At the side of the RV, with one gap to board up" else "The camp stays, and you get your boards back", function()
+            if to_place ~= nil or moves_stash then
+                return "Put down what you have first"
+            elseif part == "night" then
+                return "Not at night"
+            elseif not Wheels.change_yard(player, up) then
+                return "No room beside the RV. Park it where it is level and free"
+            end
+            Shop.close()
+            return ""
+        end)
+    end
+    if not base.open or Yard.active(base) then
         add("Step outside", "", "The boards stay up", function()
             Shop.close()
             go_out(player)
@@ -4129,6 +4980,8 @@ local function what_here(player: string): any
         end
     end
     local home = from_base(player) <= HOUSE and on_foot and not base.road
+    local fenced = home and Yard.active(base)
+    home = home and (not fenced or Yard.has(base, x, y))
     if moves_stash then
         return { kind = "move", key = home, home = home, text = if home then "Put your stash here" else "Your stash goes in your base" }
     elseif to_place ~= nil then
@@ -4148,7 +5001,9 @@ local function what_here(player: string): any
     if friend ~= nil then
         return { kind = "invite", key = true, text = string.format("Invite %s to your base", friend.name), more = "They follow you home and live there" }
     end
-    if not home then
+    if fenced and not home and math.min(Yard.off(base, x, y), Wheels.away_from_it(x, y, z)) <= 2.5 then
+        return { kind = "in", key = true, text = "Go into your yard", more = "The fence and the boards stay up" }
+    elseif not home then
         local calm = base.day <= EXPLAINS_FOR and on_foot and fight == nil and part == "day"
         return { kind = "field", key = true, quiet = not calm, text = "Where to? Bags, people, home" }
     elseif is_outside(x, y, z) then
@@ -4192,6 +5047,11 @@ local function use(player: string)
             local x, y, z = Game.position(player)
             local heading = Game.call("ENTITY::GET_ENTITY_HEADING", "h->f32", player) or 0.0
             local sx, sy, sz = Wheels.stash_spot(player, x, y, z, heading)
+            if Yard.active(base) and not Yard.free(base, sx, sy) then
+                moves_stash = true
+                Notices.say("Inside the fence, and not in the way of the gap or the RV's door")
+                return
+            end
             Walls.move_stash(base, sx, sy, sz)
             Wheels.stash_ok = base
             Notices.say("Your stash is here now")
@@ -4215,9 +5075,13 @@ local function use(player: string)
     elseif kind == "invite" then
         invite()
     elseif kind == "camp" then
-        if Wheels.on_street(base.vx, base.vy, base.vz) and Game.now > (Wheels.anyway_till or 0) then
+        if Yard.in_traffic(base.vx, base.vy, base.vz) and Game.now > (Wheels.anyway_till or 0) then
             Wheels.anyway_till = Game.now + 12
             Notices.say("Here the traffic would run you over. Park it beside the street, or press again to camp anyway")
+        elseif Wheels.yard_here() == 0 and Game.now > (Wheels.bare_till or 0) then
+            Wheels.bare_till = Game.now + 12
+            Host.log("holdout: no room for the yard: " .. Yard.why)
+            Notices.say(string.format("No room for the yard: %s. It needs 5 m beside the RV. Move it, or press again to camp without", Yard.why))
         else
             Wheels.make_camp(player)
         end
@@ -4298,6 +5162,13 @@ local function breathe(step: number, home: boolean)
     if home and air < 60 and Game.now >= next_puff then
         next_puff = Game.now + 0.5 + air / 40
         Puffs.add({ x = base.x + (math.random() - 0.5) * 6, y = base.y + (math.random() - 0.5) * 6, z = base.z + 0.3, size = 1.2, thick = 0.35, life = 2.5, color = Look.BREATH_DEEP })
+    end
+end
+
+-- What is only a scratch heals by itself, while nothing gets at you and the air is good. From FEVER_WARNS on it takes meds.
+function Germs.heal(step: number, stale: boolean)
+    if cfg.holdout_heals > 0 and base.sick > 0 and base.sick < FEVER_WARNS and not stale and Game.now - Germs.rose_at >= HEALS_AFTER then
+        base.sick = math.max(0, base.sick - cfg.holdout_heals / 60 * step)
     end
 end
 
@@ -4427,11 +5298,15 @@ function Mode.thought(player: string)
     end
     explain(x, y, z)
     breathe(step, home)
+    Germs.heal(step, home and air < 60)
     fever(player)
     Wheels.look_after_rv(player, x, y, z)
     Wheels.look_after_fires(player, x, y, z)
     Wheels.close_shop(player, away)
     look_after_people(player, x, y, z)
+    if Yard.active(base) then
+        Yard.guard(base, player)
+    end
     if not base.road then
         Crew.think(base, player, away, part == "night", cfg.holdout_seen, with_you)
     end
@@ -4452,6 +5327,11 @@ function Mode.thought(player: string)
     end
     if part == "day" then
         look_for_trouble(player, x, y)
+        if Yard.active(base) and away <= ATTACK_NEAR then -- by day it keeps them out just the same
+            for _, name in Walls.batter(base, player, step) do
+                tell("They broke the " .. string.lower(name))
+            end
+        end
         if not dusk and base.left <= DUSK_AT then
             dusk = true
             Notices.warn(if base.road then "It gets dark in a minute. A camp would be good" elseif not home then "It gets dark in a minute. Time to go home" elseif base.open then "It gets dark in a minute. Is everybody at the fire?" else "It gets dark in a minute. Is everything boarded up?")
@@ -4549,8 +5429,9 @@ Events.on("tick", function(step)
             if base.open and not base.rv and interior ~= 0 and x ~= nil and Game.distance(x, y, 0, base.x, base.y, 0) < HOUSE then
                 Wheels.move_in(player)
             end
-            Walls.tick(base, if base.rv and Rv.inside(player) then math.huge else Game.distance(x, y, 0, base.x, base.y, 0))
+            Walls.tick(base, if base.rv and not Yard.active(base) and Rv.inside(player) then math.huge else Game.distance(x, y, 0, base.x, base.y, 0))
         end
+        Yard.tick(base, Game.distance(x, y, 0, base.x, base.y, 0))
         Fire.tick(player)
         for _, site in sites do
             if site.person == nil then
@@ -4808,6 +5689,13 @@ Mode.trial = {
                     base.left = 0
                 end
                 return part == "day"
+            end,
+        },
+        {
+            name = "The RV's yard",
+            needs = "A base with a full stash",
+            run = function(player, try)
+                return Wheels.try_yard(player, try)
             end,
         },
         {

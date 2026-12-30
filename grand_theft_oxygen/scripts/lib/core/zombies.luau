@@ -1093,7 +1093,7 @@ Zombies.limit = math.huge -- lower once VISE had to stop us
 
 -- Whether the game had no room for the last few. Whoever keeps sending more should wait.
 function Zombies.no_room(): boolean
-    return #Zombies.list >= Zombies.limit or (Game.now < refused_until and refused_until - Game.now <= ASKS_AGAIN)
+    return #Zombies.list >= Zombies.limit or not Game.room("zombie") or (Game.now < refused_until and refused_until - Game.now <= ASKS_AGAIN)
 end
 
 function Zombies.spawn(x: number, y: number, z: number, on_ready: (Zombie?) -> (), gruesome: boolean?, woman: boolean?)
@@ -1158,7 +1158,7 @@ Zombies.keep_body = nil :: ((string) -> boolean)?
 
 local function let_go_of(ped: string)
     local keep = Zombies.keep_body
-    if keep == nil or not Game.exists(ped) or not keep(ped) then
+    if keep == nil or not Game.exists(ped) or not Game.room("extra") or not keep(ped) then
         Game.release(ped)
     end
 end
@@ -1337,6 +1337,7 @@ end
 local function chase(z: Zombie, target: string, settled: boolean, distance: number)
     -- The game's own fighting pulls people out of their cars.
     local safe = cfg.car_is_safe and (Game.in_vehicle(target) or Ride.is_beside(target))
+        or (target == Game.call("PLAYER::PLAYER_PED_ID", "->h") and Grab.shut_in(target, z.ped))
     if safe then
         Ride.keep_out(z.ped)
     end
@@ -1440,7 +1441,7 @@ local function finish_off(z: Zombie, target: string, percent: number?)
     Zombies.stats.killed += 1
     Events.fire("bitten", z, target)
     local chance = percent or cfg.turn_percent
-    if #Zombies.list < math.min(cfg.max_zombies, Zombies.limit) and math.random() * 100 < chance * z.spread * z.strain then
+    if #Zombies.list < math.min(cfg.max_zombies, Zombies.limit) and Game.room("zombie") and math.random() * 100 < chance * z.spread * z.strain then
         Zombies.turn(target, cfg.slow_rise).strain = if chance >= 100 then 1 else z.strain * THINS
     else
         Game.kill(target, z.ped)
@@ -1549,7 +1550,7 @@ function Zombies.tackled(z: Zombie, player: string)
     end
     hurt_player(z, player, 0.5)
     z.bite_at = Game.now + GRAB_EVERY
-    if not cfg.grabs or not Grab.can_hold(player, player) then
+    if not cfg.grabs or not Grab.can_hold(player, player, z.ped) then
         return
     end
     Grab.start(z.ped, player, true, 1, function()
@@ -1569,6 +1570,8 @@ local function bite(z: Zombie, target: string, player: string)
         return -- it lies on the ground, and would let go at once
     elseif target == player and cfg.car_is_safe and Ride.is_beside(player) then
         return -- let them get in
+    elseif target == player and Grab.shut_in(player, z.ped) then
+        return -- it is outside
     elseif z.headless then -- nothing to bite with, but it still has its hands
         z.bite_at = Game.now + BITE_EVERY
         if target == player then
@@ -1585,7 +1588,7 @@ local function bite(z: Zombie, target: string, player: string)
         return
     end
     if cfg.grabs then
-        if Grab.can_hold(target, player) then
+        if Grab.can_hold(target, player, z.ped) then
             z.bite_at = Game.now + GRAB_EVERY
             grab(z, target, player)
         elseif target == player and cfg.crowd_bites and Grab.is_held(player) and not Grab.is_holding(z.ped) and Game.now >= next_claw then
