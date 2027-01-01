@@ -275,14 +275,45 @@ static door *doors;
 static void **import, **methods;
 static int32_t taken;
 
+static __attribute__((noinline)) void store_word(uint64_t *at, uint64_t value)
+{
+    __atomic_store_n(at, value, __ATOMIC_SEQ_CST);
+}
+
+static int store_if_open(uint64_t *at, uint64_t value)
+{
+    __try {
+        store_word(at, value);
+        return 1;
+    } __except (1) {
+        return 0;
+    }
+}
+
+// The game makes its programs on many threads at once, and any of them may be the one that takes our doors out again. One that
+// closes the page while another is about to write would end the game, so they take turns. Somebody else, such as a loader that
+// is starting too, may do the same: then it is opened again.
+static int32_t writing;
+
+static int write_word(void *at, uint64_t value, uint32_t open)
+{
+    int written_now = 0;
+    while (__atomic_exchange_n(&writing, 1, __ATOMIC_ACQUIRE))
+        __asm__ volatile("pause");
+    for (uint32_t i = 0; i < 64 && !written_now; ++i) {
+        uint32_t before = 0;
+        if (!VirtualProtect(at, sizeof(value), open, &before))
+            break;
+        written_now = store_if_open(at, value);
+        VirtualProtect(at, sizeof(value), before, &before);
+    }
+    __atomic_store_n(&writing, 0, __ATOMIC_RELEASE);
+    return written_now;
+}
+
 static int write_pointer(void **at, void *value)
 {
-    uint32_t before = 0;
-    if (!VirtualProtect(at, sizeof(void *), READ_WRITE, &before))
-        return 0;
-    __atomic_store_n(at, value, __ATOMIC_SEQ_CST);
-    VirtualProtect(at, sizeof(void *), before, &before);
-    return 1;
+    return write_word(at, (uint64_t)value, READ_WRITE);
 }
 
 static void *open_door(uint32_t i, void *ours, void *was)
@@ -440,12 +471,7 @@ static uint64_t *start, was_there, ours_there;
 
 static int write_start(uint64_t value)
 {
-    uint32_t before = 0;
-    if (!VirtualProtect(start, sizeof(value), RUN_READ_WRITE, &before))
-        return 0;
-    STORE(*start, value);
-    VirtualProtect(start, sizeof(value), before, &before);
-    return 1;
+    return write_word(start, value, RUN_READ_WRITE);
 }
 
 static int32_t create(void *adapter, void *settings, const void *iid, void ***out)

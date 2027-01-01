@@ -330,7 +330,7 @@ local function cut_the_dead(player: string)
         end
     end
     local weapon = if #dead > 0 then Hits.weapon(player) else 0
-    local now = BLADES[weapon] == true and Game.call("PED::IS_PED_PERFORMING_MELEE_ACTION", "h,i32,u32->b", player, 0, 0) == true
+    local now = BLADES[weapon] == true and Game.call("PED::IS_PED_PERFORMING_MELEE_ACTION", "h,i32,u32->b", player, -1, 0) == true
     if now and not swinging then
         local best, near = nil, REACH_DOWN
         for _, one in dead do
@@ -353,7 +353,7 @@ local function is_blast_near(x: number, y: number, height: number): boolean
     local function is_there(kind: number): boolean
         return Game.call("FIRE::IS_EXPLOSION_IN_SPHERE", "i32,v3,f32->b", kind, x, y, height, BLAST_REACH) == true
     end
-    if not is_there(ANY_KIND) then
+    if not is_there(ANY_KIND) or Game.only_shown ~= nil and Game.only_shown(x, y, height) then
         return false
     elseif not is_there(SMOKE_GRENADE) then
         return true
@@ -1062,7 +1062,8 @@ number("breeze_goes", "Goes before it is empty", "Then there is another one some
 
 Settings.choice({ tab = "Rounds", key = "breeze_look", label = "What the machine looks like", help = "In front of some, F opens the game's own menu. The \"Do it\" key always works.", default = "Ice box", options = LOOK_NAMES })
 
-type Machine = { x: number, y: number, z: number, object: Objects.Object?, mark: number?, heading: number, goes: number, told: boolean, prompt: number?, falls_at: number? }
+type Friend = { x: number, y: number, z: number, tell: (string) -> () }
+type Machine = { x: number, y: number, z: number, object: Objects.Object?, mark: number?, heading: number, goes: number, told: boolean, prompt: number?, falls_at: number?, friend: Friend? }
 
 local WORDS_BAD = { "A bad can. Something is climbing out", "This one is well past its date. Run", "It says: may contain zombies" }
 
@@ -1240,16 +1241,49 @@ local function falls_out(m: Machine, player: string, give_back: () -> ())
     end
 end
 
+-- A friend in a co-op game has paid in their own game, and this one draws for them. A gun they get at home, by Breeze.gun.
+local function falls_for(m: Machine, player: string, friend: Friend)
+    local kind = draw()
+    Host.log("breeze: for a friend, " .. kind)
+    if kind == "bad" then
+        bad_can(m, player)
+    elseif kind == "can" then
+        local cx, cy = can_place(m, friend.x, friend.y, friend.z)
+        if Drops.draw(cx, cy, friend.z - 0.9, cfg.bought_seconds) == nil then
+            kind = "stuck"
+        end
+    end
+    friend.tell(kind)
+end
+function Breeze.friend(friend: Friend): boolean
+    local m = machine
+    if not open or m == nil or m.falls_at ~= nil or Game.distance(friend.x, friend.y, friend.z, m.x, m.y, m.z) > REACH + 3 then
+        return false
+    end
+    forget_prompt(m)
+    m.falls_at, m.friend = Game.now + RATTLES, friend
+    return true
+end
+function Breeze.gun(player: string): string?
+    local item = gun(player)
+    if item == nil or not Pocket.give(item, player) then
+        return nil
+    end
+    given[item.weapon] = true
+    Gear.hold(item.weapon)
+    return item.name
+end
+
 function Breeze.open()
     Breeze.close()
     open = true
     tries, last, before = 0, "", ""
-    table.clear(given)
     next_place = Game.now + 4
 end
 
 function Breeze.close()
     open = false
+    table.clear(given)
     token += 1
     take_away()
 end
@@ -1277,9 +1311,14 @@ function Breeze.tick(player: string, points: () -> number, spend: (number) -> ()
         if Game.now >= m.falls_at then
             m.falls_at = nil
             local paid = cfg.breeze_price
-            falls_out(m, player, function()
-                spend(-paid)
-            end)
+            if m.friend ~= nil then
+                falls_for(m, player, m.friend)
+                m.friend = nil
+            else
+                falls_out(m, player, function()
+                    spend(-paid)
+                end)
+            end
             m.goes += 1
             if cfg.breeze_goes > 0 and m.goes >= cfg.breeze_goes then
                 take_away()
@@ -1597,6 +1636,7 @@ end
 
 local function arrived(new: string)
     ped = new
+    require("@/core/joined_missions")("core/peace").keep(new)
     Game.call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", new, true, true)
     Game.call("ENTITY::SET_ENTITY_INVINCIBLE", "h,b->", new, true) -- only our own bites count
     Game.call("PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", new, true)
@@ -1899,7 +1939,11 @@ local function lie_there(player: string)
         Game.knock_over(ped :: string, DOWN_MS)
     end
     local x, y, z = Game.position(player)
-    if x == nil or Game.dead(player) or Game.in_vehicle(player) or Companion.distance(x, y, z) > REVIVE_AT then
+    local alone = x == nil or Game.dead(player) or Game.in_vehicle(player) or Companion.distance(x, y, z) > REVIVE_AT
+    for _, m in if alone then require("@/core/shared_city")("core/roles").others() else {} do
+        alone = alone and Companion.distance(m.x, m.y, m.z) > REVIVE_AT -- a friend can do it too
+    end
+    if alone then
         helped_since = nil
         return
     end
@@ -2071,6 +2115,7 @@ local function hurt_by(ped: string, player: string): boolean
         return false
     end
     Game.call("ENTITY::CLEAR_ENTITY_LAST_DAMAGE_ENTITY", "h->", ped) -- or a bite or bleeding after it would be yours too
+    Events.fire("you_hurt", ped) -- core/peace wants to know too
     return not Grab.is_held(ped) -- shooting at the zombie that has them
 end
 
@@ -2231,6 +2276,7 @@ end
 
 local function arrive(ped: string)
     bob = ped
+    require("@/core/joined_missions")("core/peace").keep(ped)
     Game.call("ENTITY::SET_ENTITY_INVINCIBLE", "h,b->", ped, true)
     Game.call("PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", ped, true)
     Game.call("PED::SET_PED_CONFIG_FLAG", "h,i32,b->", ped, 634, true) -- no chatting
@@ -2305,6 +2351,14 @@ function Dealer.close()
     offer = nil
     Shop.close()
     pack_up()
+end
+
+-- For a friend, whose game shows him as one of the host's people: whether you stand with him, and his shop.
+function Dealer.place(): (number?, number, number)
+    if bob == nil or not Game.exists(bob) then
+        return nil, 0, 0
+    end
+    return Game.position(bob)
 end
 
 -- Whether he is standing there.
@@ -2508,8 +2562,8 @@ local USES: { [string]: (string) -> (boolean, string) } = {
     can_wind = Gear.second_wind,
 }
 
--- True when it did something. One that would be wasted stays where it is.
-local function use(can: Can, player: string): boolean
+-- True when it did something. One that would be wasted stays where it is. `who`: a friend has taken it, for everybody.
+local function use(can: Can, player: string, who: string?): boolean
     local worked, words = true, ""
     if can.lasts ~= nil then
         on_until[can.key] = Game.now + cfg[can.lasts]
@@ -2520,12 +2574,21 @@ local function use(can: Can, player: string): boolean
     if worked then
         Sounds.at("pop", player)
         Host.log("can taken: " .. can.name)
-        Notices.say(can.name .. "! " .. words)
-    elseif Game.now >= next_hint then
+        Notices.say((if who ~= nil then who .. " took " else "") .. can.name .. "! " .. words)
+    elseif who == nil and Game.now >= next_hint then
         next_hint = Game.now + HINT_EVERY
         Notices.say(can.name .. ": " .. words)
     end
     return worked
+end
+
+Drops.use, Drops.lying = use, lying
+function Drops.take_away(l: Lying)
+    local at = table.find(lying, l)
+    if at ~= nil then
+        table.remove(lying, at)
+        Pickups.remove(l.pickup)
+    end
 end
 
 local function forget(l: Lying)
@@ -2546,7 +2609,7 @@ function Drops.is_free(x: number, y: number, reach: number): boolean
 end
 
 -- Puts one on the ground, for as many seconds, or for as long as the settings say.
-function Drops.put(can: Can, x: number, y: number, z: number, seconds: number?)
+function Drops.put(can: Can, x: number, y: number, z: number, seconds: number?): any
     if #lying >= MOST then
         Pickups.remove(lying[1].pickup)
         table.remove(lying, 1)
@@ -2563,11 +2626,13 @@ function Drops.put(can: Can, x: number, y: number, z: number, seconds: number?)
                 return false
             end
             forget(l)
+            Events.fire("can_taken", l)
             return true
         end,
     })
     table.insert(lying, l)
     Host.log(string.format("can left behind: %s at %.0f %.0f %.1f", can.name, x, y, z))
+    return l
 end
 
 -- One of those that are on, at this place. Its name, or nil when there is none.
@@ -4919,6 +4984,7 @@ local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 local Notices = require("@/core/joined_base")("ui/notices")
 local Outbreak = require("@/core/joined_2")("core/outbreak")
+local Rules = require("@/core/joined_base")("core/rules")
 local Score = require("@/core/joined_2")("core/score")
 local Settings = require("@/core/joined_base")("core/settings")
 local Shop = require("@/core/joined_screens")("ui/shop")
@@ -4930,7 +4996,8 @@ local ASKS_AFTER = 3.0 -- seconds after the win, so that you see it first
 local ENDS_AFTER = 4.0
 
 Settings.switch({ tab = "Options", key = "goal_words", label = "Tell me the goal", help = "What you have to do to win, in large letters when a mode starts.", default = true })
-Settings.choice({ tab = "Options", key = "after_win", label = "After a win", help = "In Rounds and as the zombie, you can keep playing for a better score.", default = ASK_ME, options = { ASK_ME, PLAY_ON, END_IT } })
+Settings.switch({ tab = "Options", key = "rule_words", everyday = true, label = "Tell me the rules", help = "When a mode starts: which shots stop a zombie there, and whether the air does.", default = true })
+Settings.choice({ tab = "Options", key = "after_win", label = "After a win", help = "In Rounds, Take Back Leonida and Holdout, and as the zombie, you can keep playing.", default = ASK_ME, options = { ASK_ME, PLAY_ON, END_IT } })
 
 local cfg = Settings.values
 local Goal = {}
@@ -4960,6 +5027,7 @@ end
 
 local function play_on()
     asks_at, waiting = math.huge, false
+    Events.fire("win_choice", "on")
     Notices.say("You have won. Now see how far you get")
     Host.log("goal: playing on")
 end
@@ -4967,6 +5035,7 @@ end
 local function take()
     local fn = on_take
     reset()
+    Events.fire("win_choice", "end")
     Host.log("goal: taking the win")
     if fn ~= nil then
         fn()
@@ -4988,6 +5057,7 @@ function Goal.win(key: string, words: string, finish: () -> ())
         ends_at = Game.now + ENDS_AFTER
     elseif cfg.after_win == ASK_ME then
         asks_at = Game.now + ASKS_AFTER
+        Events.fire("win_choice", "asks")
     else
         play_on()
     end
@@ -5020,6 +5090,36 @@ local function ask()
     end
 end
 
+-- Which shots stop them in this mode, and whether the air does. Nothing where neither is your business.
+function Goal.rules(): string?
+    local mode = Outbreak.mode :: any
+    if mode == nil or mode.quest ~= nil or mode.name == "Testing" or mode.name == "Play as the zombie" then
+        return nil
+    end
+    local listed = false
+    for _, entry in Outbreak.modes do
+        listed = listed or entry.name == mode.name
+    end
+    if not listed then
+        return nil
+    end
+    local Shots = require("@/core/joined_2")("core/shots")
+    local guns = if Shots.head_kills() then "Shoot them in the head, or hit them up close" elseif Shots.proof() and not Shots.body_hurts() then "Bullets don't kill them here. Hit them up close" else "Every bullet hurts them here"
+    return guns .. ". " .. (if mode.air_rule ~= nil then mode.air_rule elseif Rules.values.air_seconds == math.huge then "The air does nothing to them" else "Fresh air kills them too, after a while")
+end
+
+local function tell_rules()
+    local text = if cfg.rule_words then Goal.rules() else nil
+    if text == nil then
+        return
+    end
+    Notices.say(text)
+    local Roles = require("@/core/shared_city")("core/roles")
+    if #Roles.others() > 0 then
+        Roles.say(nil, text)
+    end
+end
+
 Events.on("starting", function()
     reset()
     Goal.won, Goal.won_at = false, ""
@@ -5046,6 +5146,7 @@ Events.on("tick", function()
         if words ~= nil then
             Cue.show(HOW_TO_WIN, words, true, nil)
         end
+        tell_rules()
     end
     if Game.now >= ends_at then
         take()
@@ -5354,11 +5455,12 @@ function Hold.new(x: number, y: number, z: number, reach: number, seconds: numbe
 end
 
 -- Call a few times a second. True once it is finished.
-function Hold.tick(h: Hold, player: string): boolean
+-- `also`: a friend is there, which will do as well.
+function Hold.tick(h: Hold, player: string, also: boolean?): boolean
     local step = Game.now - h.at
     h.at = Game.now
     local x, y, z = Game.position(player)
-    local here = x ~= nil and Game.distance(x, y, 0, h.x, h.y, 0) <= h.reach and math.abs(z - h.z) <= HEIGHT
+    local here = also == true or x ~= nil and Game.distance(x, y, 0, h.x, h.y, 0) <= h.reach and math.abs(z - h.z) <= HEIGHT
     local working = Companion.is_near(h.x, h.y, h.z, h.reach)
     if here and working then
         h.done += step
@@ -5379,6 +5481,777 @@ function Hold.words(h: Hold): string
 end
 
 return Hold
+end
+
+parts["core/car_looks"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- What a vehicle has on it, as numbers that can be sent to a friend's game, and putting it on another one of the same model.
+-- In this game paint, livery, wheels, wings and bumpers are all parts that sit in slots, one in each. A model has a kit, and
+-- the kit names the parts that fit. The slots that aren't in the kit, such as those of the paint, are asked for by name.
+
+local Game = require("@/core/joined_base")("core/game")
+local Host = require("@/host")
+
+local CURRENT, SLOT = "VEHICLE::_GET_CURRENT_MOD_ITEM_IN_SLOT_ON_VEHICLE", "VEHICLE::_GET_VEHICLE_MOD_ITEM_SLOT"
+local ADD = "VEHICLE::_ADD_MOD_ITEM_TO_VEHICLE"
+local KIT, GROUPS = "VISE::_GET_VEHICLE_MOD_KIT_HASH", "VISE::_GET_VEHICLE_MOD_KIT_GROUP_COUNT"
+local ITEMS, ITEM = "VISE::_GET_VEHICLE_MOD_KIT_ITEM_COUNT", "VISE::_GET_VEHICLE_MOD_KIT_ITEM_HASH"
+local PAINT_1, PAINT_2, PAINT_3, PAINT, LIVERY = 0xFDB508CB, 0x96853611, 0x5A3D8325, 0x32A87BF6, 0x18067725
+local FEW = { PAINT_1, PAINT_2, LIVERY }
+local ALWAYS = { PAINT_1, PAINT_2, PAINT_3, PAINT, LIVERY }
+local MOST_ASKED = 1500 -- parts of one kit, so that an odd one can't hold the game up
+
+local Looks = { MOST = 160, on = false } -- so many parts fit in one message, see Looks.pack
+local looks_told, way_told = 0, false
+
+local can: boolean? = nil
+function Looks.can(): boolean
+    if can == nil then
+        can = Host.has_native(CURRENT) and Host.has_native(SLOT) and Host.has_native(ADD)
+        Host.log("coop: the parts and the paint of vehicles can" .. (if can then "" else "not") .. " be shared")
+    end
+    return can == true
+end
+
+-- For the checks.
+function Looks.forget()
+    can = nil
+    looks_told, way_told = 0, false
+    Looks.lost()
+    Looks.told = {}
+    Looks.lost()
+end
+
+-- Is it all there yet? ------------------------------------------------------------------------------
+-- A vehicle that has just been made, or is far off, can be without its list of parts. The game doesn't look first: it takes a
+-- lock, trips over what is missing, and the lock stays taken. Everything stands still then, and after 30 seconds the game
+-- closes itself. So we look in its memory whether the list is there before we ask or change anything. That takes no lock and
+-- can't trip. Where memory looks different, such as in another version of the game, parts and paint are left alone.
+--
+-- Where to look, and the sum that finds a handle, are from LuzLink (plugin/safe_ecs.h), under these terms:
+--   MIT License. Copyright (c) 2026 acuteflower (LuzLink)
+--   Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation
+--   files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy,
+--   modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the
+--   Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice
+--   shall be included in all copies or substantial portions of the Software.
+--   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+--   WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+--   COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+--   OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+local TWO_32 = 4294967296
+local THINGS, VEHICLES, INDEX, POOLS = 0x7445E40, 0xABBDFE4, 0xABBDFF0, 0xABBE000
+local GROUP, SLOTS = 0x190, 16
+local HAS_PARTS, HAS_DIRT = 0x1E, 0x16
+
+-- Whole numbers of 64 bits, as a high and a low half.
+local function times(ah: number, al: number, bh: number, bl: number): (number, number)
+    local function low(a: number, b: number): number
+        return ((a // 65536 * (b % 65536) + a % 65536 * (b // 65536)) % 65536 * 65536 + a % 65536 * (b % 65536)) % TWO_32
+    end
+    local a1, a0, b1, b0 = al // 65536, al % 65536, bl // 65536, bl % 65536
+    local first = a0 * b0
+    local middle = a1 * b0 + a0 * b1 + first // 65536
+    return (a1 * b1 + middle // 65536 + low(ah, bl) + low(al, bh)) % TWO_32, middle % 65536 * 65536 + first % 65536
+end
+local function plus(ah: number, al: number, bh: number, bl: number): (number, number)
+    local l = al + bl
+    return (ah + bh + l // TWO_32) % TWO_32, l % TWO_32
+end
+local function rolled(h: number, l: number, by: number): (number, number) -- to the right, by 33 to 63
+    h, l, by = l, h, by - 32
+    local p = 2 ^ by
+    return h // p + l % p * (TWO_32 / p), l // p + h % p * (TWO_32 / p)
+end
+local function stirred(h: number, l: number): (number, number)
+    l = bit32.bxor(l, h // 2)
+    h, l = times(h, l, 0xFF51AFD7, 0xED558CCD)
+    l = bit32.bxor(l, h // 2)
+    h, l = times(h, l, 0xC4CEB9FE, 0x1A85EC53)
+    return h, bit32.bxor(l, h // 2)
+end
+
+-- The lower half of the sum over a handle.
+function Looks.sum(handle: string): number
+    local b = buffer.fromstring(handle)
+    local ah, al = times(buffer.readu32(b, 4), buffer.readu32(b, 0), 0x87C37B91, 0x114253D5)
+    ah, al = rolled(ah, al, 33)
+    local bh, bl = times(buffer.readu32(b, 12), buffer.readu32(b, 8), 0x4CF5AD43, 0x2745937F)
+    bh, bl = bl * 2 % TWO_32 + bh // 2147483648, bh * 2 % TWO_32 + bl // 2147483648 -- by 31
+    ah, al = times(ah, al, 0x4CF5AD43, 0x2745937F)
+    ah, al = rolled(ah, al, 37)
+    local five_h, five_l = times(ah, al, 0, 5)
+    ah, al = plus(five_h, five_l, 0, 0x52DCE729)
+    al = bit32.bxor(al, 16)
+    bh, bl = times(bh, bl, 0x87C37B91, 0x114253D5)
+    bh, bl = rolled(bh, bl, 33)
+    bh, bl = plus(bh, bl, five_h, five_l)
+    bh, bl = plus(bh, bl, 0, 0x52DCE729)
+    bh, bl = times(bh, bl, 0, 5)
+    bh, bl = plus(bh, bl, 0, 0x38495AB5)
+    bl = bit32.bxor(bl, 16)
+    ah, al = plus(ah, al, bh, bl)
+    bh, bl = plus(bh, bl, ah, al)
+    local _, one = stirred(ah, al)
+    local _, two = stirred(bh, bl)
+    return (one + two) % TWO_32
+end
+
+local image: number? = nil
+-- Every look goes through here, so that the log says when one is slow, and by which way.
+local function look_at(at: number, size: number): buffer?
+    local began = Host.seconds() or 0
+    local b = Host.peek(at, size)
+    local ms = ((Host.seconds() or 0) - began) * 1000
+    if Host.peeks ~= nil and not way_told then
+        way_told = true
+        Host.log("coop: the game's memory is looked at " .. (if Host.peeks then "by our plugin" else "by VISE, the plugin didn't answer at once"))
+    end
+    if ms > 5 and looks_told < 6 then
+        looks_told += 1
+        Host.log(string.format("coop: a look at the game's memory took %.1f ms, %d bytes %s", ms, size, if image ~= nil and at >= image and at < image + 0x10000000 then "of the game's own image" else "elsewhere"))
+    end
+    return b
+end
+local function u32(at: number): number?
+    local b = look_at(at, 4)
+    return if b ~= nil then buffer.readu32(b, 0) else nil
+end
+local function pointer(at: number): number?
+    local b = look_at(at, 8)
+    local to = if b ~= nil then buffer.readu32(b, 4) * TWO_32 + buffer.readu32(b, 0) else 0
+    return if to > 0x10000 and to < 2 ^ 47 then to else nil
+end
+
+-- Looking into the game's own image is slow: all five numbers from there took 60 to 120 ms together. So they are kept, and
+-- only looked at again when one isn't found with them.
+type Places = { groups: number?, first: number?, wide: number?, index: number?, pools: number?, at: number }
+local places: Places? = nil
+local PLACES_AGAIN = 1.0 -- seconds
+local slow_told = 0
+local function look_up(): Places
+    local began = Host.seconds() or 0
+    local base = image :: number
+    local new = {
+        groups = u32(base + THINGS), first = pointer(base + THINGS + 8), wide = u32(base + VEHICLES), index = pointer(base + INDEX), pools = pointer(base + POOLS),
+        at = Game.now,
+    }
+    places = new
+    local ms = ((Host.seconds() or 0) - began) * 1000
+    if slow_told < 6 then
+        slow_told += 1
+        Host.log(string.format("coop: looked up where vehicles are kept, %.1f ms", ms))
+    end
+    return new
+end
+
+type Panes = { wide: number?, slot: number, index: number?, pools: number? }
+local panes: { [number]: Panes } = {} -- of the windows: the same for all vehicles of a sort, and slow to look up
+local known_at: { [string]: number }, known_many = {}, 0 -- where the address of each is, of those that were found
+-- Where the game keeps the address of this one.
+local function find_thing(handle: string, from: Places): number?
+    local groups, first = from.groups, from.first
+    if groups == nil or first == nil or groups == 0 or groups > 65536 or bit32.band(groups, groups - 1) ~= 0 then
+        return nil
+    end
+    local sum = Looks.sum(handle)
+    local mark, group = sum % 128, sum // 128 % groups
+    for _ = 1, math.min(groups, 64) do
+        local b = look_at(first + group * GROUP, GROUP)
+        if b == nil then
+            return nil
+        end
+        local ends = false
+        for i = 0, SLOTS - 1 do
+            local c = buffer.readu8(b, i)
+            if c == mark and buffer.readstring(b, 16 + i * 24, 16) == handle then
+                local node = buffer.readu32(b, 36 + i * 24) * TWO_32 + buffer.readu32(b, 32 + i * 24)
+                return if node > 0x10000 and node < 2 ^ 47 then node + 0x18 else nil
+            end
+            ends = ends or c == 0x80
+        end
+        if ends then
+            return nil
+        end
+        group = (group + 1) % groups
+    end
+    return nil
+end
+local function thing_at(handle: string): number?
+    local at = known_at[handle]
+    if at ~= nil then
+        return pointer(at)
+    end
+    at = find_thing(handle, places or look_up())
+    if at == nil and Game.now - (places :: Places).at >= PLACES_AGAIN then
+        at = find_thing(handle, look_up())
+    end
+    if at ~= nil then
+        if known_many >= 200 then
+            table.clear(known_at)
+            known_many = 0
+        end
+        known_at[handle] = at
+        known_many += 1
+    end
+    return if at ~= nil then pointer(at) else nil
+end
+
+local function good(number: any): boolean
+    return type(number) == "number" and number > 0 and number < 0xFFFFFFFF
+end
+
+function Looks.lost() -- nothing that was found counts any more
+    places, known_many = nil, 0
+    table.clear(known_at)
+    table.clear(panes)
+end
+
+local why: string? = nil
+local list_at: number? = nil -- where the parts of the last one that was asked about are
+local function has(vehicle: string): boolean
+    list_at = nil
+    if image == nil or image == 0 then
+        image = tonumber(if Host.has_native("VISE::_GAME_IMAGE_BASE") then Game.call("VISE::_GAME_IMAGE_BASE", "->u64") or 0 else 0) or 0
+    end
+    why = "no address of the game"
+    if (image :: number) <= 0 or #vehicle ~= 16 then
+        return false
+    end
+    why = "not found by its handle"
+    local thing = thing_at(vehicle)
+    local number = if thing ~= nil then u32(thing + 0x9C) else nil
+    if number == nil then
+        return false
+    end
+    why = "not a vehicle there"
+    local from = places or look_up()
+    if (from.wide == nil or from.index == nil or from.pools == nil) and Game.now - from.at >= PLACES_AGAIN then
+        from = look_up()
+    end
+    local wide, index, pools = from.wide, from.index, from.pools
+    if bit32.band(number, 0x3E0000) ~= 0x40000 or wide == nil or index == nil or pools == nil or wide <= HAS_PARTS or wide > 512 then
+        return false
+    end
+    why = "its parts aren't there yet"
+    for _, what in { HAS_PARTS, HAS_DIRT } do
+        local at = look_at(index + (bit32.band(number, 0x1FFFF) * wide + what) * 2, 2)
+        if at == nil or buffer.readu16(at, 0) == 0xFFFF or pointer(pools + what * 16) == nil then
+            return false
+        end
+        if what == HAS_PARTS then
+            local first, size = pointer(pools + what * 16), u32(pools + what * 16 + 8)
+            list_at = if first ~= nil and size ~= nil and size >= 0x310 and size < 0x20000 then first + buffer.readu16(at, 0) * size else nil
+        end
+    end
+    why = nil
+    return true
+end
+
+-- All parts that are on it, wheels and wings too, from the game's memory. This only looks, so it is safe at any time.
+local function on_it(vehicle: string): { number }?
+    if not has(vehicle) or list_at == nil then
+        return nil
+    end
+    local count, first = u32(list_at + 0x304), pointer(list_at + 0x308)
+    if count == nil or first == nil or count == 0 or count > 256 then
+        return nil
+    end
+    local all = look_at(first, count * 8)
+    local items = {}
+    for i = 0, if all ~= nil then count - 1 else -1 do
+        local at = buffer.readu32(all, i * 8 + 4) * TWO_32 + buffer.readu32(all, i * 8)
+        local item = if at > 0x10000 and at < 2 ^ 47 then u32(at + 0x20) else nil
+        if good(item) and table.find(items, item) == nil then
+            table.insert(items, item :: number)
+        end
+    end
+    return items
+end
+
+function Looks.whole(vehicle: string): boolean -- all of it has come in, whatever the settings say
+    return has(vehicle)
+end
+
+Looks.told = {} :: { [string]: boolean }
+-- Whether its parts, paint and dirt can be asked for and changed right now. Ask each time, in the same frame.
+function Looks.ready(vehicle: string): boolean
+    if not Looks.on or not Looks.can() then
+        return false
+    end
+    local yes = has(vehicle)
+    local word = why or "yes"
+    if not Looks.told[word] then
+        Looks.told[word] = true
+        Host.log("coop: can a vehicle's parts be touched: " .. word)
+    end
+    return yes
+end
+
+-- Whether the game can be asked about its windows, or break one, without tripping. As LuzLink's canQueryVehicleWindow does it.
+local PANES, A_PANE, HAS_PANES = 0xABBF3B0, 0x238, 0x61
+function Looks.glass(vehicle: string): boolean
+    local thing = if has(vehicle) then thing_at(vehicle) else nil
+    local number = if thing ~= nil then u32(thing + 0x9C) else nil
+    if number == nil then
+        return false
+    end
+    local sort = bit32.band(number // 0x20000, 31)
+    local p = panes[sort]
+    if p == nil then
+        local at = (image :: number) + PANES + sort * A_PANE
+        local slot = look_at(at + HAS_PANES, 1)
+        p = { wide = u32(at + 0x14), slot = if slot ~= nil then buffer.readu8(slot, 0) else 255, index = pointer(at + 0x20), pools = pointer(at + 0x30) }
+        panes[sort] = p
+    end
+    if p.slot == 255 or p.wide == nil or p.wide <= p.slot or p.wide > 512 or p.index == nil or p.pools == nil then
+        panes[sort] = nil
+        return false
+    end
+    local at = look_at((p.index :: number) + (bit32.band(number, 0x1FFFF) * (p.wide :: number) + p.slot) * 2, 2)
+    local first, size = pointer((p.pools :: number) + p.slot * 16), u32((p.pools :: number) + p.slot * 16 + 8)
+    if at == nil or buffer.readu16(at, 0) == 0xFFFF or first == nil or size == nil or size < 0x20 or size > 0x20000 then
+        return false
+    end
+    local mine_at = first + buffer.readu16(at, 0) * size
+    return pointer(mine_at + 8) ~= nil and pointer(mine_at + 0x18) ~= nil
+end
+
+local function fitted(vehicle: string, slot: number): number?
+    local item = Game.call(CURRENT, "h,u32->u32", vehicle, slot)
+    return if good(item) then item else nil
+end
+
+local function slot_of(item: number): number?
+    local slot = Game.call(SLOT, "u32->u32", item)
+    return if good(slot) then slot else nil
+end
+
+local kits: { [number]: { number } } = {}
+local function slots_of(vehicle: string): { number }
+    local kit = if Host.has_native(KIT) and Host.has_native(GROUPS) and Host.has_native(ITEMS) and Host.has_native(ITEM) then Game.call(KIT, "h->u32", vehicle) else nil
+    if not good(kit) then
+        return ALWAYS
+    end
+    local slots = kits[kit]
+    if slots ~= nil then
+        return slots
+    end
+    slots = {}
+    local known, asked, parts_seen = {}, 0, 0
+    local groups = Game.call(GROUPS, "u32->i32", kit)
+    for group = 0, (if type(groups) == "number" then math.min(groups, 200) else 0) - 1 do
+        local count = Game.call(ITEMS, "u32,i32->i32", kit, group)
+        for i = 0, (if type(count) == "number" then count else 0) - 1 do
+            asked += 1
+            if asked > MOST_ASKED then
+                break
+            end
+            local item = Game.call(ITEM, "u32,i32,i32->u32", kit, group, i)
+            local slot = if good(item) then slot_of(item) else nil
+            if slot ~= nil then
+                parts_seen += 1
+                if not known[slot] then
+                    known[slot] = true
+                    table.insert(slots, slot)
+                end
+            end
+        end
+    end
+    for _, slot in ALWAYS do -- the paint last, on what is there by then
+        local at = table.find(slots, slot)
+        if at ~= nil then
+            table.remove(slots, at)
+        end
+        table.insert(slots, slot)
+    end
+    kits[kit] = slots
+    Host.log(string.format("coop: vehicle kit 0x%08X has %d parts in %d groups, for %d slots", kit, parts_seen, if type(groups) == "number" then groups else 0, #slots))
+    return slots
+end
+
+-- All that is on it.
+function Looks.read(vehicle: string): { number }
+    local items = on_it(vehicle) or {}
+    if #items == 0 and Looks.ready(vehicle) then
+        for _, slot in slots_of(vehicle) do
+            local item = fitted(vehicle, slot)
+            if item ~= nil and table.find(items, item) == nil then
+                table.insert(items, item)
+            end
+        end
+    end
+    for i = #items, 1, -1 do -- too many: the paint and the livery matter most
+        if #items <= Looks.MOST then
+            break
+        elseif table.find(ALWAYS, slot_of(items[i]) or 0) == nil then
+            table.remove(items, i)
+        end
+    end
+    return items
+end
+
+-- Only the paint and the livery, for traffic. 0 is none.
+function Looks.few(vehicle: string): { number }
+    local items = {}
+    local ready = Looks.ready(vehicle)
+    for i, slot in FEW do
+        items[i] = if ready then fitted(vehicle, slot) or 0 else 0
+    end
+    return items
+end
+
+-- Puts these on it. Nothing else is taken off. Returns how many are as they should be, and how many are not.
+function Looks.wear(vehicle: string, items: { number }): (number, number)
+    local right, wrong = 0, 0
+    if not Looks.ready(vehicle) then
+        return 0, #items
+    end
+    for _, item in items do
+        local slot = if good(item) then slot_of(item) else nil
+        if slot ~= nil then
+            if fitted(vehicle, slot) == item then
+                right += 1
+            else
+                wrong += 1
+                Host.step(string.format("step: put on %x", item))
+                Game.call(ADD, "h,u32->", vehicle, item)
+            end
+        elseif good(item) then
+            wrong += 1 -- this game doesn't know it
+        end
+    end
+    return right, wrong
+end
+
+-- Which set of the maker's it is, for the log.
+function Looks.set_of(vehicle: string): string
+    if not has(vehicle) or list_at == nil then
+        return "?"
+    end
+    return string.format("%x %x", u32(list_at + 0x2E0) or 0, u32(list_at + 0x2E4) or 0)
+end
+
+-- Makes a vehicle look like the one that is told of: `drives` is its model, its dirt and its parts. `r` remembers how far it is.
+-- The game loads each part before it puts it on, and takes off what sat there itself. So all are asked for at once, a few in
+-- each go, and looked at again after a while: one part can push out another.
+local WAIT, LONGEST = 1.0, 30.0 -- seconds: after it has come in, to wait for its parts
+local IN_ONE_GO, NEXT_GO, LOOKS_AFTER, ROUNDS = 4, 0.1, 3.0, 3
+-- One vehicle at a time: a friend's game stopped while two of them were getting parts by turns.
+local TURN = 0.4 -- seconds without a new part, and it is the next one's turn
+local turn, turn_till = nil :: any, 0.0
+local function my_turn(r: any): boolean
+    if turn ~= nil and turn ~= r and Game.now < turn_till and Game.now > turn_till - TURN - 1 then
+        r.next_dress = Game.now + 0.1 + 0.1 * math.random()
+        return false
+    end
+    turn, turn_till = r, Game.now + TURN
+    return true
+end
+local function put_some(r: any, vehicle: string, name: string)
+    if not my_turn(r) then
+        return
+    end
+    local left, began = r.left, Host.seconds() or 0
+    local now = table.move(left, 1, math.min(#left, IN_ONE_GO), 1, {})
+    Host.step(string.format("step: put %s on %s", Looks.write(now, " "), name))
+    for _, item in now do
+        r.tried[item] = true
+        Game.call(ADD, "h,u32->", vehicle, item)
+    end
+    r.left = if #left > #now then table.move(left, #now + 1, #left, 1, {}) else nil
+    r.asked, r.next_dress = true, Game.now + NEXT_GO
+    r.ms += ((Host.seconds() or 0) - began) * 1000
+end
+function Looks.dress(r: any, vehicle: string, drives: string, name: string)
+    if r.words ~= drives then
+        r.left, r.ms = nil, 0.0
+        r.words, r.tried, r.dress, r.asked, r.next_dress, r.gives_up = drives, {}, 1, false, math.max(r.next_dress, Game.now + (if r.words == "" then WAIT else 0)), Game.now + LONGEST
+    end
+    if r.dress <= 0 or Game.now < r.next_dress then
+        return
+    end
+    if not Looks.ready(vehicle) then
+        r.next_dress = Game.now + 1
+        if Game.now > r.gives_up then
+            r.dress = 0
+            Host.log(string.format("coop: %s stays as it is", name))
+        end
+        return
+    end
+    if r.left ~= nil then -- the rest of what was missing. It isn't looked at again in between, that is the slow part
+        put_some(r, vehicle, name)
+        return
+    end
+    local items = Looks.parse(table.concat(string.split(drives, " "), " ", 3))
+    local began = Host.seconds() or 0
+    local on = on_it(vehicle)
+    local right, missing, now, unknown = 0, {}, {}, 0 -- now: those that weren't tried in this round
+    for _, item in items do
+        local slot = if on ~= nil and table.find(on, item) ~= nil then nil else slot_of(item)
+        if on ~= nil and table.find(on, item) ~= nil or slot ~= nil and on == nil and fitted(vehicle, slot) == item then
+            right += 1
+        elseif slot == nil then
+            unknown += 1
+        else
+            table.insert(missing, item)
+            if not r.tried[item] then
+                table.insert(now, item)
+            end
+        end
+    end
+    r.ms += ((Host.seconds() or 0) - began) * 1000
+    if #now > 0 then
+        r.left = now
+        put_some(r, vehicle, name)
+        return
+    elseif r.asked then
+        r.asked, r.next_dress = false, Game.now + LOOKS_AFTER
+        return
+    elseif #missing > 0 and r.dress < ROUNDS then
+        r.dress += 1
+        r.tried = {}
+        return
+    end
+    r.dress = 0
+    local too = {}
+    for _, item in on or {} do
+        if table.find(items, item) == nil then
+            table.insert(too, item)
+        end
+    end
+    Host.log(string.format("coop: %s has %d of %d parts %d unknown here, set %s, took %.0f ms; without: %s; also has: %s", name, right, #items, unknown, Looks.set_of(vehicle), r.ms, string.sub(Looks.write(missing, " "), 1, 200), string.sub(Looks.write(too, " "), 1, 200)))
+end
+
+function Looks.write(items: { number }, between: string): string
+    local words = {}
+    for i, item in items do
+        words[i] = string.format("%x", item)
+    end
+    return table.concat(words, between)
+end
+
+-- Shorter: a star, and then five signs for each part, without anything in between. Tuned cars have more than a hundred parts.
+local SIGNS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!#$&()*+,-./:;<=>?@[]^_"
+function Looks.pack(items: { number }): string
+    local signs = { "*" }
+    for _, item in items do
+        for i = 4, 0, -1 do
+            local at = item // 85 ^ i % 85 + 1
+            table.insert(signs, string.sub(SIGNS, at, at))
+        end
+    end
+    return table.concat(signs)
+end
+
+function Looks.parse(text: string?): { number }
+    local items = {}
+    if text ~= nil and string.sub(text, 1, 1) == "*" then
+        for five in string.gmatch(string.sub(text, 2), ".....") do
+            local item = 0
+            for i = 1, 5 do
+                item = item * 85 + (string.find(SIGNS, string.sub(five, i, i), 1, true) or 1) - 1
+            end
+            if good(item) and #items < Looks.MOST then
+                table.insert(items, item)
+            end
+        end
+        return items
+    end
+    for word in string.gmatch(text or "", "%x+") do
+        if #word <= 8 and #items < Looks.MOST then
+            table.insert(items, tonumber(word, 16) :: number)
+        end
+    end
+    return items
+end
+
+-- What you drive, for the others.
+local mine, next_mine = "", 0.0 -- what you drive
+function Looks.say(vehicle: string?, channel: number)
+    local Coop = require("@/core/joined_extras_2")("core/coop")
+    if vehicle == nil then
+        mine = ""
+        return
+    elseif vehicle == mine and Game.now < next_mine then
+        return
+    end
+    local new = vehicle ~= mine
+    mine, next_mine = vehicle, Game.now + 5
+    local model = Game.call("ENTITY::GET_ENTITY_MODEL", "h->u64", vehicle)
+    if type(model) ~= "string" or string.find(model, "^0[xX]%x+$") == nil then
+        Coop.share(channel, "none")
+        return
+    end
+    local items = Looks.read(vehicle)
+    local dirt = if Looks.ready(vehicle) then Game.call("VEHICLE::GET_VEHICLE_DIRT_LEVEL", "h->f32", vehicle) else nil
+    if new then
+        Host.log(string.format("coop: you drive %s with %d parts, set %s", model, #items, Looks.set_of(vehicle)))
+    end
+    Coop.share(channel, string.format("%s %.1f %s", model, if type(dirt) == "number" then dirt else -1, Looks.pack(items)))
+end
+
+return Looks
+end
+
+parts["core/whole_cars"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- All parts of the host's vehicles in the shared city, such as your own one that is parked there. The list of the city only has
+-- their paint. So a friend's game asks for the rest, once it has a copy: "zlook <id>", and hears "zlook <id> <model> 0 <parts>".
+
+local City = require("@/core/shared_city")("core/shared_city")
+local Coop = require("@/core/joined_extras_2")("core/coop")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
+local Host = require("@/host")
+local Looks = require("@/core/joined")("core/car_looks")
+
+local ASKS_EVERY, AGAIN, TRIES = 0.25, 6.0, 4 -- seconds; seconds; times
+
+local Whole = {}
+local asked: { [number]: { vehicle: string, tries: number, at: number, words: string?, r: any, model: string } } = {}
+local next_ask = 0.0
+
+Coop.on("event", function(slot: number, text: string)
+    local id_text, words = string.match(text, "^zlook (%d+) ?(.*)$")
+    local id = tonumber(id_text)
+    if id == nil or not City.on or not Looks.on then
+        return
+    elseif Coop.state == "hosting" then
+        local handle = City.handle_of(id)
+        local model = if handle ~= nil and Game.exists(handle) then Game.call("ENTITY::GET_ENTITY_MODEL", "h->u64", handle) else nil
+        local items = if type(model) == "string" then Looks.read(handle :: string) else {}
+        if #items > 0 then
+            Coop.tell(slot, string.format("zlook %d %s 0 %s", id, model, Looks.pack(items)))
+        end
+    elseif Coop.state == "guest" and slot == 0 and asked[id] ~= nil and string.match(words :: string, "^(%S+) 0 [%x*]") == asked[id].model then
+        asked[id].words = words
+    end
+end)
+Events.on("tick", function()
+    if Coop.state ~= "guest" or not City.on or not Looks.on then
+        if next(asked) ~= nil then
+            table.clear(asked)
+        end
+        return
+    end
+    for id, a in table.clone(asked) do
+        local copy = City.copies[id]
+        if not Game.exists(a.vehicle) or a.words == nil and (copy == nil or copy.vehicle ~= a.vehicle) or a.words ~= nil and a.r.dress == 0 and a.r.words ~= "" and copy == nil then
+            asked[id] = nil
+        elseif a.words ~= nil then -- also when you have taken it by now
+            Looks.dress(a.r, a.vehicle, a.words, "vehicle " .. id)
+        end
+    end
+    if Game.now < next_ask then
+        return
+    end
+    next_ask = Game.now + ASKS_EVERY
+    for id, copy in City.copies do
+        local a = asked[id]
+        if copy.car and copy.vehicle ~= nil and (a == nil or a.vehicle ~= copy.vehicle or a.words == nil and a.tries < TRIES and Game.now > a.at) then
+            if a == nil or a.vehicle ~= copy.vehicle then
+                a = { vehicle = copy.vehicle :: string, tries = 0, at = 0, words = nil, model = copy.model, r = { words = "", dress = 0, next_dress = 0.0 } }
+                asked[id] = a
+            end
+            a.tries += 1
+            a.at = Game.now + AGAIN
+            Coop.tell(0, "zlook " .. id)
+            return
+        end
+    end
+end)
+
+return Whole
+end
+
+parts["core/same_end"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- A co-op game ends for everybody together: the host tells how it went, "zend <title>|<line>|<name>=<number>|...", and the
+-- friends get the same card, wherever they are. Their own best scores stay as they are.
+
+local City = require("@/core/shared_city")("core/shared_city")
+local Coop = require("@/core/joined_extras_2")("core/coop")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
+local Host = require("@/host")
+local Notices = require("@/core/joined_base")("ui/notices")
+local Outbreak = require("@/core/joined_2")("core/outbreak")
+local Score = require("@/core/joined_2")("core/score")
+local Tally = require("@/core/joined_extras_2")("core/tally")
+
+local ROWS, LONGEST = 8, 80
+local SURE_FOR = 6.0 -- seconds in which a second press leaves the host's game
+local OTHERS = { ["They got you"] = "They got the host", ["You ended it yourself"] = "The host ended it", ["You got every single one of them"] = "Every single one of them is down" }
+
+local function clean(text: any): string
+    local word = string.sub(string.gsub(tostring(text), "[^%w %.,:%-%+%%/!%(%)]", ""), 1, LONGEST)
+    return word
+end
+
+Events.on("result", function(result)
+    if Coop.state ~= "hosting" or not City.on or next(Coop.friends) == nil then
+        return
+    end
+    local words = { clean(OTHERS[result.title] or result.title), clean(OTHERS[result.line] or result.line) }
+    for i = 1, math.min(#result.stats, ROWS) do
+        table.insert(words, clean(if Score.team and result.stats[i][1] == "Your kills" then "Kills together" else result.stats[i][1]) .. "=" .. clean(result.stats[i][2]))
+    end
+    Host.log("coop: the end is told to everybody: " .. words[1])
+    Coop.tell(nil, "zend " .. table.concat(words, "|"))
+end)
+
+Coop.on("event", function(slot: number, text: string)
+    if slot ~= 0 or Coop.state ~= "guest" or string.sub(text, 1, 5) ~= "zend " then
+        return
+    end
+    local words = string.split(string.sub(text, 6), "|")
+    if #words < 2 or #words > ROWS + 2 then
+        return
+    end
+    local title, line = clean(words[1]), clean(words[2])
+    Host.log("coop: the host's game is over: " .. title .. ", " .. line)
+    if Outbreak.phase ~= "off" and not City.runs() then
+        Notices.say("The host's game is over: " .. title)
+        return -- in a game of your own
+    end
+    local stats = {}
+    for i = 3, #words do
+        local name, value = string.match(words[i], "^([^=]+)=([^=]*)$")
+        if name == "Your kills" then
+            table.insert(stats, { "Your kills", Tally.yours() or Score.kills })
+            name = "The host's kills"
+        end
+        if name ~= nil and #stats < ROWS then
+            table.insert(stats, { name, value })
+        end
+    end
+    Outbreak.finish("The host's outbreak is over", true)
+    Events.fire("show_card", { title = title, line = line, stats = stats, best = "co-op, the same end for everybody", best_label = "" })
+end)
+
+-- Home on a friend's PC: only the second press leaves the host's game.
+local asked_at, watches = -math.huge, false
+Events.on("started", function()
+    if watches or not City.runs() then
+        return
+    end
+    watches = true
+    local before = Outbreak.waits
+    function Outbreak.waits(name: string?): boolean
+        if name == nil and City.runs() and City.host_plays and Game.now - asked_at > SURE_FOR then
+            asked_at = Game.now
+            Notices.say("The host's game is still on, and it ends for everybody together. Press again to leave it")
+            return true
+        end
+        return before ~= nil and before(name) or false
+    end
+end)
+
+return true
 end
 
 return function(name: string): any

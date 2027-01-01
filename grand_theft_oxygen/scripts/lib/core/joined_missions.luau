@@ -1,9 +1,273 @@
 -- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
 --
--- The missions of our quests. This file is read when one of them starts.
+-- The missions of our quests, and the city that friends share in co-op. A part runs when it is first asked for.
 
 local parts: { [string]: () -> any } = {}
 local made: { [string]: any } = {}
+
+parts["base/furnish_place"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Holdout: where the furniture in your hands goes. See base/furnish.
+
+local Furniture = require("@/core/joined_tricks")("base/furniture")
+local Game = require("@/core/joined_base")("core/game")
+local Yard = require("@/core/joined_holdout")("base/yard")
+
+local CITY, VEHICLES, THINGS = 1, 2, 16 -- of what a line can hit
+local FROM_THE_STASH, FROM_A_BOARD, FROM_THE_RV, CAMP = 0.9, 1.0, 1.7, 12.0 -- metres
+local REACH = 5.0 -- metres from you
+
+local Place = {}
+
+-- The first thing on a line: where it is and which way it faces. `not_this` does not count: it is in your hands.
+function Place.probe(ax: number, ay: number, az: number, bx: number, by: number, bz: number, kinds: number, not_this: string?): any
+    local test = Game.call("SHAPETEST::START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE", "v3,v3,i32,h,i32->i32", ax, ay, az, bx, by, bz, kinds, not_this or Game.NOBODY, 7)
+    if type(test) ~= "number" or test == 0 then
+        return nil
+    end
+    local hit, at, normal, entity = buffer.create(16), buffer.create(16), buffer.create(16), buffer.create(16)
+    if Game.call("SHAPETEST::GET_SHAPE_TEST_RESULT", "i32,buf,buf,buf,buf,b->u32", test, hit, at, normal, entity, false) ~= 2 or buffer.readi32(hit, 0) == 0 then
+        return nil
+    end
+    local function three(b: buffer): (number, number, number)
+        return buffer.readf32(b, 0), buffer.readf32(b, 4), buffer.readf32(b, 8)
+    end
+    local x, y, z = three(at)
+    local nx, ny, nz = three(normal)
+    if nx * nx + ny * ny + nz * nz < 0.5 then -- it was not told: down on the floor, or against something upright
+        local dx, dy = ax - bx, ay - by
+        local flat = math.sqrt(dx * dx + dy * dy)
+        nx, ny, nz = 0, 0, 1
+        if az - bz < flat * 0.7 then
+            nx, ny, nz = dx / flat, dy / flat, 0
+        end
+    end
+    return { x = x, y = y, z = z, nx = nx, ny = ny, nz = nz }
+end
+
+-- From next to you along the way the camera looks.
+function Place.view(x: number, y: number, z: number): (number?, number, number, number, number, number, number)
+    local cx, cy, cz = Game.call("CAMERA::GET_FINAL_RENDERED_CAM_COORD", "->v3")
+    local pitch, _, heading = Game.call("CAMERA::GET_FINAL_RENDERED_CAM_ROT", "i32->v3", 2)
+    if type(cx) ~= "number" or type(pitch) ~= "number" or type(heading) ~= "number" then
+        return nil, 0, 0, 0, 0, 0, 0
+    end
+    local dx, dy, dz = -math.sin(heading) * math.cos(pitch), math.cos(heading) * math.cos(pitch), math.sin(pitch)
+    local on = math.max(0, (x - cx) * dx + (y - cy) * dy + (z - cz) * dz)
+    return cx + dx * on, cy + dy * on, cz + dz * on, dx, dy, dz, heading
+end
+
+-- Whether all four corners of it are on this side of the fence, the way it is turned.
+function Place.fits(base: any, p: any, size: { number }): boolean
+    local c, s = math.cos(p.heading), math.sin(p.heading)
+    for _, a in { size[1], size[4] } do
+        for _, b in { size[2], size[5] } do
+            if not Yard.has(base, p.x + a * c - b * s, p.y + a * s + b * c, 0) then
+                return false
+            end
+        end
+    end
+    return true
+end
+
+function Place.wrong(base: any, p: any, wall: boolean, x: number, y: number, z: number): string?
+    local size = Furniture.size(p.model)
+    local wide = math.max(size[4] - size[1], size[5] - size[2]) / 2
+    if Game.distance(p.x, p.y, 0, base.sx, base.sy, 0) < FROM_THE_STASH and not wall then
+        return "Not on top of your stash"
+    end
+    for _, one in base.walls do
+        if Game.distance(p.x, p.y, 0, one.x, one.y, 0) < FROM_A_BOARD then
+            return "Not at a boarded up door"
+        end
+    end
+    if Yard.active(base) then
+        if not Yard.has(base, p.x, p.y, if wall then -0.25 else 0.25) or not wall and not Place.fits(base, p, size) then
+            return "Inside your fence"
+        elseif not wall and not Yard.spare(base, p.x, p.y, math.clamp(wide, 0.2, 0.9)) then
+            return "That is in the way between the RV and the gap"
+        end
+    elseif base.rv then
+        local dx, dy = p.x - base.vx, p.y - base.vy
+        local aside, along = dx * math.cos(base.vh) + dy * math.sin(base.vh), dy * math.cos(base.vh) - dx * math.sin(base.vh)
+        if math.abs(aside) < FROM_THE_RV and math.abs(along) < 5 and not wall then
+            return "Too close to the RV"
+        elseif Game.distance(p.x, p.y, 0, base.vx, base.vy, 0) > CAMP then
+            return "Too far from your RV"
+        end
+    end
+    if not wall and p.up < 1.2 and Game.distance(x, y, 0, p.x, p.y, 0) < math.min(wide, 1.2) + 0.3 then
+        return "Step back a bit"
+    end
+    return nil
+end
+
+-- The place for what you hold: on the floor or whatever else is under it, or flat on a wall.
+function Place.for_it(base: any, h: any, model: string, x: number, y: number, z: number): (any, string?)
+    local ghost = h.ghost.handle
+    local ax, ay, az, dx, dy, dz = Place.view(x, y, z)
+    if ax == nil then
+        return nil, "Look where it should go"
+    end
+    local size = Furniture.size(model)
+    local hit = Place.probe(ax, ay, az, ax + dx * REACH, ay + dy * REACH, az + dz * REACH, CITY + VEHICLES + THINGS, ghost)
+    local p: any
+    if h.kind.wall then
+        if hit == nil or math.abs(hit.nz) > 0.5 then
+            return nil, "Look at a wall, a fence or the side of the RV"
+        end
+        local heading = math.atan2(hit.nx, -hit.ny) + h.turn
+        local c, s = math.cos(heading), math.sin(heading)
+        local deep = 0.0 -- so far its furthest corner would be in the wall
+        for _, a in { size[1], size[4] } do
+            for _, b in { size[2], size[5] } do
+                deep = math.max(deep, -((a * c - b * s) * hit.nx + (a * s + b * c) * hit.ny))
+            end
+        end
+        p = { model = model, x = hit.x + hit.nx * (deep + 0.01), y = hit.y + hit.ny * (deep + 0.01), z = hit.z - (size[3] + size[6]) / 2 + h.lift, heading = heading, up = 1 }
+    else
+        local px, py = ax + dx * REACH, ay + dy * REACH
+        local floor = hit
+        if hit == nil or hit.nz < 0.6 then
+            if hit ~= nil then -- at the foot of what you look at
+                local off = math.max(size[4] - size[1], size[5] - size[2]) / 2 + 0.05
+                px, py = hit.x + hit.nx * off, hit.y + hit.ny * off
+            end
+            local over = math.max(z + 0.4, if hit ~= nil and hit.z < z + 1.2 then hit.z + 0.1 else 0)
+            floor = Place.probe(px, py, over, px, py, z - 3.5, CITY + VEHICLES + THINGS, ghost)
+        end
+        if floor == nil or floor.nz < 0.5 then
+            return nil, "Look at the floor"
+        end
+        p = { model = model, x = floor.x, y = floor.y, z = floor.z - size[3] + h.lift, heading = h.heading + h.turn, up = 0 }
+    end
+    local ground = Place.probe(p.x, p.y, p.z + math.max(0.3, size[3] + 0.3), p.x, p.y, p.z - 4, CITY, ghost)
+    p.up = if ground ~= nil then math.clamp(p.z - ground.z, -3, 6) else if h.kind.wall then 1 else 0
+    return p, Place.wrong(base, p, h.kind.wall == true, x, y, z)
+end
+
+-- The ground there, from a place a bit over it.
+function Place.ground(x: number, y: number, z: number): number?
+    local hit = Place.probe(x, y, z + 1.3, x, y, z - 2.5, CITY)
+    return if hit ~= nil then hit.z else nil
+end
+
+return Place
+end
+
+parts["core/peace"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- The people on your side: those of your base, Bob, and whoever comes along with you. A punch or a bullet of yours that lands on
+-- one by accident takes no health from them, and does not turn them against you or a friend. The game makes anybody fight back
+-- who was hit, also those that it is told to leave alone, so it is looked at a few times a second.
+
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
+local Host = require("@/host")
+local Settings = require("@/core/joined_base")("core/settings")
+
+local EVERY = 0.2
+local STILL_ANGRY = 1.0 -- seconds after which one who goes on is stopped at once
+local GONE = 3.0 -- seconds without a body before it is forgotten
+
+
+type Own = { ped: string, health: number?, angry: number?, seen: number, group: any, noted: boolean? }
+
+local cfg = Settings.values
+local Peace = { calmed = 0 }
+local own: { [string]: Own } = {}
+local next_look = 0.0
+
+function Peace.keep(ped: string)
+    own[ped] = { ped = ped, health = nil, angry = nil, seen = Game.now, group = nil }
+end
+
+-- You, and the bodies that stand for your friends.
+local function players(player: string): { string }
+    local all = { player }
+    for _, body in require("@/core/joined_quests")("core/stand_in").list do
+        if body.ped ~= nil and Game.exists(body.ped) then
+            table.insert(all, body.ped)
+        end
+    end
+    return all
+end
+
+local function look(o: Own, all: { string })
+    local ped = o.ped
+    local group = Game.call("PED::GET_PED_RELATIONSHIP_GROUP_HASH", "h->u32", all[1])
+    if type(group) == "number" and group ~= 0 and o.group ~= group then
+        o.group = group -- the game asks this before it lets one shoot at another
+        Game.call("PED::SET_PED_RELATIONSHIP_GROUP_HASH", "h,u32->", ped, group)
+    end
+    local now = Game.call("ENTITY::GET_ENTITY_HEALTH", "h->i32", ped)
+    local hit, angry = o.noted == true, false
+    o.noted = nil
+    for _, one in all do
+        hit = hit or Game.call("ENTITY::HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY", "h,h,b,b->b", ped, one, true, true) == true
+        angry = angry or Game.call("PED::IS_PED_IN_COMBAT", "h,h->b", ped, one) == true
+    end
+    if hit then
+        Game.call("ENTITY::CLEAR_ENTITY_LAST_DAMAGE_ENTITY", "h->", ped)
+        if type(now) == "number" and o.health ~= nil and now < o.health then
+            now = o.health
+            Game.call("ENTITY::SET_ENTITY_HEALTH", "h,i32,h,b,b->", ped, now, Game.NOBODY, false, false)
+        end
+    end
+    o.health = if type(now) == "number" then now else nil
+    if not angry then
+        o.angry = nil
+        return
+    end
+    if o.angry == nil then
+        o.angry = Game.now
+        Peace.calmed += 1
+        Host.log("peace: one of your own people went for a player, and is calmed down")
+        Game.call("TASK::CLEAR_PED_TASKS", "h,b->", ped, false)
+    elseif Game.now - o.angry >= STILL_ANGRY then
+        o.angry = Game.now
+        Host.log("peace: they went on, so they are stopped at once")
+        Game.call("TASK::CLEAR_PED_TASKS_IMMEDIATELY", "h,b,b->", ped, false, false)
+    end
+    Game.call("PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", ped, true)
+    Events.fire("calmed", ped)
+end
+
+Events.on("tick", function()
+    if next(own) == nil or not cfg.own_people or Game.now < next_look then
+        return
+    end
+    next_look = Game.now + EVERY
+    local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
+    if not Game.exists(player) then
+        return
+    end
+    local all = players(player)
+    for ped, o in own do
+        if not Game.exists(ped) or Game.dead(ped) then
+            if Game.now - o.seen > GONE then
+                own[ped] = nil
+            end
+        else
+            o.seen = Game.now
+            look(o, all)
+        end
+    end
+end)
+Events.on("you_hurt", function(ped: string) -- core/conduct looked first, and wiped the game's note
+    local o = own[ped]
+    if o ~= nil then
+        o.noted = true
+    end
+end)
+Events.on("unload", function()
+    table.clear(own)
+end)
+
+return Peace
+end
 
 parts["quests/run"] = function()
 -- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
@@ -262,6 +526,1504 @@ end
 return Run
 end
 
+parts["core/seats"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Who sits where in a vehicle, and putting a friend's body in the very seat that the friend has in their own game.
+
+local Game = require("@/core/joined_base")("core/game")
+local Host = require("@/host")
+
+local WARPS = "VEHICLE::IS_SEAT_WARP_ONLY" -- a seat that nobody can get into through a door, such as one in the trunk
+local MOVES_MOST = 3 -- times that a body is moved from a wrong seat to the right one
+
+local Seats = {}
+local told: { [string]: boolean } = {} -- vehicles whose seats are in the log
+local placed: { [string]: { moves: number, said: boolean } } = {} -- by body
+
+-- The last seat that it has. The one beside the wheel is 0, the wheel is -1.
+function Seats.last(vehicle: string): number
+    local most = Game.call("VEHICLE::GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS", "h->i32", vehicle)
+    return if type(most) == "number" and most >= 0 and most <= 15 then most - 1 else -1
+end
+
+-- The seat somebody has there, with -1 for the wheel.
+function Seats.of(vehicle: string, ped: string): number?
+    for seat = -1, Seats.last(vehicle) do
+        if Game.call("VEHICLE::GET_PED_IN_VEHICLE_SEAT", "h,i32->h", vehicle, seat) == ped then
+            return seat
+        end
+    end
+    return nil
+end
+
+local function is_free(vehicle: string, seat: number): boolean
+    return Game.call("VEHICLE::IS_VEHICLE_SEAT_FREE", "h,i32->b", vehicle, seat) == true
+end
+
+local function has_door(vehicle: string, seat: number): boolean
+    return not Host.has_native(WARPS) or Game.call(WARPS, "h,i32->b", vehicle, seat) ~= true
+end
+
+local function tell(vehicle: string)
+    if told[vehicle] then
+        return
+    end
+    told[vehicle] = true
+    local words = {}
+    for seat = 0, Seats.last(vehicle) do
+        table.insert(words, seat .. (if has_door(vehicle, seat) then "" else " without a door") .. (if is_free(vehicle, seat) then "" else " taken"))
+    end
+    Host.log("coop: its seats beside the wheel: " .. (if #words > 0 then table.concat(words, ", ") else "none"))
+end
+
+-- The first one, if it is free, or the next that is. Never one without a door: some cars count one in the trunk, and legs stuck
+-- out of it.
+function Seats.free(vehicle: string, first: number?): number?
+    local last = Seats.last(vehicle)
+    if first ~= nil and first >= 0 and first <= last and is_free(vehicle, first) then
+        return first
+    end
+    for seat = 0, last do
+        if is_free(vehicle, seat) and has_door(vehicle, seat) then
+            return seat
+        end
+    end
+    return nil
+end
+
+-- Puts a body where the friend sits. Their own game knows the seat, so it counts also when this one doesn't call it free, as it
+-- does for a moment after somebody has been put there. Who ended up in a wrong one is moved. True: it sits, or is about to.
+function Seats.put(ped: string, vehicle: string, wanted: number?, name: string): boolean
+    local now = Seats.of(vehicle, ped)
+    local p = placed[ped]
+    if p == nil then
+        p = { moves = 0, said = false }
+        placed[ped] = p
+    end
+    if now == nil and Game.in_vehicle(ped) then
+        return true -- the game doesn't say which, so it is left alone
+    elseif now ~= nil and (now == wanted or wanted == nil or p.moves >= MOVES_MOST) then
+        if not p.said then
+            p.said = true
+            local x, y, z = Game.position(ped)
+            local cx, cy, cz = Game.position(vehicle)
+            local h = Game.call("ENTITY::GET_ENTITY_HEADING", "h->f32", vehicle)
+            if x ~= nil and cx ~= nil and type(h) == "number" then
+                local dx, dy = x - cx, y - cy
+                Host.log(string.format("coop: %s sits there, %.1f m to the right, %.1f m ahead and %.1f m up of its middle", string.format(name, now), dx * math.cos(h) + dy * math.sin(h), dy * math.cos(h) - dx * math.sin(h), z - cz))
+            end
+        end
+        return true
+    end
+    tell(vehicle)
+    local seat = nil
+    if wanted ~= nil and wanted >= 0 and wanted <= Seats.last(vehicle) then
+        local other = Game.call("VEHICLE::GET_PED_IN_VEHICLE_SEAT", "h,i32->h", vehicle, wanted)
+        seat = if is_free(vehicle, wanted) or not Game.exists(other) then wanted else nil
+    end
+    if seat == nil and now == nil then
+        seat = Seats.free(vehicle)
+    end
+    if seat == nil then
+        return now ~= nil
+    elseif now ~= nil then
+        p.moves += 1
+        Host.log(string.format("coop: %s, it was in seat %d", string.format(name, seat), now))
+    else
+        p.moves, p.said = 0, false
+    end
+    Host.step("step: seat " .. string.format(name, seat))
+    Game.call("PED::SET_PED_INTO_VEHICLE", "h,h,i32->", ped, vehicle, seat)
+    return true
+end
+
+require("@/core/joined_base")("core/events").on("unload", function()
+    table.clear(told)
+    table.clear(placed)
+end)
+require("@/core/joined_extras_2")("core/coop").on("over", function()
+    table.clear(told)
+    table.clear(placed)
+end)
+return Seats
+end
+
+parts["core/close_look"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- The vehicles that stand in for the host's traffic, and those of friends, in full detail before you meet them. The game keeps
+-- what a script has made in its far-away shape for long: white, without windows and without any light, until you are beside it.
+-- So it is asked for the full one early. The engine runs too, a vehicle whose driver hasn't come yet has no lights otherwise.
+
+local City = require("@/core/shared_city")("core/shared_city")
+local Coop = require("@/core/joined_extras_2")("core/coop")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
+local Host = require("@/host")
+local Looks = require("@/core/joined")("core/car_looks")
+local StandIn = require("@/core/joined_quests")("core/stand_in")
+
+local ASK, IS, FURTHER = "VEHICLE::REQUEST_VEHICLE_HIGH_DETAIL_MODEL", "VEHICLE::IS_VEHICLE_HIGH_DETAIL", "VEHICLE::SET_VEHICLE_LOD_MULTIPLIER"
+local RUNS, START = "VEHICLE::GET_IS_VEHICLE_ENGINE_RUNNING", "VEHICLE::SET_VEHICLE_ENGINE_ON"
+local WITHIN, TIMES = 150.0, 2.5 -- metres; so many times as far as the game would
+local EVERY, AT_ONCE, LOG_EVERY = 1.0, 4, 60.0 -- seconds; vehicles a frame; seconds
+
+local Close = { on = true }
+local seen: { [string]: { next: number, further: boolean } } = {}
+local count = { full = 0, far = 0, nearest = math.huge, started = 0 }
+local next_log = 0.0
+
+local function look_after(vehicle: string, drives: boolean, x: number, y: number, z: number): boolean
+    local one = seen[vehicle]
+    if one ~= nil and Game.now < one.next then
+        return false
+    end
+    one = one or { next = 0.0, further = false }
+    seen[vehicle] = one
+    one.next = Game.now + EVERY
+    local vx, vy, vz = Game.position(vehicle)
+    local away = if vx ~= nil then Game.distance(x, y, z, vx, vy, vz) else math.huge
+    if away > WITHIN or not Looks.whole(vehicle) then
+        return true
+    end
+    if drives and Host.has_native(RUNS) and Game.call(RUNS, "h->b", vehicle) == false then
+        count.started += 1
+        Game.call(START, "h,b,b,b->", vehicle, true, true, false)
+    end
+    if not one.further then
+        one.further = true
+        if Host.has_native(FURTHER) then
+            Game.call(FURTHER, "h,f32->", vehicle, TIMES)
+        end
+    end
+    if Host.has_native(IS) and Game.call(IS, "h->b", vehicle) == true then
+        count.full += 1
+        return true
+    end
+    count.far += 1
+    count.nearest = math.min(count.nearest, away)
+    Game.call(ASK, "h->", vehicle)
+    return true
+end
+
+Events.on("tick", function()
+    if not Close.on or not Coop.is_on() or not Host.has_native(ASK) then
+        return
+    end
+    local x, y, z = Game.position(Game.call("PLAYER::PLAYER_PED_ID", "->h"))
+    if x == nil then
+        return
+    end
+    local done = 0
+    for _, copy in City.copies do
+        if done >= AT_ONCE then
+            break
+        elseif copy.vehicle ~= nil and Game.exists(copy.vehicle) and look_after(copy.vehicle, copy.driver ~= nil, x, y, z) then
+            done += 1
+        end
+    end
+    for _, body in StandIn.list do
+        local ride = body.ride
+        if ride ~= nil and ride.ready and ride.vehicle ~= nil and Game.exists(ride.vehicle) then
+            look_after(ride.vehicle, false, x, y, z)
+        end
+    end
+    if Game.now >= next_log then
+        next_log = Game.now + LOG_EVERY
+        for vehicle in seen do
+            if not Game.exists(vehicle) then
+                seen[vehicle] = nil
+            end
+        end
+        if count.full + count.far > 0 then
+            Host.log(string.format("coop: vehicles looked at in full detail %d times, in their far-away shape %d times%s, engines started %d", count.full, count.far, if count.far > 0 then string.format(", the nearest at %.0f m", count.nearest) else "", count.started))
+        end
+        count.full, count.far, count.nearest, count.started = 0, 0, math.huge, 0
+    end
+end)
+Coop.on("bodies", function(options: any)
+    if type(options.sharp) == "boolean" then
+        Close.on = options.sharp
+    end
+end)
+local function forget()
+    table.clear(seen)
+end
+Coop.on("over", forget)
+Events.on("unload", forget)
+return Close
+end
+
+parts["core/aim"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- A friend's body points its gun where the friend does. The game only lets a body aim while it walks somewhere, and takes 1.5 s to
+-- raise the weapon. So it gets a goal some way off and is left alone with it. That is found by, and after, LuzLink's aim.cpp (MIT,
+-- notice in core/car_looks). People move their aim all the time, and a new order for each move let the gun hang down. So the body
+-- is told to aim at a thing that nobody sees, and that thing goes where the friend looks.
+
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
+local Host = require("@/host")
+local Objects = require("@/core/joined_2")("core/objects")
+
+local AT_IT, AT_PLACE = "TASK::TASK_GO_TO_COORD_WHILE_AIMING_AT_ENTITY", "TASK::TASK_GO_TO_COORD_WHILE_AIMING_AT_COORD"
+local THING = "prop_am_soda_ecola_can_01a"
+local FULL_AUTO = 0xC6EE6B4C -- a firing pattern of the game
+local AHEAD, LEAST = 1.6, 1.5 -- seconds of their way, and metres
+local KEEPS, LASTS, RAISES = 0.5, 4.0, 2.5 -- seconds: never a new order sooner, always after, and when the gun isn't up by then
+local ARRIVES = 0.6 -- metres
+local SWINGS, SWINGS_FAR = math.cos(0.35), math.cos(1.2) -- with the gun up, and while it is still on its way up
+local OFF = 8.0 -- metres from the body to the thing
+local FAILS = 3 -- orders in a row without the gun up, and the thing is given up
+local FINDS = 3.0 -- seconds for the thing to come
+local SAYS = 30.0
+
+local Aim = { things = true }
+type Mark = { object: any, since: number, ready: boolean, gone: boolean? }
+local marks: { [number]: Mark } = {}
+local fails = 0
+local said: { [number]: { aims: number, up: number, orders: number, next: number } } = {}
+
+-- The thing for this friend, once it is there. Frozen, unseen, and nothing touches it.
+local function thing(slot: number, x: number, y: number, z: number): string?
+    if not Aim.things or not Host.has_native(AT_IT) then
+        return nil
+    end
+    local m = marks[slot]
+    if m == nil then
+        m = { object = Objects.create(THING, x, y, z - 4), since = Game.now, ready = false }
+        m.object.hidden = true
+        marks[slot] = m
+    end
+    local object = m.object
+    if object.handle == nil and Game.now - m.since < FINDS then
+        object.handle = Objects.find(object) or Objects.find(object, 5.0)
+    end
+    if object.handle == nil or not Game.exists(object.handle) then
+        if Game.now - m.since > 20 then -- taken away by the game: another one
+            Objects.remove(object)
+            marks[slot] = nil
+        end
+        return nil
+    end
+    if not m.ready then
+        m.ready = true
+        Game.call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", object.handle, false)
+        Game.call("ENTITY::SET_ENTITY_COLLISION", "h,b,b,b->", object.handle, false, false, false)
+        Game.call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", object.handle, true)
+    end
+    Game.call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", object.handle, x, y, z, false, false, false, 0.0)
+    return object.handle
+end
+
+-- Each frame while they aim. `s` is what core/moves knows of the body, `s.order` the last one it got.
+function Aim.at(slot: number, s: any, place: any, doing: any)
+    local x, y, z = Game.position(s.ped)
+    if x == nil then
+        return
+    end
+    local ax, ay, az = doing.x - x, doing.y - y, doing.z - z - 0.45 -- from its chest
+    local far = math.max(math.sqrt(ax * ax + ay * ay + az * az), 0.01)
+    ax, ay, az = ax / far, ay / far, az / far
+    local off = math.min(far, OFF)
+    local mark = thing(slot, x + ax * off, y + ay * off, z + 0.45 + az * off)
+    local up = Game.call("PED::_IS_PED_AIMING", "h->b", s.ped) == true
+    local t = said[slot]
+    if t == nil then
+        t = { aims = 0, up = 0, orders = 0, next = Game.now + SAYS }
+        said[slot] = t
+    end
+    t.aims += 1
+    t.up += if up then 1 else 0
+    if Game.now >= t.next then
+        Host.log(string.format("coop: slot %d aims, its gun was up in %d of 100 looks, %d orders, %s", slot, math.floor(t.up * 100 / t.aims + 0.5), t.orders, if mark ~= nil then "at a thing" else "at a place"))
+        said[slot] = nil
+    end
+    local o = s.order
+    if o ~= nil then
+        local age = Game.now - o.at
+        if up and not o.up then
+            o.up = true
+            fails = if o.mark ~= nil then 0 else fails
+        end
+        if age < KEEPS then
+            return
+        end
+        local arrives = Game.distance(o.x, o.y, 0, x, y, 0) < ARRIVES
+        local late = not up and age >= RAISES
+        local swung = o.mark == nil and o.ax * ax + o.ay * ay + o.az * az < (if up then SWINGS else SWINGS_FAR)
+        local better = o.mark ~= mark and mark ~= nil and not up
+        if not arrives and not late and not swung and not better and (age < LASTS or up and o.mark ~= nil) then
+            return
+        elseif late and o.mark ~= nil and not o.up then
+            fails += 1
+            if fails >= FAILS then
+                Aim.things = false
+                Host.log("coop: a friend's gun doesn't come up for the unseen thing, so it is aimed at places again")
+                mark = nil
+            end
+        end
+    end
+    local gx, gy = place.x + place.vx * AHEAD, place.y + place.vy * AHEAD
+    if Game.distance(gx, gy, 0, x, y, 0) < LEAST then
+        local flat = math.max(math.sqrt(ax * ax + ay * ay), 0.01)
+        gx, gy = x + ax / flat * LEAST, y + ay / flat * LEAST
+    end
+    s.order = { x = gx, y = gy, ax = ax, ay = ay, az = az, at = Game.now, mark = mark }
+    t.orders += 1
+    local speed = if math.sqrt(place.vx * place.vx + place.vy * place.vy) > 2.2 then 2.0 else 1.0
+    if mark ~= nil then
+        Game.call(AT_IT, "h,v3,h,f32,f32,i32,i32,u32,h->", s.ped, gx, gy, place.z, mark, speed, 0.3, 0, 0, FULL_AUTO, Game.NOBODY)
+    else
+        Game.call(AT_PLACE, "h,v3,v3,f32,f32,i32,i32,u32,h->", s.ped, gx, gy, place.z, doing.x, doing.y, doing.z, speed, 0.3, 0, 0, FULL_AUTO, Game.NOBODY)
+    end
+end
+
+local function clear()
+    for slot, m in table.clone(marks) do
+        Objects.remove(m.object)
+        marks[slot] = nil
+    end
+    table.clear(said)
+    Aim.things, fails = true, 0
+end
+Aim.clear = clear
+Events.on("unload", clear)
+local Coop = require("@/core/joined_extras_2")("core/coop")
+Coop.on("over", clear)
+Coop.on("left", function(slot: number)
+    if marks[slot] ~= nil then
+        Objects.remove(marks[slot].object)
+        marks[slot] = nil
+    end
+end)
+return Aim
+end
+
+parts["core/horde"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Friends who are zombies together, in "Play as the zombie" and in the quests where you are one. The host's game keeps the air of
+-- each friend, as modes/last_breath does with their breath: everybody has their own, a bite fills that of whoever bit, and cans,
+-- the horde and bad air are good for all. Out of air you go down and a friend can help you up, the host too. And bites are counted
+-- for each player, in the place of kills.
+--
+--   host to all  "hmist <x> <y> <z> <reach>|..."   in metres: where the air is bad, which is good for you. Said again and again.
+
+local Coop = require("@/core/joined_extras_2")("core/coop")
+local City = require("@/core/shared_city")("core/shared_city")
+local Down = require("@/core/shared_city")("core/down")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
+local Host = require("@/host")
+local Look = require("@/core/joined_screens")("ui/look")
+local Notices = require("@/core/joined_base")("ui/notices")
+local Puffs = require("@/core/joined_screens")("ui/puffs")
+local Roles = require("@/core/shared_city")("core/roles")
+local Stage = require("@/core/joined_base")("ui/stage")
+local UseKey = require("@/core/joined_2")("core/use_key")
+local Zombies = require("@/core/zombies")
+
+local BACK = 0.35 -- of your air, once you are up again
+local WARN_AT = 10.0 -- seconds of air
+local FILLS = 12.0 -- seconds of air for every second in bad air
+local FALLS_EVERY, TELLS_EVERY, MIST_EVERY, MIST_LASTS = 3.0, 1.0, 3.0, 8.0 -- seconds
+local GONE = 1.5 -- seconds without a word from them: they were down
+local HAZE = 45 -- percent, without any air
+local REACH = 3.0 -- metres at which a friend reads that they can bite
+local MISTS = 6
+
+type Breath = { left: number, at: number, tell_at: number, falls_at: number, warned: boolean }
+
+local Horde = { on = true } -- the host's setting
+local most = 60.0
+local breaths: { [number]: Breath } = {}
+local begun = false
+local fell_at = -math.huge
+local mist_at = 0.0
+
+function Horde.begin(seconds: number)
+    table.clear(breaths)
+    most, begun, fell_at = math.max(seconds, 5), true, -math.huge
+    Down.horde = Horde.on
+    Events.fire("bites_begin")
+end
+function Horde.begun(): boolean
+    return begun
+end
+function Horde.stop()
+    if begun then
+        begun = false
+        Down.horde = false
+        table.clear(breaths)
+        Coop.tell(nil, "hmist ")
+    end
+end
+
+local function breath_of(slot: number): Breath
+    local b = breaths[slot]
+    if b == nil then
+        b = { left = most, at = Game.now, tell_at = 0.0, falls_at = 0.0, warned = false }
+        breaths[slot] = b
+    end
+    return b
+end
+
+-- Four times a second for each friend on their feet. `uses`: seconds of air for each second; `mist`: they stand in bad air.
+function Horde.friend(m: any, uses: number, mist: boolean)
+    if not Horde.on then
+        return
+    end
+    local b = breath_of(m.slot)
+    local since = Game.now - b.at
+    b.at = Game.now
+    if since > GONE then
+        b.left = math.max(b.left, most * BACK)
+    end
+    since = math.min(since, 1)
+    b.left = math.clamp(b.left + since * (if mist then FILLS else -uses), 0, most)
+    if b.left <= 0 and Game.now >= b.falls_at then
+        b.falls_at, b.tell_at = Game.now + FALLS_EVERY, 0.0
+        Host.log(string.format("horde: %s has no air left", m.name))
+        Roles.say(m.slot, "The air got you. Somebody of your horde can help you up")
+        Roles.hurt(m.slot, 100)
+    end
+    local low = b.left <= WARN_AT
+    if low and not b.warned and b.left > 0 then
+        Roles.say(m.slot, "You can hardly breathe. Bite somebody!")
+    end
+    b.warned = low
+    if Game.now >= b.tell_at then
+        b.tell_at = Game.now + TELLS_EVERY
+        local short = 1 - b.left / most
+        Roles.mine(m.slot, "Air left", string.format("%d s", math.ceil(b.left)), if b.left <= 0 then 0 else HAZE * short * short * short) -- you can see while you lie there
+    end
+end
+
+function Horde.left(slot: number): number? -- in seconds
+    local b = breaths[slot]
+    return if b ~= nil then b.left else nil
+end
+function Horde.feed(slot: number, seconds: number)
+    local b = breath_of(slot)
+    b.left = math.min(most, b.left + seconds)
+    b.tell_at = 0.0
+end
+function Horde.feed_all(seconds: number)
+    for slot in breaths do
+        Horde.feed(slot, seconds)
+    end
+end
+
+-- The host's own air is gone, or they lie there. True: that is not the end, for a friend can help them up.
+function Horde.catches(player: string, z: any): boolean
+    if Down.since == nil and Game.now - fell_at > FALLS_EVERY then
+        if not (Horde.on and Down.on) or #Roles.others() == 0 or Game.in_vehicle(player) then
+            return false
+        end
+        fell_at = Game.now
+        Host.log("horde: you have no air left, and friends are there")
+        Notices.say("The air got you. Somebody of your horde can help you up")
+        local full = Game.call("ENTITY::GET_ENTITY_MAX_HEALTH", "h->i32", player)
+        if type(full) == "number" and full > 0 then -- core/down sees it, and you go down
+            Game.call("ENTITY::SET_ENTITY_HEALTH", "h,i32,h,b,b->", player, math.max(1, math.floor(full * 0.05)), Game.NOBODY, false, false)
+        end
+    end
+    z.breathed = math.min(z.breathed, Zombies.lifespan(z) * (1 - BACK))
+    return true
+end
+function Horde.rests(): boolean -- you lie there: no air is used, and nobody is bitten
+    return Down.since ~= nil
+end
+
+-- Where the air is bad, for friends to see: the nearest ones to you that still are.
+function Horde.mists(patches: { any })
+    if not Horde.on or Game.now < mist_at or #Roles.others() == 0 then
+        return
+    end
+    mist_at = Game.now + MIST_EVERY
+    local words = {}
+    for _, patch in patches do
+        local at = patch.at
+        if patch.on and #words < MISTS and at ~= nil and at.x ~= nil then
+            table.insert(words, string.format("%.1f %.1f %.1f %.0f", at.x, at.y, at.z, patch.reach))
+        end
+    end
+    Coop.tell(nil, "hmist " .. table.concat(words, "|"))
+end
+
+Coop.on("left", function(slot: number)
+    breaths[slot] = nil
+end)
+Coop.on("bodies", function(options: any)
+    if type(options.own_air) == "boolean" then
+        Horde.on = options.own_air
+        Down.horde = begun and Horde.on
+    end
+end)
+
+-- What a friend sees ------------------------------------------------------------------------------------
+
+local seen: { { x: number, y: number, z: number, reach: number, mark: number } } = {}
+local seen_till, next_puff, next_look = 0.0, 0.0, 0.0
+local marks = Host.new_map_marks()
+local air: string? = nil
+local prey = false -- somebody to bite is close enough
+
+local function unsee()
+    for _, one in seen do
+        marks:remove_blip(one.mark)
+    end
+    table.clear(seen)
+end
+local function see(text: string)
+    local new = {}
+    for x, y, z, reach in string.gmatch(text, "(%-?[%d%.]+) (%-?[%d%.]+) (%-?[%d%.]+) (%d+)") do
+        local ax, ay, az, far = tonumber(x), tonumber(y), tonumber(z), tonumber(reach)
+        if ax ~= nil and ay ~= nil and az ~= nil and far ~= nil and #new < MISTS then
+            table.insert(new, { x = ax, y = ay, z = az, reach = math.clamp(far, 1, 50) })
+        end
+    end
+    seen_till = Game.now + MIST_LASTS
+    local same = #new == #seen
+    for i, one in new do
+        same = same and math.abs(one.x - seen[i].x) + math.abs(one.y - seen[i].y) < 1
+    end
+    if same then
+        return
+    end
+    unsee()
+    for _, one in new do
+        (one :: any).mark = marks:add_coord_blip(one.x, one.y, one.z, { color = Host.MARK_YELLOW, scale = 0.8 })
+        table.insert(seen, one :: any)
+    end
+end
+local function forget()
+    unsee()
+    air, prey = nil, false
+end
+
+Coop.on("event", function(slot: number, text: string)
+    if slot ~= 0 or Coop.state ~= "guest" then
+        return
+    elseif string.sub(text, 1, 6) == "hmist " then
+        see(string.sub(text, 7))
+    elseif string.sub(text, 1, 15) == "rmine Air left=" then
+        air = string.match(text, "=([^=]*)=")
+    elseif text == "rend" then
+        forget()
+    end
+end)
+Coop.on("ready", forget)
+Coop.on("over", function()
+    forget()
+    Horde.stop()
+end)
+
+-- Anybody alive within reach, who isn't one of us.
+local function look()
+    prey = false
+    local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
+    local x, y, z = nil, 0.0, 0.0
+    if Game.exists(player) and not Game.dead(player) and not Game.in_vehicle(player) then
+        x, y, z = Game.position(player)
+    end
+    if x == nil then
+        return
+    end
+    for _, copy in City.copies do
+        if copy.kind == "p" and copy.ped ~= nil and not copy.down and Game.exists(copy.ped) and not Game.dead(copy.ped) then
+            local px, py, pz = Game.position(copy.ped)
+            if px ~= nil and Game.distance(x, y, z, px, py, pz) <= REACH then
+                prey = true
+                return
+            end
+        end
+    end
+end
+
+Events.on("tick", function()
+    if Coop.state ~= "guest" then
+        return
+    end
+    marks:tick()
+    if #seen > 0 and Game.now > seen_till then
+        unsee()
+    end
+    if Game.now >= next_look then
+        next_look = Game.now + 0.25
+        if Down.calm and Down.since == nil then
+            look()
+        else
+            prey = false
+        end
+    end
+    if #seen > 0 and Game.now >= next_puff then
+        next_puff = Game.now + 0.12
+        local one = seen[math.random(#seen)]
+        local turned, off = math.random() * math.pi * 2, math.sqrt(math.random()) * one.reach
+        Puffs.add({ x = one.x + math.cos(turned) * off, y = one.y + math.sin(turned) * off, z = one.z + 0.3, vz = 0.4, life = 2.2, size = 1.3, thick = 0.7, color = Look.BREATH_DEEP })
+    end
+end)
+Events.on("unload", function()
+    marks:cleanup()
+end)
+
+if Host.screens ~= nil then
+    local kit = Host.screens
+    Stage.hud(function()
+        if Coop.state ~= "guest" or not Down.calm or kit.busy() then
+            return
+        end
+        if prey then
+            kit.draw.text(UseKey.name() .. "  BITE", kit.draw.width() / 2, 760, { size = 28, face = "heavy", color = Look.YELLOW, align = "center" })
+        end
+        if air ~= nil and Down.since == nil then
+            kit.draw.rect(kit.draw.width() / 2 - 120, 968, 240, 44, Look.INK)
+            kit.draw.text("AIR: " .. air, kit.draw.width() / 2, 974, { size = 26, face = "heavy", color = Look.CREAM, align = "center" })
+        end
+    end)
+end
+
+return Horde
+end
+
+parts["core/bots"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Bots: up to three players who aren't real, to try a full game of four alone. Each has a connection of its own to your game, over
+-- the network of this PC only and without a code (native/coop_bots.h), and says on it what a real friend's game would say. So
+-- everything here treats them as friends. They are for testing, and only there when you ask for them.
+--
+-- What each does: goes where you went, drives your last drive again and again, crashes, fights the zombies near you, rides along
+-- with you, stands still, leaves and comes back.
+
+local Coop = require("@/core/joined_extras_2")("core/coop")
+local City = require("@/core/shared_city")("core/shared_city")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
+local Host = require("@/host")
+local Notices = require("@/core/joined_base")("ui/notices")
+local Down = require("@/core/shared_city")("core/down")
+local StandIn = require("@/core/joined_quests")("core/stand_in")
+local Turned = require("@/core/zombies").part("core/turned")
+
+local TURN = "All of it in turn"
+local JOBS = { "Follow you", "Fight", "Drive laps", "Crash", "Ride with you", "Stand still", "Leave and come back", "Show every move" }
+local TURNS = 40.0 -- seconds for each
+local SAYS_EVERY = 0.05
+local KEEPS = 180.0 -- seconds of your way
+local BEHIND_CAR, BEHIND_FOOT = 2.5, 1.2 -- seconds, for each place in the row
+local GAP_CAR, GAP_FOOT = 9.0, 1.8 -- metres
+local LAP_LEAST = 8.0 -- seconds of driving, for a lap
+local CRASH_EVERY, CRASH_TAKES = 14.0, 2.6
+local SHOT_EVERY, SHOTS_FOR_ONE = 0.8, 3
+local FIGHTS_WITHIN = 9.0 -- close, or a shotgun leaves no hole, and nobody sees what it does
+local BLAST_EVERY, BLAST_KIND = 25.0, 38
+local MARKS_EVERY = 4 -- zombies, for each bot
+local FULL, LIES, HEALS_AFTER = 100, 45.0, 25.0
+local AWAY = 8.0 -- seconds
+local COMES_IN = 12.0 -- seconds for the way in, before it tries again
+local SHOTGUN = 0x73C0E6BD -- they all have one, for its wounds
+local HOLE = "o %.0f %.0f" -- through the chest, the way the shot goes
+local CARS = { "0x98616824B640027A -1.0 587b20f4", "0xFC18EF4CCE88602D -1.0 587b20f4", "0x98616824B640027A -1.0 28231e82" }
+local WOUNDS = { { "b 0 0 9 12", "k 1" }, { "b 0 3 24 33", "t 0", "g 2" }, { "b 1 9 -14 56", "l 4 13 -95 30 1" }, { "b 0 2 10 42", HOLE, "t 1", "g 2" } }
+
+type Step = { at: number, v: { number }, drives: string }
+type Bot = {
+    n: number, name: string, slot: number, asked: number, away: number, job: string, since: number,
+    v: { number }, said: { [number]: string }, health: number, hurt: number, down_at: number,
+    at: number, lap: { Step }?, next_shot: number, shots: number, foe: number?, foe_shots: number, kills: number, next_blast: number,
+    asks: { [string]: boolean }, next_ask: number, next_bite: number, own_car: string?,
+    blows: number?, jumps: number?, part: string?, next_move: number?, helps: number?, turned: any?, low: number?, bang: { at: number, x: number, y: number, z: number }?,
+}
+
+local Bots = { wanted = 0, does = TURN, jobs = JOBS, turn = TURN }
+Bots.list = {} :: { [number]: Bot }
+local trail: { Step } = {}
+local next_say, turns_from = 0.0, 0.0
+
+local function say(b: Bot, text: string)
+    Coop.ask("bot", string.format("%d %s", b.n, text))
+end
+local function share(b: Bot, channel: number, text: string)
+    if b.said[channel] ~= text then
+        b.said[channel] = text
+        say(b, string.format("state %d %s", channel, text))
+    end
+end
+local function tell(b: Bot, text: string)
+    say(b, "event 0 " .. text)
+end
+local function tell_all(b: Bot, text: string)
+    say(b, "event 255 " .. text)
+end
+
+local function numbers(text: string): { number }
+    local v = {}
+    for word in string.gmatch(text, "%-?%d+") do
+        table.insert(v, tonumber(word) :: number)
+    end
+    return v
+end
+local function in_car(s: Step): boolean
+    return s.v[9] % 4 >= 2 and string.sub(s.drives, 1, 2) == "0x"
+end
+local function apart(a: { number }, b: { number }): number
+    return Game.distance(a[2] / 100, a[3] / 100, a[4] / 100, b[2] / 100, b[3] / 100, b[4] / 100)
+end
+
+-- Your way, as you told it to the others.
+local function look_at_you()
+    local text = Coop.said[0]
+    local v = if text ~= nil then numbers(text) else {}
+    if #v < 10 then
+        return
+    end
+    local last = trail[#trail]
+    if last ~= nil and last.v[1] == v[1] then
+        return
+    end
+    table.insert(trail, { at = Game.now, v = v, drives = Coop.said[1] or "none" })
+    if #trail > KEEPS / SAYS_EVERY + 200 then
+        trail = table.move(trail, 201, #trail, 1, {})
+    end
+end
+
+-- Your last drive, without the standing about at its ends.
+local function last_drive(): { Step }?
+    local to = #trail
+    while to > 0 and not (in_car(trail[to]) and apart(trail[to].v, trail[math.max(1, to - 10)].v) > 1) do
+        to -= 1
+    end
+    local from = to
+    while from > 1 and in_car(trail[from - 1]) and trail[from].at - trail[from - 1].at < 1 do
+        from -= 1
+    end
+    if to < 1 or trail[to].at - trail[from].at < LAP_LEAST then
+        return nil
+    end
+    return table.move(trail, from, to, 1, {})
+end
+
+local function find(list: { Step }, at: number): Step
+    local low, high = 1, #list
+    while low < high do
+        local mid = (low + high + 1) // 2
+        if list[mid].at <= at then
+            low = mid
+        else
+            high = mid - 1
+        end
+    end
+    return list[low]
+end
+
+-- A place around you that is this one's own.
+local function beside(b: Bot, v: { number }, far: number): { number }
+    local angle = b.n * 2.1 + 0.6
+    local p = table.clone(v)
+    p[2] += math.cos(angle) * far * 100
+    p[3] += math.sin(angle) * far * 100
+    return p
+end
+
+local function stand(b: Bot)
+    b.v[6], b.v[7], b.v[8] = 0, 0, 0
+end
+
+local works: { [string]: (b: Bot, you: Step) -> () } = {}
+
+works["Stand still"] = function(b)
+    stand(b)
+end
+
+works["Follow you"] = function(b, you)
+    local behind = if in_car(you) then BEHIND_CAR else BEHIND_FOOT
+    local gap = if in_car(you) then GAP_CAR else GAP_FOOT
+    local newest = Game.now - behind * b.n
+    if b.at < trail[1].at or newest - b.at > 20 then
+        b.at = newest
+    end
+    -- Never into your back: it waits until there is room.
+    local try = math.min(newest, b.at + SAYS_EVERY * 1.6)
+    local s = find(trail, try)
+    if in_car(s) and not in_car(you) and apart(s.v, you.v) < GAP_CAR * b.n then -- you got out: no car on yours
+        b.at = math.max(b.at, try)
+        return stand(b)
+    end
+    if (in_car(you) or try > b.at and in_car(s)) and apart(s.v, you.v) < gap * b.n then
+        stand(b)
+        if in_car(you) and apart(b.v, you.v) < 3 then -- not inside your car: behind it
+            local turned = you.v[5] / 1000
+            b.v[2] = you.v[2] + math.sin(turned) * gap * b.n * 100
+            b.v[3] = you.v[3] - math.cos(turned) * gap * b.n * 100
+        end
+        return
+    end
+    b.at = math.max(b.at, try)
+    if in_car(s) then
+        b.v = table.clone(s.v)
+        share(b, 1, b.own_car or CARS[b.n])
+    elseif string.sub(s.drives, 1, 4) == "with" then -- you sit in somebody's
+        stand(b)
+    else
+        b.v = beside(b, s.v, GAP_FOOT)
+        b.v[9] = 0
+        share(b, 1, "none")
+    end
+end
+
+works["Drive laps"] = function(b, you)
+    if b.lap == nil then
+        b.lap = last_drive()
+        b.at = 0
+        if b.lap == nil then
+            works["Follow you"](b, you)
+            return
+        end
+    end
+    local lap = b.lap :: { Step }
+    local long = lap[#lap].at - lap[1].at
+    -- One after the other, and a moment at the end of each lap.
+    local t = (Game.now - b.since - b.n * 4) % (long + 3)
+    local s = find(lap, lap[1].at + t)
+    b.v = table.clone(s.v)
+    if t > long then
+        stand(b)
+    end
+    share(b, 1, b.own_car or CARS[b.n])
+end
+
+works["Crash"] = function(b, you)
+    works["Drive laps"](b, you)
+    local t = (Game.now - b.since) % CRASH_EVERY
+    if b.v[9] % 4 < 2 or t > CRASH_TAKES then
+        return
+    end
+    local part = t / CRASH_TAKES -- up, once over, and down again
+    b.v[4] += math.sin(part * math.pi) * 350
+    b.v[8] = math.floor(math.cos(part * math.pi) * 500)
+    b.v[11] = math.floor((b.v[11] or 0) + math.sin(part * math.pi) * 700)
+    b.v[12] = math.floor((b.v[12] or 0) + (if part < 0.5 then part else part - 1) * 2 * math.pi * 1000)
+end
+
+works["Ride with you"] = function(b, you)
+    if not in_car(you) then
+        works["Follow you"](b, you)
+        return
+    end
+    share(b, 1, string.format("with %d %d", Coop.slot, b.n - 1))
+    b.v = table.clone(you.v)
+end
+
+-- You are down: it stands next to you until you are up, as a friend would.
+local HELPS_FOR = 5.0 -- seconds
+local function helps(b: Bot, you: Step): boolean
+    if Down.since == nil then
+        b.helps = nil
+        return false
+    end
+    if b.helps == nil or apart(b.v, you.v) > 3 then
+        b.helps = b.helps or Game.now
+        b.v = beside(b, you.v, 1)
+        b.v[9] = 0
+    end
+    stand(b)
+    share(b, 1, "none")
+    if Game.now - b.helps > HELPS_FOR then
+        b.helps = nil
+        tell(b, "up")
+        Host.log("bots: " .. b.name .. " helps you up")
+    end
+    return true
+end
+
+-- You are zombies together: it goes up to the nearest person and bites them, as a friend does with the key.
+local BITES_WITHIN, GOES_FOR, RUNS, BITE_AGAIN = 1.6, 40.0, 4.0, 3.0 -- metres, metres, metres a second, seconds
+local function bites(b: Bot, you: Step)
+    if apart(b.v, you.v) > GOES_FOR or b.v[9] % 4 >= 2 then
+        b.v = beside(b, you.v, 3)
+        b.v[9] = 0
+    end
+    stand(b)
+    share(b, 1, "none")
+    local best, far, bx, by, bz = nil, GOES_FOR, 0.0, 0.0, 0.0
+    for _, one in City.shared do
+        if one.kind == "p" and Game.exists(one.handle) and not Game.dead(one.handle) and not Game.in_vehicle(one.handle) then
+            local x, y, z = Game.position(one.handle)
+            local d = if x ~= nil then Game.distance(x, y, z, b.v[2] / 100, b.v[3] / 100, b.v[4] / 100) + (one.id + b.n) % 3 * 2 else math.huge
+            if d < far then
+                best, far, bx, by, bz = one.id, d, x, y, z
+            end
+        end
+    end
+    if best == nil then
+        return
+    end
+    local dx, dy = bx - b.v[2] / 100, by - b.v[3] / 100
+    local off = math.sqrt(dx * dx + dy * dy)
+    b.v[5] = math.floor(math.atan2(-dx, dy) * 1000 + 0.5)
+    if off > BITES_WITHIN then
+        b.v[6], b.v[7] = dx / off * RUNS * 100, dy / off * RUNS * 100
+        b.v[2] += b.v[6] * SAYS_EVERY
+        b.v[3] += b.v[7] * SAYS_EVERY
+        b.v[4] += (bz * 100 - b.v[4]) * 0.1
+    elseif Game.now >= b.next_shot then
+        b.next_shot = Game.now + BITE_AGAIN
+        b.blows = ((b.blows or 0) + 1) % 1000
+        tell(b, "rdo")
+        Host.log(string.format("bots: %s bites person %d", b.name, best))
+    end
+    share(b, 12, string.format("%x 0 %d %d %d 0 0 0 -1", 0xA2719263, b.shots, b.blows or 0, b.jumps or 0))
+end
+
+local function nearest(b: Bot): (number?, number, number, number)
+    local best, far = nil, FIGHTS_WITHIN
+    local bx, by, bz = 0, 0, 0
+    for _, one in City.shared do
+        if one.kind == "z" and one.z ~= nil and Game.exists(one.handle) and not Game.dead(one.handle) then
+            local taken = false
+            for _, other in Bots.list do
+                taken = taken or (other ~= b and other.foe == one.id)
+            end
+            local x, y, z = Game.position(one.handle)
+            local d = if x ~= nil and not taken then Game.distance(x, y, z, b.v[2] / 100, b.v[3] / 100, b.v[4] / 100) else math.huge
+            if d < far then
+                best, far, bx, by, bz = one.id, d, x, y, z
+            end
+        end
+    end
+    return best, bx, by, bz
+end
+
+works["Fight"] = function(b, you)
+    if in_car(you) or string.sub(you.drives, 1, 4) == "with" then
+        works["Follow you"](b, you)
+        return
+    end
+    if helps(b, you) then
+        return
+    elseif StandIn.calm then
+        bites(b, you)
+        return
+    end
+    local goes = apart(b.v, you.v)
+    if goes > 25 or b.v[9] % 4 >= 2 then
+        b.v = beside(b, you.v, 3)
+        b.v[9] = 0
+    end
+    stand(b)
+    share(b, 1, "none")
+    local id, x, y, z = nearest(b)
+    if id == nil then
+        share(b, 12, string.format("%x 0 %d %d %d 0 0 0 100", SHOTGUN, b.shots, b.blows or 0, b.jumps or 0))
+        return
+    end
+    if id ~= b.foe then
+        b.foe, b.foe_shots, b.next_shot = id, 0, Game.now + 1.5 -- they have to raise the weapon
+        if (b.kills + b.n) % MARKS_EVERY == 0 then
+            tell_all(b, string.format("ping z %d %d %d %d", id, math.round(x * 100), math.round(y * 100), math.round(z * 100)))
+        end
+    end
+    local dx, dy = x - b.v[2] / 100, y - b.v[3] / 100
+    b.v[5] = math.floor(math.atan2(-dx, dy) * 1000 + 0.5)
+    if Game.now >= b.next_shot then
+        b.next_shot = Game.now + SHOT_EVERY
+        b.shots = (b.shots + 1) % 1000
+        b.foe_shots += 1
+        local wounds = WOUNDS[(b.kills + b.n) % #WOUNDS + 1]
+        if b.foe_shots < SHOTS_FOR_ONE then
+            tell_all(b, string.format("zgore %d %s", id, wounds[1]))
+            tell(b, string.format("zhit %d 25", id))
+        else
+            for i = 2, #wounds do
+                local far = math.max(math.sqrt(dx * dx + dy * dy), 0.01)
+                tell_all(b, string.format("zgore %d %s", id, if wounds[i] == HOLE then string.format(HOLE, dx / far * 100, dy / far * 100) else wounds[i]))
+            end
+            local head = string.sub(wounds[2], 1, 1) == "k"
+            tell(b, string.format("tkill %d 0%d0", id, if head then 1 else 0))
+            tell(b, string.format("zdead %d", id))
+            b.kills += 1
+            Host.log("bots: " .. b.name .. " has killed zombie " .. id .. ", " .. string.sub(wounds[2], 1, 1))
+            b.foe = nil
+        end
+        if b.n == 3 and Game.now >= b.next_blast and Game.distance(x, y, z, you.v[2] / 100, you.v[3] / 100, you.v[4] / 100) > 12 then
+            b.next_blast = Game.now + BLAST_EVERY
+            tell_all(b, string.format("boom %d %.0f %.0f %.0f", BLAST_KIND, x * 100, y * 100, z * 100))
+        end
+    end
+    share(b, 12, string.format("%x 1 %d %d %d %.0f %.0f %.0f 100", SHOTGUN, b.shots, b.blows or 0, b.jumps or 0, x * 100, y * 100, z * 100 + 40))
+end
+
+-- One move after another, to look at how each of them comes across.
+local MOVES: { { name: string, lasts: number, marks: number, every: number?, runs: number? } } = {
+    { name = "sprints", lasts = 6, marks = 32, runs = 6.5 }, { name = "tackles", lasts = 2, marks = 8 }, { name = "punches", lasts = 6, marks = 0, every = 1.0 },
+    { name = "jogs", lasts = 5, marks = 16, runs = 3.6 }, { name = "jumps", lasts = 5, marks = 0, every = 1.6 }, { name = "climbs", lasts = 2, marks = 64 },
+    { name = "walks", lasts = 5, marks = 0, runs = 1.5 }, { name = "ducks", lasts = 4, marks = 2 }, { name = "throws", lasts = 9, marks = 1, every = 4.0 },
+    { name = "aims and shoots on foot", lasts = 6, marks = 1, every = 0.4, runs = 1.5 },
+}
+local THROWN, PISTOL, BARE, FLIES_FOR, CIRCLE = 0xC24E18BF, 0x9FCAD864, 0xA2719263, 1.6, 4.0
+works["Show every move"] = function(b, you)
+    if in_car(you) then
+        works["Follow you"](b, you)
+        return
+    end
+    local all = 0
+    for _, m in MOVES do
+        all += m.lasts
+    end
+    local t, m = (Game.now - b.since) % all, MOVES[1]
+    for _, one in MOVES do
+        m = one
+        if t < one.lasts then
+            break
+        end
+        t -= one.lasts
+    end
+    if b.part ~= m.name then
+        b.part, b.next_move = m.name, Game.now + 0.6
+        Host.log(string.format("bots: %s %s", b.name, m.name))
+    end
+    share(b, 1, "none")
+    stand(b)
+    b.v[9] = 0
+    if apart(b.v, you.v) > 25 then
+        b.v = beside(b, you.v, 5)
+    end
+    if m.runs ~= nil then -- round in a circle, to its left
+        local h = b.v[5] / 1000 + m.runs / CIRCLE * SAYS_EVERY
+        local vx, vy = -math.sin(h) * m.runs, math.cos(h) * m.runs
+        b.v[5] = math.floor(math.atan2(math.sin(h), math.cos(h)) * 1000)
+        b.v[2] += vx * SAYS_EVERY * 100
+        b.v[3] += vy * SAYS_EVERY * 100
+        b.v[6], b.v[7] = vx * 100, vy * 100
+    end
+    local h = b.v[5] / 1000
+    local x, y, z = b.v[2] / 100 - math.sin(h) * 12, b.v[3] / 100 + math.cos(h) * 12, b.v[4] / 100
+    if m.every ~= nil and Game.now >= (b.next_move or 0) then
+        b.next_move = Game.now + m.every
+        if m.name == "punches" then
+            b.blows = ((b.blows or 0) + 1) % 1000
+        elseif m.name == "jumps" then
+            b.jumps = ((b.jumps or 0) + 1) % 1000
+        else
+            b.shots = (b.shots + 1) % 1000
+            if m.name == "throws" then
+                b.bang = { at = Game.now + FLIES_FOR, x = x, y = y, z = z }
+            end
+        end
+    end
+    if b.bang ~= nil and Game.now >= b.bang.at then
+        tell_all(b, string.format("boom %d %.0f %.0f %.0f", BLAST_KIND, b.bang.x * 100, b.bang.y * 100, b.bang.z * 100))
+        b.bang = nil
+    end
+    local weapon = if m.name == "throws" then THROWN elseif m.marks % 2 == 1 then PISTOL else BARE
+    share(b, 12, string.format("%x %d %d %d %d %.0f %.0f %.0f %d", weapon, m.marks, b.shots, b.blows or 0, b.jumps or 0, x * 100, y * 100, z * 100, if weapon == BARE then -1 else 100))
+end
+
+local function goes(b: Bot, seconds: number)
+    say(b, "go")
+    b.slot, b.away = 0, Game.now + seconds
+    b.asked = 0
+    table.clear(b.said)
+end
+local function come(b: Bot)
+    b.away, b.asked = 0, Game.now
+    say(b, "come " .. b.name)
+end
+
+works["Leave and come back"] = function(b)
+    stand(b)
+    if Game.now - b.since > 6 and Game.now - b.since < 6 + SAYS_EVERY * 4 then
+        Host.log("bots: " .. b.name .. " leaves for a while")
+        goes(b, AWAY)
+    end
+end
+
+-- As a friend's game asks for the looks and wounds of what it has made.
+local function ask(b: Bot)
+    if Game.now < b.next_ask then
+        return
+    end
+    b.next_ask = Game.now + 0.3
+    for _, one in City.shared do
+        local key = one.kind .. one.id
+        if not b.asks[key] then
+            b.asks[key] = true
+            if one.kind == "c" then
+                tell(b, "zlook " .. one.id)
+                tell(b, "zdam " .. one.id)
+                return
+            elseif one.kind == "z" then
+                tell(b, "zask " .. one.id)
+                return
+            end
+        end
+    end
+end
+
+-- Nobody came in time: it turns, as a friend would, and goes for you and the other bots until its time is over.
+local TBITE, TURNED_AGAIN, FLOORED = 25, 3.0, 8.0 -- percent, seconds, seconds
+local function loses(b: Bot, percent: number)
+    b.health = math.max(0, b.health - math.clamp(percent, 0, FULL))
+    b.hurt = Game.now
+    if b.health == 0 then
+        b.down_at = Game.now
+        Host.log("bots: " .. b.name .. " is down")
+        tell_all(b, "shout 1")
+    end
+end
+local function turned(b: Bot, you: Step)
+    local t = b.turned :: any
+    if Game.now >= t.till or not Turned.may() then
+        b.turned, b.health = nil, FULL
+        Host.log("bots: " .. b.name .. " is human again")
+        tell_all(b, "turned 0")
+        return
+    end
+    stand(b)
+    if t.floored ~= nil then
+        if Game.now >= t.floored then
+            t.floored, t.life = nil, FULL
+            tell_all(b, "turned 1")
+        end
+        return
+    end
+    share(b, 1, "none")
+    local best, far, prey = nil :: { number }?, math.huge, nil :: Bot?
+    if Down.since == nil and not Down.turned then
+        best, far = you.v, apart(b.v, you.v)
+    end
+    for _, other in Bots.list do
+        if other ~= b and other.turned == nil and other.health > 0 and other.v[1] ~= nil and apart(b.v, other.v) < far then
+            best, far, prey = other.v, apart(b.v, other.v), other
+        end
+    end
+    if best == nil then
+        return
+    elseif far > 60 then
+        b.v = beside(b, best, 12)
+        b.v[9] = 0
+    end
+    local dx, dy = (best[2] - b.v[2]) / 100, (best[3] - b.v[3]) / 100
+    local off = math.max(math.sqrt(dx * dx + dy * dy), 0.01)
+    b.v[5] = math.floor(math.atan2(-dx, dy) * 1000 + 0.5)
+    if off > BITES_WITHIN then
+        b.v[6], b.v[7] = dx / off * RUNS * 100, dy / off * RUNS * 100
+        b.v[2] += b.v[6] * SAYS_EVERY
+        b.v[3] += b.v[7] * SAYS_EVERY
+        b.v[4] += (best[4] - b.v[4]) * 0.1
+    elseif Game.now >= t.bites then
+        t.bites = Game.now + TURNED_AGAIN
+        b.blows = ((b.blows or 0) + 1) % 1000
+        if prey ~= nil then
+            loses(prey, TBITE)
+        else
+            tell(b, "tbite")
+        end
+    end
+    share(b, 12, string.format("%x 0 %d %d %d 0 0 0 -1", 0xA2719263, b.shots, b.blows or 0, b.jumps or 0))
+end
+
+-- In the shared city a friend's own game says when a zombie bites them. So a bot has to say it too.
+local REACH, BITES_EVERY, BITE = 1.5, 5.0, 20 -- metres, seconds, percent
+local function bitten(b: Bot)
+    if StandIn.calm or b.turned ~= nil or b.health <= 0 or Game.now - b.hurt < BITES_EVERY or Game.now < b.next_bite or b.v[9] % 4 >= 2 then
+        return
+    end
+    b.next_bite = Game.now + 0.5
+    for _, one in City.shared do
+        if one.kind == "z" and Game.exists(one.handle) and not Game.dead(one.handle) then
+            local x, y, z = Game.position(one.handle)
+            if x ~= nil and Game.distance(x, y, z, b.v[2] / 100, b.v[3] / 100, b.v[4] / 100) < REACH then
+                loses(b, BITE)
+                return
+            end
+        end
+    end
+end
+
+local function lives(b: Bot)
+    bitten(b)
+    if b.health <= 0 then
+        stand(b)
+        if Turned.may() and Game.now - b.down_at > Down.time then
+            b.health, b.turned = FULL, { till = Game.now + Turned.time, life = FULL, bites = Game.now + 2, floored = nil }
+            Host.log("bots: " .. b.name .. " has turned")
+            tell_all(b, "turned 1")
+        elseif Game.now - b.down_at > LIES then
+            b.health = FULL
+        end
+    elseif b.health < FULL and Game.now - b.hurt > HEALS_AFTER then
+        b.health = math.min(FULL, b.health + 10)
+        b.hurt = Game.now - HEALS_AFTER + 3
+    end
+end
+
+local function job_of(b: Bot): string
+    if Bots.does ~= TURN then
+        return Bots.does
+    end
+    return JOBS[(math.floor((Game.now - turns_from) / TURNS) + b.n * 2 - 2) % (#JOBS - 1) + 1] -- the last one only when it is asked for
+end
+
+local function run(b: Bot, you: Step)
+    local job = job_of(b)
+    if job ~= b.job then
+        Host.log(string.format("bots: %s, %s", b.name, job))
+        b.job, b.since, b.lap, b.foe = job, Game.now, nil, nil
+    end
+    if b.v[1] == nil then
+        b.v = beside(b, you.v, 3)
+        b.v[9] = 0
+    end
+    lives(b)
+    if b.turned ~= nil then
+        turned(b, you)
+    elseif b.health > 0 then
+        works[job](b, you)
+        if b.v[9] % 4 < 2 and not in_car(you) and apart(b.v, you.v) < 12 and math.abs(b.v[4] - you.v[4]) > 100 then -- it took its place while you still fell or stood lower
+            b.low = b.low or Game.now
+            if Game.now - b.low > 1.5 then
+                b.v[4] = you.v[4]
+            end
+        else
+            b.low = nil
+        end
+    end
+    if b.slot == 0 then
+        return
+    end
+    ask(b)
+    local v = b.v
+    v[1] = math.floor(Game.now * 1000)
+    v[9] = (v[9] // 2) * 2 + (if b.health <= 0 then 1 else 0)
+    v[10] = math.floor(b.health)
+    local words = {}
+    for i = 1, if v[9] >= 2 and #v >= 12 then 12 else 10 do
+        table.insert(words, string.format("%.0f", v[i]))
+    end
+    share(b, 0, table.concat(words, " "))
+    share(b, 15, "1")
+end
+
+local function new(n: number): Bot
+    return {
+        n = n, name = "Bot " .. n, slot = 0, asked = 0, away = 0, job = "", since = 0, v = {}, said = {}, health = FULL, hurt = 0, down_at = 0, at = 0,
+        next_shot = 0, shots = 0, foe_shots = 0, kills = 0, next_blast = 0, asks = {}, next_bite = 0, next_ask = 0,
+    }
+end
+
+Events.on("tick", function()
+    if Bots.wanted == 0 or Coop.state ~= "hosting" or Game.now < next_say then
+        return
+    end
+    next_say = Game.now + SAYS_EVERY
+    look_at_you()
+    local you = trail[#trail]
+    if you == nil then
+        return
+    end
+    for n = 1, Bots.wanted do
+        local b = Bots.list[n]
+        if b == nil then
+            b = new(n)
+            Bots.list[n] = b
+        end
+        if b.slot ~= 0 then
+            run(b, you)
+        elseif Game.now >= b.away and (b.asked == 0 or Game.now - b.asked > COMES_IN) then
+            come(b)
+        end
+    end
+end)
+
+Coop.on("bot", function(n: any, text: any)
+    local b = Bots.list[tonumber(n) or 0]
+    if b == nil or type(text) ~= "string" then
+        return
+    end
+    local slot = string.match(text, "^in (%d+)$")
+    if slot ~= nil then
+        b.slot = tonumber(slot) :: number
+        b.v, b.health, b.turned = {}, FULL, nil
+        b.job = ""
+        table.clear(b.said)
+        table.clear(b.asks)
+        Host.log(string.format("bots: %s is in, slot %d", b.name, b.slot))
+        return
+    elseif text == "gone" then
+        if b.slot ~= 0 then
+            Host.log("bots: " .. b.name .. " has lost its place")
+        end
+        b.slot, b.asked, b.away = 0, 0, Game.now + 5
+        return
+    end
+    local from, what, rest = string.match(text, "^event (%d+) (%a+) ?(.*)$")
+    if from ~= "0" then
+        return
+    elseif (what == "bite" or what == "rhurt") and b.health > 0 then
+        loses(b, tonumber(rest) or 0)
+    elseif what == "thurt" and b.turned ~= nil then
+        local t = b.turned :: any
+        t.life -= tonumber(rest) or 0
+        if t.life <= 0 and t.floored == nil then
+            t.floored = Game.now + FLOORED
+            Host.log("bots: " .. b.name .. " is knocked down")
+            tell_all(b, "turned 2")
+        end
+    elseif what == "turover" and b.turned ~= nil then
+        (b.turned :: any).till = 0
+    elseif what == "tbite" and b.turned == nil and b.health > 0 then
+        loses(b, TBITE)
+    elseif what == "up" and b.health == 0 then
+        b.health, b.hurt = FULL / 2, Game.now
+        Host.log("bots: " .. b.name .. " was helped up")
+    elseif what == "wears" or what == "dead" then -- they dress like you, and have your dead skin
+        tell_all(b, what .. " " .. rest)
+    end
+end)
+
+Events.on("started", function() -- a new game begins with everybody on their feet, like you
+    for _, b in Bots.list do
+        if b.health <= 0 then
+            b.health, b.hurt = FULL, Game.now
+        end
+    end
+end)
+
+function Bots.stop()
+    for n, b in Bots.list do
+        if Coop.is_on() then
+            say(b, "go")
+        end
+        Bots.list[n] = nil
+    end
+    Bots.wanted = 0
+    trail = {}
+end
+Coop.on("bots", function(many: any, does: any)
+    local n = math.clamp(tonumber(many) or 0, 0, 3)
+    if type(does) == "string" and (does == TURN or works[does] ~= nil) then
+        if does ~= Bots.does then
+            turns_from = Game.now
+        end
+        Bots.does = does
+    end
+    if n == 0 then
+        if Bots.wanted > 0 then
+            Bots.stop()
+        end
+        return
+    end
+    if Bots.wanted == 0 then
+        turns_from = Game.now
+        Host.log(string.format("bots: %d of them, %s", n, Bots.does))
+    end
+    for at = n + 1, 3 do
+        if Bots.list[at] ~= nil then
+            say(Bots.list[at], "go")
+            Bots.list[at] = nil
+        end
+    end
+    Bots.wanted = n
+end)
+-- A shotgun for the player, to try what it does to zombies.
+local function take_shotgun()
+    local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
+    if Game.exists(player) and not Game.dead(player) then
+        local Gear = require("@/core/joined")("core/gear")
+        local _, answer = Gear.give({ name = "Shotgun", weapon = SHOTGUN, gun = true }, player)
+        Gear.hold(SHOTGUN)
+        Game.call("WEAPON::SET_CURRENT_PED_WEAPON", "h,u32,b,i32,b,b,i32->", player, SHOTGUN, true, 0, false, false, 0)
+        Notices.say("Shotgun: " .. answer)
+    end
+end
+Coop.on("bots gun", take_shotgun)
+-- Your own headshot, without having to aim: the nearest one falls as if you had shot it in the head.
+local HEADSHOT_WITHIN = 25.0
+Coop.on("bots head", function()
+    local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
+    local x, y, height = Game.position(player)
+    if x == nil or Game.dead(player) then
+        return
+    end
+    if Game.call("WEAPON::GET_SELECTED_PED_WEAPON", "h->u32", player) ~= SHOTGUN then
+        take_shotgun() -- with bare hands it would be a blow
+    end
+    local Kinds = require("@/core/joined_base")("core/kinds")
+    local best, far = nil, HEADSHOT_WITHIN
+    for _, z in require("@/core/zombies").list do
+        local zx, zy, zz = Game.position(z.ped)
+        if zx ~= nil and not Game.dead(z.ped) and not Kinds.is_ours(z.ped) then
+            local away = Game.distance(x, y, height, zx, zy, zz)
+            if away < far then
+                best, far = z, away
+            end
+        end
+    end
+    if best == nil then
+        Notices.say("Nobody near enough")
+        return
+    end
+    Host.log(string.format("bots: your headshot, zombie %s, %.0f m away", tostring(best.id), far))
+    require("@/core/joined_screens")("core/hits").through_head(best, 10000, player)
+end)
+-- While the bots are there your own car can drive by itself, on the roads, for a long try without anybody at the wheel.
+local OWN_SPEEDS = { Calmly = 16.0, Fast = 55.0 } -- metres a second
+local OWN_WAYS = { Calmly = 0x104083, Fast = 0x10413C } -- how the game drives: with the traffic, or around it
+local OWN_LOOKS, OWN_STUCK = 1.0, 6.0 -- seconds between looks, and standing still for that long gets a new order
+local own_drives = "Off"
+local own_at, own_since = 0.0, nil :: number?
+local own_in: string? = nil
+Coop.on("bots drive", function(how: any)
+    local was = own_drives
+    own_drives = if OWN_SPEEDS[how] ~= nil then how else "Off"
+    if own_drives ~= "Off" and own_drives ~= was then
+        own_in = nil -- a new order
+    end
+end)
+Events.on("tick", function()
+    if Game.now < own_at and own_at - Game.now <= OWN_LOOKS then
+        return
+    end
+    own_at = Game.now + OWN_LOOKS
+    local wanted = Bots.wanted > 0 and own_drives ~= "Off"
+    if not wanted and own_in == nil then
+        return
+    end
+    local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
+    local vehicle = if Game.exists(player) and not Game.dead(player) and Game.in_vehicle(player) then Game.call("PED::GET_VEHICLE_PED_IS_USING", "h,b->h", player, false) else nil
+    if vehicle == nil or not Game.exists(vehicle) or Game.call("VEHICLE::GET_PED_IN_VEHICLE_SEAT", "h,i32->h", vehicle, -1) ~= player then
+        own_in = nil
+        return
+    elseif not wanted then
+        own_in = nil
+        Game.call("TASK::CLEAR_PED_TASKS", "h->", player)
+        return
+    end
+    local vx, vy = Game.call("ENTITY::GET_ENTITY_VELOCITY", "h,i32->v3", vehicle, -1)
+    local stands = type(vx) == "number" and type(vy) == "number" and vx * vx + vy * vy < 1
+    own_since = if stands then own_since or Game.now else nil
+    if own_in == vehicle and (own_since == nil or Game.now - own_since < OWN_STUCK) then
+        return
+    end
+    own_in, own_since = vehicle, nil
+    Host.step("bots: your car drives by itself, " .. own_drives)
+    Game.call("TASK::TASK_VEHICLE_DRIVE_WANDER", "h,h,f32,i32,b->", player, vehicle, OWN_SPEEDS[own_drives], OWN_WAYS[own_drives], false)
+end)
+Coop.on("over", function()
+    table.clear(Bots.list)
+    Bots.wanted = 0
+    trail = {}
+end)
+
+return Bots
+end
+
 parts["quests/infected"] = function()
 -- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
 --
@@ -283,6 +2045,10 @@ local THOUGHT_EVERY = 38.0
 
 local Infected = {}
 
+-- In a co-op game your friends are of the horde too: they look it, nobody of it hunts them, and they can bite.
+local Horde = require("@/core/joined_missions")("core/horde")
+local for_friends = { job = "You are one of them too. Press {key} next to somebody to bite them. It gives you air, and purple mist does as well", friend_calm = true, friend_does = Body.friend_does }
+
 Infected.bites = 0 -- people you or your horde bit in this mission
 local patches: { any } = {}
 local on, dressed = false, false
@@ -291,6 +2057,16 @@ local hits = 0.0
 local counted: { [any]: boolean } = {}
 
 -- Everybody counts once, whether you or one of your horde had them. With you it counts from the teeth on.
+local held_at = -math.huge
+function for_friends.friend(m: any)
+    local z, mist = Zombies.you, false
+    for _, patch in patches do
+        mist = mist or patch.on and Game.distance(m.x, m.y, m.z, patch.at.x, patch.at.y, patch.at.z) <= patch.reach + 1
+    end
+    local held = Game.now - held_at < 0.3 and not Infected.in_patch() -- while you read, or hold on to somebody, nobody suffocates
+    Horde.friend(m, if z ~= nil and not held then z.air_use else 0, mist)
+end
+
 local function count(ped: any)
     if on and ped ~= nil and not counted[ped] then
         counted[ped] = true
@@ -312,6 +2088,7 @@ function Infected.start(player: string, air: number)
     Body.guest = true -- nobody's land is won in a quest
     Body.start(player)
     City.rule("slow_rise", false) -- your friends get up at once
+    require("@/core/shared_city")("core/roles").instead = for_friends
     on, dressed, since, next_thought, hits = true, false, 0.0, THOUGHT_EVERY, 0.0 -- the thoughts go on where they were
     table.clear(counted)
     Infected.bites = 0
@@ -319,12 +2096,15 @@ function Infected.start(player: string, air: number)
     local z = Zombies.you
     if z ~= nil then
         z.most_air = air / math.max(0.5, City.level().bite) -- less of it when it is set to hard
+        Horde.begin(Zombies.lifespan(z))
     end
 end
 
 function Infected.stop()
     if on then
         on = false
+        require("@/core/shared_city")("core/roles").instead = nil
+        Horde.stop()
         table.clear(patches)
         Body.stop()
         Body.guest = nil
@@ -364,6 +2144,11 @@ end
 
 function Infected.breathe(seconds: number) -- in, or out when it is less than nothing
     local z = Zombies.you
+    if seconds >= 5 then -- a can, a feast: for all of you
+        Horde.feed_all(seconds)
+    elseif seconds > 0 then
+        held_at = Game.now
+    end
     if z ~= nil then
         z.breathed = math.clamp(z.breathed - seconds, 0, Zombies.lifespan(z))
         hits = if seconds < 0 then Game.now + 0.3 else hits
@@ -389,12 +2174,13 @@ function Infected.think(m: any, player: string, dt: number, thoughts: { { string
     if Infected.in_patch() then
         Infected.breathe(dt * FILLS)
     end
+    Horde.mists(patches)
     if thoughts ~= nil and #thoughts > 0 and since >= next_thought and not m.trip.saying() then
         next_thought = since + THOUGHT_EVERY
         last_thought = last_thought % #thoughts + 1
         m.trip.say("", { "(" .. Infected.pick(thoughts[last_thought]) .. ")" }, 3.5)
     end
-    if on and Zombies.you ~= nil and since > 3 and Infected.left() <= 0 then
+    if on and Zombies.you ~= nil and since > 3 and (Infected.left() <= 0 or Horde.rests()) and not Horde.catches(player, Zombies.you) then
         Game.knock_over(player, 2500)
         m.trip.fail("THE AIR GOT YOU", "Fresh air is bad for you")
         return true

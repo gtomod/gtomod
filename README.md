@@ -7,12 +7,12 @@
 **A zombie outbreak for GTA VI, where the air is the cure.**<br>
 Bad canned air turned people into zombies. Every breath is killing them, but the ones that last long enough evolve.
 
-<a href="https://github.com/gtomod/gtomod/archive/refs/heads/download.zip"><img src="docs/images/badges/button.svg" alt="Download alpha 1.7"></a>
+<a href="https://github.com/gtomod/gtomod/archive/refs/heads/download.zip"><img src="docs/images/badges/button.svg" alt="Download v1.8"></a>
 
-<img src="docs/images/badges/game.svg" alt="GTA VI 1.0.2.1"> <a href="https://github.com/letilav0/VISE"><img src="docs/images/badges/vise.svg" alt="VISE 1.1.0 included"></a> <a href="LICENSE"><img src="docs/images/badges/terms.svg" alt="Free, see terms"></a><br>
+<img src="docs/images/badges/game.svg" alt="GTA VI 1.0.2.1"> <a href="https://github.com/letilav0/VISE"><img src="docs/images/badges/vise.svg" alt="VISE 1.2.5 included"></a> <a href="LICENSE"><img src="docs/images/badges/terms.svg" alt="Free, see terms"></a><br>
 <img src="docs/images/badges/vc.svg" alt="Vodka Continued 1.1.4"> <img src="docs/images/badges/tequila.svg" alt="Tequila 1.0.0"> <img src="docs/images/badges/vodka.svg" alt="VODKA supported"> <img src="docs/images/badges/larpcity.svg" alt="LarpCity supported"> <img src="docs/images/badges/lmb.svg" alt="LMB supported">
 
-[Install](#install) · [Modes](#twelve-ways-to-play) · [Patch notes](https://gtomod.github.io) · [Report a bug](https://github.com/gtomod/gtomod/issues/new/choose) · [Discord](https://discord.gg/hfgmspRxZB) · [TikTok](https://www.tiktok.com/@gtomod)
+[Install](#install) · [Co-op](#play-it-together) · [Modes](#twelve-ways-to-play) · [Patch notes](https://gtomod.github.io) · [Report a bug](https://github.com/gtomod/gtomod/issues/new/choose) · [Discord](https://discord.gg/hfgmspRxZB) · [TikTok](https://www.tiktok.com/@gtomod)
 
 </div>
 
@@ -20,14 +20,16 @@ Bad canned air turned people into zombies. Every breath is killing them, but the
 
 <div align="center">
 
-**12 modes** · **3 quests with 16 missions** · **7 evolved zombies** · **1 very suspicious brand of canned air**
+**Co-op for up to 4** · **12 modes** · **3 quests with 16 missions** · **7 evolved zombies** · **1 very suspicious brand of canned air**
 
 </div>
 
 > [!NOTE]
-> **This is an alpha.** Outbreak and Rounds have been played the most. Holdout and the quests are brand new, and the other modes have mostly had one or two short test runs. Expect bugs, and make a manual save before you play.
+> **Co-op is new and at an early stage.** We have played it with three people so far, and with pretend players as four. Outbreak and Rounds have been played the most, and some other modes have had only a few short test runs. Expect bugs, and make a manual save before you play.
 
 ## Install
+
+**On 1.7?** Take the small Update from the [newest release](https://github.com/gtomod/gtomod/releases/latest): 47 MB, and done in seconds. Everyone else takes the full download here.
 
 1. **[Download the zip](https://github.com/gtomod/gtomod/archive/refs/heads/download.zip)** (about 390 MB). Right-click it, choose **Extract All**, and open the new folder.
 2. **Close the game**, then double-click **Install or update**. It finds your game folder by itself.
@@ -44,14 +46,14 @@ You need VODKA, Vodka Continued, Tequila, LarpCity or LMB, and about 4 GB of fre
 **Switch version** takes you back to a version you had before. **Remove** takes out everything, only the characters, or only the
 skins. "Everything" also offers to take out VISE, but only if it came with this mod and no other mod needs it.
 
-**VISE:** if you already have version 0.9.5 or newer, yours stays. Tequila needs 1.1.0, so an older one is updated there.
+**VISE:** version 1.2.5 comes along. An older one is updated, because everybody who plays together should have the same one. The one you had is kept in the folder `gto-versions`. A newer one stays.
 
 **If the installer can't be sure** which folder to use, it asks. Otherwise it counts down from 8 and starts.
 
 </details>
 
 <details>
-<summary><b>What it puts on your PC, and what to do if your antivirus complains</b></summary>
+<summary><b>What it puts on your PC, what uses the internet, and what to do if your antivirus complains</b></summary>
 
 **What it changes:** it never changes the game's own files. To load the characters, it adds two small loader files to your `mods`
 folder. One of them turns off the game's check that its archives are unchanged. To play without them, press a key during the
@@ -62,18 +64,33 @@ countdown and type M for only the mod. Evolved zombies then wear costumes made o
 **If Windows or your antivirus stops a file:** the programs that make the characters aren't signed. The mod works without them, so
 you don't have to switch any protection off.
 
-**The four small program files:** they are in the mod's `plugins` folder. `gto-profile.asi` stops the game from counting zombies in
+**The five small program files:** the first four are in the mod's `plugins` folder. `gto-profile.asi` stops the game from counting zombies in
 the Criminal Profile of Jason and Lucia. You can switch it off with **Profile stays as it is** in the police settings. `gto-limbs.asi`
 lets arms and legs come off zombies you shoot, and does nothing until you switch that on. `gto-phone.asi` makes room on the phone's
 screen while our app is open, and puts your icons and wallpaper back afterwards. `gto-bodies.asi` lets a limb that came off lie on
 the ground and wounds go into the body, and does nothing until you switch one of those on. It keeps one digit in a small file,
-`%LOCALAPPDATA%\GrandTheftOxygen\depth.txt`. The others open no files, and none of them uses the internet. Their source is in [native](native), and you can build the very same files from it. They aren't signed, so a virus scanner may question them. You can close the game and delete any of them. The rest of
+`%LOCALAPPDATA%\GrandTheftOxygen\depth.txt`. The others open no files, and none of these four uses the internet. The fifth, `gto-coop.asi`, is in the co-op mod, `packages\gtomod_multi`. It talks to the PCs of the people you play with and to your router. It also asks GitHub which version is the newest, two public services for your address when you host over the internet, and our own small meeting server when you pick the 7 digits. Each of these has an off switch under Play, Co-op. Their source is in [native](native), and you can build the very same files from it. They aren't signed, so a virus scanner may question them. You can close the game and delete any of them. The rest of
 the mod works without them.
 
-**About VISE:** if yours is missing or too old, its own installer puts version 1.1.0 in. It is the official release, unchanged. Our installer also switches off Live hover previews in the VISE Menu, once, because looking through the weapons with it slows the game down until a restart. You can switch it on again. It
+**About VISE:** if yours is missing or too old, its own installer puts version 1.2.5 in. It is the official release, unchanged. Our installer also switches off Live hover previews in the VISE Menu, once, because looking through the weapons with it slows the game down until a restart. You can switch it on again. It
 brings a trainer of its own, the VISE Menu, which opens with **Insert**.
 
 </details>
+
+## Play it together
+
+Up to four of you in the same city, each on your own PC. It has nothing to do with GTA Online. Everybody needs the same version.
+
+**You host:** press <kbd>END</kbd>, open **Play**, then **Co-op**, and pick **Host: Internet**, or **Host: LAN** in one home. The invite code is copied. Send it in a private message, and let your friend in with <kbd>PAGE UP</kbd>. Then start any mode.
+
+**You join:** copy the code, open the same page, and pick **Join with the code you copied**.
+
+**It doesn't work?** The code needs UDP port 27420 to reach the host. Without it, pick **Host: Cloudflare, 7 digits**, and your friend types those. That works with most routers, not with all.
+
+> [!IMPORTANT]
+> The invite code holds the host's internet address. Play with people you trust, and never post a code in public.
+
+Want none of it? Take out the folder `packages\gtomod_multi`, and the rest works as always. [More about co-op](RELEASE-NOTES.md)
 
 ## Twelve ways to play
 
@@ -84,7 +101,7 @@ brings a trainer of its own, the VISE Menu, which opens with **Insert**.
 | **Rounds** | Waves from all sides, each one tougher. Kills earn points for Bob the Dealer's shop and the Vice Breeze machine. Clear round 10 to win |
 | **Play as the zombie** | You are the one running out of air. Bite people to keep going, evolve, and own 75% of a district |
 | **Swarm** | They rush you and never stop. Last as long as you can |
-| **Free Roam** | The air doesn't kill these. Win Leonida back place by place, or switch winning and losing off and watch the whole city fall. The other Vice City works like this, too |
+| **Take Back Leonida** | The air doesn't kill these. Win Leonida back place by place, or switch winning and losing off and watch the whole city fall. The other Vice City works like this, too |
 | **Scavenger hunt** | Follow five clues to Patient Zero |
 | **Last Breath** | The whole city has bad air. Run between pockets of fresh air |
 | **Escort** | Help Dr. Gale Force make a cure, then choose how to use it |
@@ -117,7 +134,38 @@ They come in two looks: cute on **Rated Cute** and **Rated Ouch**, and gruesome,
 
 *All pictures here are renders of the characters in the mod, and the teaser is animated with them. It isn't gameplay.*
 
-## New in alpha 1.7
+## New in v1.8
+
+- **Co-op for up to 4 players.** Every mode together, straight from PC to PC, with the same zombies, people and cars near the host. Everybody has a part of their own in each mode. [How to start](#play-it-together)
+- **Going down.** What would kill you puts you on the ground, and a friend gets you up. Nobody came in time? You turn, and hunt your own team
+- **Walk around inside your RV.** At the camp, go to its door and press the key it shows. Take the wheel, open the stash, rest, or sleep until they come. Zombies can't grab you in there. Friends can go in too
+- **Furniture for your base.** At the stash pick **Build**, then **Furnish your base**: 45 kinds, 234 pieces, 1 wood each. The piece stands where you look. LEFT and RIGHT turn it, UP and DOWN move it, Q and E show another of its kind, and the **Do it** key puts it down. Every 5 pieces give 1 more mood in the morning, 3 at most. It moves with the RV to your next camp. Picked out by Seven for Homestead, and used with Seven's permission. Thank you!
+- **A yard almost three times as big.** The fence starts at the far ends of the RV now. Medium and Small are still there, under Extras, **Holdout: RV and base**
+
+[Everything new in v1.8](RELEASE-NOTES.md)
+
+<details>
+<summary><b>More in v1.8</b></summary>
+
+- **It tells you when there is no room.** A street, a tree, water or uneven ground in the way? Then no camp goes up, nothing is paid, and you read why
+- **A tin door for the gap in the fence.** It costs 1 scrap metal, bends as they pound on it, and gets torn out in the end. Mend it right at the gap
+- **Vent techs.** A new skill for people in your base. With one of them the air goes stale at half the speed, and the big fan runs at night without fuel. They get better with time
+- **Strong boards.** The boards in Holdout have their own name, as they hold 60 seconds. Those in Safehouse hold 15
+- **Free Roam is now called Take Back Leonida.** Your land, scores and settings come along
+- **Each mode says how long a game takes and what is saved**, in the menu and on the phone
+- **Each mode tells you the rules when it starts:** how to stop a zombie there, and whether the air does. Switch it off under Options, **Tell me the rules**
+- **More Bob Bucks:** 300 for each chapter of Holdout, and 50, 100 and 200 for bronze, silver and gold in Swarm
+- **New to wear:** the Holdout Toolbox and the Six O'Clock Radio, for The Loop
+- **Stop a mode early,** and every one of them ends with the same words: called off
+
+**Updating?** Your settings, scores and Holdout base stay. An older VISE becomes 1.2.5, and the one you had is kept.
+
+</details>
+
+<details>
+<summary><b>New in alpha 1.7 to 1.3</b></summary>
+
+**Alpha 1.7**
 
 - **An infection meter.** Hits fill it, fresh air drains it. When it is full, you turn. A bite no longer decides everything, and the difficulty you pick changes how fast it goes
 - **Keepers, upgrades that last.** Every game earns Bob Bucks. Spend them on nine upgrades at Bob's that help in your next game, from Thick Skin to a Hand-Me-Down Gun
@@ -125,12 +173,6 @@ They come in two looks: cute on **Rated Cute** and **Rated Ouch**, and gruesome,
 - **The gang got gruesome.** Overtime Otis, Vacuum Viv, Gator Gus, Taxi Terry, Barbecue Barry, Whistle Wendy, Snorkel Sid and Patient Zero have a rotten, real-looking version now. The cute ones are still there on Rated Cute and Rated Ouch
 - **One switch for the whole mod.** **Whole mod**, the first line under Options and on our page in the VISE Menu, turns everything off, and on again without a restart. Your progress stays. An idea by khaosm0nst3r
 - **A yard for the RV.** In Holdout, camp now comes with a fenced yard beside the RV, with one gap to board up. It needs level, free ground on one side. To switch it off, with Advanced on: Play, Holdout, Fenced yard at the RV
-
-**Fixed since it came out:** a crash in long sessions, grabs through fences, bones that sat wrong and more. If the game says version 97a when it starts, download alpha 1.7 again and run **Install or update** once more. Then it says 97b. [What changed](RELEASE-NOTES.md)
-
-<details>
-<summary><b>Everything else in alpha 1.7</b></summary>
-
 - **They beat on your boards.** Zombies walk up to your boards and beat on them, and you see how much each board has left. A board lasts twice as long as before
 - **The right buttons.** One sign for one thing, and it shows the button you really press, on a PlayStation or Xbox controller or on the keyboard
 - **Start over at 0.** A button under Options wipes your progress in the mod: Holdout, quests, land, Bob Bucks, keepers, best scores and unlocks. Your settings and the game's own saves stay
@@ -141,13 +183,6 @@ They come in two looks: cute on **Rated Cute** and **Rated Ouch**, and gruesome,
 - **A calmer settings menu.** It shows the everyday settings. Switch on **Advanced** under Options to see all of them. What you changed stays as it is
 - **Messages you can read.** They come one at a time now, and warnings go first. The card with the keys shows after the first page
 - **A lifelike Bob and Dr. Gale Force** from Rated Yikes up. The cartoon ones stay on Rated Cute and Rated Ouch. To switch them off, with Advanced on: Looks, Style, blood and costumes, Lifelike Bob and Gale
-
-**Updating?** Your settings, scores and Holdout base stay. You get the infection meter. For the old ways, open the settings with **END** and choose Difficulty, Combat and infection.
-
-</details>
-
-<details>
-<summary><b>New in alpha 1.6 to 1.3</b></summary>
 
 **Alpha 1.6**
 
@@ -215,14 +250,15 @@ You can change all of them under Options, Keys. On a controller, hold LB and pre
 - **Save before a quest.** If the game saves by itself in the middle of one and you load that save, you are still in the other city. **Take me back now**, under Extras, Detour, puts you back.
 
 <details>
-<summary><b>11 more, and how to get around them</b></summary>
+<summary><b>12 more, and how to get around them</b></summary>
 
 - If you can't move after a grab, open VISE's own menu with **Insert** and choose Self, Animation Player, **Stop Animation**.
 - The torn bellies need our characters. If you installed only the mod, they stay off.
 - The game can get slower the longer it runs, over an hour or more. We saw it on VODKA with several mods at once, also with our scripts taken out, and don't know the cause yet. Starting the game again cures it. On Vodka Continued and Tequila, our 2 hour runs held up fine.
 - With VISE's own setting Live hover previews on, the game gets slower once you have looked through its list of weapons, until you restart it. The installer switches it off once. Switch it on again if you like it.
 - The experimental version of Tequila (tequila-native.exe) isn't supported. Play the normal one.
-- In Holdout, don't make camp while the RV stands in water, or your camp stands in it too. At the stash beside the RV, F can put you in the RV instead. Take a step to the side and press again.
+- LAN co-op doesn't work with a VPN on either PC.
+- If a friend's game gets slow in co-op, take fewer people and a shorter distance under Play, Co-op, **Shared city**.
 - If you can't get to a goal in a quest, **Skip this part**, under Extras, Missions, gets you on.
 - More than 24 zombies at once can slow the game down, and the game may not have room for as many as you ask for.
 - Holdout's nights are hard. You can make them easier on the Play page, down to Relaxed.
@@ -270,7 +306,7 @@ sell it or present it as your own: share the link to this page instead. The full
 
 This page is the only official download.
 
-The mod's scripts are in [grand_theft_oxygen](grand_theft_oxygen), and the source of its four plugins is in [native](native), for anyone who wants
+The mod's scripts are in [grand_theft_oxygen](grand_theft_oxygen), those of co-op in [gtomod_multi](gtomod_multi), and the source of the five plugins is in [native](native), for anyone who wants
 to read them, under the same [terms](LICENSE). To play, use the download button at the top: these files alone aren't the whole mod.
 
 Built on VISE by letilav0, which is included under its MIT licence. Made by The GTO Team. See [CREDITS.md](CREDITS.md).

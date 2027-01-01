@@ -1,15 +1,17 @@
 # Grand Theft Oxygen patch notes
 
-Alpha 1.7, builds 1 to 97.
+v1.8, builds 1 to 99.
 
-Grand Theft Oxygen went from one test script to twelve game modes and three quests in 97 builds. This page covers all of them, newest first.
+Grand Theft Oxygen went from one test script to twelve game modes and three quests in 99 builds, and now you can play it together. This page covers all of them, newest first.
 
-**Build 97b is the newest, and it is still an alpha. Test versions ran for over 2 hours on Vodka Continued and 2 hours on Tequila, without a crash. Expect rough edges, and make a manual save before you play.**
+**Build 99 is the newest, and public as v1.8. Co-op in it is new and at an early stage. Test versions of 1.7 ran for over 2 hours on Vodka Continued and 2 hours on Tequila, without a crash. Expect rough edges, and make a manual save before you play.**
 
-## Highlights of builds 1 to 97
+## Highlights of builds 1 to 99
 
 - **Zombies that can't stand oxygen.** Fresh air kills them, in about two minutes outdoors. Indoors the air is stale, so they last longer and turn more people.
 - **Holdout, a base of your own.** Claim a store, board it up, find supplies and people, and hold it at night. It is still there the next time you play.
+- **Co-op for up to 4 players.** Every mode together, straight from PC to PC. Get each other up, mark what you see, and split up to take back the city. Nobody helped you in time? Then you turn.
+- **A home in your RV.** Walk around inside it, furnish the yard with 234 pieces, and shut the gap with a tin door that bends as they pound on it.
 - **Three quests of our own.** The Bad Can, The Loop and The Other Side: 16 missions in another Vice City, and back to your story when you like.
 - **An infection meter.** Hits fill it, fresh air drains it. When it is full, you turn. A bite no longer decides everything, and the difficulty you pick changes how fast it goes.
 - **Keepers, upgrades that last.** Every game earns Bob Bucks. Spend them on nine upgrades at Bob's that help in your next game, from Thick Skin to a Hand-Me-Down Gun.
@@ -32,7 +34,7 @@ Grand Theft Oxygen went from one test script to twelve game modes and three ques
 - **The other Vice City.** Step out of one of five homes into the same city, where the zombies are winning. Come back through any home.
 - **Dr. Gale Force.** The scientist with the cure, and with opinions. Help him mix it, then pick one of three endings.
 - **Krabby Karen.** Now and then she tells the zombies that they are too close. They disagree.
-- **Free Roam and Swarm.** In Free Roam zombies take over Leonida, and you win it back place by place, or let the whole city fall and watch it empty. In Swarm they rush you and never stop.
+- **Take Back Leonida and Swarm.** In Take Back Leonida zombies take over Leonida, and you win it back place by place, or let the whole city fall and watch it empty. In Swarm they rush you and never stop.
 - **As hard as you like.** Five difficulty presets, from Too Ez to Have Fun Dyin. Save your own and share them as a code.
 - **Twists and a daily challenge.** 15 twists, from moon gravity to a thunderstorm. The daily challenge picks a mode and two twists, the same for everyone.
 - **Unlocks and best scores.** 24 things to earn, most of them to wear, such as a pet alligator or a flamingo float. Every mode keeps your best score.
@@ -41,7 +43,7 @@ Grand Theft Oxygen went from one test script to twelve game modes and three ques
 - **A menu that stays simple.** Four pages, a mouse pointer, and time nearly stops while you are in it. Almost everything in the mod can be changed there.
 - **Easy to install.** One installer for the mod and its characters. It keeps your settings and scores when you update, and can switch back to an older version.
 
-## What's in build 97b
+## What's in build 99
 
 A bad batch of Vice Breeze canned air turned people into zombies. The germ behind it can't stand oxygen, so every breath is killing them. Outdoors most drop in about two minutes. Indoors, where the air is stale, they last twice as long and turn twice as many people.
 
@@ -67,7 +69,7 @@ A bad batch of Vice Breeze canned air turned people into zombies. The germ behin
 - **Safehouse:** Board up a building by day and hold it for three nights. Seal it too tightly and the air goes stale, which makes zombies stronger.
 - **Last Bus Out:** Pick up survivors at four stops. One of them may be infected, and a cough is your only clue.
 - **Swarm:** They rush you and never stop, with more and faster ones every minute. Medals at 3, 5 and 10 minutes.
-- **Free Roam:** The air doesn't kill these zombies, and every bite claims land on the map. Clear it place by place. If they hold 3% of Leonida, you lose. Switch winning and losing off, and all of it falls bit by bit.
+- **Take Back Leonida:** The air doesn't kill these zombies, and every bite claims land on the map. Clear it place by place. If they hold 3% of Leonida, you lose. Switch winning and losing off, and all of it falls bit by bit.
 
 ### Evolved zombies
 
@@ -112,10 +114,61 @@ A bad batch of Vice Breeze canned air turned people into zombies. The germ behin
 
 ## Every build, newest first
 
-A fix is marked confirmed only once somebody has seen it work in the real game: 109 of 221 so far. The rest passed our simulated game only.
+A fix is marked confirmed only once somebody has seen it work in the real game: 115 of 235 so far. The rest passed our simulated game only.
+
+### Build 99: Bring a friend
+_Newest, and public as v1.8. If it gives you trouble, go back to 97b._
+
+Co-op for up to 4 players, an RV you can walk around in, and furniture for your Holdout base.
+
+**New**
+
+- Co-op for up to 4 players, in every mode, straight from PC to PC. You share the zombies, people and cars within about 100 metres of the host. Join with an invite code, with 7 digits, or over LAN. All of it is under Play, Co-op.
+- Going down. What would kill you puts you on the ground, and a friend gets you up in 3 seconds. Nobody came within 30 seconds? You turn, and hunt your own team until the round is over, 90 seconds at most.
+- A scorecard for everybody: kills, headshots and assists by name, and an MVP at the end.
+- A part for everybody in every mode: your own breath in Last Breath, a fan in Clean-Up Crew, boards and bags in Safehouse and Holdout, clues in the hunt. As zombies, each of you has your own air.
+- Marks and shouts. B puts a sign on what you look at, and M calls out.
+- The host decides who gets in, about friendly fire, and how much harder it gets with three or four. Friends stay in while you pause.
+- Up to three pretend players, to test alone.
+- Walk around inside your RV. At the camp, go to its door and press the key it shows. Take the wheel, open the stash, rest, or sleep until they come. Zombies can't grab you in there. Friends can go in too.
+- Furniture for your base. At the stash pick Build, then Furnish your base: 45 kinds, 234 pieces, 1 wood each. The piece stands where you look. LEFT and RIGHT turn it, UP and DOWN move it, Q and E show another of its kind, and the Do it key puts it down. Every 5 pieces give 1 more mood in the morning, 3 at most. It moves with the RV to your next camp. Picked out by Seven for Homestead, and used with Seven's permission. Thank you!
+- A yard almost three times as big. The fence starts at the far ends of the RV now. Medium and Small are still there, under Extras, Holdout: RV and base.
+- It tells you when there is no room. A street, a tree, water or uneven ground in the way? Then no camp goes up, nothing is paid, and you read why.
+- A tin door for the gap in the fence. It costs 1 scrap metal, bends as they pound on it, and gets torn out in the end. Mend it right at the gap.
+- Vent techs. A new skill for people in your base. With one of them the air goes stale at half the speed, and the big fan runs at night without fuel. They get better with time.
+- Strong boards. The boards in Holdout have their own name, as they hold 60 seconds. Those in Safehouse hold 15.
+- Free Roam is now called Take Back Leonida. Your land, scores and settings come along.
+- Each mode says how long a game takes and what is saved, in the menu and on the phone.
+- Each mode tells you the rules when it starts: how to stop a zombie there, and whether the air does. Switch it off under Options, Tell me the rules.
+- More Bob Bucks: 300 for each chapter of Holdout, and 50, 100 and 200 for bronze, silver and gold in Swarm.
+- New to wear: the Holdout Toolbox and the Six O'Clock Radio, for The Loop.
+- Stop a mode early, and every one of them ends with the same words: called off.
+
+**Changed**
+
+- VISE 1.2.5 comes along, and an older one is updated. The one you had is kept in gto-versions.
+- Play starts with two choices, Single player and Co-op (multiplayer). The menu has the same groups as the phone, and the page after loading has a fifth card, Game modes.
+- The name is simply v1.8 now, without alpha.
+
+**Fixed**
+
+- The game could close while it was starting. Rare, and the next start was fine _(Fix in, not confirmed)_
+- The other Vice City stopped with an error after The Other Side or another quest _(Confirmed in game)_
+- A dead zombie could stay on its feet _(Fix in, not confirmed)_
+- Dale's Can could never be unlocked. Now finishing The Bad Can does it _(Fix in, not confirmed)_
+- Which Vice City? could come up again after a mode you had played _(Fix in, not confirmed)_
+- Holdout: the game stood still for about two seconds after you put up a board _(Confirmed in game)_
+- Holdout: your own people turned against you after an accidental hit _(Fix in, not confirmed)_
+- Holdout: the morning after somebody who was out with you got lost could fail _(Fix in, not confirmed)_
+- Holdout: F at the stash or at the RV's side door put you behind the wheel _(Confirmed in game)_
+- Holdout: the stash only opened when you looked exactly at it _(Confirmed in game)_
+- Holdout: with much in it, the stash list lost its bottom line with the keys _(Confirmed in game)_
+- Holdout: in a camp you got advice about doors that weren't there _(Confirmed in game)_
+- Holdout: you could camp in the water _(Fix in, not confirmed)_
+- Collect the logs takes them from the game you played last _(Fix in, not confirmed)_
 
 ### Build 97b: Room for one more
-_Newest, still called alpha 1.7. If it gives you trouble, go back to 97._
+_The last alpha 1.7. 99 replaces it._
 
 Fixes for alpha 1.7, a switch for the whole mod, and a yard for the RV.
 
@@ -1658,11 +1711,12 @@ One file, three infected and a lot of running.
 - **20 characters:** Adds Whistle Wendy and Snorkel Sid.
 - **First 16 characters:** Otis, Viv, Gus, Terry, Barry, Bob, Patient Zero and Dr. Gale Force, each Cartoony and Realistic. One double-click builds them on your PC from your own copy of the game.
 
-## Known issues in build 97b
+## Known issues in build 99
 
 - VISE's own Warp Into Nearest Vehicle, under Vehicle in the VISE Menu, freezes the game, also without a mode of ours running. Get into cars the normal way.
-- In Holdout, don't make camp while the RV stands in water. The game lets you, and then your camp stands in it, too.
-- In Holdout, F at the stash beside the RV can put you in the RV, and a body in the gap of the yard can offer Pick up on the same key. Take a step to the side and press again.
+- Co-op is the newest part, and the least tested. We have played it with three people so far, and with pretend players as four.
+- LAN co-op doesn't work with a VPN on either PC.
+- In Holdout, a body in the gap of the yard can offer Pick up on the same key. Take a step to the side and press again.
 - Save before a quest. If the game saves by itself in the middle of one and you load that save, you are still in the other city. Take me back now, under Extras, Detour, puts you back.
 - Some goals in the quests lie in odd places, such as beside a road or behind a fence. Skip this part, under Extras, Missions, gets you on.
 - More than 24 zombies at once can slow the game down, and the game may not have room for as many as you ask for.
@@ -1690,7 +1744,7 @@ One file, three infected and a lot of running.
 - The districts in Play as the zombie are our own estimate, not the game's real borders.
 - Not checked in the real game yet: much of what is new in builds 40 to 96, the blood, police uniforms (build 31), and points for a zombie that dies a moment after your shot (build 34).
 - The mouse in our settings didn't work on VODKA in builds 43 and 44. It works on VODKA since build 45, and the background is steady since 46. We don't know yet how it does on LarpCity.
-- The mod has four small program files: gto-profile.asi since build 50, gto-limbs.asi since build 76, gto-phone.asi since build 89 and gto-bodies.asi since build 91. The first works on VODKA and LarpCity, the others have mostly been tried on VODKA and Tequila. A virus scanner may complain about them, as can happen with small new program files. You can delete them, and the rest of the mod still works.
+- The mod has five small program files: gto-coop.asi for co-op since build 98, the only one that uses the internet, gto-profile.asi since build 50, gto-limbs.asi since build 76, gto-phone.asi since build 89 and gto-bodies.asi since build 91. The first works on VODKA and LarpCity, the others have mostly been tried on VODKA and Tequila. A virus scanner may complain about them, as can happen with small new program files. You can delete them, and the rest of the mod still works.
 - Up to build 46, fighting zombies could bring the police. In 47 we saw no stars in one long Outbreak. Tell us if you still get any.
 - Up to build 54, new settings, best scores and the land you own can be gone after a restart, because VISE saves only 256 entries for a mod. Build 56 packs them together. Settings that were lost before have to be set once more.
 - Difficulty numbers are still early guesses, and build 35 changed them. In build 29 on Mid, standing still and fighting with fists got us killed in 42 seconds.

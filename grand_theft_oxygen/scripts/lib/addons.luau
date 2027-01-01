@@ -61,6 +61,7 @@ return {
     { name = "Counts", load = function() return require("@/core/joined_extras")("addons/counts") end },
     { name = "Slowdown test", load = function() return require("@/core/joined_extras")("addons/strain") end },
     { name = "Friends", load = function() return require("@/core/joined_screens")("addons/friends") end },
+    { name = "Co-op", load = function() return require("@/core/joined_extras_2")("addons/coop") end },
     { name = "Detour", load = function() return require("@/core/joined_quests")("addons/detour") end },
     { name = "Choose", load = function() return require("@/core/joined_quests")("addons/choose") end },
 }

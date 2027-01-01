@@ -15,6 +15,20 @@ local LINES = 9 -- a frame. VISE drops whatever a script writes past 16, so the 
 
 Host.logged = nil :: ((string, boolean) -> ())? -- told every line as well, for core/history.luau
 
+-- The log of the co-op mod, a file of its own that also holds the last line before a crash. Only while that mod is here.
+-- Host.step is for a line before something that could go wrong inside the game: it goes only there, and at once.
+Host.coop_log = false
+function Host.step(text: string)
+    if Host.coop_log then
+        pcall(vise.events.emit, "gto.coop", "log " .. (string.gsub(string.gsub(string.sub(text, 1, 800), '[^ -~]', "'"), '["\\]', "'")))
+    end
+end
+local function for_coop(text: string)
+    if Host.coop_log and (string.find(text, "^coop: ") or string.find(text, "^city: ") or string.find(text, "^clothes: ") or string.find(text, "^PROBLEM: ")) then
+        Host.step(text)
+    end
+end
+
 local later: { string } = {}
 local written = 0
 
@@ -47,6 +61,7 @@ function Host.log(text: string)
     if Host.logged ~= nil then
         Host.logged(text, false)
     end
+    for_coop(text)
     for _, line in in_pieces(text) do
         if written < LINES and #later == 0 then
             write(line)
@@ -73,6 +88,7 @@ function Host.problem(text: string)
     if Host.logged ~= nil then
         Host.logged(text, true)
     end
+    for_coop(text)
     for _, line in in_pieces(text) do
         write(line)
     end
@@ -190,6 +206,22 @@ function Host.on_plugin(name: string, fn: (string) -> ())
     end)
 end
 
+-- Another mod of ours, the same way but with tables.
+function Host.tell_mod(name: string, what: { any })
+    local ok, problem = pcall(vise.events.emit, name, what)
+    if not ok then
+        Host.problem(string.format("%s could not be told '%s': %s", name, tostring(what[1]), tostring(problem)))
+    end
+end
+
+function Host.on_mod(name: string, fn: ({ any }) -> ())
+    pcall(vise.events.on, name, function(what: any)
+        if type(what) == "table" and type(what[1]) == "string" then
+            fn(what)
+        end
+    end)
+end
+
 -- The game ----------------------------------------------------------------------------------------
 
 function Host.game_ready(): boolean
@@ -206,6 +238,43 @@ function Host.read_memory(address: number, size: number): buffer?
     return vise.memory.read(address, size)
 end
 
+-- The same through our co-op plugin, which is quick everywhere. VISE's own way took 17 ms for some places, each time.
+-- Without that plugin, or when it doesn't answer at once, it is VISE's way.
+local peeked: string? = nil
+local peeks_left = 5 -- tries without an answer
+Host.peeks = nil :: boolean? -- whether it works, once we know
+Host.on_plugin("gto.coop.seen", function(text: string)
+    peeked = text
+end)
+function Host.peek_again() -- the plugin has come, or is asked anew
+    peeks_left, Host.peeks = 5, nil
+end
+function Host.peek(address: number, size: number): buffer?
+    if Host.coop_log and peeks_left > 0 and address >= 0x10000 and address < 2 ^ 47 and size <= 1024 then
+        peeked = nil
+        pcall(vise.events.emit, "gto.coop", string.format("peek %.0f %d", address, size))
+        local text = peeked
+        if text ~= nil then
+            Host.peeks, peeks_left = true, 5
+            if #text ~= size * 2 then
+                return nil
+            end
+            local b = buffer.create(size)
+            local whole = size // 4 * 4
+            for i = 0, whole - 1, 4 do
+                buffer.writeu32(b, i, bit32.byteswap(tonumber(string.sub(text, i * 2 + 1, i * 2 + 8), 16) or 0))
+            end
+            for i = whole, size - 1 do
+                buffer.writeu8(b, i, tonumber(string.sub(text, i * 2 + 1, i * 2 + 2), 16) or 0)
+            end
+            return b
+        end
+        peeks_left -= 1
+        Host.peeks = false
+    end
+    return Host.read_memory(address, size)
+end
+
 -- The game's names for groups and settings (32 bits) and for models (64 bits).
 function Host.hash(name: string): number
     return vise.joaat(name)
@@ -218,6 +287,9 @@ function Host.signed_hash(name: string): number
 end
 
 function Host.model_hash(name: string): any
+    if string.find(name, "^0[xX]%x+$") ~= nil then
+        return name -- it is one already, from another player's game
+    end
     return vise.mm3_64(name)
 end
 
@@ -434,22 +506,37 @@ end
 local trackers: { any } = {}
 Host.sign = nil :: ((string, any) -> any)? -- quests/icons.luau: what a mark for somebody with a name looks like
 Host.name_mark = nil :: any
-function Host.new_map_marks(): any
+-- With `own` friends in a co-op game don't get to see them (core/team).
+Host.pins = {} :: { { [number]: any } }
+function Host.new_map_marks(own: boolean?): any
+    local mine: { [number]: any } = {}
+    if not own then
+        table.insert(Host.pins, mine)
+    end
     local tracker = WorldNav.BlipTracker.new()
     table.insert(trackers, tracker)
     local plain = tracker.add_coord_blip
     local function pin(self: any, x: number, y: number, z: number, opts: any): any
         if type(opts) ~= "table" or opts.who == nil or Host.sign == nil then
-            return plain(self, x, y, z, opts)
+            local id = plain(self, x, y, z, opts)
+            if id ~= nil then
+                mine[id] = { x = x, y = y, z = z, opts = opts }
+            end
+            return id
         end
         local id = plain(self, x, y, z, Host.sign(opts.who, opts))
         if id ~= nil then
+            mine[id] = { x = x, y = y, z = z, opts = opts }
             Host.name_mark(id, opts.who)
         end
         return id
     end
     tracker.add_coord_blip = function(self: any, x: number, y: number, z: number, opts: any)
-        return pin(self, x, y, z, in_color(opts))
+        local id = pin(self, x, y, z, in_color(opts))
+        if id ~= nil and mine[id] ~= nil then
+            mine[id].color = if type(opts) == "table" and type(opts.color) == "table" then opts.color.name else nil
+        end
+        return id
     end
     -- The game makes no mark for a person when a script asks for one: MAP::BLIP_ADD_FOR_ENTITY gave nothing, every time.
     -- So theirs is one for a place, and it is moved after them.
@@ -470,12 +557,21 @@ function Host.new_map_marks(): any
     end
     local remove, tick, cleanup = tracker.remove_blip, tracker.tick, tracker.cleanup
     tracker.remove_blip = function(self: any, id: number)
-        followed[id] = nil
+        followed[id], mine[id] = nil, nil
         return remove(self, id)
     end
     tracker.cleanup = function(self: any)
         table.clear(followed)
+        table.clear(mine)
         return cleanup(self)
+    end
+    local moved = tracker.set_blip_coords
+    tracker.set_blip_coords = function(self: any, id: number, x: number, y: number, z: number)
+        local one = mine[id]
+        if one ~= nil then
+            one.x, one.y, one.z = x, y, z
+        end
+        return moved(self, id, x, y, z)
     end
     tracker.tick = function(self: any)
         local now = Host.seconds() or moves_at
@@ -496,7 +592,11 @@ function Host.new_map_marks(): any
     tracker.add_radius_blip = function(self: any, x: number, y: number, z: number, radius: number, opts: any)
         local with = if type(opts) == "table" then table.clone(opts) else {}
         with.style, with.color = vise.joaat(Host.circle_style), nil
-        return ring(self, x, y, z, radius, with)
+        local id = ring(self, x, y, z, radius, with)
+        if id ~= nil then
+            mine[id] = { x = x, y = y, z = z, radius = radius, opts = {} }
+        end
+        return id
     end
     return tracker
 end
@@ -1229,9 +1329,15 @@ function Host.key_pressed(key: string): boolean
     return noted(vise.input.just_pressed(key))
 end
 
+-- Some runners pass the arrow keys on as a D-pad too, and then one press would count twice, as two different things.
+local function from_arrows(button: string): boolean
+    local arrow = string.match(button, "^DPAD_(%a+)$")
+    return arrow ~= nil and (vise.input.is_down(arrow) == true or vise.input.just_pressed(arrow) == true)
+end
+
 -- The same for a controller, with names such as "RB" and "DPAD_UP".
 function Host.button_pressed(button: string): boolean
-    return noted(vise.input.pad_just_pressed(button))
+    return noted(vise.input.pad_just_pressed(button) == true and not from_arrows(button))
 end
 
 -- Only when VISE is sure. A runner can pass one off as an Xbox controller, and then this is false.
@@ -1263,7 +1369,7 @@ function Host.key_held(key: string): boolean
 end
 
 function Host.button_held(button: string): boolean
-    return vise.input.pad_is_down(button) == true
+    return vise.input.pad_is_down(button) == true and not from_arrows(button)
 end
 
 -- A stick, from -1 to 1: "LX", "LY", "RX" or "RY".

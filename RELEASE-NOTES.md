@@ -2,6 +2,188 @@
 
 Newest first.
 
+## v1.8
+
+**Co-op for up to 4 players, an RV you can walk around in, and furniture for your Holdout base.** This is our biggest update since the first release. From now on it is simply v1.8, without "alpha" in the name.
+
+### Which file do I take?
+
+| You have | Take this |
+|---|---|
+| **Alpha 1.7** | **Grand-Theft-Oxygen-v1.8-Update-from-1.7.zip** (47 MB). Takes seconds to install |
+| **Nothing yet, or 1.6 or older** | **Grand-Theft-Oxygen-v1.8-Full.zip** (390 MB). The first install takes about ten minutes |
+| **Only the mod, from a launcher** | **The Full one.** It brings our own zombie characters, skins and wounds. The game sometimes calls it "All-In-One" |
+| **A launcher of your own to feed** | **GTO-COOP.zip** (0.1 MB) is only the co-op mod. It does nothing without Grand Theft Oxygen v1.8. Players don't need it: co-op is in both files above |
+
+**On 1.7? Take the Update. Everyone else, take the Full.** 
+
+**To install:** make a manual save, right-click the zip, choose Extract All, close the game and run **Install or update**. Your settings, scores and Holdout base stay. You need VODKA, Vodka Continued, Tequila, LarpCity or LMB. VISE comes along.
+
+### 🤝 Co-op, for up to 4 players
+
+Two to four of you in the same city, with the same zombies, in every mode. Your PCs talk to each other directly. It has nothing to do with GTA Online.
+
+> **Co-op is new and at an early stage.** We have played it with three people over the internet, and tried four only with computer-controlled friends. The newest parts have mostly been seen with those. Expect rough edges, and please send us your logs.
+
+#### How to start
+
+**If you host**
+1. Load your story save. Press **END**, open **Play**, then **Co-op**, and pick **Host: Internet**. Everybody in the same home? Then **Host: LAN**.
+2. If Windows asks about the firewall, click Allow. It can be hidden behind the game: look with Alt+Tab.
+3. The invite code is copied for you. Send it in a private message.
+4. The screen says who wants in. **PAGE UP** lets them in, or LB and D-pad up on a controller.
+5. Start any mode. Your friends are in it by themselves.
+
+**If you join**
+1. Copy the code. Load your story save. Press **END**, open **Play**, then **Co-op**, and pick **Join with the code you copied**.
+2. You start next to the host. Lost each other? **Go to your friend**, on the same page.
+
+**Your friend can't get in?** The code needs UDP port 27420 to reach the host's PC. The game asks the router for it, and some say no. Stop hosting and pick **Host: Cloudflare, 7 digits**. Your friend picks **Type your friend's code**. No port has to be open for that. It works with most routers, not with all. There is a third way under **Connection help**.
+
+**The next time you need no code.** The Co-op page shows **Join** with the host's name as soon as they host again.
+
+**Everybody needs this same version.**
+
+#### What you share
+
+- **The same zombies, people and cars** within about 100 metres of the host, in every mode
+- **Kills, headshots and assists by name**, on the scorecard and on the card at the end, which also names the MVP. Points and Bob Bucks go to everybody
+- **Each other's clothes, weapons, aim, punches, tackles and throws**, and what you shoot off a zombie
+- **Cars with their paint, livery, rims and damage.** Get in next to a friend to ride along. Planes and helicopters are there too
+- **Cans and supplies.** One takes a can, and all get what is in it. Bob sells to everybody, and the Vice Breeze machine takes your own points
+
+#### Help each other
+
+- **Going down.** What would kill you puts you on the ground. A friend who stands next to you for 3 seconds gets you up again
+- **Nobody came within 30 seconds? You turn.** The zombies leave you alone, and you hunt your own team until the round is over, 90 seconds at most. The host can switch this off
+- **Marks.** Look at a zombie, a can or a place and press **B**, or LB and D-pad right. Everybody sees a sign there
+- **Shouts.** **M**, or LB and D-pad up: "Help me!", "Get in!", "Run!" and more
+
+#### Your part in every mode
+
+- **Last Breath:** your own breath, and you open pockets of air for the others
+- **Clean-Up Crew:** a fan of your own
+- **Safehouse and Holdout:** put up boards and carry bags home
+- **Scavenger hunt:** find clues. **Escort:** find the doctor and help him up. **Last Bus Out:** you get the conductor's list
+- **Play as the zombie:** everybody has their own air and bites for the same horde. **Z** bites for friends
+- **Take Back Leonida:** split up. Each of you can clear a place of your own, near the host or on the other side of the map, and it counts for all. Far from the host, each of you sees your own zombies
+
+#### The host decides
+
+- Who gets in, who has to leave, and who may come back
+- **Friendly fire:** off until you switch it on
+- **Harder with friends:** with three or four players there are more zombies, and tougher ones
+- **Pausing:** your friends stay in when you open the pause menu or photo mode. Your city waits for them. Our own settings no longer stop the game while friends are in it
+- Every part of co-op has a switch of its own, all on **Play, Co-op** and in no other menu
+
+**Nobody to play with right now?** Under **Bots, to test alone** you can bring up to three pretend players.
+
+#### About your internet address
+
+- The invite code holds the host's internet address, and the host's PC sees the address of whoever joins. **Play with people you trust, and never post a code in public.** Each game gets a new one
+- To host over the internet, the game asks your router to open one port, and two public services, at Cloudflare and Google, for your address. The port closes when you stop
+- The 7 digits go by way of a small meeting server of ours at Cloudflare. It is only asked when you pick them, keeps addresses in memory only, and forgets them about a minute after you stop. The game itself never goes through it
+- While you play alone, the mod asks GitHub once which version is the newest, and now and then the PCs of saved friends whether they host. Both have an off switch
+- **Want none of it?** Take out the folder `packages\gtomod_multi`. Everything else works without it
+
+### 🚐 Holdout
+
+- **Walk around inside your RV.** At the camp, go to its door and press the key it shows. Take the wheel, open the stash, rest, or sleep until they come. Zombies can't grab you in there. Friends can go in too
+- **Furniture for your base.** At the stash pick **Build**, then **Furnish your base**: 45 kinds, 234 pieces, 1 wood each. The piece stands where you look. LEFT and RIGHT turn it, UP and DOWN move it, Q and E show another of its kind, and the **Do it** key puts it down. Every 5 pieces give 1 more mood in the morning, 3 at most. It moves with the RV to your next camp. Picked out by Seven for Homestead, and used with Seven's permission. Thank you!
+- **A yard almost three times as big.** The fence starts at the far ends of the RV now. Medium and Small are still there, under Extras, **Holdout: RV and base**
+- **It tells you when there is no room.** A street, a tree, water or uneven ground in the way? Then no camp goes up, nothing is paid, and you read why
+- **A tin door for the gap in the fence.** It costs 1 scrap metal, bends as they pound on it, and gets torn out in the end. Mend it right at the gap
+- **Vent techs.** A new skill for people in your base. With one of them the air goes stale at half the speed, and the big fan runs at night without fuel. They get better with time
+- **Strong boards.** The boards in Holdout have their own name, as they hold 60 seconds. Those in Safehouse hold 15
+
+Most Holdout settings for the RV and the base have moved to Extras, **Holdout: RV and base**.
+
+### 🎮 Modes and rewards
+
+- **Free Roam is now called Take Back Leonida.** Your land, scores and settings come along
+- **Each mode says how long a game takes and what is saved**, in the menu and on the phone
+- **Each mode tells you the rules when it starts:** how to stop a zombie there, and whether the air does. Switch it off under Options, **Tell me the rules**
+- **More Bob Bucks:** 300 for each chapter of Holdout, and 50, 100 and 200 for bronze, silver and gold in Swarm
+- **New to wear:** the Holdout Toolbox and the Six O'Clock Radio, for The Loop
+- **Stop a mode early,** and every one of them ends with the same words: called off
+
+### 🧭 Menus
+
+- **Play starts with two choices:** Single player and Co-op (multiplayer)
+- **The menu has the same groups as the phone:** Survive, Missions and Free play
+- **The page after loading has a fifth card, Game modes**
+- **It tells you when a new version is out.** Off under Play, Co-op, **Say when there is a new version**
+
+### 🔧 Fixed since alpha 1.7
+
+**The whole mod**
+- The game could close while it was starting. Rare, and the next start was fine
+- The other Vice City stopped with an error after The Other Side or another quest
+- A dead zombie could stay on its feet
+- Dale's Can could never be unlocked. Now finishing The Bad Can does it
+- "Which Vice City?" could come up again after a mode you had played
+
+**Holdout**
+- The game stood still for about two seconds after you put up a board
+- Your own people turned against you after an accidental hit. Now they stay friendly and get their health back. Switch: Difficulty, Combat and infection, **Your people stay friendly**
+- The morning after somebody who was out with you got lost could fail
+- F at the stash or at the RV's side door put you behind the wheel
+- The stash only opened when you looked exactly at it
+- With much in it, the stash list lost its bottom line with the keys
+- In a camp you got advice about doors that weren't there
+- You could camp in the water
+
+**Installing and logs**
+- **Collect the logs** takes them from the game you played last, and you can paste another folder
+- The logs include the runner's own crash list now
+
+### 📦 VISE 1.2.5
+
+- **VISE 1.2.5 by letilav0** is in both downloads, the official release, unchanged. 1.7 brought 1.1.0
+- **An older VISE is updated now, also one you put in yourself,** because everybody who plays together should have the same one. The old one is kept in the folder `gto-versions`. A newer one is never touched. Your `vise.ini`, your VISE Menu settings and other mods stay
+- **The game stands still less often:** our scripts may use up to 32 MB now. That is one line in `vise.ini`, `max_memory_bytes`, added only if you have none. A copy of the old file is kept
+
+### ⚠️ Good to know
+
+- **Co-op is the newest part, and the least tested.** Four real players haven't played together yet. Being turned, letting people in, riding along and driving at night have mostly been seen with pretend friends
+- **Far apart, you share less.** Only what is near the host is the same for everybody. Dents aren't shared, and you can't see a friend take cover
+- **A friend's game gets slow?** Under Play, Co-op, **Shared city**, take fewer people and a shorter distance, and switch **Traffic in full detail** off
+- **Playing over a VPN:** LAN doesn't work with a VPN on either PC
+- **The new menus, the rules at the start and splitting up in Take Back Leonida** are brand new and have hardly been played
+- **Neon signs** in your base are very bright at night
+- After a game update, run **Install or update** once more. With the Update file, our characters need the Full one for that
+- With several mods, the game can get slower over an hour or more. Starting it again cures it
+- Make a manual save before you start a quest
+- It has five small program files of our own, which aren't signed, so a virus scanner may question them. [What each one does, with the source](https://github.com/gtomod/gtomod/tree/main/native)
+
+### Known issues
+
+- The first install takes about ten minutes, because the characters and skins are made on your PC.
+- The characters stop working after a game update until you run **Install or update** again.
+- A virus scanner may question the five small program files of ours. Four are in the mod's `plugins` folder, and the fifth is co-op's and uses the internet. The four keep zombies out of the Criminal Profile, let limbs come off, let them lie on the ground, let wounds go into the body, and make room for our app on the phone. You can delete them, and the rest of the mod still works.
+- Before you update VODKA, Vodka Continued, Tequila or LarpCity, copy the `scripts` folder next to its .exe to a safe place. An update can empty it, and your settings and best scores are in it.
+- Outbreak and Rounds have been played the most. Co-op is brand new, Holdout and the quests are young, and the other modes have mostly had one or two short test runs.
+- **Save before a quest.** If the game saves by itself in the middle of one and you load that save, you are still in the other city. **Take me back now**, under Extras, Detour, puts you back.
+- If you can't get to a goal in a quest, **Skip this part**, under Extras, Missions, gets you on.
+- More than 24 zombies at once can slow the game down, and the game may not have room for as many as you ask for.
+- Holdout's nights are hard. You can make them easier on the Play page, down to Relaxed.
+- VISE's own **Warp Into Nearest Vehicle**, under Vehicle in the VISE Menu, freezes the game, also without a mode of ours running. Get into cars the normal way.
+- In Holdout, a body in the gap of the yard can offer Pick up on the same key. Take a step to the side and press again.
+- Difficulty numbers are early guesses. Tell us what is too easy or too hard.
+- With the game's own wrestling moves, a zombie that grabs you while you crouch makes you both stand up.
+- Colored and rotten zombies copy the face of one man or one woman, so they look alike.
+- Backspace goes back in our menu, but another mod may react to it too. Q and END work as well.
+- Small yellow hearts can show up on some props. Our mod doesn't draw them; another mod may.
+- Wounds that go into the body start only after you restart the game.
+- Torn bellies and the red rings of shotgun holes could sit up to 14 cm off on a bent body. They should sit much closer now, but nobody has checked it in the real game.
+- The game can get slower the longer it runs, over an hour or more. We saw it on VODKA with several mods at once, also with our scripts taken out, and don't know the cause yet. Starting the game again cures it.
+- With VISE's own setting Live hover previews on, the game gets slower once you have looked through its list of weapons, until you restart it. The installer switches it off once. Switch it on again if you like it.
+- The experimental version of Tequila (tequila-native.exe) isn't supported. Play the normal one.
+- The game can halt for a split second when something plays or shows up for the first time.
+- You can carry two long guns, so a third one from the Vice Breeze machine takes the place of another.
+- The torn bellies need our characters. After a game update, run **Install or update** again to get them back.
+- On Lucia, the game's own bite sometimes doesn't start. Our own bite takes its place.
+
 ## Alpha 1.7
 
 An infection meter, upgrades that last, a base on wheels, and zombies that go after whoever shoots. **Make a manual save before you update, and another one before you start a quest.** Your settings, scores and Holdout base stay.
@@ -137,36 +319,6 @@ Test versions ran for over 2 hours on Vodka Continued and 2 hours on Tequila, wi
 - Picking up a dropped gun
 - Bob's ammo and the Refill can
 - The whole slow fall of Leonida, in one sitting
-
-### Known issues
-
-- The first install takes about ten minutes, because the characters and skins are made on your PC.
-- The characters stop working after a game update until you run **Install or update** again.
-- A virus scanner may question the four small program files in the mod's `plugins` folder. They keep zombies out of the Criminal Profile, let limbs come off, let them lie on the ground, let wounds go into the body, and make room for our app on the phone. You can delete them, and the rest of the mod still works.
-- Before you update VODKA, Vodka Continued, Tequila or LarpCity, copy the `scripts` folder next to its .exe to a safe place. An update can empty it, and your settings and best scores are in it.
-- Outbreak and Rounds have been played the most. Holdout and the quests are brand new, and the other modes have mostly had one or two short test runs.
-- **Save before a quest.** If the game saves by itself in the middle of one and you load that save, you are still in the other city. **Take me back now**, under Extras, Detour, puts you back.
-- If you can't get to a goal in a quest, **Skip this part**, under Extras, Missions, gets you on.
-- More than 24 zombies at once can slow the game down, and the game may not have room for as many as you ask for.
-- Holdout's nights are hard. You can make them easier on the Play page, down to Relaxed.
-- VISE's own **Warp Into Nearest Vehicle**, under Vehicle in the VISE Menu, freezes the game, also without a mode of ours running. Get into cars the normal way.
-- In Holdout, don't make camp while the RV stands in water. The game lets you, and then your camp stands in it, too.
-- In Holdout, F at the stash beside the RV can put you in the RV, and a body in the gap of the yard can offer Pick up on the same key. Take a step to the side and press again.
-- You can't walk around inside the RV
-- Difficulty numbers are early guesses. Tell us what is too easy or too hard.
-- With the game's own wrestling moves, a zombie that grabs you while you crouch makes you both stand up.
-- Colored and rotten zombies copy the face of one man or one woman, so they look alike.
-- Backspace goes back in our menu, but another mod may react to it too. Q and END work as well.
-- Small yellow hearts can show up on some props. Our mod doesn't draw them; another mod may.
-- Wounds that go into the body start only after you restart the game.
-- Torn bellies and the red rings of shotgun holes could sit up to 14 cm off on a bent body. They should sit much closer now, but nobody has checked it in the real game.
-- The game can get slower the longer it runs, over an hour or more. We saw it on VODKA with several mods at once, also with our scripts taken out, and don't know the cause yet. Starting the game again cures it.
-- With VISE's own setting Live hover previews on, the game gets slower once you have looked through its list of weapons, until you restart it. The installer switches it off once. Switch it on again if you like it.
-- The experimental version of Tequila (tequila-native.exe) isn't supported. Play the normal one.
-- The game can halt for a split second when something plays or shows up for the first time.
-- You can carry two long guns, so a third one from the Vice Breeze machine takes the place of another.
-- The torn bellies need our characters. After a game update, run **Install or update** again to get them back.
-- On Lucia, the game's own bite sometimes doesn't start. Our own bite takes its place.
 
 ## Alpha 1.6
 

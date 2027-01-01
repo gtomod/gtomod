@@ -59,7 +59,20 @@ Under Difficulty, Combat and infection, **How you get infected** set to Chance b
 | 🟢 | **Safehouse** | You start next to a store you can walk into. 🟢 Board it up by day, with planks 🟢, and hold it at night. Seal it too tightly and the air goes stale, which makes zombies stronger. | Survive three nights. |
 | 🟢 | **Last Bus Out** | Drive a bus to four stops and pick up survivors. One may be infected. A cough is your only clue, and you decide who gets off. The map shows the way to the next stop, and large words and a voice tell you what to do. 🟢 The card counts the zombies left at a stop. 🟡 | Get the bus out of the city. |
 | 🟢 | **Swarm** | They rush you and never stop: eight at once, then more, faster and tougher ones every minute. You can pick up to 150 for the first rush. Guns you use are filled up every minute, and some kills leave a power-up can. 🟢 | Last as long as you can. Medals at 3, 5 and 10 minutes. |
-| 🟢 | **Free Roam** | The air doesn't kill these zombies. Every bite claims land, and it spreads by itself where you aren't. Go there and kill eight of them to clear a place. The land stays between games. 🟢 | Clear all of it. If they hold 3% of Leonida, you lose. You can switch winning and losing off and just roam. Then all of Leonida falls, in about 90 minutes if you let it. 🟡 |
+| 🟢 | **Take Back Leonida** | The air doesn't kill these zombies. Every bite claims land, and it spreads by itself where you aren't. Go there and kill eight of them to clear a place. The land stays between games. 🟢 | Clear all of it. If they hold 3% of Leonida, you lose. You can switch winning and losing off and just roam. Then all of Leonida falls, in about 90 minutes if you let it. 🟡 |
+
+## Co-op, for up to 4 players
+
+Every mode together, each on your own PC. It is new and at an early stage, and has mostly been seen with pretend players. 🟡 All of it is under Play, Co-op, where every part has a switch.
+
+- **Joining:** an invite code, 7 digits when the router says no, or LAN. Saved friends join without a code. The host lets people in, and can send them out. 🟡
+- **Shared city:** the same zombies, people and cars within about 100 m of the host, with the same paint and damage. 🟢
+- **Going down:** a friend gets you up in 3 seconds. After 30 seconds you turn and hunt your own team, 90 seconds at most. 🟡
+- **Kills, headshots, assists and an MVP** on the scorecard. Points and Bob Bucks go to everybody. 🟢
+- **A part in every mode:** your own breath, a fan, clues, boards and bags. As zombies, everybody has their own air. 🟡
+- **Marks** (B) and **shouts** (M). 🟡
+- **Pausing:** friends stay in when the host opens the pause menu. 🟡
+- **Bots, to test alone:** up to three pretend players. 🟢
 
 ## Holdout, a base of your own
 
@@ -72,6 +85,10 @@ Claim a store by clearing it out, and pick where your stash goes. 🟢 By day yo
 - **Infested places** that grow until you clear them, **outposts** that send supplies, and **tanks of bad air** with a big one guarding each. 🟢
 - **An RV as your base.** Get one for 250 cred from the Radio list at your stash, or start with one. Drive, get out, and make camp next to it. It has room for three rooms. The longer you stay, the more zombies find you. 🟢 A fenced yard stands beside it, with one gap to board up. 🟢
 - **Campfires** outside your base, or anywhere in the city. They warm your people, save food and heal you while no zombie is close. 🟢
+- **Inside the RV:** walk about in it, take the wheel, open the stash, rest, or sleep until they come. 🟢
+- **Furniture:** 45 kinds and 234 pieces, 1 wood each. Every 5 give 1 more mood, 3 at most. Picked out by Seven for Homestead. 🟢
+- **The yard** is almost three times as big, with a tin door in its gap. Without enough room, no camp goes up, and you read why. 🟢
+- **Vent techs** keep the air fresh for longer, and the big fan needs no fuel with them. 🟢
 - **Winning:** shut off all the tanks and hold one last night. Then a harder chapter begins with the same base. 🟡
 
 One key does it all: **Z**, or D-pad left on a controller. The screen says what it does where you stand.
@@ -227,7 +244,7 @@ You can switch off each kind, and set how often they appear and how long they la
 
 - **Police** come for the zombies, not for you. Officers can be bitten and turn. 🟢 Killing zombies is legal and leaves the criminal profile of Jason and Lucia alone. 🟡 A small program file in the mod is meant to keep the game from counting zombies in it, but a small purple face can still show up. 🟡
 - **Police radio** reports on the outbreak, as text on screen 🟢 and with two computer voices 🟡. You can set how often it talks, in every mode. 🟡 It has 33 everyday lines. 🟢
-- **The city empties** in Free Roam, with **Win and lose** switched off. The more land they hold, the fewer people and drivers are left. 🟢 Cars stand around with a door open, and you can take them. 🟢
+- **The city empties** in Take Back Leonida, with **Win and lose** switched off. The more land they hold, the fewer people and drivers are left. 🟢 Cars stand around with a door open, and you can take them. 🟢
 - **Safe places:** when half of Leonida is gone, somebody on the radio asks survivors to come to a place on your map. The air is good there for 5 minutes, and you get all your health back. 🟢 There is one in each of the 35 districts, and we have been to a few.
 - **Dropped guns:** whoever turns drops their gun. 🟢 Picking one up hasn't been checked in the real game yet. 🟡
 - **Bodies** don't pile up: above 10, the oldest vanish while you look elsewhere, and paramedics come when a game is over. 🟢

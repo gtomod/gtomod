@@ -17,5 +17,10 @@ for name in gto-profile gto-limbs gto-phone gto-bodies; do
   done
   lld-link /dll /noentry /nodefaultlib /Brepro /machine:x64 /subsystem:windows /noimplib "/out:$out/$name.asi" "${objects[@]}" "$work/ntdll.lib" "$work/kernel32.lib"
 done
+# gto-coop.asi asks Windows for everything else by name, so it starts with these three.
+printf 'LIBRARY kernel32.dll\nEXPORTS\nLoadLibraryExW\nGetProcAddress\nGetTickCount64\n' > "$work/coop.def"
+llvm-dlltool -m i386:x86-64 -d "$work/coop.def" -l "$work/coop.lib"
+clang --target=x86_64-pc-windows-msvc -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-stack-protector -mno-stack-arg-probe -fno-builtin -c "$here/gto-coop.c" -o "$work/a.obj"
+lld-link /dll /noentry /nodefaultlib /Brepro /machine:x64 /subsystem:windows /noimplib "/out:$out/gto-coop.asi" "$work/a.obj" "$work/coop.lib"
 rm -r "$work"
 sha256sum "$out"/gto-*.asi

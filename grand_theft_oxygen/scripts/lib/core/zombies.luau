@@ -148,6 +148,8 @@ export type Zombie = {
     bulletproof: boolean, -- a special one that bullets do not hurt either
     size: number, -- times that of a person
     most_air: number?, -- lasts this many seconds, whatever the settings say
+    remote: boolean?, -- it is run by another player's game, and only shown here; see core/shared_city in shared_city.luau
+    loan: boolean?, -- that one goes for you, so for now its mind is ours
 }
 
 local cfg = Rules.values
@@ -162,6 +164,7 @@ Settings.number({ tab = "Air", key = "evolve_seconds", label = "Evolves after", 
 Settings.number({ tab = "Air", key = "evolve_extra", label = "Extra time after evolving", help = "Added to its life when it evolves.", unit = " s", default = 30, min = 0, max = 300, step = 5, presets = { 0, 15, 30, 60, 120 } })
 percent("Victims", "turn_percent", "Chance a victim turns", "The ones they turn pass it on a bit less often. Higher indoors, see Air.", 30, 0, 100, 1, { 0, 10, 20, 30, 40, 60, 100 }, 15)
 Settings.switch({ tab = "Victims", key = "slow_rise", label = "Victims rise slowly", help = "They lie still, twitch, cough and get up. Until then anything finishes them off.", default = true })
+Settings.switch({ tab = "Combat", key = "own_people", label = "Your people stay friendly", help = "Hit someone of your base, Bob or whoever comes along by accident, and they are neither hurt nor angry.", default = true })
 Settings.switch({ tab = "Victims", key = "guns_drop", label = "They drop their gun", help = "Whoever turns drops it, and you can pick it up. Not while you are a zombie.", default = true })
 Settings.number({ tab = "Victims", key = "max_zombies", label = "Most at once", help = "More than 24 can slow the game down, and it may not have room for as many as you ask for.", default = 20, was = 16, min = 1, max = 150, step = 1, presets = { 8, 16, 24, 50, 100, 150 } })
 percent("Zombies", "speed_percent", "Zombie speed", "They slow down from here as the air gets to them.", 100, 50, 200, 5, { 60, 80, 100, 120, 150 })
@@ -190,6 +193,7 @@ local people: { string } = {}
 local counted: { [string]: boolean } = {} -- deaths already counted, so a power and a punch are not two
 local recruits: { [string]: boolean } = {}
 local guarded: { [string]: (Zombie) -> () } = {} -- what a bite does to someone a mode looks after
+local equals: { [string]: boolean } = {} -- other players: as good as you
 local scared: { [string]: number } = {}
 local settled_seen: { [string]: string } = {}
 local rules: { (Zombie) -> string? } = {}
@@ -239,15 +243,17 @@ function Zombies.people(): { string }
 end
 
 -- Lets zombies go for someone a script owns, such as the police an add-on sends. With `on_bite` they are as
--- keen on them as on you, and a bite runs that instead of killing or turning them.
-function Zombies.add_target(ped: string, on_bite: ((Zombie) -> ())?)
+-- keen on them as on you, and a bite runs that instead of killing or turning them. `equal` is another player.
+function Zombies.add_target(ped: string, on_bite: ((Zombie) -> ())?, equal: boolean?)
     recruits[ped] = true
+    equals[ped] = equal
     guarded[ped] = on_bite :: any
 end
 
 function Zombies.remove_target(ped: string)
     recruits[ped] = nil
     guarded[ped] = nil
+    equals[ped] = nil
     local at = table.find(people, ped)
     if at ~= nil then
         table.remove(people, at)
@@ -399,6 +405,7 @@ look_after = function()
         if not Game.exists(ped) or Game.dead(ped) then
             recruits[ped] = nil
             guarded[ped] = nil
+            equals[ped] = nil
         elseif not is_zombie[ped] and not table.find(people, ped) then
             table.insert(people, ped)
         end
@@ -428,6 +435,23 @@ local function feel_about_you(player: string, relation: number)
     if type(yours) == "number" and yours ~= 0 then
         Game.call("PED::SET_RELATIONSHIP_BETWEEN_GROUPS", "u32,u32,u32->", relation, GROUP, yours)
         Game.call("PED::SET_RELATIONSHIP_BETWEEN_GROUPS", "u32,u32,u32->", relation, yours, GROUP)
+    end
+end
+
+-- While you are on their side without being one of them: they look for somebody else.
+local spares_you = false
+function Zombies.spare_you(player: string?, on: boolean)
+    spares_you = on
+    if player ~= nil then
+        feel_about_you(player, if on then RELATION_RESPECT else RELATION_HATE)
+    end
+    if on then
+        for _, z in Zombies.list do
+            if z.target == player then
+                z.target = nil
+                z.tasked_at = -100.0
+            end
+        end
     end
 end
 
@@ -466,9 +490,23 @@ end
 -- Somebody with little health left falls down in this game and stays there. A special one should not, so it gets RESERVE on
 -- top, and is dead once only that is left; see core/hits.luau.
 local RESERVE = 200
+Zombies.many, Zombies.tougher = 1, 1 -- more with a third and a fourth player, see core/calls
+function Zombies.crowd(n: number): number
+    return math.ceil(n * Zombies.many - 0.001)
+end
+-- Where friends fight in places of their own, as x and y: those around them are not left behind. Modes that allow it fill this.
+Zombies.also_at = {} :: { { x: number, y: number } }
+local function near_a_friend(x: number, y: number): boolean
+    for _, place in Zombies.also_at do
+        if Game.distance(x, y, 0, place.x, place.y, 0) <= (cfg.lose_radius or LOSE_RADIUS) then
+            return true
+        end
+    end
+    return false
+end
 local LEAST_HEALTH = 15 -- with 10 the game takes somebody for knocked out
 local function set_health(ped: string, health: number, part: number?, special: boolean?)
-    local full = math.max(LEAST_HEALTH, math.floor(health * cfg.health_percent / 100))
+    local full = math.max(LEAST_HEALTH, math.floor(health * cfg.health_percent / 100 * Zombies.tougher))
     local reserve = if special then RESERVE else 0
     Game.call("ENTITY::SET_ENTITY_MAX_HEALTH", "h,i32->", ped, full + reserve)
     Game.call("ENTITY::SET_ENTITY_HEALTH", "h,i32,h,b,b->", ped, reserve + math.max(1, math.floor(full * (part or 1))), Game.NOBODY, false, false)
@@ -915,6 +953,42 @@ local function new_zombie(ped: string, health: number, officer: boolean): Zombie
     }
 end
 
+-- One that another player's game runs. This one shows it, and can kill it; whoever asked for it moves it, and says how it is.
+export type Look = { health: number, kind: Kinds.Kind?, evolved: boolean, gruesome: boolean, own_body: boolean, boss: boolean, runs: boolean, hidden: boolean, size: number, color: any? }
+local function take_look(z: Zombie, look: Look)
+    local kind = look.kind
+    z.kind, z.evolved, z.gruesome, z.own_body, z.hidden = kind, look.evolved, look.gruesome, look.own_body, look.hidden
+    z.boss, z.runs, z.size, z.color = look.boss, look.runs, look.size, look.color
+    z.speed, z.bite = if kind ~= nil then kind.speed else 1, if kind ~= nil then kind.bite else 1
+    Game.call("ENTITY::SET_ENTITY_MAX_HEALTH", "h,i32->", z.ped, look.health)
+    Game.call("ENTITY::SET_ENTITY_HEALTH", "h,i32,h,b,b->", z.ped, look.health, Game.NOBODY, false, false)
+    set_proofs(z.ped, z.boss)
+    dress(z)
+    if z.evolved and not z.own_body then
+        Events.fire("no_body", z)
+    end
+end
+
+function Zombies.from_afar(ped: string, look: Look): Zombie
+    rewire(ped, false)
+    local z = new_zombie(ped, look.health, false)
+    z.remote, z.most_air = true, 1000000
+    is_zombie[ped] = true
+    recruits[ped], bites[ped] = nil, nil
+    table.insert(Zombies.list, z)
+    take_look(z, look)
+    Events.fire("became", z)
+    return z
+end
+
+-- It has evolved, or the like, and kept its body.
+function Zombies.looks_now(z: Zombie, look: Look)
+    local part = Zombies.health_left(z)
+    Events.fire("body_gone", z)
+    take_look(z, look)
+    Zombies.set_health_left(z, part)
+end
+
 -- Whether it is a victim that has not got up yet.
 function Zombies.is_lying(z: Zombie): boolean
     return z.lies_until ~= nil
@@ -1042,7 +1116,7 @@ function Zombies.infect_near(player: string, count: number, within: number?): nu
     local near: { { ped: string, d: number } } = {}
     for _, ped in people do
         local x, y, z = nil, 0.0, 0.0
-        if not is_zombie[ped] and Game.exists(ped) and not Game.dead(ped) then
+        if not is_zombie[ped] and guarded[ped] == nil and Game.exists(ped) and not Game.dead(ped) then
             x, y, z = Game.position(ped)
         end
         if x ~= nil then
@@ -1069,7 +1143,7 @@ function Zombies.infect_around(player: string, x: number, y: number, z: number, 
     local fit = {}
     for _, ped in people do
         local x2, y2, z2 = nil, 0.0, 0.0
-        if not is_zombie[ped] and Game.exists(ped) and not Game.dead(ped) then
+        if not is_zombie[ped] and guarded[ped] == nil and Game.exists(ped) and not Game.dead(ped) then
             x2, y2, z2 = Game.position(ped)
         end
         if x2 ~= nil and px ~= nil and Game.distance(x, y, z, x2, y2, z2) < within and Game.distance(px, py, pz, x2, y2, z2) > LATE_FROM_YOU then
@@ -1280,6 +1354,7 @@ function Zombies.clear(at_once: boolean?)
     table.clear(people)
     table.clear(recruits)
     table.clear(guarded)
+    table.clear(equals)
     table.clear(scared)
 end
 
@@ -1403,6 +1478,7 @@ end
 
 local softener: ((number) -> number)? = nil
 Zombies.spare = nil :: ((string, number) -> number)? -- a quest puts one here: what is left of the harm to somebody
+Zombies.on_quest = nil :: (() -> boolean)? -- and this: whether you are on one, with its own way of going down
 
 -- What takes some of the harm that zombies do to you, such as body armor: gets the damage and returns what is left.
 function Zombies.soften(fn: (number) -> number)
@@ -1719,7 +1795,7 @@ function Zombies.think(player: string)
             end
         end
     end
-    if not goes_on and not Game.dead(player) and not is_zombie[player] then
+    if not goes_on and not Game.dead(player) and not is_zombie[player] and not spares_you then
         table.insert(prey, { ped = player, x = px, y = py, z = pz, hunters = 0 })
     end
 
@@ -1740,6 +1816,9 @@ function Zombies.think(player: string)
             finish(i, "shot")
             continue
         end
+        if z.remote and not z.loan then
+            continue -- its own game does the thinking
+        end
         count_melee_kill(z)
         if Game.now >= z.disarm_at then
             z.disarm_at = Game.now + DISARM_EVERY
@@ -1753,8 +1832,8 @@ function Zombies.think(player: string)
             end
         end
         local x, y, zz = Game.position(z.ped)
-        local lost = x ~= nil and Game.distance(x, y, zz, px, py, pz) > (cfg.lose_radius or LOSE_RADIUS)
-        local cause = if lost then (if z.boss or cfg.lose_radius ~= nil then "lost" else "air") else cause_of_death(z)
+        local lost = not z.remote and x ~= nil and Game.distance(x, y, zz, px, py, pz) > (cfg.lose_radius or LOSE_RADIUS) and not near_a_friend(x, y)
+        local cause = if lost then (if z.boss or cfg.lose_radius ~= nil then "lost" else "air") elseif z.remote then nil else cause_of_death(z)
         if cause ~= nil then
             finish(i, cause)
             continue
@@ -1763,7 +1842,7 @@ function Zombies.think(player: string)
             continue
         end
         -- One at a time: ten at once made the game stand still for half a second.
-        if not z.evolved and z.lies_until == nil and (evolve_next or (cfg.evolve_seconds > 0 and z.age >= cfg.evolve_seconds and Game.now >= next_evolves)) then
+        if not z.evolved and not z.remote and z.lies_until == nil and (evolve_next or (cfg.evolve_seconds > 0 and z.age >= cfg.evolve_seconds and Game.now >= next_evolves)) then
             evolve_next = false
             next_evolves = Game.now + EVOLVES_EVERY
             Zombies.evolve(z)
@@ -1783,10 +1862,13 @@ function Zombies.think(player: string)
             continue
         end
 
-        local best, best_distance = nil, if cfg.hunt_you then math.huge elseif cfg.look_far then math.max(LOOKS_FAR, cfg.notice_range) else cfg.notice_range
+        local best, best_distance = nil, if cfg.hunt_you or z.remote then math.huge elseif cfg.look_far then math.max(LOOKS_FAR, cfg.notice_range) else cfg.notice_range
         for _, p in prey do
-            local you = cfg.hunt_you and p.ped == player
-            local looked_after = guarded[p.ped] ~= nil
+            if z.remote and p.ped ~= player then
+                continue
+            end
+            local you = z.remote or cfg.hunt_you and (p.ped == player or equals[p.ped] == true)
+            local looked_after = guarded[p.ped] ~= nil and not equals[p.ped]
             local called = z.called_to == p.ped and Game.now < z.called_until
             if (you or called or p.hunters < (if looked_after then HUNTERS_PER_GUARDED else HUNTERS_PER_VICTIM)) and not is_zombie[p.ped] then
                 local d = Game.distance(x, y, zz, p.x, p.y, p.z)
@@ -1880,5 +1962,1146 @@ Shield.on_change(redo_proofs)
 Zombies.add_rule(function(z)
     return if z.breathed >= Zombies.lifespan(z) then "air" else nil
 end)
+
+-- Parts that have nothing to do with zombies: the joined files are full, and this one has room.
+local parts: { [string]: () -> any } = {}
+local made: { [string]: any } = {}
+function Zombies.part(name: string): any
+    if made[name] == nil then
+        made[name] = parts[name]()
+        parts[name] = nil
+    end
+    return made[name]
+end
+
+parts["base/camp_host"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Holdout with friends: what their games know about your camp, and what they may do in it. Holdout itself runs in the host's
+-- game alone, so that tells how the camp stands, and a friend's game sends a wish when they want something: see base/camp_guest.
+-- Whatever they wish for is looked at here before it is done. One thing at a time, as events:
+--   host to friends  "camp off", "camp <road><in><stash><furnish><night> <numbers>|<boarded up doors>", "cgive <what>",
+--                    "cdeco <count of changes> <n> <of> <model> <x> <y> <z> <heading> <up>"
+--   a friend to host "cwant <what>", "cback <what>" (it was no use to them), "clist", "cput <piece> [<where it was>]", "ctake <x> <y> <z>"
+
+local Coop = require("@/core/joined_extras_2")("core/coop")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
+local Host = require("@/host")
+local Settings = require("@/core/joined_base")("core/settings")
+
+Settings.switch({ tab = "Friends in Holdout", key = "holdout_friends_in", label = "Friends can go into your RV", help = "In a game together. They walk around in there, as you do.", default = true })
+Settings.switch({ tab = "Friends in Holdout", key = "holdout_friends_stash", label = "Friends can use your stash", help = "They eat, take meds and fill their guns from it.", default = true })
+Settings.switch({ tab = "Friends in Holdout", key = "holdout_friends_furnish", label = "Friends can furnish your base", help = "With your wood. They put things down, move them and take them away.", default = false })
+
+local cfg = Settings.values
+local EVERY, FORGOTTEN = 0.25, 1.5 -- seconds
+local AGAIN = 0.15 -- seconds between two wishes of one friend
+local HOME, ARM = 30.0, 9.0 -- metres: from the base, and from them to a piece
+local SAME = 0.1 -- metres
+local AT_ONCE = 3 -- pieces told in a frame
+local GOODS = { eat = "food", meds = "meds", ammo = "ammo" }
+local DID = { eat = "ate something", meds = "took meds", ammo = "filled their guns" }
+
+local Camp = {}
+
+local now: any = nil -- what Holdout gave us last
+local seen_at, next_think = -math.huge, 0.0
+local last = "" -- what was told
+local count, pieces, changes = -1, nil :: any, 0
+local wished: { [number]: number } = {}
+local paid: { [number]: string } = {} -- by slot: the last thing they got, as it may be no use to them
+local rested: { [number]: any } = {} -- by slot: the day they last had a rest
+local to_tell: { { slot: number, text: string } } = {}
+
+local function there(): boolean
+    return now ~= nil and Game.now - seen_at < FORGOTTEN
+end
+
+-- Every frame of a base that stands. `o`: b, part, most, pay, gain, save.
+function Camp.tick(o: any)
+    now, seen_at = o, Game.now
+end
+
+local function facts(): string
+    local b = now.b
+    local s = b.stash
+    local function yes(on: any): string
+        return if on then "1" else "0"
+    end
+    local doors = {}
+    for i = 1, math.min(#b.walls, 20) do
+        table.insert(doors, string.format("%.1f,%.1f", b.walls[i].x, b.walls[i].y))
+    end
+    local furnish = cfg.holdout_friends_furnish and cfg.holdout_furnish ~= "Off"
+    return string.format("camp %s%s%s%s%s%s %.2f %.2f %.2f %.4f %.2f %.2f %.2f %.2f %.2f %.2f %.2f %.2f %.2f %d %d %d %d %d %d %d %.1f|%s",
+        yes(b.rv), yes(b.road), yes(b.rv and cfg.holdout_friends_in and cfg.holdout_rv_in ~= "Off"), yes(cfg.holdout_friends_stash), yes(furnish), yes(now.part ~= "day"),
+        b.vx or 0, b.vy or 0, b.vz or 0, b.vh or 0, b.yard or 0, b.yw or 0, b.yl or 0, b.sx, b.sy, b.sz, b.x, b.y, b.z,
+        s.food, s.meds, s.ammo, s.wood, #b.deco, now.most, changes, b.ys or 0, table.concat(doors, ";"))
+end
+
+local function friend(slot: number): any
+    for _, m in require("@/core/shared_city")("core/roles").others() do
+        if m.slot == slot then
+            return m
+        end
+    end
+    return nil
+end
+
+local function find(x: number, y: number, z: number): number?
+    for i, p in now.b.deco do
+        if math.abs(p.x - x) < SAME and math.abs(p.y - y) < SAME and math.abs(p.z - z) < SAME then
+            return i
+        end
+    end
+    return nil
+end
+
+local function numbers(text: string): { number }
+    local all = {}
+    for word in string.gmatch(text, "%S+") do
+        local n = tonumber(word)
+        if n == nil or n ~= n or math.abs(n) > 100000 then
+            return {}
+        end
+        table.insert(all, n)
+    end
+    return all
+end
+
+local function put(m: any, text: string): string?
+    local b = now.b
+    local model, rest = string.match(text, "^([%w_]+) (.+)$")
+    local n = numbers(rest or "")
+    local kind = if model ~= nil then require("@/core/joined_tricks")("base/furniture").kind(model) else nil
+    if kind == nil or (#n ~= 5 and #n ~= 8) then
+        return "That did not work"
+    end
+    local p = { model = model, x = n[1], y = n[2], z = n[3], heading = n[4], up = math.clamp(n[5], -3, 6) }
+    local old = if #n == 8 then find(n[6], n[7], n[8]) else nil
+    if #n == 8 and (old == nil or b.deco[old].model ~= model) then
+        return "Somebody else has it"
+    elseif old == nil and #b.deco >= now.most then
+        return string.format("%d pieces is the most. Take something away first", now.most)
+    elseif Game.distance(p.x, p.y, p.z, m.x, m.y, m.z) > ARM or Game.distance(p.x, p.y, 0, b.x, b.y, 0) > HOME then
+        return "Too far away"
+    end
+    local why = require("@/core/joined_missions")("base/furnish_place").wrong(b, p, kind.wall == true, m.x, m.y, m.z)
+    if why ~= nil then
+        return why
+    elseif old == nil and not now.pay("wood", 1) then
+        return "No wood left. Bring some home"
+    end
+    if old ~= nil then
+        table.remove(b.deco, old)
+    end
+    table.insert(b.deco, p)
+    Host.log(string.format("holdout: slot %d put %s at %.1f %.1f %.1f, %d pieces", m.slot, model, p.x, p.y, p.z, #b.deco))
+    return nil
+end
+
+local function want(m: any, what: string): string?
+    local b = now.b
+    if what == "rest" then
+        if not (b.rv and cfg.holdout_friends_in) then
+            return "The host keeps the RV shut"
+        elseif now.part ~= "day" or #require("@/core/zombies").list > 0 then
+            return "Not with them around"
+        elseif rested[m.slot] == b.day then
+            return "You had your rest today"
+        end
+        rested[m.slot] = b.day
+    else
+        local good = GOODS[what]
+        if good == nil then
+            return nil
+        elseif not cfg.holdout_friends_stash then
+            return "The host keeps the stash shut"
+        elseif b.road then
+            return "Not on the road"
+        elseif not now.pay(good, 1) then
+            return "No " .. good .. " left"
+        end
+        paid[m.slot] = what
+        Events.fire("gain", m.name .. " " .. DID[what])
+    end
+    Coop.tell(m.slot, "cgive " .. what)
+    now.save()
+    return nil
+end
+
+Coop.on("event", function(slot: number, text: string)
+    local what, rest = string.match(text, "^(c%l+) ?(.*)$")
+    if what == nil or Coop.state ~= "hosting" or not there() then
+        return
+    end
+    local b = now.b
+    if what == "cback" then
+        if paid[slot] == rest then
+            paid[slot] = nil
+            now.gain(GOODS[rest], 1)
+        end
+        return
+    elseif what ~= "cwant" and what ~= "clist" and what ~= "cput" and what ~= "ctake" then
+        return
+    end
+    local which = slot * 2 + (if what == "clist" then 1 else 0)
+    if Game.now < (wished[which] or 0) then
+        return
+    end
+    wished[which] = Game.now + AGAIN
+    local m = friend(slot)
+    if m == nil or Game.distance(m.x, m.y, 0, b.x, b.y, 0) > HOME then
+        return
+    end
+    local says: string? = nil
+    if what == "cwant" then
+        says = want(m, rest)
+    elseif what == "clist" then
+        for i = #to_tell, 1, -1 do
+            if to_tell[i].slot == slot then
+                table.remove(to_tell, i)
+            end
+        end
+        if #b.deco == 0 then
+            table.insert(to_tell, { slot = slot, text = string.format("cdeco %d 0 0", changes) })
+        end
+        for i, p in b.deco do
+            table.insert(to_tell, { slot = slot, text = string.format("cdeco %d %d %d %s %.3f %.3f %.3f %.4f %.2f", changes, i, #b.deco, p.model, p.x, p.y, p.z, p.heading, p.up) })
+        end
+    elseif not cfg.holdout_friends_furnish or cfg.holdout_furnish == "Off" then
+        says = "The host does the furniture alone"
+    elseif now.part ~= "day" or b.road then
+        says = "Not now"
+    else
+        if what == "cput" then
+            says = put(m, rest)
+        else
+            local n = numbers(rest)
+            local i = if #n == 3 then find(n[1], n[2], n[3]) else nil
+            if i == nil then
+                says = "Somebody else has it"
+            else
+                table.remove(b.deco, i)
+                now.gain("wood", 1)
+            end
+        end
+        if says == nil then
+            changes += 1
+            now.save()
+        end
+    end
+    if says ~= nil then
+        require("@/core/shared_city")("core/roles").say(slot, says)
+    end
+end)
+Coop.on("joined", function()
+    last = "" -- everybody hears it once more
+end)
+Coop.on("left", function(slot: number)
+    paid[slot], rested[slot] = nil, nil
+end)
+
+Events.on("tick", function()
+    if Coop.state ~= "hosting" then
+        last = ""
+        table.clear(to_tell)
+        return
+    end
+    for _ = 1, math.min(AT_ONCE, #to_tell) do
+        local one = table.remove(to_tell, 1) :: any
+        Coop.tell(one.slot, one.text)
+    end
+    if Game.now < next_think then
+        return
+    end
+    next_think = Game.now + EVERY
+    if not there() then
+        now = nil
+        table.clear(to_tell)
+        if last ~= "" and last ~= "camp off" then
+            last = "camp off"
+            Coop.tell(nil, last)
+        end
+        return
+    end
+    if #now.b.deco ~= count or now.b.deco ~= pieces then -- the host put something down, or took it up
+        count, pieces = #now.b.deco, now.b.deco
+        changes += 1
+    end
+    local text = facts()
+    if text ~= last then
+        last = text
+        Coop.tell(nil, text)
+    end
+end)
+
+return Camp
+end
+
+parts["base/camp_guest"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Holdout at a friend's: you go in and out of the host's RV, use the stash and furnish the base, as far as the host lets you.
+-- Your game has its own copy of the RV and hears how the camp stands; see base/camp_host for what goes to and fro.
+
+local City = require("@/core/shared_city")("core/shared_city")
+local Coop = require("@/core/joined_extras_2")("core/coop")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
+local Host = require("@/host")
+local Settings = require("@/core/joined_base")("core/settings")
+
+local AT_STASH, AT_DOOR, FLOOR = 2.6, 2.0, 3.0 -- metres
+local HOME = 25.0
+local RV_WITHIN = 3.0 -- metres from where the host has it
+local LOOKS_EVERY, ASKS_EVERY = 0.15, 1.0 -- seconds
+local GIVES = { eat = "food", meds = "medicine" }
+
+local Guest = {}
+
+local camp: any = nil -- how the host's stands
+local copy: any = nil -- of the RV
+local next_rv, next_look, next_ask = 0.0, 0.0, 0.0
+local here: any = nil
+local dark = 0.0
+local coming: { any }, known = {}, -1 -- the furniture that is on its way, and up to which change we have it
+local shown = false
+
+-- All of these are only read once there is a camp.
+local function Indoors(): any
+    return require("@/core/joined_rare")("base/indoors")
+end
+local function Furnish(): any
+    return require("@/core/shared_city")("base/furnish")
+end
+local function Yard(): any
+    return require("@/core/joined_holdout")("base/yard")
+end
+local function Shop(): any
+    return require("@/core/joined_screens")("ui/shop")
+end
+local function say(text: string)
+    require("@/core/joined_base")("ui/notices").say(text)
+end
+local function hint(now: any)
+    require("@/core/joined_base")("base/hints").set(now)
+end
+
+local function free_rv()
+    if City.keeps ~= nil then
+        City.keeps = nil
+        if copy ~= nil then
+            copy.glides = nil -- it is no longer held, whatever it was before
+        end
+    end
+end
+
+local function over()
+    if camp == nil then
+        return
+    end
+    camp, here, known = nil, nil, -1
+    Indoors().clear()
+    Furnish().clear()
+    free_rv()
+    copy = nil
+    hint(nil)
+    if shown then
+        shown = false
+        Shop().close()
+    end
+end
+
+local function hear_camp(text: string)
+    if text == "off" then
+        over()
+        return
+    end
+    local flags, rest, doors = string.match(text, "^([01]+) ([^|]+)|(.*)$")
+    local n = {}
+    for word in string.gmatch(rest or "", "%S+") do
+        table.insert(n, tonumber(word) or 0)
+    end
+    if flags == nil or #flags ~= 6 or #n ~= 21 then
+        return
+    end
+    local function on(i: number): boolean
+        return string.sub(flags, i, i) == "1"
+    end
+    if camp == nil then
+        camp = { theirs = true, deco = {}, stash = {} }
+        Host.log("holdout: the host has a camp")
+    end
+    local c = camp
+    c.rv, c.road, c.may_in, c.may_stash, c.may_furnish, c.night = on(1), on(2), on(3), on(4), on(5), on(6)
+    c.vx, c.vy, c.vz, c.vh, c.yard, c.yw, c.yl = n[1], n[2], n[3], n[4], n[5], n[6], n[7]
+    c.sx, c.sy, c.sz, c.x, c.y, c.z = n[8], n[9], n[10], n[11], n[12], n[13]
+    c.stash.food, c.stash.meds, c.stash.ammo, c.stash.wood = n[14], n[15], n[16], n[17]
+    c.many, c.most, c.changes, c.ys = n[18], n[19], n[20], n[21]
+    c.walls = {}
+    for x, y in string.gmatch(doors, "(%-?[%d%.]+),(%-?[%d%.]+)") do
+        table.insert(c.walls, { x = tonumber(x), y = tonumber(y) })
+    end
+end
+
+local function hear_piece(text: string)
+    local change, i, of, rest = string.match(text, "^(%d+) (%d+) (%d+) ?(.*)$")
+    if change == nil or camp == nil then
+        return
+    elseif tonumber(i) :: number <= 1 then
+        coming = {}
+    end
+    local model, x, y, z, heading, up = string.match(rest :: string, "^(%S+) (%S+) (%S+) (%S+) (%S+) (%S+)$")
+    if model ~= nil then
+        table.insert(coming, { model = model, x = tonumber(x) or 0, y = tonumber(y) or 0, z = tonumber(z) or 0, heading = tonumber(heading) or 0, up = tonumber(up) or 0 })
+    end
+    if i == of then
+        camp.deco, known = coming, tonumber(change) :: number
+        coming = {}
+    end
+end
+
+local function get(what: string)
+    local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
+    if not Game.exists(player) or Game.dead(player) then
+        return
+    end
+    local Gear = require("@/core/joined")("core/gear")
+    local ok, words = true, "Better"
+    if what == "rest" then
+        local most = Game.call("ENTITY::GET_ENTITY_MAX_HEALTH", "h->i32", player)
+        if type(most) == "number" then
+            dark = 1.6
+            Game.call("ENTITY::SET_ENTITY_HEALTH", "h,i32,h,b,b->", player, most, Game.NOBODY, false, false)
+        end
+    elseif what == "ammo" then
+        ok, words = Gear.refill(player)
+    elseif GIVES[what] ~= nil then
+        ok, words = Gear.give({ does = GIVES[what] }, player)
+        words = if ok then (if what == "eat" then "Not bad" else "Better") else words
+    else
+        return
+    end
+    if not ok then
+        Coop.tell(0, "cback " .. what)
+    end
+    say(words)
+end
+
+Coop.on("event", function(slot: number, text: string)
+    if slot ~= 0 or Coop.state ~= "guest" then
+        return
+    end
+    local what, rest = string.match(text, "^(c%l+) ?(.*)$")
+    if what == "camp" then
+        hear_camp(rest)
+    elseif what == "cdeco" then
+        hear_piece(rest)
+    elseif what == "cgive" then
+        get(rest)
+    end
+end)
+Coop.on("over", over)
+Coop.on("ready", over)
+
+-- The list ---------------------------------------------------------------------------------------------
+
+local function open_list(items: { any }, title: string)
+    shown = true
+    Shop().open({
+        title = title,
+        items = items,
+        price = function(item: any): string
+            return if item.good ~= nil and camp ~= nil then string.format("1 %s, there are %d", item.good, camp.stash[item.good]) else item.price or ""
+        end,
+        buy = function(item: any): string
+            return if camp ~= nil then item.run() else ""
+        end,
+    })
+end
+
+local function furnish_list()
+    Coop.tell(0, "clist")
+    next_ask = Game.now + ASKS_EVERY
+    open_list(Furnish().items(camp), "Furnish the base")
+end
+
+local function open_stash()
+    local items = {}
+    local function add(name: string, good: string, what: string, help: string)
+        table.insert(items, { group = "Stash", name = name, good = good, help = help, run = function()
+            if camp.stash[good] < 1 then
+                return "There is none left"
+            end
+            Coop.tell(0, "cwant " .. what)
+            return ""
+        end })
+    end
+    if camp.may_stash then
+        add("Eat something", "food", "eat", "Some health back")
+        add("Take meds", "meds", "meds", "Health back, most germs gone")
+        add("Fill your guns", "ammo", "ammo", "All of them, to the top")
+    end
+    if camp.may_furnish then
+        table.insert(items, { group = "Stash", name = "Furnish the base", price = string.format("%d of %d", camp.many, camp.most), help = "Sofas, lamps, tables, signs: 1 wood each, and you put them where you like", run = function()
+            if camp.night then
+                return "Not at night"
+            end
+            furnish_list()
+            return ""
+        end })
+    end
+    open_list(items, "The stash")
+end
+
+-- What the key does -----------------------------------------------------------------------------------
+
+local function facing(x: number, y: number, tx: number, ty: number, reach: number, least: number, close: number?): boolean
+    local dx, dy = tx - x, ty - y
+    local away = math.sqrt(dx * dx + dy * dy)
+    if away > reach then
+        return false
+    end
+    local _, _, heading = Game.call("CAMERA::GET_FINAL_RENDERED_CAM_ROT", "i32->v3", 2)
+    heading = heading or 0
+    return (-math.sin(heading) * dx + math.cos(heading) * dy) / math.max(away, 0.01) > (if close ~= nil and away < 1.2 then close elseif close == nil and away < 1 then 0.3 else least)
+end
+
+local function what_here(player: string, x: number, y: number, z: number): any
+    local c = camp
+    local stash = if c.may_stash or c.may_furnish then "Open the stash" else nil
+    local I = Indoors()
+    if I.is_in() then
+        local what, at = I.look(player)
+        if what == "leave" then
+            return { kind = "out", key = true, spot = at, text = if Yard().active(c) then "Step out into the yard" else "Step outside" }
+        elseif what == "stash" and stash ~= nil then
+            return { kind = "stash", key = true, spot = at, text = stash }
+        elseif what == "rest" and not c.night then
+            local most = Game.call("ENTITY::GET_ENTITY_MAX_HEALTH", "h->i32", player)
+            local health = Game.call("ENTITY::GET_ENTITY_HEALTH", "h->i32", player)
+            if type(most) == "number" and type(health) == "number" and health < most * 0.98 then
+                return { kind = "rest", key = true, spot = at, text = "Rest", more = "All your health back, once a day" }
+            end
+        end
+        return nil
+    elseif Game.in_vehicle(player) or c.road then
+        return nil
+    elseif stash ~= nil and math.abs(z - c.sz) < FLOOR and facing(x, y, c.sx, c.sy, AT_STASH, 0.6) then
+        return { kind = "stash", key = true, spot = { x = c.sx, y = c.sy, z = c.sz }, text = stash }
+    end
+    local dx, dy, dz = I.door()
+    if dx ~= nil then
+        if Yard().active(c) then
+            dx, dy = Yard().at(c, c.yw, 0.02)
+        end
+        if math.abs(z - dz) < 2 and facing(x, y, dx, dy, AT_DOOR, 0.5, 0.1) then
+            return { kind = "in", key = true, spot = { x = dx, y = dy, z = dz }, text = "Go inside" }
+        end
+    end
+    return nil
+end
+
+local function step_out(player: string)
+    Indoors().leave("by the door", true)
+    if Yard().active(camp) then
+        local x, y = Yard().door(camp)
+        local floor = require("@/core/joined_2")("core/spots").under(x, y, camp.z + 0.5)
+        local z = if floor ~= nil and math.abs(floor + 1 - camp.z) < 1.5 then floor + 1 else camp.z
+        Game.call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", player, x, y, z, false, false, false, 0.0)
+    end
+end
+
+-- The "Do it" key, before the host's game is asked what it does. True when it was for us.
+function Guest.press(): boolean
+    if camp == nil then
+        return false
+    elseif Furnish().on then
+        Furnish().press()
+        return true
+    elseif here == nil then
+        return Indoors().is_in()
+    end
+    local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
+    local kind = here.kind
+    here, next_look = nil, 0
+    if kind == "in" then
+        if Indoors().enter(player) then
+            dark = 0.9
+        end
+    elseif kind == "out" then
+        dark = 0.9
+        step_out(player)
+    elseif kind == "rest" then
+        Coop.tell(0, "cwant rest")
+    else
+        open_stash()
+    end
+    return true
+end
+
+-- Every frame -----------------------------------------------------------------------------------------
+
+-- Our copy of the host's RV.
+local function look_for_rv()
+    if Game.now < next_rv then
+        return
+    end
+    next_rv = Game.now + 0.5
+    if copy ~= nil and City.copies[copy.id] == copy and copy.vehicle ~= nil and Game.exists(copy.vehicle) then
+        return
+    end
+    free_rv()
+    copy = nil
+    for _, one in City.copies do
+        if one.car and one.vehicle ~= nil and math.abs(one.x - camp.vx) < RV_WITHIN and math.abs(one.y - camp.vy) < RV_WITHIN and Indoors().is_one(one.vehicle) then
+            copy = one
+            return
+        end
+    end
+end
+
+-- A piece of furniture for the host: `p` is where it goes, `old` where it was. One of the two may be missing.
+local function send(p: any, old: any)
+    if p == nil then
+        Coop.tell(0, string.format("ctake %.3f %.3f %.3f", old.x, old.y, old.z))
+        return
+    end
+    local text = string.format("cput %s %.3f %.3f %.3f %.4f %.2f", p.model, p.x, p.y, p.z, p.heading, p.up)
+    Coop.tell(0, if old ~= nil then text .. string.format(" %.3f %.3f %.3f", old.x, old.y, old.z) else text)
+end
+
+Events.on("tick", function(step: number)
+    dark = math.max(0, dark - (step or 0))
+    if camp == nil then
+        return
+    elseif Coop.state ~= "guest" then
+        over()
+        return
+    end
+    local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
+    local x, y, z
+    if Game.exists(player) then
+        x, y, z = Game.position(player)
+    end
+    if x == nil then
+        return
+    end
+    local c, I, F = camp, Indoors(), Furnish()
+    local down = require("@/core/joined_extras_2")("core/down").since ~= nil
+    local home = Game.distance(x, y, 0, c.x, c.y, 0) <= HOME
+    if home or I.is_in() then
+        look_for_rv()
+    end
+    local was = I.is_in()
+    I.tick(player, c.rv and not c.road and c.may_in and not down and copy ~= nil, x, y, if copy ~= nil then copy.vehicle else Game.NOBODY)
+    if I.is_in() and copy ~= nil then
+        City.keeps = copy.vehicle -- it stays as it is, with you in it
+    elseif City.keeps ~= nil then
+        free_rv()
+    end
+    if was and not I.is_in() then
+        here = nil
+    end
+    c.send = send
+    F.most = c.most
+    F.tick(c, player, home and not c.road and c.may_furnish, home and not c.night and c.may_furnish and not down and not I.is_in() and not Game.in_vehicle(player) and not Game.dead(player))
+    if F.on and known ~= c.changes and Game.now >= next_ask then
+        next_ask = Game.now + ASKS_EVERY
+        Coop.tell(0, "clist")
+    end
+    if Game.now >= next_look then
+        next_look = Game.now + LOOKS_EVERY
+        here = if home and not down and not Game.dead(player) then what_here(player, x, y, z) else nil
+        if here ~= nil then
+            local dx, dy = x - here.spot.x, y - here.spot.y
+            local share = math.min(1, 0.25 / math.max(math.sqrt(dx * dx + dy * dy), 0.01))
+            here.prompt = { text = here.text, x = here.spot.x + dx * share, y = here.spot.y + dy * share, z = here.spot.z }
+        end
+    end
+    hint(if not Settings.values.holdout_hints then nil elseif F.on then F.says() else here)
+end)
+Events.on("unload", over)
+
+if Host.screens ~= nil then
+    local kit = Host.screens
+    require("@/core/joined_base")("ui/stage").hud(function()
+        if dark > 0 then
+            kit.draw.rect(0, 0, kit.draw.width(), 1080, { 0, 0, 0, math.min(1, dark) })
+        end
+    end)
+end
+
+return Guest
+end
+
+
+parts["core/turned"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Nobody helped you up in time: you turn. The zombies leave you alone, and you go for your own team with your teeth, until the round
+-- or the night is over, or your time is. They can knock you down for a while. The host decides whether it is played like that; without
+-- it you wake up next to a friend, as core/down has it.
+--
+--   host to all  "turule <0 or 1> <seconds>"
+--   to all       "turned <0, 1 or 2>"   0: human again, 2: knocked down
+--   to one       "tbite"                from somebody who has turned, and "thurt <percent>" to them, see core/friendly
+--   host to all  "turover"              the round or the night is over
+
+local City = require("@/core/shared_city")("core/shared_city")
+local Coop = require("@/core/joined_extras_2")("core/coop")
+local Down = require("@/core/joined_extras_2")("core/down")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
+local Grab = require("@/core/joined_extras_2")("core/grab")
+local Host = require("@/host")
+local Infection = require("@/core/joined_rare")("core/infection")
+local Look = require("@/core/joined_screens")("ui/look")
+local Notices = require("@/core/joined_base")("ui/notices")
+local Outbreak = require("@/core/joined_2")("core/outbreak")
+local Puffs = require("@/core/joined_screens")("ui/puffs")
+local Sounds = require("@/core/joined_screens")("ui/sounds")
+local Stage = require("@/core/joined_base")("ui/stage")
+local StandIn = require("@/core/joined_quests")("core/stand_in")
+local UseKey = require("@/core/joined_2")("core/use_key")
+local YourSkin = require("@/core/joined_tricks")("core/your_skin")
+
+local REACH, BITE, AGAIN = 2.3, 25, 2.5 -- metres, percent of their health, seconds
+local LIFE, LIES, FALLS_EVERY = 100, 8.0, 1.5 -- percent, seconds, seconds
+local SILENT = 5.0
+local BARE = 0xA2719263
+local NO_HANDS = { "ATTACK", "ATTACK2", "AIM", "MELEE_ATTACK", "MELEE_ATTACK_LIGHT", "MELEE_ATTACK_HEAVY", "SELECT_WEAPON", "ENTER", "VEH_ENTER" }
+
+local Turned = { on = true, time = 90.0 } -- the host's say
+Turned.since = nil :: number? -- you
+Turned.others = {} :: { [number]: number } -- by slot: 1, or 2 while they lie there
+local own = { on = true, time = 90.0 }
+local asked = false
+local who: string? = nil -- your body
+local life, lies_until, next_bite, next_fall, next_puff = LIFE, 0.0, 0.0, 0.0, 0.0
+local prey: any = nil
+
+local function game_on(): boolean
+    return City.runs() or Outbreak.phase ~= "off" and not (Outbreak.mode :: any).apart -- far off nobody is there to hunt
+end
+-- Whether it is played like that now.
+function Turned.may(): boolean
+    return Turned.on and Down.on and not Down.horde and not StandIn.calm and game_on() and not (Zombies.on_quest ~= nil and Zombies.on_quest())
+end
+
+local function humans(): number
+    local n = 0
+    for slot, body in StandIn.list do
+        if Turned.others[slot] == nil and body.flags % 2 == 0 and Game.now - body.heard_at < SILENT then
+            n += 1
+        end
+    end
+    return n
+end
+
+local function tell(slot: number?)
+    if Turned.since ~= nil then
+        Coop.tell(slot, if lies_until > Game.now then "turned 2" else "turned 1")
+    end
+end
+
+-- From core/down, once nobody has come. True: it is done, and you don't wake up next to a friend.
+function Turned.begin(player: string): boolean
+    if Turned.since ~= nil or Down.calm or not Turned.may() or humans() == 0 then
+        return false
+    end
+    Down.up(player, "nobody came, so you turn")
+    Host.step("step: you turn, and hunt your team")
+    Turned.since, who, life, lies_until, next_bite = Game.now, player, LIFE, 0.0, Game.now + AGAIN
+    Down.calm, Down.turned, Infection.rests = true, true, true
+    Grab.spares = player
+    YourSkin.guest = { ped = player }
+    Zombies.spare_you(player, true)
+    tell(nil)
+    Sounds.at("growl_man", player)
+    Notices.warn("Nobody came. You have turned, so get your team! Go up to them and press " .. UseKey.name())
+    return true
+end
+
+function Turned.stop(why: string, beside: boolean?)
+    if Turned.since == nil then
+        return
+    end
+    Host.log(string.format("coop: you are human again after %.0f s, %s", Game.now - Turned.since, why))
+    local player = who
+    Turned.since, who, prey, lies_until = nil, nil, nil, 0.0
+    Down.calm, Down.turned, Infection.rests = false, false, false
+    Grab.spares = nil
+    YourSkin.guest = nil
+    local there = player ~= nil and Game.exists(player)
+    Zombies.spare_you(if there then player else nil, false)
+    Coop.tell(nil, "turned 0")
+    if there and not Game.dead(player :: string) then
+        Infection.ease(50, 3)
+        if beside and humans() > 0 then
+            StandIn.go_to(true)
+        end
+        Notices.say("You are human again. Your team has you back")
+    end
+end
+
+function Turned.hit(_: number, percent: number)
+    local player = who
+    if Turned.since == nil or player == nil or lies_until > Game.now then
+        return
+    end
+    life -= math.clamp(percent, 0, LIFE)
+    if life <= 0 then
+        life, lies_until, next_fall = LIFE, Game.now + LIES, 0.0
+        Host.log("coop: turned, and knocked down")
+        Notices.say("They knocked you down. You get up again in a moment")
+        tell(nil)
+    end
+end
+
+Down.turn = Turned.begin
+Down.turned_hit = Turned.hit
+Down.or_else = function(): string
+    return if Turned.may() and humans() > 0 then ", or you turn" else ""
+end
+
+local function look_for_prey(player: string)
+    prey = nil
+    local x, y, z = Game.position(player)
+    local near = REACH
+    for slot, body in StandIn.list do
+        if x ~= nil and body.ped ~= nil and body.flags == 0 and Turned.others[slot] == nil and Game.exists(body.ped) then
+            local bx, by, bz = Game.position(body.ped)
+            local away = if bx ~= nil then Game.distance(x, y, z, bx, by, bz) else math.huge
+            if away < near then
+                prey, near = body, away
+            end
+        end
+    end
+end
+
+local function hunt(player: string)
+    if Game.call("WEAPON::GET_SELECTED_PED_WEAPON", "h->u32", player) ~= BARE then
+        Game.call("WEAPON::SET_CURRENT_PED_WEAPON", "h,u32,b,i32,b,b,i32->", player, BARE, true, 0, false, false, 0)
+    end
+    for _, action in NO_HANDS do
+        Game.call("PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, Host.hash("INPUT_" .. action), true)
+    end
+    if lies_until > 0 then
+        if Game.now < lies_until then
+            prey = nil
+            if Game.now >= next_fall then
+                next_fall = Game.now + FALLS_EVERY
+                Game.knock_over(player, 2500)
+            end
+            return
+        end
+        lies_until = 0.0
+        tell(nil)
+    end
+    look_for_prey(player)
+    if prey ~= nil and Game.now >= next_bite and UseKey.pressed() then
+        next_bite = Game.now + AGAIN
+        Sounds.at("bite", player)
+        Coop.tell(prey.slot, "tbite")
+        Host.step("step: you bite slot " .. prey.slot)
+    end
+end
+
+local function bitten_by(slot: number)
+    local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
+    if Turned.others[slot] == nil or Turned.since ~= nil or Down.since ~= nil or not Game.exists(player) or Game.dead(player) then
+        return
+    end
+    local most = Game.call("ENTITY::GET_ENTITY_MAX_HEALTH", "h->i32", player)
+    if type(most) ~= "number" or most <= 0 then
+        return
+    end
+    local body = StandIn.list[slot]
+    local harm = most * BITE / 100
+    if Zombies.spare ~= nil then
+        harm = Zombies.spare(player, harm) -- you go down instead of dying
+    end
+    Sounds.at("bite", player)
+    Notices.say((if body ~= nil then body.name else "A friend") .. " bites you! Shoot them, and they fall")
+    if harm >= 1 then
+        Game.damage(player, harm, if body ~= nil and body.ped ~= nil and Game.exists(body.ped) then body.ped else Game.NOBODY)
+    end
+end
+
+-- Keeps what the others need to know on their bodies here, which come and go.
+local function mark_them()
+    local some = false
+    for slot, body in StandIn.list do
+        local how = Turned.others[slot]
+        body.turned, body.floored = how ~= nil, how == 2
+        some = some or how ~= nil
+    end
+    Down.some_turned = some
+end
+
+local function tell_rule(slot: number?)
+    if Coop.state == "hosting" then
+        Coop.tell(slot, string.format("turule %d %d", if Turned.on then 1 else 0, Turned.time))
+    end
+end
+
+Coop.on("event", function(slot: number, text: string)
+    local what, rest = string.match(text, "^(%l+) ?(.*)$")
+    if what == "turned" then
+        local n = tonumber(rest)
+        local was = Turned.others[slot]
+        Turned.others[slot] = if n == 1 or n == 2 then n else nil
+        mark_them()
+        local body = StandIn.list[slot]
+        if body ~= nil and n == 1 and was == nil then
+            Notices.warn(body.name .. " has turned! Shoot them to keep them off you")
+        elseif body ~= nil and n == 0 and was ~= nil then
+            Notices.say(body.name .. " is human again")
+        end
+    elseif what == "tbite" then
+        bitten_by(slot)
+    elseif slot == 0 and Coop.state == "guest" then
+        if what == "turule" then
+            local on, seconds = string.match(rest, "^([01]) (%d+)$")
+            if on ~= nil then
+                Turned.on, Turned.time = on == "1", math.clamp(tonumber(seconds) :: number, 10, 900)
+            end
+        elseif what == "turover" then
+            Turned.stop("the round is over", true)
+        end
+    end
+end)
+Coop.on("bodies", function(options: any)
+    if type(options.turn) == "boolean" and type(options.turn_for) == "number" then
+        local new = own.on ~= options.turn or own.time ~= options.turn_for
+        own.on, own.time = options.turn, options.turn_for
+        if Coop.state ~= "guest" then
+            Turned.on, Turned.time = own.on, own.time
+            if new or not asked then
+                tell_rule(nil)
+            end
+        end
+        asked = true
+    end
+end)
+Coop.on("ready", function()
+    table.clear(Turned.others)
+    Turned.on, Turned.time = own.on, own.time
+end)
+Coop.on("joined", function(slot: number)
+    Turned.others[slot] = nil
+    tell_rule(slot)
+    tell(slot)
+end)
+Coop.on("left", function(slot: number)
+    Turned.others[slot] = nil
+end)
+Coop.on("over", function()
+    Turned.stop("co-op is over")
+    table.clear(Turned.others)
+    Turned.on, Turned.time = own.on, own.time
+    Down.some_turned = false
+end)
+
+local function round_over()
+    if Coop.state == "hosting" then
+        Coop.tell(nil, "turover")
+        Turned.stop("the round is over", true)
+    end
+end
+Events.on("round", round_over)
+Events.on("morning", round_over)
+Events.on("started", function() -- still down from before: a new game begins on your feet, not with you turned at once
+    if Down.since ~= nil then
+        Down.up(Game.call("PLAYER::PLAYER_PED_ID", "->h"), "a new game begins")
+    end
+end)
+Events.on("unload", function()
+    Turned.stop("switched off")
+end)
+
+Events.on("tick", function()
+    if not Coop.is_on() then
+        return
+    end
+    mark_them()
+    if Down.some_turned or Turned.since ~= nil then
+        if Game.now >= next_puff then -- what gives them away, also in a game without the dead skin
+            next_puff = Game.now + 0.3
+            local peds = { if Turned.since ~= nil then who else nil }
+            for _, body in StandIn.list do
+                if body.turned and body.ped ~= nil and Game.exists(body.ped) then
+                    table.insert(peds, body.ped)
+                end
+            end
+            for _, ped in peds do
+                local x, y, z = Game.position(ped :: string)
+                if x ~= nil then
+                    Puffs.add({ x = x, y = y, z = z + 0.7, vz = 0.3, life = 1.4, size = 0.45, thick = 0.6, color = Look.BREATH_DEEP })
+                end
+            end
+        end
+    end
+    if Turned.since == nil then
+        return
+    end
+    local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
+    if not Game.exists(player) or player ~= who or Game.dead(player) then
+        Turned.stop("you died")
+    elseif not game_on() or not Turned.on then
+        Turned.stop("the game is over")
+    elseif Game.now - Turned.since >= Turned.time then
+        Turned.stop("your time was over", true)
+    elseif next(StandIn.list) == nil then
+        Turned.stop("nobody else is here any more")
+    else
+        hunt(player)
+    end
+end)
+
+if Host.screens ~= nil then
+    local kit = Host.screens
+    Stage.hud(function()
+        if Turned.since == nil or kit.busy() then
+            return
+        end
+        local mid = kit.draw.width() / 2
+        kit.draw.text(string.format("YOU HAVE TURNED. GET YOUR TEAM: %d", math.max(0, math.ceil(Turned.time - (Game.now - (Turned.since :: number))))), mid, 800, { size = 26, face = "heavy", color = Look.RED, align = "center" })
+        if prey ~= nil and Game.now >= next_bite then
+            kit.draw.text(UseKey.name() .. "  BITE " .. string.upper(prey.name), mid, 752, { size = 30, face = "heavy", color = Look.YELLOW, align = "center" })
+        end
+    end)
+end
+
+return Turned
+end
+
+parts["core/door"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- What the co-op mod needs to ask you, and the controller's buttons for marks and shouts. Somebody knocks at your game: a line on the
+-- screen says who, and a key lets them in. Saying no is on the Co-op page. And a list to pick from, for what has to be read first.
+
+local Calls = require("@/core/shared_city")("core/calls")
+local Coop = require("@/core/joined_extras_2")("core/coop")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
+local Host = require("@/host")
+local Look = require("@/core/joined_screens")("ui/look")
+local Notices = require("@/core/joined_base")("ui/notices")
+local Settings = require("@/core/joined_base")("core/settings")
+local Shop = require("@/core/joined_screens")("ui/shop")
+local Stage = require("@/core/joined_base")("ui/stage")
+local UseKey = require("@/core/joined_2")("core/use_key")
+
+local LET = "LB and D-pad up"
+local PADS: { [string]: string } = { ["LB and D-pad right"] = "DPAD_RIGHT", ["LB and D-pad up"] = "DPAD_UP", ["LB and D-pad left"] = "DPAD_LEFT", ["LB and X"] = "X", ["LB and Y"] = "Y" }
+
+local Door = { key = "PAGEUP", ping_pad = "LB and D-pad right", shout_pad = "LB and D-pad up" }
+Door.name = "" -- who waits. "": nobody
+Door.more = 0 -- and so many behind them
+
+Coop.on("door", function(name: any, more: any)
+    local new = if type(name) == "string" then name else ""
+    if new ~= "" and new ~= Door.name then
+        Notices.answer()
+        Notices.say(new .. " wants to join your game")
+    end
+    Door.name, Door.more = new, tonumber(more) or 0
+end)
+Coop.on("over", function()
+    Door.name = ""
+end)
+Coop.on("bodies", function(options: any)
+    for _, what in { "ping_pad", "shout_pad" } do
+        if type(options[what]) == "string" then
+            (Door :: any)[what] = options[what]
+        end
+    end
+    if type(options.let_key) == "string" then
+        Door.key = options.let_key
+    end
+end)
+
+-- Something to read before it goes on: "ask" with what it is about, and its words. The answer goes back as "answer".
+Coop.on("ask", function(about: any, words: any)
+    if type(words) ~= "table" then
+        return
+    end
+    local function answer(yes: boolean)
+        Coop.ask("answer", about, yes)
+    end
+    if Host.screens == nil then
+        Notices.warn(tostring(words.help))
+        answer(true)
+        return
+    end
+    Shop.open({
+        title = tostring(words.title),
+        items = { { name = tostring(words.yes), help = tostring(words.help), yes = true }, { name = tostring(words.no), help = tostring(words.help), yes = false } },
+        fresh = true,
+        price = function(): string
+            return ""
+        end,
+        buy = function(item: any): string
+            Shop.close()
+            answer(item.yes)
+            return ""
+        end,
+    })
+end)
+
+local function chord(name: string): boolean
+    local button = PADS[name]
+    return button ~= nil and Host.button_held("LB") and Host.button_pressed(button)
+end
+
+Events.on("tick", function()
+    if Host.screens ~= nil and Host.screens.busy() or Host.phone_has_keys then
+        return
+    end
+    if Host.button_held("LB") and Host.button_held("DPAD_UP") then
+        Game.call("PAD::_DEBOUNCE_CONTROL_ACTION", "i32,u32->", 0, Host.hash("INPUT_PHONE")) -- or that one alone takes out the phone
+    end
+    if Door.name ~= "" and (Host.key_pressed(Door.key) and Settings.values.start_key ~= Door.key or chord(LET)) then
+        Host.log("door: you let them in")
+        Coop.ask("press", "coop_let_1")
+        Door.name = ""
+        return
+    end
+    if not Coop.is_on() then
+        return
+    end
+    if Calls.pings and chord(Door.ping_pad) then
+        Calls.ping()
+    end
+    if Calls.shouts and chord(Door.shout_pad) then
+        Calls.pick(string.gsub(Door.shout_pad, "LB and ", "LB + ") :: string)
+    end
+end)
+
+if Host.screens ~= nil then
+    local kit = Host.screens
+    Stage.hud(function()
+        if Door.name == "" or kit.busy() then
+            return
+        end
+        local key = if UseKey.on_pad() then LET elseif Settings.values.start_key == Door.key then nil else Door.key
+        local first = Door.name .. " wants to join" .. if Door.more > 0 then string.format(", and %d more", Door.more) else ""
+        local second = (if key ~= nil then (if key == "PAGEUP" then "PAGE UP" else key) .. " lets them in. " else "") .. "More: " .. tostring(Settings.values.panel_key) .. ", Play, Co-op"
+        local wide = math.max(kit.draw.measure(first, 30, "heavy"), kit.draw.measure(second, 20, "bold")) + 48
+        local x = kit.draw.width() / 2 - wide / 2
+        kit.draw.rect(x, 96, wide, 92, Look.INK)
+        kit.draw.rect(x + 5, 101, wide - 10, 82, Look.CREAM)
+        kit.draw.text(first, x + wide / 2, 108, { size = 30, face = "heavy", color = Look.INK, align = "center" })
+        kit.draw.text(second, x + wide / 2, 150, { size = 20, face = "bold", color = Look.INK, align = "center" })
+    end)
+end
+
+return Door
+end
 
 return Zombies
