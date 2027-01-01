@@ -158,6 +158,11 @@ function Menu.build()
     end
 end
 
+-- One that comes while the game runs.
+function Menu.add(item: Settings.Item)
+    table.insert(to_add, item)
+end
+
 function Menu.tick(now: number)
     for _ = 1, math.min(A_FRAME, #to_add) do
         add(table.remove(to_add, 1) :: Settings.Item)
@@ -205,6 +210,7 @@ local PER_RADIAN = 800 -- units for a turn of the camera itself, at speed 5
 local FURTHEST = 300 -- units one frame may move it that way at speed 5
 local HIDES_AFTER = 5.0 -- seconds without moving or clicking
 local WAKES = 0.01 -- radians the camera has to turn before a hidden pointer comes back: it can drift by itself, by less
+local DRIFTS = 0.003 -- radians a frame: with friends the game goes on, and its camera creeps by up to 0.001
 local WAKES_IN = 0.3 -- seconds without a turn after which that starts from nothing again
 local DOT = 22
 local MARGIN = 4
@@ -251,6 +257,16 @@ local function turns_wheel(control: string): boolean
     return Game.call("PAD::IS_CONTROL_PRESSED", "i32,u32->b", 0, Host.hash(control)) == true
 end
 
+-- With friends the game goes on behind the settings, and a vehicle that rolls turns the camera all by itself.
+function Mouse.rolls(): boolean
+    local ped = if Game.together() then Game.call("PLAYER::PLAYER_PED_ID", "->h") else nil
+    if not Game.exists(ped) or not Game.in_vehicle(ped) then
+        return false
+    end
+    local speed = Game.call("ENTITY::GET_ENTITY_SPEED", "h->f32", ped)
+    return type(speed) == "number" and speed > 1
+end
+
 -- Reads the mouse, with how far the camera itself turned to the left and up. Has to come before the controls are
 -- blocked for this frame.
 function Mouse.sample(left: number, up: number)
@@ -270,7 +286,8 @@ function Mouse.sample(left: number, up: number)
     end
     dx, dy = push("LOOK_LR", "RX", 1), push("LOOK_UD", "RY", -1)
     View.stick(dx, dy)
-    if dx == 0 and dy == 0 then -- else the camera turned because of the same push
+    local drifts = Game.together() and math.abs(left) + math.abs(up) < DRIFTS
+    if dx == 0 and dy == 0 and not drifts and not Mouse.rolls() then -- else the camera turned because of the same push
         turned_x, turned_y = -left, -up
     end
 end
@@ -837,10 +854,30 @@ function screen:update(dt: number): boolean
     return true
 end
 
+local drawn = 0 -- pieces so far in this frame: every letter is one
+local MOST, KEYS = 352, 44 -- VISE leaves out what comes after 360, and the line with the keys comes last
+
+local function letters(text: string): number
+    return #string.gsub(text, "%s", "")
+end
+
 local function words(text: string, x: number, y: number, size: number, color: { number }, more: any?)
     local options = more or {}
     options.size, options.face, options.color = size, options.face or "heavy", color
+    drawn += letters(text)
     UI.draw.text(text, x, y, options)
+end
+
+-- As many whole sentences of it as there is room for.
+local function shortened(text: string, room: number): string
+    while letters(text) > room do
+        local less = string.match(text, "^(.+)%. .-$")
+        if less == nil then
+            return text
+        end
+        text = less
+    end
+    return text
 end
 
 function screen:draw(on_top: boolean)
@@ -851,6 +888,7 @@ function screen:draw(on_top: boolean)
         return
     end
     local draw = UI.draw
+    drawn = 6
     X = Stage.side(W, 60, draw.width())
     LEFT, RIGHT = X + 34, X + W - 34
     local rows = Y + (if #groups > 1 then 118 + TABS_H else 118)
@@ -886,7 +924,7 @@ function screen:draw(on_top: boolean)
         words(item.name, LEFT + 4, mid + 17 * (1 - size / 28), size, Look.INK, { face = "bold" })
         words(tostring(price), RIGHT - 8, mid, 28, if type(price) == "string" or points >= price then Look.INK else Look.RED, { align = "right" })
     end
-    words(if said ~= "" then said else items[selected].help, LEFT, bottom + 14, 25, Look.INK, { face = if said ~= "" then "bold" else "plain", wrap = RIGHT - LEFT })
+    words(if said ~= "" then said else shortened(items[selected].help, MOST - KEYS - drawn), LEFT, bottom + 14, 25, Look.INK, { face = if said ~= "" then "bold" else "plain", wrap = RIGHT - LEFT })
     if on_top then
         require("@/core/joined_2")("core/use_key").settle(UI.input)
         local Keys = require("@/core/joined_extras")("ui/keys")
@@ -1786,6 +1824,45 @@ local function how_far(ped: string, player: string): string
     return if away ~= nil then string.format("%.0f m", away) else "unknown"
 end
 
+-- On a friend's PC the game often says nothing at all of who shot a copy of the host's zombie: neither that it lost health to you nor,
+-- once it is dead, who did it. Nobody but you can have done that there, unless another player has just wounded it. So your last shots
+-- are kept, and one that went through it is what it died of.
+local RAYS, RAY_LASTS, THEIRS_LASTS = 16, 1.2, 1.5 -- how many; seconds
+local WIDE, TALL, HEAD_AT, HEAD_WIDE = 0.7, 1.1, 0.65, 0.35 -- metres from the middle of a body
+local rays: { { at: number, line: { number } } } = {}
+local theirs: { [string]: number } = {} -- when another player wounded it
+local guessed = 0
+
+local function keep_ray()
+    local cx, cy, cz, dx, dy, dz = Game.line_of_sight()
+    if cx ~= nil then
+        table.insert(rays, { at = Game.now, line = { cx, cy, cz, dx, dy, dz } })
+        if #rays > RAYS then
+            table.remove(rays, 1)
+        end
+    end
+end
+
+-- Whether one of your last shots went through it, and through its head.
+local function went_through(ped: string): (boolean, boolean)
+    local x, y, z = Game.position(ped)
+    local through, head = false, false
+    if x == nil then
+        return through, head
+    end
+    for _, ray in rays do
+        local l = ray.line
+        local along = (x - l[1]) * l[4] + (y - l[2]) * l[5] + (z - l[3]) * l[6]
+        if Game.now - ray.at <= RAY_LASTS and along > 0 then
+            local ox, oy, oz = l[1] + l[4] * along - x, l[2] + l[5] * along - y, l[3] + l[6] * along - z
+            local aside, more = math.sqrt(ox * ox + oy * oy), along * 0.01
+            through = through or aside < WIDE + more and math.abs(oz) < TALL + more
+            head = head or aside < HEAD_WIDE and math.abs(oz - HEAD_AT) < HEAD_WIDE
+        end
+    end
+    return through, head
+end
+
 -- How you killed a zombie that has just died, or nil when it was not you.
 function Hits.kill(z: Zombies.Zombie, player: string): Kill?
     if not Game.exists(z.ped) then
@@ -1817,6 +1894,21 @@ function Hits.kill(z: Zombies.Zombie, player: string): Kill?
         if unsure < LOGGED then
             unsure += 1
             Host.log(string.format("the game does not name you for this kill: it names %s, cause %s, %s, %s away, so it %s", if someone then "someone else" elseif Game.valid(killer) then "a thing" else "nobody", tostring(Game.call("PED::GET_PED_CAUSE_OF_DEATH", "h->u32", z.ped)), last_hurt(z.ped), how_far(z.ped, player), if counts then "counts" else "does not count"))
+        end
+        if not counts and z.remote and not someone and not swings(player) and (theirs[z.ped] == nil or Game.now - theirs[z.ped] > THEIRS_LASTS) then
+            if Game.call("PED::IS_PED_SHOOTING", "h->b", player) == true then
+                keep_ray()
+            end
+            local through, head = went_through(z.ped)
+            if through then
+                counts = true
+                hurt[z.ped] = { at = Game.now, weapon = Hits.weapon(player) }
+                through_head[z.ped] = if head then Game.now else nil
+            end
+            if guessed < LOGGED then
+                guessed += 1
+                Host.log(string.format("kill: nobody is named for a copy that died, health before %s, your shots of the last second %s, through the head %s", tostring(before), if through then "went through it, so it is yours" else "went elsewhere", tostring(head)))
+            end
         end
         if not counts then
             return nil
@@ -1892,6 +1984,9 @@ Events.on("tick", function()
         return
     end
     watch_hands(player)
+    if Game.together() and Game.call("PED::IS_PED_SHOOTING", "h->b", player) == true then
+        keep_ray()
+    end
     for _, z in table.clone(Zombies.list) do
         local now = if Game.exists(z.ped) then Game.call("ENTITY::GET_ENTITY_HEALTH", "h->i32", z.ped) else nil
         if type(now) ~= "number" then
@@ -1937,13 +2032,19 @@ Events.on("died", function(z, cause)
         Host.log(string.format("not your kill: it died of %s, %s", cause, last_hurt(z.ped)))
     end
 end)
+Events.on("gore_from", function(z)
+    theirs[z.ped] = Game.now
+end)
 Events.on("body_gone", function(z)
     doomed[z.ped] = nil
+    theirs[z.ped] = nil
 end)
 Events.on("started", function()
     thrown, held = nil, 0
     table.clear(carried)
-    logged, unsure = 0, 0
+    logged, unsure, guessed = 0, 0, 0
+    table.clear(rays)
+    table.clear(theirs)
     out_cold, refilled = 0, 0
 end)
 Events.on("ended", function()
@@ -2104,7 +2205,7 @@ end
 
 -- What flies -------------------------------------------------------------------------------------------
 
-local function spray(level: Level, goo: boolean, x: number, y: number, z: number, head: boolean, player: string)
+local function spray(level: Level, goo: boolean, x: number, y: number, z: number, head: boolean, player: string, theirs: boolean?)
     local px, py, pz = Game.position(player)
     if px == nil or Game.distance(x, y, z, px, py, pz) > SEEN then
         return
@@ -2114,6 +2215,9 @@ local function spray(level: Level, goo: boolean, x: number, y: number, z: number
     if not goo then
         if level.spray then
             Spurts.play(x, y, z, math.atan2(bx, -by)) -- back toward you
+            if theirs then -- your own bullets bring the game's blood by themselves, a friend's don't
+                Spurts.out(x + bx * 0.15, y + by * 0.15, z, math.atan2(-bx, by), 1)
+            end
         end
         return
     end
@@ -2156,7 +2260,11 @@ local function record(z: any): Hurt
 end
 
 -- One hit at this spot.
-function Blood.hit(z: any, head: boolean, x: number, y: number, height: number, player: string)
+function Blood.hit(z: any, head: boolean, x: number, y: number, height: number, player: string, theirs: boolean?)
+    local zx, zy, zz = Game.position(z.ped)
+    if not theirs and zx ~= nil then
+        Events.fire("gore", z, string.format("b %d %d %d %d", if head then 1 else 0, (x - zx) * 100, (y - zy) * 100, (height - zz) * 100))
+    end
     local h = record(z)
     h.at = Game.now
     local name = level_of(z)
@@ -2173,7 +2281,7 @@ function Blood.hit(z: any, head: boolean, x: number, y: number, height: number, 
     if level == nil then
         return
     end
-    spray(level, name == CARTOONY, x, y, height, head, player)
+    spray(level, name == CARTOONY, x, y, height, head, player, theirs)
     h.hits += 1
     local much = level.marks[h.hits]
     if much ~= nil then
@@ -2240,22 +2348,86 @@ Events.on("hit", function(z)
     Blood.hit(z, up == 1, at.lx + (at.x - at.lx) * up, at.ly + (at.y - at.ly) * up, at.lz + (at.z - at.lz) * up, Game.call("PLAYER::PLAYER_PED_ID", "->h"))
 end)
 
-Events.on("killed", function(z, kill)
+local function burst(ped: string, weapon: number)
+    if not told_burst then
+        told_burst = true
+        Host.log("blood: the first head bursts now")
+    end
+    Game.call("PED::EXPLODE_PED_HEAD", "h,u32->", ped, weapon)
+end
+-- A friend's headshots. The word of it comes before the body is dead here, and the head only bursts on a dead one. And it wants
+-- a gun, which you may not hold.
+local A_GUN, NO_HANDS = 0x817F229B, 0xA2719263
+local WAITS = 1.5 -- seconds
+local to_burst: { { z: any, ped: string, weapon: number, at: number, by: string } } = {}
+local function burst_theirs()
+    for i = #to_burst, 1, -1 do
+        local b = to_burst[i]
+        if not Game.exists(b.ped) then
+            table.remove(to_burst, i)
+        elseif b.z.headless and b.z.ped == b.ped then
+            table.remove(to_burst, i)
+            Host.step(string.format("step: %s headshot, the head is off, %.2f s later", if b.by == "you" then "your" else "a friend's", Game.now - b.at))
+            local x, y, z = Game.position(b.ped)
+            if x ~= nil then
+                for side = 0, 2 do
+                    Spurts.out(x, y, z + 0.3, side * 2.1, 3)
+                end
+            end
+        elseif b.z.head_goes ~= nil and b.z.ped == b.ped and Game.now - b.at < WAITS / 2 then
+            continue -- it is being taken off
+        elseif Game.dead(b.ped) or Game.now - b.at > WAITS then
+            table.remove(to_burst, i)
+            Host.step(string.format("step: %s headshot, the head bursts, %.2f s later", if b.by == "you" then "your" else "a friend's", Game.now - b.at))
+            burst(b.ped, b.weapon)
+            local x, y, z = Game.position(b.ped)
+            if x ~= nil then
+                local at = Heads.at(b.ped, x, y, z)
+                for side = 0, 2 do
+                    Spurts.out(at.x, at.y, at.z, side * 2.1, 3)
+                end
+            end
+        end
+    end
+end
+
+local function killed(z: any, headshot: boolean, by: string?)
     local name = level_of(z)
     if name == NONE or not Game.exists(z.ped) then
         return
     end
-    if name == GORY and kill.headshot and cfg.heads_burst and not z.headless and z.size == 1 and not Kinds.is_ours(z.ped) then
-        if not told_burst then
-            told_burst = true
-            Host.log("blood: the first head bursts now")
+    if name == GORY and headshot and cfg.heads_burst and not z.headless and z.size == 1 and not Kinds.is_ours(z.ped) then
+        if by == nil and Game.takes_head ~= nil and Game.takes_head(z) then
+            table.insert(to_burst, { z = z, ped = z.ped, weapon = Hits.weapon(Game.call("PLAYER::PLAYER_PED_ID", "->h")), at = Game.now, by = "you" })
+        elseif by == nil then
+            burst(z.ped, Hits.weapon(Game.call("PLAYER::PLAYER_PED_ID", "->h")))
+        else
+            local weapon = Hits.weapon(by)
+            table.insert(to_burst, { z = z, ped = z.ped, weapon = if weapon == 0 or weapon == NO_HANDS then A_GUN else weapon, at = Game.now, by = by })
         end
-        Game.call("PED::EXPLODE_PED_HEAD", "h,u32->", z.ped, Hits.weapon(Game.call("PLAYER::PLAYER_PED_ID", "->h")))
+    elseif by ~= nil and headshot then
+        Host.step(string.format("step: a friend's headshot, no burst: blood %s, %s, no head %s, size %s, ours %s", name, tostring(cfg.heads_burst), tostring(z.headless), tostring(z.size), tostring(Kinds.is_ours(z.ped))))
     end
     table.insert(bodies, { ped = z.ped, at = Game.now + LIES_AFTER, level = name })
+end
+Events.on("killed", function(z, kill)
+    killed(z, kill.headshot)
+    Events.fire("gore", z, if kill.headshot then "k 1" else "k 0")
+end)
+
+-- What a friend did to it, in a co-op game. The numbers are centimetres from its middle.
+Events.on("gore_from", function(z, word, by)
+    local head, x, y, height = string.match(word, "^b (%d) (%-?%d+) (%-?%d+) (%-?%d+)$")
+    local zx, zy, zz = Game.position(z.ped)
+    if head ~= nil and zx ~= nil then
+        Blood.hit(z, head == "1", zx + (tonumber(x) :: number) / 100, zy + (tonumber(y) :: number) / 100, zz + (tonumber(height) :: number) / 100, by, true)
+    elseif string.sub(word, 1, 2) == "k " then
+        killed(z, word == "k 1", by)
+    end
 end)
 
 Events.on("tick", function()
+    burst_theirs()
     for i = #bodies, 1, -1 do
         local b = bodies[i]
         if Game.now < b.at then
@@ -2299,6 +2471,394 @@ Events.on("ended", function()
 end)
 
 return Blood
+end
+
+parts["core/clothes"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- What the players of a co-op game really wear, on their bodies in the others' games. Told to everybody when it changes and to
+-- whoever comes: "wears <number> <part> <of> <model> <id> <id> ..." with the game's own numbers for clothes, hair, face and all.
+--
+-- When one of them is a zombie, that is what they wear without the dead skin, and "dead <name>" says whose skin they have. Each game
+-- gets that skin itself first, because its things stay unseen as long as they aren't loaded. Until then, and in a game that doesn't
+-- have it, they keep their ordinary skin. "dead -" takes it off.
+--
+-- It is put on in the way that core/skins and the player's own zombie skin use: a copy of what the body wears, with the new
+-- things in it and the others taken out, loaded first and then worn. A body that comes out without clothes is made anew and
+-- stays as the game dresses it.
+
+local Coop = require("@/core/joined_extras_2")("core/coop")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
+local Host = require("@/host")
+local Skins = require("@/core/joined_tricks")("core/skins")
+local StandIn = require("@/core/joined_quests")("core/stand_in")
+
+local LOOKS_EVERY = 4.0 -- seconds between two looks at what you wear
+local IN_ONE = 44 -- ids in one message
+local MOST = 64
+local FRESH = 2.5 -- seconds in which a new body is still being dressed by the game
+local LOADS = 15.0
+local CHECK_AFTER = 1.5
+local TRIES = 3
+local ENOUGH = 0.7 -- of the things have to be on
+
+type Worn = { number: number, model: string, ids: { string }, of: number, got: number }
+type Dressing = { dead: string?, slot: number, ped: string, number: number, collection: number?, look: string?, at: number, wants: { string }, stage: string }
+type State = { dead: string?, no_dead: string?, ped: string, born: number, number: number, tries: number, plain: boolean, other: boolean? }
+
+local Clothes = { on = true, echo = false }
+Clothes.of = {} :: { [number]: Worn } -- by slot
+Clothes.dead = {} :: { [number]: string } -- by slot: whose dead skin they have on
+local PLACES = { "face", "hands", "legs", "eyes" }
+local mine_dead = "-"
+local coming: { [number]: Worn } = {}
+local states: { [number]: State } = {}
+local job: Dressing? = nil
+local mine, number = "", 0
+local mine_ids: { string } = {}
+local mine_model = ""
+local next_look = 0.0
+
+-- You ---------------------------------------------------------------------------------------------------
+
+local function tell(slot: number?)
+    if #mine_ids == 0 then
+        return
+    end
+    local of = math.ceil(#mine_ids / IN_ONE)
+    for part = 1, of do
+        local ids = {}
+        for i = (part - 1) * IN_ONE + 1, math.min(#mine_ids, part * IN_ONE) do
+            table.insert(ids, string.sub(mine_ids[i], 3))
+        end
+        Coop.tell(slot, string.format("wears %d %d %d %s %s", number, part, of, mine_model, table.concat(ids, " ")))
+    end
+    Coop.tell(slot, "dead " .. mine_dead)
+end
+
+local function look_at_you(player: string)
+    if Game.dead(player) then
+        return
+    end
+    local model = Game.call("ENTITY::GET_ENTITY_MODEL", "h->u64", player)
+    local plain, dead = require("@/core/joined_tricks")("core/your_skin").plain(player)
+    local ids = plain or Skins.worn_ids(player)
+    local good = {}
+    for _, id in ids do
+        if #good < MOST and string.find(id, "^0[xX]%x+$") ~= nil and #id == 18 then
+            table.insert(good, id)
+        end
+    end
+    table.sort(good)
+    local text = tostring(model) .. table.concat(good, " ")
+    local now_dead = dead or "-"
+    if type(model) ~= "string" or #good < 3 or (text == mine and now_dead == mine_dead) then
+        return
+    elseif text == mine then
+        mine_dead = now_dead
+        Coop.tell(nil, "dead " .. mine_dead)
+        return
+    end
+    mine_dead = now_dead
+    mine, mine_ids, mine_model = text, good, model
+    number = (number + 1) % 1000
+    Host.log(string.format("clothes: you wear %d things, told to the others", #good))
+    tell(nil)
+end
+
+-- Them --------------------------------------------------------------------------------------------------
+
+local function hear(slot: number, text: string)
+    local whose = string.match(text, "^dead ([%w_%-]+)$")
+    if whose ~= nil then
+        Clothes.dead[slot] = if string.find(whose, "^gto_skin_") ~= nil then whose else nil
+        return
+    end
+    local n, part, of, model, rest = string.match(text, "^wears (%d+) (%d+) (%d+) (%S+) ([%x ]+)$")
+    if n == nil then
+        return
+    end
+    local which, p, all = tonumber(n) :: number, tonumber(part) :: number, tonumber(of) :: number
+    local w = coming[slot]
+    if w == nil or w.number ~= which or p == 1 then
+        w = { number = which, model = model :: string, ids = {}, of = all, got = 0 }
+        coming[slot] = w
+    end
+    if p ~= w.got + 1 or all > 4 then
+        return
+    end
+    w.got = p
+    for id in string.gmatch(rest :: string, "%x+") do
+        if #id == 16 and #w.ids < MOST then
+            table.insert(w.ids, "0x" .. id)
+        end
+    end
+    if w.got == w.of and #w.ids >= 3 then
+        Clothes.of[slot], coming[slot] = w, nil
+        StandIn.plays[slot] = w.model
+        Host.log(string.format("clothes: slot %d wears %d things", slot, #w.ids))
+    end
+end
+
+local function same(a: string, b: string): boolean
+    return string.lower(a) == string.lower(b)
+end
+local function has(list: { string }, id: string): boolean
+    for _, one in list do
+        if same(one, id) then
+            return true
+        end
+    end
+    return false
+end
+function Clothes.is_player(model: string): boolean
+    return same(model, Host.model_hash("player_story000_00")) or same(model, Host.model_hash("player_story000_01"))
+end
+local function many_of(wants: { string }, on: { string }): number
+    local n = 0
+    for _, id in wants do
+        n += if has(on, id) then 1 else 0
+    end
+    return n
+end
+
+local function drop_job()
+    if job ~= nil and job.collection ~= nil then
+        Skins.release(job.collection)
+    end
+    job = nil
+end
+
+-- Puts together what the body has to wear. False: there is nothing to do, or it can't be done.
+local function start(slot: number, s: State, w: Worn): boolean
+    local on = Skins.worn_ids(s.ped)
+    if #on < 3 then
+        return false -- the game is still dressing it
+    end
+    s.tries += 1
+    if many_of(w.ids, on) == #w.ids and #on == #w.ids then
+        s.number = w.number
+        return false
+    end
+    Host.step(string.format("step: dress slot %d in %d things, try %d", slot, #w.ids, s.tries))
+    local collection = Skins.copy_of(s.ped)
+    if collection == nil then
+        return false
+    end
+    local put = 0
+    for _, id in w.ids do
+        put += if has(on, id) or Skins.insert(collection, id) then 1 else 0
+    end
+    if put < #w.ids * ENOUGH then
+        Skins.release(collection)
+        Host.log(string.format("clothes: the game takes only %d of %d things for slot %d, so that body stays as it is", put, #w.ids, slot))
+        s.number, s.plain = w.number, true
+        return false
+    end
+    for _, id in on do
+        if not has(w.ids, id) then
+            Skins.take_out(collection, id)
+        end
+    end
+    local inside = Skins.things_in(collection) -- one thing can push another out
+    for _, id in w.ids do
+        if not has(inside, id) then
+            Skins.insert(collection, id)
+        end
+    end
+    if Game.call("VISE::_LOAD_OUTFIT_COLLECTION", "i32->b", collection) ~= true then
+        Skins.release(collection)
+        return false
+    end
+    job = { slot = slot, ped = s.ped, number = w.number, collection = collection, look = nil, at = Game.now, wants = w.ids, stage = "loads" }
+    return true
+end
+
+-- Their dead face, arms, legs and eyes, in the places of the ordinary ones. False: not now.
+local function start_dead(slot: number, s: State, whose: string): boolean
+    local state, items = Skins.someone(whose, s.ped)
+    if state == "none" then
+        s.no_dead = whose
+        Host.log(string.format("clothes: there is no %s here, so slot %d keeps ordinary skin", whose, slot))
+    end
+    local collection = if state == "ready" then Skins.copy_of(s.ped) else nil
+    if collection == nil then
+        return false
+    end
+    local on, wants = Skins.wears(s.ped), {}
+    for _, place in PLACES do
+        local put = {}
+        for _, item in Skins.at_place(items, place) do
+            if Skins.insert(collection, item.id) then
+                put[item.id] = true
+                table.insert(wants, item.id)
+            end
+        end
+        for _, item in if next(put) ~= nil then Skins.at_place(on, place) else {} do
+            if not put[item.id] then
+                Skins.take_out(collection, item.id)
+            end
+        end
+    end
+    if #wants == 0 or Game.call("VISE::_LOAD_OUTFIT_COLLECTION", "i32->b", collection) ~= true then
+        Skins.release(collection)
+        s.no_dead = whose
+        return false
+    end
+    Host.step(string.format("step: slot %d gets %d things of %s", slot, #wants, whose))
+    job = { dead = whose, slot = slot, ped = s.ped, number = s.number, collection = collection, look = nil, at = Game.now, wants = wants, stage = "loads" }
+    return true
+end
+
+local function go_on(j: Dressing)
+    local s = states[j.slot]
+    if s == nil or s.ped ~= j.ped or not Game.exists(j.ped) or Game.dead(j.ped) then
+        drop_job()
+        return
+    end
+    if j.stage == "loads" then
+        if not Game.valid(j.look) then
+            j.look = Game.call("MISC::_GET_APPEARANCE_OF_OUTFIT_COLLECTION", "i32->h", j.collection)
+        end
+        if Game.valid(j.look) and Game.call("MISC::_HAS_OUTFIT_REQUEST_LOADED", "h->b", j.look) == true then
+            Host.step("step: slot " .. j.slot .. " puts it on")
+            Game.call("INVENTORY::_APPLY_INVENTORY_ITEM_TO_PED", "h,h,b->b", j.ped, j.look, false)
+            j.stage, j.at = "looks", Game.now + CHECK_AFTER
+        elseif Game.now - j.at > LOADS then
+            Host.log(string.format("clothes: those of slot %d did not load in time", j.slot))
+            if j.dead ~= nil then
+                s.no_dead = j.dead
+            end
+            drop_job()
+        end
+    elseif Game.now >= j.at then
+        local on = Skins.worn_ids(j.ped)
+        local n = many_of(j.wants, on)
+        Host.log(string.format("clothes: slot %d wears %d of its %d things now, %d in all", j.slot, n, #j.wants, #on))
+        drop_job()
+        if j.dead ~= nil then
+            if n >= #j.wants * ENOUGH then
+                s.dead = j.dead
+            else
+                s.no_dead, s.number, s.tries = j.dead, -1, 0 -- back to what they wore
+            end
+        elseif n < #j.wants * ENOUGH then -- rather a plain one than one without a shirt
+            s.number, s.plain = j.number, true
+            Host.log(string.format("clothes: slot %d gets a new body in plain clothes", j.slot))
+            StandIn.remake(j.slot)
+        elseif n == #j.wants or s.tries >= TRIES then
+            s.number = j.number
+        end
+    end
+end
+
+local function dress()
+    if job ~= nil then
+        go_on(job)
+        return
+    end
+    for slot, body in StandIn.list do
+        local w, ped = Clothes.of[slot], body.ped
+        if w == nil or ped == nil or body.seated or not Game.exists(ped) or Game.dead(ped) then
+            continue
+        end
+        local s = states[slot]
+        if s == nil or s.ped ~= ped then
+            s = { ped = ped, born = Game.now, number = -1, tries = 0, plain = s ~= nil and s.plain and s.number == w.number, other = s ~= nil and s.other }
+            if s.plain then
+                s.number = w.number
+            end
+            states[slot] = s
+        end
+        local whose = Clothes.dead[slot]
+        if s.dead ~= nil and s.dead ~= whose then
+            s.dead, s.number, s.tries = nil, -1, 0 -- they are alive again
+        end
+        if whose ~= nil and s.number == w.number and s.dead == nil and s.no_dead ~= whose and not s.plain and Game.now - s.born >= FRESH then
+            if start_dead(slot, s, whose) then
+                return
+            end
+            s.born = Game.now
+            continue
+        end
+        if s.number == w.number or Game.now - s.born < FRESH then
+            continue
+        elseif not same(tostring(Game.call("ENTITY::GET_ENTITY_MODEL", "h->u64", ped)), w.model) then
+            if not s.other and Clothes.is_player(w.model) then -- it gets the right body, and that one its clothes
+                Host.step("step: another body for slot " .. slot .. ", who plays somebody else")
+                states[slot] = { ped = ped, born = Game.now, number = -1, tries = 0, plain = false, other = true }
+                StandIn.remake(slot)
+                return
+            end
+            s.number = w.number
+            Host.log(string.format("clothes: slot %d plays somebody else than its body here, so that keeps its own", slot))
+        elseif s.tries >= TRIES * 2 then
+            s.number = w.number
+        elseif start(slot, s, w) then
+            s.dead = nil
+            return
+        end
+        s.born = Game.now -- not again at once
+    end
+end
+
+local function forget(slot: number)
+    Clothes.dead[slot] = nil
+    Clothes.of[slot], coming[slot], states[slot], StandIn.plays[slot] = nil, nil, nil, nil
+    if job ~= nil and job.slot == slot then
+        drop_job()
+    end
+end
+
+Coop.on("event", function(slot: number, text: string)
+    hear(slot, text)
+end)
+Coop.on("joined", function(slot: number)
+    tell(slot)
+end)
+Coop.on("left", forget)
+Coop.on("over", function()
+    for slot in table.clone(states) do
+        forget(slot)
+    end
+    table.clear(Clothes.of)
+    mine, mine_dead = "", "-"
+    table.clear(Clothes.dead)
+    next_look, mine_ids = 0, {}
+end)
+Coop.on("bodies", function(options: any)
+    if type(options.clothes) == "boolean" then
+        Clothes.on = options.clothes
+    end
+    Clothes.echo = options.echo == true
+end)
+Events.on("tick", function()
+    if not Coop.is_on() or next(Coop.friends) == nil then
+        return
+    end
+    if Game.now >= next_look then
+        next_look = Game.now + LOOKS_EVERY
+        local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
+        if Game.exists(player) then
+            look_at_you(player)
+        end
+        if Clothes.echo and #mine_ids > 0 then -- the pretend friend, so that you can see it alone
+            for slot in Coop.friends do
+                Clothes.of[slot] = { number = number, model = mine_model, ids = mine_ids, of = 1, got = 1 }
+                StandIn.plays[slot] = mine_model
+            end
+        end
+    end
+    if Clothes.on then
+        dress()
+    elseif job ~= nil then
+        drop_job()
+    end
+end)
+Events.on("unload", drop_job)
+
+return Clothes
 end
 
 parts["core/moves"] = function()
@@ -3126,6 +3686,35 @@ function Land.closest(x: number, y: number): (number?, number, number)
     return best.x, best.y, away
 end
 
+-- Friends who are somewhere else: land doesn't change by itself near them either.
+Land.others = {} :: { { x: number, y: number } }
+local function near_others(x: number, y: number, r: number): boolean
+    for _, o in Land.others do
+        if (x - o.x) ^ 2 + (y - o.y) ^ 2 < r * r then
+            return true
+        end
+    end
+    return false
+end
+
+-- The closest circles that reach this far, for a friend who is there.
+function Land.around(x: number, y: number, within: number, most: number): { { x: number, y: number, r: number } }
+    local found: { any } = {}
+    for _, c in circles do
+        local away = math.sqrt((c.x - x) ^ 2 + (c.y - y) ^ 2) - c.r
+        if away < within then
+            table.insert(found, { x = c.x, y = c.y, r = c.r, away = away })
+        end
+    end
+    table.sort(found, function(a, b)
+        return a.away < b.away
+    end)
+    for i = #found, most + 1, -1 do
+        found[i] = nil
+    end
+    return found
+end
+
 -- One more circle at the edge of a random one, on land and at least so many metres from you. True when there was room.
 function Land.grow(px: number, py: number, away: number): boolean
     if not running or #to_load > 0 or #circles == 0 or #circles >= MOST then
@@ -3134,7 +3723,7 @@ function Land.grow(px: number, py: number, away: number): boolean
     local c = circles[math.random(#circles)]
     local turn = math.random() * math.pi * 2
     local x, y = c.x + math.cos(turn) * c.r, c.y + math.sin(turn) * c.r
-    if letter_at(square(x, y)) == nil or (x - px) ^ 2 + (y - py) ^ 2 < away * away then
+    if letter_at(square(x, y)) == nil or (x - px) ^ 2 + (y - py) ^ 2 < away * away or near_others(x, y, away) then
         return false
     end
     return Land.claim(x, y) > 0
@@ -3150,7 +3739,7 @@ local misses = 0
 local cursor = 0
 
 local function too_close(x: number, y: number, r: number, px: number, py: number, away: number): boolean
-    return (x - px) ^ 2 + (y - py) ^ 2 < (away + r) ^ 2
+    return (x - px) ^ 2 + (y - py) ^ 2 < (away + r) ^ 2 or away > 0 and near_others(x, y, away + r)
 end
 
 -- The next square that nobody holds, a few at a time from where it looked last.
@@ -5026,7 +5615,7 @@ Settings.switch({ tab = "Police", key = "radio_voice", label = "Radio voice", he
 Settings.number({ tab = "Police", key = "radio_volume", label = "Radio volume", help = "Of the voice.", unit = "%", default = 60, min = 10, max = 200, step = 10, presets = { 30, 60, 100, 150 } })
 
 local OFTEN: { [string]: number } = { ["Rarely"] = 4.0, ["Now and then"] = 2.0, ["Normal"] = 1.0, ["Often"] = 0.6 } -- times REST and QUIET
-Settings.choice({ tab = "Police", key = "radio_often", label = "How often the radio talks", help = "In every mode. When a city falls in Free Roam, it talks less and less by itself.", default = "Normal", options = { "Rarely", "Now and then", "Normal", "Often" } })
+Settings.choice({ tab = "Police", key = "radio_often", label = "How often the radio talks", help = "In every mode. When a city falls in Take Back Leonida, it talks less and less by itself.", default = "Normal", options = { "Rarely", "Now and then", "Normal", "Often" } })
 
 local cfg = Settings.values
 local called = false -- the police know nothing until somebody has died
@@ -5120,7 +5709,7 @@ Events.on("ended", function()
     free_at = math.min(free_at, Game.now + 3.0)
 end)
 
--- From Free Roam, about once a second.
+-- From Take Back Leonida, about once a second.
 Events.on("city", function(level, gap, no_police)
     if no_police and not survivors then -- whatever the police still had to say
         local call = waiting.come

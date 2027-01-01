@@ -6,14 +6,17 @@
 #
 # It only touches these, all in the folder with vodka.exe, vodka-continued.exe, larp.exe or tequila.exe:
 #   packages\grand_theft_oxygen   the mod
+#   packages\gtomod_multi         the co-op mod beside it, when it is in the download
 #   scripts\gto_backdrop*         a picture of yours behind "Which Vice City?", if you want one
 #   gto-versions                  the versions you had before, and copies of your settings
+#   VISE                          only when it is missing or older than the one in setup\vise, by VISE's own installer
 # Settings, scores and test answers are in scripts\.data and stay where they are. If they are gone, the newest copy goes back.
 param([string]$What = 'install', [string]$Folder = '', [switch]$Yes)
 
 $ErrorActionPreference = 'Stop'
 $Id = 'grand_theft_oxygen'
-$Characters = 30 # how many the characters setup makes
+$Multi = 'gtomod_multi'
+$Characters = 48 # how many the characters setup makes
 $Games = 'vodka', 'vodka-continued', 'larp', 'larpcity', 'tequila'
 $Exes = 'vodka.exe, vodka-continued.exe, larp.exe or tequila.exe'
 $Here = Split-Path -Parent $PSScriptRoot
@@ -22,6 +25,7 @@ $Remembered = Join-Path $Notes 'runner.txt'
 
 function Say([string]$Text = '', [string]$Color = 'Gray') { Write-Host "  $Text" -ForegroundColor $Color }
 function Stop-Here([string]$Text) { throw [System.InvalidOperationException]::new($Text) }
+$ViseFolder = Join-Path $PSScriptRoot 'vise'
 function At([string]$Base) { $p = $Base; foreach ($part in $args) { $p = Join-Path $p $part }; $p }
 
 # --- Which version ------------------------------------------------------------------------------------------
@@ -77,7 +81,7 @@ function Find-Runners {
     $places = @()
     $up = $Here
     for ($i = 0; $i -lt 4 -and $up; $i++) { $places += $up; $up = Split-Path -Parent $up }
-    foreach ($name in 'vodka', 'Vodka Continued', 'larp', 'larpcity', 'larp-more-better', 'Tequila') { $places += Join-Path $env:LOCALAPPDATA $name }
+    foreach ($name in 'vodka', 'vodka-continued', 'Vodka Continued', 'larp', 'larpcity', 'larp-more-better', 'Tequila') { $places += Join-Path $env:LOCALAPPDATA $name }
     $sources = At $env:LOCALAPPDATA 'AmericasLauncher' 'sources'
     if (Test-Path -LiteralPath $sources) {
         $places += @(Get-ChildItem -LiteralPath $sources -Directory | ForEach-Object { $_.FullName; Get-ChildItem -LiteralPath $_.FullName -Directory -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName } })
@@ -88,6 +92,18 @@ function Find-Runners {
         if ($runner -and $found -notcontains $runner) { $found += $runner }
     }
     $found
+}
+
+# The one that was played last: the game writes vise.log into it all the time.
+function Find-LastPlayed([string]$Usual) {
+    $best = $null
+    $when = [datetime]::MinValue
+    foreach ($runner in @($Usual) + @(Find-Runners)) {
+        if (-not $runner) { continue }
+        $log = Get-Item -LiteralPath (Join-Path $runner 'vise.log') -ErrorAction SilentlyContinue
+        if ($log -and $log.LastWriteTimeUtc -gt $when) { $best, $when = $runner, $log.LastWriteTimeUtc }
+    }
+    if ($best) { $best } else { $Usual }
 }
 
 function Show-Runner([string]$Runner) {
@@ -102,10 +118,17 @@ function Select-Runner {
     } else {
         $runner = $null
         if (Test-Path -LiteralPath $Remembered) { $runner = Get-Runner ([IO.File]::ReadAllText($Remembered)) }
+        # The logs that are wanted are those of the last game.
+        if ($What -eq 'logs') { $runner = Find-LastPlayed $runner }
         if ($runner -and -not $Yes) {
-            Say "Your game folder: $runner"
-            $answer = Read-Host '  Press Enter if that is right, or type N to pick another one'
-            if ($answer -match '^\s*n') { $runner = $null }
+            if ($What -eq 'logs') { Say "You played last in: $runner" } else { Say "Your game folder: $runner" }
+            $answer = "$(Read-Host '  Press Enter if that is right, type N to pick another one, or paste its folder here')".Trim()
+            if ($answer -match '^no?$') {
+                $runner = $null
+            } elseif ($answer -and $answer -notmatch '^y(es)?$') {
+                $runner = Get-Runner $answer
+                if (-not $runner) { Say "There is no $Exes in there." 'Yellow' }
+            }
         }
         if (-not $runner) {
             $found = @(Find-Runners)
@@ -132,13 +155,147 @@ function Select-Runner {
         }
     }
     New-Item -ItemType Directory -Force -Path $Notes | Out-Null
-    [IO.File]::WriteAllText($Remembered, $runner)
+    if ($What -ne 'logs' -or -not (Test-Path -LiteralPath $Remembered)) { [IO.File]::WriteAllText($Remembered, $runner) }
     $runner
 }
 
 function Assert-GameClosed {
     $running = @(Get-Process -Name ($Games + 'tequila-native') -ErrorAction SilentlyContinue)
     if ($running.Count -gt 0) { Stop-Here "The game is still running ($($running[0].ProcessName).exe). Close it and start this again. Nothing was changed." }
+}
+
+# --- VISE ---------------------------------------------------------------------------------------------------
+
+# VISE runs the mod. Its official release comes along unchanged, in setup\vise. It goes in only where VISE is missing, older than
+# that one, or the small one that can't run scripts, and only by VISE's own installer. That one leaves vise.ini, the VISE Menu's
+# settings, and everybody's scripts and plugins alone. A newer VISE is never touched.
+function Test-Vise([string]$Runner) { Test-Path -LiteralPath (Join-Path $Runner 'vise_core.dll') }
+
+# From the file that VISE itself reads its version from, or the one that it wrote at the top of its log the last time
+# the game ran. Or nothing.
+function Get-ViseVersion([string]$Runner) {
+    if (-not (Test-Vise $Runner)) { return }
+    try {
+        $found = [regex]::Match([IO.File]::ReadAllText((Join-Path $Runner 'vise-bundle.json')), '"version"\s*:\s*"v?(\d+\.\d+(\.\d+)?)')
+        if ($found.Success) { return [version]$found.Groups[1].Value }
+    } catch { }
+    $log = Join-Path $Runner 'vise.log'
+    if (-not (Test-Path -LiteralPath $log)) { return }
+    try {
+        $top = (Get-Content -LiteralPath $log -TotalCount 60) -join "`n"
+        $found = [regex]::Match($top, '\bversion=v?(\d+\.\d+(\.\d+)?)')
+        if ($found.Success) { return [version]$found.Groups[1].Value }
+    } catch { }
+}
+
+# One setting from vise.ini, or nothing.
+function Get-ViseSetting([string]$Runner, [string]$Name) {
+    try {
+        $found = [regex]::Match([IO.File]::ReadAllText((Join-Path $Runner 'vise.ini')), "(?im)^[ \t]*$Name[ \t]*=[ \t]*([^;#\r\n]*)")
+        if ($found.Success) { return $found.Groups[1].Value.Trim() }
+    } catch { }
+}
+
+# Whether that VISE can run scripts. Vodka Continued's "Quit Game" puts in a small VISE without that part.
+function Test-ViseScripts([string]$Runner) {
+    $plugins = Get-ViseSetting $Runner 'plugins_dir'
+    if (-not $plugins) { $plugins = 'plugins' }
+    [bool]@(Get-ChildItem -LiteralPath (Join-Path $Runner $plugins) -Recurse -Filter 'vise-luau.asi*' -ErrorAction SilentlyContinue).Count
+}
+
+function Get-IncludedVise {
+    $about = Join-Path $ViseFolder 'about.txt'
+    if (-not (Test-Path -LiteralPath $about)) { return }
+    $it = @{}
+    foreach ($m in [regex]::Matches([IO.File]::ReadAllText($about), '(?m)^(version|file|sha256)=([^\r\n]+)')) { $it[$m.Groups[1].Value] = $m.Groups[2].Value.Trim() }
+    $it.Zip = Join-Path $ViseFolder $it.file
+    if (Test-Path -LiteralPath $it.Zip) { $it }
+}
+
+function Get-ViseManifest([string]$Runner) {
+    try { ConvertFrom-Json ([IO.File]::ReadAllText((Join-Path $Runner '.vise-install-manifest.json'))) } catch { }
+}
+
+# Starts VISE's own installer. What it says goes to vise-install.txt in the notes. Returns nothing when all went well.
+function Start-ViseInstaller($Vise, [string]$Order) {
+    if ((Get-FileHash -LiteralPath $Vise.Zip -Algorithm SHA256).Hash -ne $Vise.sha256) { return 'Its file is damaged. Download the zip again.' }
+    $temp = Join-Path ([IO.Path]::GetTempPath()) "gto-vise-$([Guid]::NewGuid().ToString('N').Substring(0, 8))"
+    [IO.Directory]::CreateDirectory($Notes) | Out-Null
+    $log = Join-Path $Notes 'vise-install.txt'
+    try {
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [IO.Compression.ZipFile]::ExtractToDirectory($Vise.Zip, $temp)
+        $cmd = Get-ChildItem -LiteralPath $temp -Recurse -Filter 'Install-VISE.cmd' | Select-Object -First 1
+        if (-not $cmd) { return 'Its installer is missing. Your antivirus may have taken it.' }
+        # As one text, with quotes around the whole of it, so that spaces and signs like & in a folder's name are fine.
+        $run = Start-Process -FilePath $env:ComSpec -ArgumentList "/d /s /c `"`"$($cmd.FullName)`" $Order > `"$log`" 2>&1 < nul`"" -NoNewWindow -Wait -PassThru
+        if ($run.ExitCode -eq 0) { return }
+        $said = Get-Content -LiteralPath $log -ErrorAction SilentlyContinue | Where-Object { $_ -match '\[ERROR\]' } | Select-Object -First 1
+        if ($said) { return "$said".Replace('[ERROR]', '').Trim() }
+        "Its installer stopped with number $($run.ExitCode). What it said is in $log"
+    } catch { $_.Exception.Message }
+    finally { try { if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Recurse -Force } } catch { } }
+}
+
+# What is there of VISE now goes to gto-versions first, so there is a way back. Returns the folder.
+function Save-Vise([string]$Runner, [string]$Was) {
+    $to = At $Runner 'gto-versions' "VISE $Was, $(Get-Date -Format 'yyyy-MM-dd-HHmmss')"
+    $files = @('vise_core.dll', 'xinput1_4.dll', 'ViceHook.dll', 'ViceHook.ini', 'vise.ini', 'vise-bundle.json', '.vise-install-manifest.json' | ForEach-Object { Join-Path $Runner $_ })
+    $plugins = At $Runner 'plugins'
+    foreach ($place in $plugins, (At $plugins '.disabled')) {
+        $files += @(Get-ChildItem -LiteralPath $place -Filter 'vise*' -File -Force -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
+    }
+    $from = (Get-Item -LiteralPath $Runner).FullName.TrimEnd('\', '/')
+    foreach ($file in $files) {
+        if (-not (Test-Path -LiteralPath $file)) { continue }
+        $target = Join-Path $to $file.Substring($from.Length).TrimStart('\', '/')
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
+        Copy-Item -LiteralPath $file -Destination $target
+    }
+    $to
+}
+
+function Set-Vise([string]$Runner) {
+    $vise = Get-IncludedVise
+    if (-not $vise) {
+        if (-not (Test-Vise $Runner)) { Say 'VISE does not seem to be in that folder, and the mod needs it. The guide shows how to install it.' 'Yellow' }
+        return
+    }
+    $had = Test-Vise $Runner
+    $now = Get-ViseVersion $Runner
+    $small = $had -and -not (Test-ViseScripts $Runner)
+    if ($now -and $now -ge [version]$vise.version -and -not $small) { Say "VISE is version $now, which is fine. It stays as it is."; return }
+    # Newer than ours but without its scripts part: ours would be a step back, so only the player can put that right.
+    if ($now -and $now -gt [version]$vise.version) { Say "VISE is version $now, but the part that runs scripts is missing. Install that VISE again." 'Yellow'; return }
+    if (-not $had) { Say "VISE runs the mod, and it is not in there yet. VISE $($vise.version) by letilav0 goes in." }
+    elseif ($small) { Say "The VISE in there is a small one that can't run mods like this one. VISE $($vise.version) goes over it." }
+    elseif ($now) { Say "VISE is version $now. Everybody who plays together should have $($vise.version), so it becomes that one." }
+    else { Say "VISE doesn't say which version it is. VISE $($vise.version) goes over it." }
+    if ($had) {
+        Say 'Your vise.ini, your VISE Menu settings and other mods stay.'
+        if (-not $Yes -and "$(Read-Host '  Press Enter to do that, or type K to keep the VISE you have')".Trim() -match '^(k|n)') { Say 'VISE stays as it is.'; return }
+    }
+    $kept = $null
+    # Whoever has one keeps the menu that they chose, or that they chose to go without.
+    $menu = 'vise'
+    try {
+        if ($had) {
+            $name = if ($now) { "$now" } else { 'before' }
+            $kept = Save-Vise $Runner $name
+            $manifest = Get-ViseManifest $Runner
+            if ($manifest -and $manifest.trainer_menu -match '^(vise|kerosene|kerosene-only|none)$') { $menu = $manifest.trainer_menu }
+            elseif (-not $small -and -not (Test-Path -LiteralPath (At $Runner 'plugins' 'vise-menu.asi'))) { $menu = 'none' }
+        }
+        $bad = Start-ViseInstaller $vise "/install `"$Runner`" -Menu $menu"
+    } catch { $bad = $_.Exception.Message }
+    if (-not $bad) {
+        foreach ($file in 'vise_core.dll', 'xinput1_4.dll') {
+            if (-not (Test-Path -LiteralPath (Join-Path $Runner $file)) -and -not (Test-Path -LiteralPath (Join-Path $Runner "$file.off"))) { $bad = "$file is not there afterwards. Your antivirus may have taken it." }
+        }
+    }
+    if ($bad) { Say "VISE did not go in: $bad" 'Yellow'; Say 'The mod goes in all the same. Please send the file vise-install.txt with the logs.' 'Yellow' }
+    else { Say "VISE $($vise.version) is in." 'Green' }
+    if ($kept) { Say "The VISE you had is in $kept. To go back, close the game and copy what is in there over your game folder." }
 }
 
 # --- Putting a version in -----------------------------------------------------------------------------------
@@ -223,6 +380,49 @@ function Set-Version([string]$Runner, [string]$From) {
     }
 }
 
+# The co-op mod, a folder of its own beside the mod. It only works with the version it came with, so no old one is kept.
+function Set-Multi([string]$Runner) {
+    $from = Join-Path $Here $Multi
+    if (-not (Get-Version $from)) { return }
+    $live = At $Runner 'packages' $Multi
+    $fresh = At $Runner 'gto-versions' "incoming-co-op-$(Get-Date -Format 'yyyy-MM-dd-HHmmss')"
+    Copy-Item -LiteralPath $from -Destination $fresh -Recurse -Force
+    if (-not (Test-Same $from $fresh)) {
+        Remove-Item -LiteralPath $fresh -Recurse -Force
+        Stop-Here 'The mod is in, but the co-op part did not copy well. Is the disk full? Without it you play alone, as always.'
+    }
+    if (Test-Path -LiteralPath $live) { Remove-Item -LiteralPath $live -Recurse -Force }
+    Move-Item -LiteralPath $fresh -Destination $live
+    Say "Co-op is in too, as a mod of its own: packages\$Multi. Take that folder out to play without it." 'Green'
+}
+
+# VISE lets one script hold 16 MB and stops the game for a moment to empty it when it is nearly full. Ours comes close while playing
+# together, so it gets 32 MB, the most VISE takes. Only when no line about it is there yet, and all the rest stays byte for byte.
+function Set-Memory([string]$Runner) {
+    $ini = Join-Path $Runner 'vise.ini'
+    if (-not (Test-Path -LiteralPath $ini)) { return }
+    try {
+        $plain = [Text.Encoding]::GetEncoding(28591)
+        $text = [IO.File]::ReadAllText($ini, $plain)
+        if ($text -match '(?im)^[ \t]*max_memory_bytes[ \t]*=') { return }
+        $end = if ($text.Contains("`r`n")) { "`r`n" } else { "`n" }
+        $line = 'max_memory_bytes = 33554432'
+        $section = [regex]::Match($text, '(?im)^[ \t]*\[luau\][^\r\n]*(\r?\n|\z)')
+        if ($section.Success) {
+            $at = $section.Index + $section.Length
+            $before = $text.Substring(0, $at)
+            if (-not $before.EndsWith("`n")) { $before += $end }
+            $new = $before + $line + $end + $text.Substring($at)
+        } else {
+            if ($text -and -not $text.EndsWith("`n")) { $text += $end }
+            $new = $text + $end + '[luau]' + $end + $line + $end
+        }
+        Copy-Item -LiteralPath $ini -Destination (Join-Path (Join-Path $Runner 'gto-versions') "vise-$(Get-Date -Format 'yyyy-MM-dd-HHmmss').ini")
+        [IO.File]::WriteAllText($ini, $new, $plain)
+        Say 'Our scripts may use up to 32 MB now, so that the game stands still less often. That is one line in vise.ini: max_memory_bytes. A copy of the old file is in gto-versions.' 'Green'
+    } catch { Say "The line for more memory could not be put into vise.ini: $($_.Exception.Message) Everything else is in place." 'Yellow' }
+}
+
 function Install-Mod {
     $source = Join-Path $Here $Id
     $new = Get-Version $source
@@ -232,14 +432,14 @@ function Install-Mod {
     Assert-GameClosed
     $now = Get-Version (At $runner 'packages' $Id)
     if ($now) { Say "In your game now: $now" } else { Say 'The mod is not in your game yet.' }
-    if (-not (Test-Path -LiteralPath (Join-Path $runner 'vise_core.dll'))) {
-        Say 'VISE does not seem to be in that folder, and the mod needs it. The guide shows how to install it.' 'Yellow'
-    }
     if (-not $Yes) {
         $answer = Read-Host "  Press Enter to put $new in, or type N to stop"
         if ($answer -match '^\s*n') { Stop-Here 'Stopped. Nothing was changed.' }
     }
+    Set-Vise $runner
     Set-Version $runner $source
+    Set-Multi $runner
+    Set-Memory $runner
     # The All-In-One download has the characters setup in here, adds them after this, and says itself how that went.
     if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'characters'))) { Show-Characters $runner }
 }
@@ -248,8 +448,8 @@ function Install-Mod {
 function Show-Characters([string]$Runner) {
     $have = @(Get-ModFolders $Runner | ForEach-Object { Get-ChildItem -LiteralPath $_ -Recurse -Filter '*.character' }).Count
     Say
-    Say 'This download is only the mod. Our characters, skins and clothes come with the All-In-One download.'
-    if ($have -lt $Characters) { Say "Your game has $have of our $Characters characters. Get the All-In-One download to see them all." 'Yellow' }
+    Say 'This download is only the mod. Our characters, skins and clothes come with the Full download.'
+    if ($have -lt $Characters) { Say "Your game has $have of our $Characters characters. Take the Full download to see them all." 'Yellow' }
 }
 
 function Switch-Version {
@@ -347,6 +547,8 @@ function Get-Summary([string]$Runner) {
     $version = Get-Version (At $Runner 'packages' $Id)
     if (-not $version) { $version = 'not installed' }
     $lines += "Mod: $version"
+    $coop = Get-Version (At $Runner 'packages' $Multi)
+    if ($coop) { $lines += "Co-op mod: $coop" }
     $lines += "Game folder: $Runner"
     try {
         $lines += "Windows: $((Get-CimInstance Win32_OperatingSystem).Caption) $([Environment]::OSVersion.Version)"
@@ -363,6 +565,13 @@ function Get-Summary([string]$Runner) {
     $lines -join "`r`n"
 }
 
+# What the runner wrote about crashes: data\<number>\crashes.log, the newest one.
+function Find-Crashes([string]$Runner) {
+    $found = Get-ChildItem -Path (Join-Path $Runner 'data\*\crashes.log'), (Join-Path $Runner 'crashes.log') -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
+    if ($found) { return $found.FullName }
+    return (Join-Path $Runner 'crashes.log')
+}
+
 function Save-Logs {
     $runner = Select-Runner
     $stamp = Get-Date -Format 'yyyy-MM-dd-HHmm'
@@ -371,6 +580,16 @@ function Save-Logs {
     try {
         $wanted = [ordered]@{
             'vise.log'               = Join-Path $runner 'vise.log'
+            'gto-coop-log.txt'       = Join-Path $runner 'gto-coop-log.txt'
+            'gto-coop-log-1.txt'     = Join-Path $runner 'gto-coop-log-1.txt'
+            'gto-coop-log-2.txt'     = Join-Path $runner 'gto-coop-log-2.txt'
+            'gto-coop-log-3.txt'     = Join-Path $runner 'gto-coop-log-3.txt'
+            'gto-coop-log-4.txt'     = Join-Path $runner 'gto-coop-log-4.txt'
+            'gto-coop-log-5.txt'     = Join-Path $runner 'gto-coop-log-5.txt'
+            'gto-coop-recording.txt'   = Join-Path $runner 'gto-coop-recording.txt'
+            'gto-coop-recording-1.txt' = Join-Path $runner 'gto-coop-recording-1.txt'
+            'gto-coop-recording-2.txt' = Join-Path $runner 'gto-coop-recording-2.txt'
+            'crashes.log'            = Find-Crashes $runner
             'vicerpf_mods.log'       = Find-InMods $runner 'vicerpf_mods.log'
             'characters-loader.txt'  = Find-InMods $runner 'Custom Characters' 'loader' 'log.txt'
             'characters-list.txt'    = Find-InMods $runner 'Custom Characters' 'loader' 'list.txt'
@@ -386,6 +605,13 @@ function Save-Logs {
         }
         foreach ($name in $wanted.Keys) {
             if (Test-Path -LiteralPath $wanted[$name] -PathType Leaf) {
+                if ($name -like 'gto-coop-recording*') { # whole, or it can't be played again. It never holds names or codes
+                    try {
+                        Copy-Item -LiteralPath $wanted[$name] -Destination (Join-Path $work $name)
+                        Say $name
+                    } catch { Say "$name could not be copied. Close the game and try again." 'Yellow' }
+                    continue
+                }
                 $text = Read-Log $wanted[$name]
                 if ($name -eq 'settings.json') {
                     try {

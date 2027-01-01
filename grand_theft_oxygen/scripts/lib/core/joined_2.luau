@@ -130,6 +130,7 @@ type One = {
     leans: number, -- -1 or 1
     heading: number?,
     bleeds_at: number,
+    theirs: boolean?, -- a friend did it, and their game says when it dies
     sprays: { { number } }?, -- where the burst was, till the body is gone from there
 }
 type Piece = {
@@ -512,7 +513,7 @@ local function make_room()
 end
 
 -- True when there is a hole now.
-local function blast(z: any, dx: number, dy: number, long: number?): boolean
+local function blast(z: any, dx: number, dy: number, long: number?, theirs: boolean?): boolean
     ask_for_everything()
     local ped = z.ped
     local a = middle(ped)
@@ -524,7 +525,7 @@ local function blast(z: any, dx: number, dy: number, long: number?): boolean
     holed[ped] = true
     braced[ped] = nil
     last_leant = leans
-    local one: One = { z = z, ped = ped, at = Game.now, dx = dx, dy = dy, front = dx * a.m[1][2] + dy * a.m[2][2] < 0, state = "done", since = Game.now, prop = nil, lined_at = nil, settled = false, rests = Bodies.unsettled(), empty = false, long = long, leans = leans, heading = Game.call("ENTITY::GET_ENTITY_HEADING", "h->f32", ped), bleeds_at = math.huge, sprays = {}, view = view }
+    local one: One = { z = z, ped = ped, at = Game.now, dx = dx, dy = dy, front = dx * a.m[1][2] + dy * a.m[2][2] < 0, state = "done", since = Game.now, prop = nil, lined_at = nil, settled = false, rests = Bodies.unsettled(), empty = false, long = long, leans = leans, heading = Game.call("ENTITY::GET_ENTITY_HEADING", "h->f32", ped), bleeds_at = math.huge, sprays = {}, view = view, theirs = theirs }
     local flown = burst(one, a)
     make_room()
     one.prop = line(ped, leans)
@@ -548,7 +549,10 @@ local function blast(z: any, dx: number, dy: number, long: number?): boolean
         end
     end
     table.insert(all, one)
-    Events.fire("holed", z)
+    Events.fire("holed", z, theirs)
+    if not theirs then
+        Events.fire("gore", z, string.format("o %d %d", dx * 100, dy * 100))
+    end
     note(string.format("right through, from the %s, %d pieces fly, %s, %s", if one.front then "front" else "back", flown, if one.prop ~= nil then "with a lining" else "without a lining", how))
     return true
 end
@@ -686,7 +690,7 @@ end
 
 local function finish(one: One)
     to_state(one, "done")
-    if one.z.ped == one.ped and Game.exists(one.ped) and not Game.dead(one.ped) then
+    if not one.theirs and one.z.ped == one.ped and Game.exists(one.ped) and not Game.dead(one.ped) then
         Hits.bonus(one.z, FULL, player_ped())
     end
 end
@@ -927,6 +931,13 @@ Events.on("landed", function(z, hits, head)
     local dx, dy = shot_at(z, player)
     if dx ~= nil then
         blast(z, dx, dy)
+    end
+end)
+
+Events.on("gore_from", function(z, word)
+    local dx, dy = string.match(word, "^o (%-?%d+) (%-?%d+)$")
+    if dx ~= nil and may_have_one(z) and Bodies.may_break(z) then
+        blast(z, tonumber(dx) :: number / 100, tonumber(dy) :: number / 100, nil, true)
     end
 end)
 
@@ -2070,7 +2081,7 @@ function Outbreak.status(): string
 end
 
 -- These come before the settings that zombies.luau adds, so their tab is the first one.
-Settings.choice({ tab = "Play", key = "mode", label = "Mode", help = "What starts when you press the button. Switching takes effect the next time you start.", default = names[1], options = names })
+Settings.choice({ tab = "Play", key = "mode", label = "Mode", help = "What starts when you press the button. Switching takes effect the next time you start.", default = names[1], options = names, renamed = { ["Free Roam"] = "Take Back Leonida" } })
 Settings.action({
     tab = "Play",
     key = "toggle",
@@ -2138,6 +2149,16 @@ function Outbreak.has(name: string): (boolean, boolean)
     return mode ~= nil, mode ~= nil and mode.trial ~= nil
 end
 
+-- What of a mode stays for the next time, in words, or nil: `saved` in modes.luau.
+local function kept_of(mode: any): string?
+    for _, entry in listed :: any do
+        if mode ~= nil and entry.name == mode.name and not require("@/core/joined_2")("core/score").practice then
+            return entry.saved
+        end
+    end
+    return nil
+end
+
 -- Writes the final counts to vise.log, with every cause of death, add-ons' own included.
 local function log_result()
     local stats = Zombies.stats
@@ -2151,7 +2172,8 @@ local function log_result()
 end
 
 -- Ends whatever is running. Every zombie drops. Called off means that it doesn't count: no scorecard and no best score.
-function Outbreak.finish(reason: string, called_off: boolean?)
+-- By you: with the start key or the menu. Then it ends with the same words in every mode, unless you had won already.
+function Outbreak.finish(reason: string, called_off: boolean?, by_you: boolean?)
     if Outbreak.phase == "off" then
         return
     end
@@ -2164,6 +2186,11 @@ function Outbreak.finish(reason: string, called_off: boolean?)
         result = if worked then answer else nil
         if not worked then
             Host.problem("a mode has no result: " .. tostring(answer))
+        end
+        if by_you and result ~= nil and not result.keeps_title and not require("@/core/joined")("core/goal").won then
+            local kept = kept_of(mode)
+            result.title = "Called off"
+            result.line = result.reached or (if kept ~= nil then "You ended it yourself, and " .. kept else "You ended it yourself")
         end
     end
     Outbreak.phase = "off"
@@ -2239,7 +2266,8 @@ function Outbreak.tick(step: number)
     if want_toggle then
         want_toggle = false
         if Outbreak.phase ~= "off" then
-            Outbreak.finish(if Outbreak.mode ~= nil and Outbreak.mode.name == "Holdout" then "See you at your base" else "The outbreak is over")
+            local kept = kept_of(Outbreak.mode)
+            Outbreak.finish(if kept ~= nil then "You called it off, and " .. kept else "You called it off", nil, true)
         elseif Game.valid(player) then
             start(player)
         end
@@ -2463,7 +2491,7 @@ local REST = {
 local STANDS, STANDS_EVERY = 600, 0.4 -- milliseconds that you are told to stand still, and seconds until the next time
 local LOOKS = { "LOOK_LR", "LOOK_UD" }
 
-Settings.switch({ tab = "Display", key = "menu_pauses", label = "Game waits in this menu", help = "Off lets you watch what a change does.", default = true })
+Settings.switch({ tab = "Display", key = "menu_pauses", label = "Game waits in this menu", help = "Off: watch what a change does. Never in co-op.", default = true })
 
 local cfg = Settings.values
 
@@ -2573,10 +2601,10 @@ end
 -- Every frame, with whether the settings are open. Returns the real seconds since the last frame while the game waits.
 function Pause.tick(open: boolean): number
     local now = Host.seconds()
-    if not open or now == nil or not cfg.menu_pauses then
+    if not open or now == nil or not Game.waits(cfg.menu_pauses) then
         Pause.release()
         if open and cfg.menu_mouse then -- the mouse is for the settings then, and the rest goes on
-            block(MOUSE_ACTIONS)
+            block(if Game.together() then ACTIONS else MOUSE_ACTIONS)
             if not View.holds() then
                 block(LOOKS)
             end
@@ -2663,8 +2691,9 @@ local list: { Pickup } = {}
 local marks = Host.new_map_marks()
 local next_look = 0.0
 local next_puff = 0.0
+Pickups.list = list
 
--- Needs x, y, z (on the ground), color and on_take, and mostly a model.
+-- Needs x, y, z (on the ground), color and on_take.
 function Pickups.add(spec: any): Pickup
     local p = table.clone(spec) :: Pickup
     if not p.unmarked then
@@ -4012,9 +4041,9 @@ function Score.time(): string
     return string.format("%d:%02d", seconds // 60, seconds % 60)
 end
 
--- The preset this counts for. Changing something on the way makes it Custom.
+-- The preset this counts for.
 function Score.level(): string
-    return if Presets.changes == level_changes then level else "Custom"
+    return if Score.team then "Co-op" elseif Presets.changes == level_changes then level else "Custom"
 end
 
 local function number(key: string): number?
@@ -4089,7 +4118,7 @@ local function save_chased(z)
 end
 
 Events.on("died", function(z, cause)
-    if cause ~= "shot" then
+    if cause ~= "shot" or Score.taken ~= nil and Score.taken(z) then
         return
     end
     local kill = Hits.kill(z, Game.call("PLAYER::PLAYER_PED_ID", "->h"))
@@ -4761,6 +4790,20 @@ Settings.choice({ tab = "Display", key = "blood_spray", label = "Blood spray", h
 
 local cfg = Rules.values
 
+local function effect_now(effect: string, x: number, y: number, z: number, heading: number)
+    Game.call("GRAPHICS::USE_PARTICLE_FX_ASSET", "u32->", Host.hash(ASSET))
+    Game.call("GRAPHICS::_TRIGGER_PARTICLE_FX_NON_LOOPED_AT_COORD", "u32,v3,v3,f32,b,b,b,b,i32->i32", Host.hash(effect), x, y, z, 0.0, 0.0, heading, 1.0, false, false, false, false, 0)
+end
+-- On top, for what a friend did. `most` a frame.
+local outs, outs_at = 0, 0.0
+function Spurts.out(x: number, y: number, z: number, heading: number, most: number)
+    outs = if outs_at == Game.now then outs + 1 else 1
+    outs_at = Game.now
+    if cfg.blood_spray ~= NONE and outs <= most then
+        effect_now(if most > 1 then EFFECTS[BIG] else EFFECTS[SMALL], x, y, z, heading)
+    end
+end
+
 -- Turned this way, in radians.
 function Spurts.play(x: number, y: number, z: number, heading: number)
     local effect = EFFECTS[cfg.blood_spray]
@@ -4775,8 +4818,7 @@ function Spurts.play(x: number, y: number, z: number, heading: number)
         Spurts.told = true
         Host.log("blood spray: " .. effect)
     end
-    Game.call("GRAPHICS::USE_PARTICLE_FX_ASSET", "u32->", Host.hash(ASSET))
-    Game.call("GRAPHICS::_TRIGGER_PARTICLE_FX_NON_LOOPED_AT_COORD", "u32,v3,v3,f32,b,b,b,b,i32->i32", Host.hash(effect), x, y, z, 0.0, 0.0, heading, 1.0, false, false, false, false, 0)
+    effect_now(effect, x, y, z, heading)
 end
 
 return Spurts
@@ -4878,7 +4920,7 @@ end
 parts["core/survivor_lines"] = function()
 -- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
 --
--- What the radio says while a city falls in Free Roam: a file name in assets/radio and the words. art/make_radio.py
+-- What the radio says while a city falls in Take Back Leonida: a file name in assets/radio and the words. art/make_radio.py
 -- records them.
 
 return {
@@ -4978,8 +5020,7 @@ end
 parts["core/travel"] = function()
 -- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
 --
--- Takes you somewhere at once, with the vehicle you are in. The place is loaded first, so that you do not fall
--- through the ground. Only the test runs use it.
+-- Takes you somewhere at once, with your vehicle. The place is loaded first, or you would fall.
 
 local Events = require("@/core/joined_base")("core/events")
 local Game = require("@/core/joined_base")("core/game")
@@ -4996,7 +5037,7 @@ local OVER = 0.15 -- metres above the ground that it is let go
 
 local Travel = {}
 
-type Trip = { x: number, y: number, z: number, thing: string, in_car: boolean, since: number, scene: boolean, heading: number?, landed_at: number?, rests: number?, landings: number }
+type Trip = { x: number, y: number, z: number, thing: string, in_car: boolean, since: number, scene: boolean, heading: number?, landed_at: number?, rests: number?, landings: number, where: (() -> (number?, number, number, number))? }
 local trip: Trip? = nil
 local next_look = 0.0
 
@@ -5026,7 +5067,8 @@ function Travel.face(thing: string, heading: number)
 end
 
 -- `heading` is the way to face there, in radians.
-function Travel.to(player: string, x: number, y: number, z: number, heading: number?)
+-- `where` is asked once more when the place has loaded, for somebody who walks on.
+function Travel.to(player: string, x: number, y: number, z: number, heading: number?, where: (() -> (number?, number, number, number))?)
     finish()
     local in_car = Game.in_vehicle(player)
     local thing = if in_car then Game.call("PED::GET_VEHICLE_PED_IS_USING", "h,b->h", player, false) else player
@@ -5039,7 +5081,7 @@ function Travel.to(player: string, x: number, y: number, z: number, heading: num
         Game.call("STREAMING::LOAD_SCENE_STOP", "->")
     end
     local scene = Game.call("STREAMING::LOAD_SCENE_START_SPHERE", "v3,f32,i32->b", x, y, z, AROUND, 0) == true
-    trip = { x = x, y = y, z = z, thing = thing, in_car = in_car, since = Game.now, scene = scene, heading = heading, landed_at = nil, rests = nil, landings = 0 }
+    trip = { x = x, y = y, z = z, thing = thing, in_car = in_car, since = Game.now, scene = scene, heading = heading, landed_at = nil, rests = nil, landings = 0, where = where }
     next_look = 0.0
 end
 
@@ -5076,6 +5118,12 @@ local function height_of(thing: string): number
 end
 
 local function land(t: Trip)
+    if t.where ~= nil and t.landings == 0 then
+        local x, y, z, heading = t.where()
+        if x ~= nil and Game.distance(x, y, z, t.x, t.y, t.z) < AROUND then
+            t.x, t.y, t.z, t.heading = x, y, z, heading
+        end
+    end
     t.landed_at = Game.now
     t.landings += 1
     local z = t.z + 1
@@ -5090,7 +5138,7 @@ local function land(t: Trip)
     end
     if t.in_car then
         Game.call("VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY", "h,b,i32,b->b", t.thing, true, 0, true)
-    else
+    elseif t.where == nil or math.abs((Spots.under(t.x, t.y, t.z + 0.5) or -999) - t.z) < 2 then -- else down to the sea bed
         Game.call("ENTITY::PLACE_ENTITY_ON_GROUND_PROPERLY", "h,b->b", t.thing, false)
     end
     Game.call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", t.thing, false)
@@ -5486,7 +5534,7 @@ local function choose(): string
         return cfg.menu_view
     end
     -- When the game goes on behind the settings, a still camera would lose you.
-    return if not cfg.menu_pauses or deaf then PUT_BACK else STILL
+    return if not Game.waits(cfg.menu_pauses) or deaf then PUT_BACK else STILL
 end
 
 local function open(now: number)
@@ -5499,7 +5547,7 @@ local function open(now: number)
     clicks, cuts_work = 0, true
     shaken, shaken_at = is_shaken(), now
     -- While the game goes on, the camera still comes round behind you when you have just stopped running.
-    calm_since = if shaken or not cfg.menu_pauses then now else nil
+    calm_since = if shaken or not Game.waits(cfg.menu_pauses) then now else nil
     if way == FREE then
         return
     end
@@ -5552,7 +5600,7 @@ end
 -- radians: to the left, and up.
 function View.tick(open_now: boolean): (number, number)
     local now = Host.seconds()
-    if not open_now or now == nil or not (cfg.menu_pauses or cfg.menu_mouse) or not Host.game_ready() then
+    if not open_now or now == nil or not (Game.waits(cfg.menu_pauses) or cfg.menu_mouse) or not Host.game_ready() then
         View.release()
         return 0, 0
     end
@@ -5576,7 +5624,7 @@ function View.tick(open_now: boolean): (number, number)
             calm_since = now
         end
         last_pitch, last_heading, cut = pitch, heading, false
-        if shaken and not cfg.menu_pauses then -- the game goes on, so it can swing again at any time
+        if shaken and not Game.waits(cfg.menu_pauses) then -- the game goes on, so it can swing again at any time
             return 0, 0
         end
         settled = now - calm_since > CALM or (not shaken and now - shaken_at > LONGEST)

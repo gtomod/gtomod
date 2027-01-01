@@ -5,9 +5,235 @@
 local parts: { [string]: () -> any } = {}
 local made: { [string]: any } = {}
 
-parts["modes/cleanup"] = function()
--- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+parts["roam/far"] = function()
+-- Take Back Leonida for a friend who is too far off to share the host's city. Their own game makes the zombies there, in the land
+-- that the host tells them about, and tells the host what they clear. The map of who holds what is always the host's.
 --
+-- As events, which arrive once and in order:
+--   host to a friend  "fland <kills to clear> <zombies> <air is good for them, 0 or 1> <x> <y> <radius>;...", "fland -" when it is over
+--   a friend to host  "fclear <x> <y>", "fbite <x> <y>", in metres
+
+local City = require("@/core/shared_city")("core/shared_city")
+local Coop = require("@/core/joined_extras_2")("core/coop")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
+local Host = require("@/host")
+local Notices = require("@/core/joined_base")("ui/notices")
+local Outbreak = require("@/core/joined_2")("core/outbreak")
+local Score = require("@/core/joined_2")("core/score")
+local Wave = require("@/core/joined_2")("core/wave")
+local Zombies = require("@/core/zombies")
+
+local Far = {}
+Far.SEES = 400.0 -- metres around a friend from which they hear of land
+Far.MOST = 12 -- circles
+Far.TRUSTS = 250.0 -- metres between where a friend is and what they say they did
+Far.on_clear = nil :: ((number, number, number) -> ())?
+Far.on_bite = nil :: ((number, number, number) -> ())?
+
+local AGAIN_EVERY = 5.0 -- seconds: the same once more, so that the friend knows that it still holds
+local EVERY = 1.0
+local OLD = 15.0 -- seconds without a word, and it is over
+local LEAVES = 20.0 -- seconds outside zombie land
+local JUST_OUTSIDE = 40.0 -- metres at which a kill still counts
+local COMES_EVERY = 1.5
+local LEFT_BEHIND = 130.0
+local REST = 60.0 -- seconds after you have ended it yourself
+local MORE = 40.0 -- metres: as in core/shared_city, where somebody who is in keeps in for so much longer
+
+-- The host's side -------------------------------------------------------------------------------------------
+
+local said: { [number]: { text: string, at: number, next: number } } = {}
+
+function Far.is_apart(away: number): boolean
+    return not City.on or away > City.reach + MORE
+end
+
+function Far.tell(slot: number, apart: boolean, circles: { any }, clear: number, zombies: number, air: boolean)
+    local was = said[slot]
+    if was ~= nil and Game.now < was.next or was == nil and not apart then
+        return
+    end
+    local text = "fland -"
+    if apart then
+        local words = {}
+        for _, c in circles do
+            table.insert(words, string.format("%.0f %.0f %.0f", c.x, c.y, c.r))
+        end
+        text = string.format("fland %d %d %d %s", clear, zombies, if air then 1 else 0, table.concat(words, ";"))
+    end
+    if was == nil or was.text ~= text or Game.now - was.at >= AGAIN_EVERY and apart then
+        Coop.tell(slot, text)
+        said[slot] = { text = text, at = Game.now, next = Game.now + EVERY }
+    else
+        was.next = Game.now + EVERY
+    end
+end
+
+function Far.over()
+    for slot in said do
+        Coop.tell(slot, "fland -")
+    end
+    table.clear(said)
+end
+
+-- The friend's side -----------------------------------------------------------------------------------------
+
+type Circle = { x: number, y: number, r: number }
+local land: { Circle } = {}
+local heard_at = -math.huge
+local clear_at, most = 8, 8
+local kills, inside, in_at, rests_until = 0, false, 0.0, 0.0
+local plays = false
+local next_look = 0.0
+
+local rules: { [string]: any } = { limit_on = false, police_come = false, lose_radius = LEFT_BEHIND }
+local NAME = "On your own"
+local Mode: any = { silent = true, finder = true, apart = true, rules = rules }
+
+local function running(): boolean
+    return Outbreak.phase ~= "off" and Outbreak.mode == Mode
+end
+
+local function edge(x: number, y: number): number
+    local best = math.huge
+    for _, c in land do
+        best = math.min(best, math.sqrt((c.x - x) ^ 2 + (c.y - y) ^ 2) - c.r)
+    end
+    return best
+end
+
+function Mode.start()
+    kills, in_at = 0, Game.now
+    Wave.reset()
+    Notices.say(string.format("This is zombie land. Kill %d of them to clear it for all of you", clear_at))
+end
+function Mode.thought(player: string)
+    if Game.dead(player) then
+        Outbreak.finish("They got you. That place is still theirs", true)
+    elseif inside then
+        Wave.tick(player, math.min(most, Zombies.limit), COMES_EVERY)
+    elseif Game.now - in_at > LEAVES then
+        plays = false
+        Outbreak.finish("You have left zombie land", true)
+    end
+end
+function Mode.stop()
+    Wave.reset()
+end
+function Mode.status(): string
+    return "Clearing zombie land for your friends, too"
+end
+function Mode.card(): any
+    return { title = "Take Back Leonida", stats = { { "Kills to clear it", if inside then math.max(0, clear_at - kills) else "-" }, { "Zombies here", #Zombies.list }, { "Your kills", Score.kills } } }
+end
+Outbreak.add(NAME, Mode)
+
+Coop.on("event", function(slot: number, text: string)
+    if Coop.state == "hosting" then
+        local what, x, y = string.match(text, "^f(%l+) (%-?%d+) (%-?%d+)$")
+        local fn = if what == "clear" then Far.on_clear elseif what == "bite" then Far.on_bite else nil
+        if fn ~= nil then
+            Host.log(string.format("far: slot %d, %s at %s %s", slot, what :: string, x :: string, y :: string))
+            fn(slot, tonumber(x) :: number, tonumber(y) :: number)
+        end
+        return
+    elseif slot ~= 0 or Coop.state ~= "guest" or string.sub(text, 1, 6) ~= "fland " then
+        return
+    end
+    local clears, zombies, air, places = string.match(text, "^fland (%d+) (%d+) ([01]) (.*)$")
+    table.clear(land)
+    heard_at = -math.huge
+    if clears ~= nil then
+        heard_at = Game.now
+        clear_at, most = math.clamp(tonumber(clears) :: number, 1, 200), math.clamp(tonumber(zombies) :: number, 1, 150)
+        rules.air_seconds = if air == "1" then math.huge else nil
+        rules.max_zombies = if most > require("@/core/joined_base")("core/settings").values.max_zombies then most else nil
+        for x, y, r in string.gmatch(places :: string, "(%-?%d+) (%-?%d+) (%d+)") do
+            if #land < Far.MOST then
+                table.insert(land, { x = tonumber(x) :: number, y = tonumber(y) :: number, r = tonumber(r) :: number })
+            end
+        end
+    end
+end)
+
+Events.on("killed", function(z)
+    local x, y = nil, 0.0
+    if running() and not z.remote then
+        x, y = Game.position(Game.call("PLAYER::PLAYER_PED_ID", "->h"))
+    end
+    if x == nil or edge(x, y) > JUST_OUTSIDE then
+        return
+    end
+    kills += 1
+    if kills < clear_at then
+        return
+    end
+    kills = 0
+    local cx, cy, away = x, y, math.huge
+    for _, c in land do -- just outside, it is the closest one
+        local d = math.sqrt((c.x - x) ^ 2 + (c.y - y) ^ 2) - c.r
+        if d < away then
+            cx, cy, away = c.x, c.y, d
+        end
+    end
+    if away < 0 then
+        cx, cy = x, y
+    end
+    Coop.tell(0, string.format("fclear %.0f %.0f", cx, cy))
+    for i = #land, 1, -1 do -- the host's word on it follows
+        if (land[i].x - cx) ^ 2 + (land[i].y - cy) ^ 2 < land[i].r ^ 2 then
+            table.remove(land, i)
+        end
+    end
+end)
+Events.on("bitten", function(_, victim)
+    if running() and Game.exists(victim) then
+        local x, y = Game.position(victim)
+        if x ~= nil then
+            Coop.tell(0, string.format("fbite %.0f %.0f", x, y))
+        end
+    end
+end)
+
+Events.on("tick", function()
+    if Coop.state ~= "guest" and not plays or Game.now < next_look then
+        return
+    end
+    next_look = Game.now + 0.5
+    local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
+    local x, y = nil, 0.0
+    if Game.exists(player) then
+        x, y = Game.position(player)
+    end
+    if plays and not running() then
+        plays = false -- it ended without us: the start key, or you went down
+        rests_until = Game.now + REST
+    end
+    local holds = x ~= nil and Coop.state == "guest" and Game.now - heard_at < OLD and City.apart(x, y)
+    inside = holds and edge(x :: number, y) < 0
+    if inside then
+        in_at = Game.now
+    end
+    if plays and not holds then
+        plays = false
+        Outbreak.finish("You are back with the others", true)
+    elseif not plays and inside and Outbreak.phase == "off" and Game.now >= rests_until and not Game.dead(player) and not (Zombies.on_quest ~= nil and Zombies.on_quest()) then
+        plays = true
+        Outbreak.play(NAME)
+        next_look = Game.now + 1.0 -- it starts on the next frame
+    end
+end)
+Coop.on("over", function()
+    table.clear(land)
+    heard_at = -math.huge
+    table.clear(said)
+end)
+
+return Far
+end
+
+parts["modes/cleanup"] = function()
 -- Clean-Up Crew: you drive a van with a giant fan on its nose. Outbreaks pop up around town and grow by
 -- themselves; blow each one out before it is big enough to spread.
 
@@ -433,9 +659,14 @@ local function spin(step: number, vehicle: string)
 end
 
 -- The zombies in front of the van within so many metres: { zombie, dx, dy }, away from the van.
-local function in_front(vehicle: string, reach: number): ({ any }, number, number, number, number, number)
-    local x, y, z = Game.position(vehicle)
-    local fx, fy = Game.call("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", vehicle)
+local function in_front(vehicle: string?, reach: number, from_friend: any?): ({ any }, number, number, number, number, number)
+    local x, y, z, fx, fy
+    if from_friend ~= nil then
+        x, y, z, fx, fy = from_friend.x, from_friend.y, from_friend.z, -math.sin(from_friend.heading), math.cos(from_friend.heading)
+    else
+        x, y, z = Game.position(vehicle :: string)
+        fx, fy = Game.call("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", vehicle)
+    end
     local found = {}
     if x == nil or type(fx) ~= "number" then
         return found, 0, 0, 0, 0, 0
@@ -454,6 +685,30 @@ local function in_front(vehicle: string, reach: number): ({ any }, number, numbe
         end
     end
     return found, x, y, z, fx, fy
+end
+
+-- Each friend has a fan of their own in the hand: one gust, and then it has to rest as the van's does.
+Mode.job = "Press {key} for a gust from your own fan. On foot or in the van, it blows them away in front of you"
+local friend_gust: { [number]: number } = {}
+function Mode.friend_does(m: any)
+    local Roles = require("@/core/shared_city")("core/roles")
+    local rest = (friend_gust[m.slot] or 0) - Game.now
+    if rest > 0 and rest <= cfg.crew_gust then
+        Roles.say(m.slot, string.format("Your fan is back in %d s", math.ceil(rest)))
+        return
+    end
+    friend_gust[m.slot] = Game.now + cfg.crew_gust
+    local thrown = in_front(nil, cfg.crew_reach, m)
+    for _, h in thrown do
+        h.zombie.breathed += GUST_AIR
+        blown[h.zombie] = Game.now
+        Throws.throw(h.zombie.ped, h.dx * GUST_PUSH, h.dy * GUST_PUSH, GUST_UP)
+    end
+    if m.ped ~= nil then
+        Sounds.at("gust", m.ped)
+    end
+    Roles.gust(m)
+    Roles.say(m.slot, if #thrown > 0 then string.format("Gust! %d sent flying", #thrown) else "Nobody in front of you")
 end
 
 local function blow(player: string, vehicle: string)
@@ -853,8 +1108,6 @@ return Mode
 end
 
 parts["modes/safehouse"] = function()
--- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
---
 -- Safehouse: pick a building, board it up by day and hold it at night. Boards keep zombies out, but they keep
 -- the fresh air out too, and stale air makes zombies stronger. Sealed tight is not safe.
 --
@@ -930,7 +1183,7 @@ number("house_nights", "Nights to hold", "", "", 3, 1, 15, 1, { 1, 3, 5, 10 })
 number("house_day", "A day lasts", "Time to find boards and put them up.", " s", 60, 15, 300, 5, { 30, 60, 90, 120 })
 number("house_night", "A night lasts", "Only counts while you are in your safehouse.", " s", 90, 15, 600, 5, { 60, 90, 120, 180 })
 number("house_boards", "Boards to start with", "", "", 3, 0, 20, 1, { 0, 3, 6, 10 })
-number("house_strength", "A board holds for", "Against one zombie. Two break it twice as fast.", " s", 15, 3, 120, 1, { 8, 15, 30, 60 })
+number("house_strength", "A board holds for", "Against one zombie. Two break it twice as fast. Holdout has stronger ones.", " s", 15, 3, 120, 1, { 8, 15, 30, 60 })
 number("house_stale", "Air goes stale in", "With everything boarded up.", " s", 60, 15, 600, 5, { 30, 60, 120, 300 })
 number("house_zombies", "Zombies", "", "%", 100, 25, 300, 25, { 50, 100, 150, 200 })
 
@@ -1159,6 +1412,15 @@ local function board_model(): string?
     return nil
 end
 
+local for_friend: any = nil -- the one who is doing it now
+local function tell(text: string)
+    if for_friend ~= nil then
+        require("@/core/shared_city")("core/roles").say(for_friend.slot, text)
+    else
+        Notices.say(text)
+    end
+end
+
 -- Takes down the one you stand at and face, or puts one up in front of you.
 local function use(player: string)
     local x, y, z = Game.position(player)
@@ -1173,21 +1435,21 @@ local function use(player: string)
         if Game.distance(x, y, z, board.x, board.y, board.z) <= TAKE_WITHIN and dx * fx + dy * fy > 0.7 * math.sqrt(dx * dx + dy * dy) then
             drop_board(i)
             spare += 1
-            Notices.say("Taken down. Fresh air comes in, and so can they")
+            tell("Taken down. Fresh air comes in, and so can they")
             return
         end
     end
     if Game.in_vehicle(player) or Game.distance(x, y, 0, home.x, home.y, 0) > SEALS_WITHIN then
-        Notices.say("Too far from your safehouse")
+        tell("Too far from your safehouse")
         return
     elseif spare <= 0 then
-        Notices.say("No boards left. By day there are some on your map")
+        tell("No boards left. By day there are some on your map")
         return
     end
     local bx, by = x + fx * AHEAD, y + fy * AHEAD
     for _, board in boards do
         if Game.distance(bx, by, z, board.x, board.y, board.z) < APART then
-            Notices.say("That one is boarded up already")
+            tell("That one is boarded up already")
             return
         end
     end
@@ -1199,7 +1461,7 @@ local function use(player: string)
     if planks ~= nil then
         bx, by = wx, wy
     elseif model == nil then
-        Notices.say("This game has nothing to board it up with")
+        tell("This game has nothing to board it up with")
         return
     end
     spare -= 1
@@ -1209,6 +1471,22 @@ local function use(player: string)
         Host.log("safehouse: boarded up with " .. model)
     end
     Events.fire("gain", "Boarded up")
+    if for_friend ~= nil then
+        tell(string.format("Boarded up. %d left", spare))
+    end
+end
+
+-- Friends share your boards, and the night passes too while one of them is at home.
+Mode.job = "Find boards by day. Stand at a door or window and press {key} to board it up, or to take a board down"
+function Mode.friend_does(m: any)
+    if part == "choosing" or house == nil then
+        require("@/core/shared_city")("core/roles").say(m.slot, "The host picks the place first")
+    elseif m.ped ~= nil then
+        for_friend = m
+        local ok, problem = pcall(use, m.ped)
+        for_friend = nil
+        assert(ok, problem)
+    end
 end
 
 -- Stands a new board up straight, the way you were facing, and keeps it there.
@@ -1233,6 +1511,10 @@ local function batter(player: string, step: number)
     if px == nil then
         return
     end
+    local us = { { x = px, y = py } }
+    for _, m in require("@/core/shared_city")("core/roles").others() do
+        table.insert(us, m)
+    end
     for _, zombie in Zombies.list do
         local x, y, z = nil, 0.0, 0.0
         if Game.exists(zombie.ped) and not Game.dead(zombie.ped) then
@@ -1241,7 +1523,13 @@ local function batter(player: string, step: number)
         if x == nil then
             continue
         end
-        local yours = Game.distance(x, y, 0, px, py, 0)
+        local px, py, yours = px, py, math.huge
+        for _, one in us do -- it comes for the closest of you
+            local d = Game.distance(x, y, 0, one.x, one.y, 0)
+            if d < yours then
+                px, py, yours = one.x, one.y, d
+            end
+        end
         for _, board in boards do
             local away = Game.distance(x, y, z, board.x, board.y, board.z)
             if away <= STOPS_WITHIN and Game.distance(board.x, board.y, 0, px, py, 0) < yours then
@@ -1345,7 +1633,7 @@ function Mode.thought(player: string)
         return
     end
     batter(player, step)
-    if at_home(x, y) then
+    if at_home(x, y) or require("@/core/shared_city")("core/roles").near((house :: any).x, (house :: any).y, (house :: any).z, HOUSE) ~= nil then
         left -= step
     elseif Game.now >= told_away then
         told_away = Game.now + 10
@@ -1370,7 +1658,7 @@ function Mode.thought(player: string)
         return
     end
     local many = math.max(1, math.floor((FIRST_ZOMBIES + (night - 1) * MORE_EACH_NIGHT) * cfg.house_zombies / 100))
-    Wave.tick(player, math.min(many, cfg.max_zombies), 2.5)
+    Wave.tick(player, math.min(Zombies.crowd(many), cfg.max_zombies), 2.5)
 end
 
 local function running(): boolean
@@ -1594,8 +1882,6 @@ return Mode
 end
 
 parts["modes/hunt"] = function()
--- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
---
 -- The scavenger hunt: a tougher outbreak that only stops when you find the zombie that started it. Clues lead
 -- there, other ones each time. Hurt it and every zombie around comes for you. Kill it and they all drop.
 --
@@ -1821,9 +2107,22 @@ function Mode.scanned(player: string)
     end
 end
 
+Mode.job = "Look for the clues as well. Whoever finds one finds it for all of you. Then take Patient Zero down together"
+
 local function check_clue(player: string, at: Place)
     local clue = clues[found + 1]
-    if clue == nil or clue.kind.tick(clue, player, Game.distance(at.x, at.y, at.z, clue.x, clue.y, clue.z)) ~= true then
+    if clue == nil then
+        return
+    end
+    local Roles = require("@/core/shared_city")("core/roles")
+    local who, least = player, Game.distance(at.x, at.y, at.z, clue.x, clue.y, clue.z)
+    for _, m in Roles.others() do -- whoever is closest looks for it
+        local away = Game.distance(m.x, m.y, m.z, clue.x, clue.y, clue.z)
+        if away < least and m.ped ~= nil then
+            who, least = m.ped, away
+        end
+    end
+    if clue.kind.tick(clue, who, least) ~= true then
         return
     end
     end_clue()
@@ -1832,6 +2131,7 @@ local function check_clue(player: string, at: Place)
     begin_clue()
     last_words = string.format(clue.kind.tells[math.random(#clue.kind.tells)], direction(clue, target))
     Notices.say(last_words)
+    Roles.say(nil, last_words)
     Events.fire("gain", string.format("+%d  clue", FOR_A_CLUE))
     Events.fire("clue", found, #clues)
 end
@@ -2087,422 +2387,7 @@ return Mode
 end
 
 parts["modes/last_breath"] = function()
--- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
---
--- Last Breath: the whole city has bad air, so now you are the one who cannot breathe and the zombies can. Run
--- from one pocket of fresh air to the next. None of them lasts, and each one is further away.
-
-local Events = require("@/core/joined_base")("core/events")
-local FreshAir = require("@/core/joined")("core/fresh_air")
-local Game = require("@/core/joined_base")("core/game")
-local Host = require("@/host")
-local Look = require("@/core/joined_screens")("ui/look")
-local Notices = require("@/core/joined_base")("ui/notices")
-local Outbreak = require("@/core/joined_2")("core/outbreak")
-local Pickups = require("@/core/joined_2")("core/pickups")
-local Route = require("@/core/joined_2")("core/route")
-local Rules = require("@/core/joined_base")("core/rules")
-local Score = require("@/core/joined_2")("core/score")
-local Settings = require("@/core/joined_base")("core/settings")
-local Spots = require("@/core/joined_2")("core/spots")
-local Travel = require("@/core/joined_2")("core/travel")
-local Wave = require("@/core/joined_2")("core/wave")
-local Zombies = require("@/core/zombies")
-
-local REACH = 9.0 -- metres around the middle of a pocket
-local KILLS_FAST = 5.0 -- how much stronger its air is than a fan's
-local BREATHE_IN = 4.0 -- times as fast as you run out
-local TANK = "prop_am_tank_scuba_01a"
-local TANK_NEAR, TANK_FAR = 25.0, 60.0
-local TANK_OFF = 12.0 -- metres to the side of the way there
-local CHOKE_EVERY = 1.0
-local GIVE_UP_AT = 0.06 -- part of your health at which the bad air has won
-local DOWN_MS = 2500
-local WARN_AT = 15.0
-local TRIES = 16
-local ZOMBIES_LAST = 900 -- seconds; the bad air suits them
-local LEFT_BEHIND = 130.0
-local FOR_A_POCKET, FOR_A_KILL, FOR_A_TANK, FOR_WINNING = 300, 50, 50, 1500
-
-local function number(key: string, label: string, help: string, unit: string, default: number, min: number, max: number, step: number, presets: { number })
-    Settings.number({ tab = "Last Breath", key = key, label = label, help = help, unit = unit, default = default, min = min, max = max, step = step, presets = presets })
-end
-
-number("breath_seconds", "Your breath", "How long you last in the bad air before it hurts you.", " s", 60, 15, 300, 5, { 30, 45, 60, 90, 120 })
-number("breath_pockets", "Pockets to reach", "The last one saves the city.", "", 8, 1, 30, 1, { 4, 8, 12, 20 })
-number("breath_distance", "First pocket", "How far away it is. Twice as far when you are driving.", " m", 160, 50, 1000, 10, { 100, 160, 250, 500 })
-number("breath_further", "Each next one is further by", "", " m", 25, 0, 300, 5, { 0, 25, 50, 100 })
-number("breath_open", "A pocket lasts", "Counted from when you get there.", " s", 25, 5, 120, 5, { 10, 15, 25, 40, 60 })
-number("breath_tank", "Breath from an air tank", "There is one on the way to each pocket.", " s", 20, 0, 120, 5, { 0, 10, 20, 40 })
-number("breath_hurt", "The bad air does", "Health you lose every second once you are out of breath.", "%", 5, 1, 50, 1, { 2, 5, 10, 20 })
-number("breath_zombies", "Zombies at first", "One more comes with every pocket.", "", 4, 0, 16, 1, { 2, 4, 6, 10 })
-number("breath_haze", "Purple haze", "How thick the bad air looks. 0 is off.", "%", 50, 0, 100, 10, { 0, 30, 50, 80, 100 })
-
-Settings.switch({ tab = "Last Breath", key = "breath_route", label = "Show the way", help = "The next pocket becomes your destination, by itself. Your own mark comes back after.", default = true })
-Settings.switch({ tab = "Last Breath", key = "breath_marks", label = "Air tanks on the map", help = "A small white mark. The big mark is always the fresh air.", default = true })
-
-local cfg = Settings.values
-local kit = Host.screens
-
-local function tank_breath(): number
-    return Rules.values.breath_tank
-end
-
-local marks = Host.new_map_marks()
-
-type Pocket = { x: number, y: number, z: number, closes: number?, mark: number?, ring: number? }
-
-local breath = 0.0
-local pocket: Pocket? = nil -- the one to go to, or the one you are in
-local tank: Pickups.Pickup? = nil -- the one on the way there; there is never more than one
-local shows_way = false
-local reached = 0
-local tanks = 0
-local inside = false
-local next_choke = 0.0
-local warned = false
-local won, choked = false, false
-
-local rules: { [string]: any } = {}
-local Mode: any = { rules = rules }
-
-local function set_rules()
-    rules.hunt_you = true
-    rules.bulletproof = false
-    rules.limit_on = false
-    rules.stale_air = false
-    rules.air_seconds = ZOMBIES_LAST
-    rules.lose_radius = LEFT_BEHIND
-end
-set_rules()
-
-local function unmark(p: Pocket)
-    for _, key in { "mark", "ring" } do
-        local id = (p :: any)[key]
-        if id ~= nil then
-            marks:remove_blip(id);
-            (p :: any)[key] = nil
-        end
-    end
-end
-
--- A place for a tank on the way to a pocket, or anywhere near you when there is none.
-local function tank_place(player: string, x: number, y: number, z: number, p: Pocket): (number?, number, number)
-    local away = TANK_NEAR + math.random() * (TANK_FAR - TANK_NEAR)
-    local far = Game.distance(x, y, 0, p.x, p.y, 0)
-    if far > away then
-        local part = away / far
-        local tx, ty, tz = Spots.around(x + (p.x - x) * part, y + (p.y - y) * part, z + (p.z - z) * part, TANK_OFF)
-        if tx ~= nil then
-            return tx, ty, tz
-        end
-    end
-    return Spots.near(player, away, false)
-end
-
-local function forget_tank()
-    if tank ~= nil then
-        Pickups.remove(tank)
-        tank = nil
-    end
-end
-
--- Puts the next pocket about so far away, and an air tank on the way. False when there is no street to put it on.
-local function next_pocket(player: string): boolean
-    local x, y, z = Game.position(player)
-    if x == nil then
-        return false
-    end
-    local away = (cfg.breath_distance + reached * cfg.breath_further) * (if Game.in_vehicle(player) then 2 else 1)
-    local best, best_off = nil, math.huge
-    local from = math.random() * math.pi * 2
-    for i = 1, TRIES do
-        local turn = from + i * 2.4 -- goes round in big steps, so the tries are well spread
-        local sx, sy, sz = Spots.street(x + math.cos(turn) * away, y + math.sin(turn) * away, z, away * 0.5)
-        if sx ~= nil then
-            local off = math.abs(Game.distance(sx, sy, 0, x, y, 0) - away)
-            if off < best_off then
-                best, best_off = { x = sx, y = sy, z = sz }, off
-            end
-            if off < away * 0.2 then
-                break
-            end
-        end
-    end
-    if best == nil then
-        return false
-    end
-    local p: Pocket = { x = best.x, y = best.y, z = best.z, closes = nil, mark = nil, ring = nil }
-    p.mark = marks:add_coord_blip(p.x, p.y, p.z, { color = Host.MARK_YELLOW, scale = 1.2 })
-    p.ring = marks:add_radius_blip(p.x, p.y, p.z, math.max(REACH * 2, 25))
-    pocket = p
-    forget_tank() -- the one from before, or its mark would stay
-    if tank_breath() > 0 then
-        local tx, ty, tz = tank_place(player, x, y, z, p)
-        if tx ~= nil then
-            tank = Pickups.add({
-                x = tx,
-                y = ty,
-                z = tz,
-                model = TANK,
-                color = Look.FRESH,
-                on_map = { color = Host.MARK_WHITE, scale = 0.7 },
-                unmarked = not cfg.breath_marks,
-                on_take = function(): boolean
-                    if breath > cfg.breath_seconds - math.min(tank_breath(), cfg.breath_seconds) / 2 then
-                        return false -- most of it would be wasted
-                    end
-                    breath = math.min(cfg.breath_seconds, breath + tank_breath())
-                    tanks += 1
-                    tank = nil
-                    Events.fire("gain", string.format("+%d s  air tank", tank_breath()))
-                    return true
-                end,
-            })
-        end
-    end
-    return true
-end
-
-function Mode.goal(): string
-    return if cfg.breath_pockets == 1 then "Reach a pocket of fresh air" else string.format("Reach %d pockets of fresh air, one after the other", cfg.breath_pockets)
-end
-
-function Mode.start(player: string)
-    breath = cfg.breath_seconds
-    pocket, tank, reached, tanks = nil, nil, 0, 0
-    inside, warned, won, choked = false, false, false, false
-    next_choke = 0.0
-    Wave.reset()
-    if not next_pocket(player) then
-        Outbreak.finish("No street around here. Try somewhere else", true)
-        return
-    end
-    local mark = if cfg.breath_route then "end of the route on your map" else "yellow mark on your map" -- the route's pin covers ours
-    Notices.say(if tank ~= nil and cfg.breath_marks then "The whole city has bad air. Run to the " .. mark .. ", that is fresh air. The small white one is an air tank" else "The whole city has bad air. Run to the " .. mark .. ", that is fresh air")
-end
-
-local function arrive(p: Pocket)
-    reached += 1
-    p.closes = Game.now + cfg.breath_open
-    FreshAir.open(p.x, p.y, p.z, REACH, cfg.breath_open, nil, KILLS_FAST)
-    Events.fire("gain", string.format("+%d  pocket %d", FOR_A_POCKET, reached))
-    if reached >= cfg.breath_pockets then
-        won = true
-        Outbreak.finish("The wind turns and blows the bad air out to sea. You made it")
-        return
-    end
-    Notices.say(string.format("Breathe in. This one lasts %d seconds", cfg.breath_open))
-end
-
-local function choke(player: string): boolean
-    local most = Game.call("ENTITY::GET_ENTITY_MAX_HEALTH", "h->i32", player)
-    local now = Game.call("ENTITY::GET_ENTITY_HEALTH", "h->i32", player)
-    if type(most) ~= "number" or type(now) ~= "number" or most <= 0 then
-        return false
-    end
-    local after = now - math.max(1, math.floor(most * cfg.breath_hurt / 100))
-    if after <= most * GIVE_UP_AT then
-        return true
-    end
-    Game.call("ENTITY::SET_ENTITY_HEALTH", "h,i32,h,b,b->", player, after, Game.NOBODY, false, false)
-    return false
-end
-
-function Mode.thought(player: string)
-    if Game.dead(player) then
-        Outbreak.finish(string.format("You made it to %d of %d", reached, cfg.breath_pockets))
-        return
-    end
-    local p = pocket
-    local x, y, z = Game.position(player)
-    if p == nil or x == nil then
-        return
-    end
-    inside = Game.distance(x, y, 0, p.x, p.y, 0) <= REACH and math.abs(z - p.z) < 8
-    if inside and p.closes == nil then
-        arrive(p)
-        if won then
-            return
-        end
-    elseif p.closes ~= nil and Game.now >= p.closes then
-        unmark(p)
-        inside = false
-        if next_pocket(player) then
-            Notices.say("This air is used up. On to the next one")
-        else
-            p.closes = Game.now + 1 -- try again in a moment
-            return
-        end
-    end
-    if breath <= 0 and Game.now >= next_choke then
-        next_choke = Game.now + CHOKE_EVERY
-        if choke(player) then
-            choked = true
-            Outbreak.finish(string.format("You ran out of breath. You made it to %d of %d", reached, cfg.breath_pockets))
-            Game.knock_over(player, DOWN_MS)
-            return
-        end
-    end
-    local low = breath <= WARN_AT
-    if low and not warned then
-        Notices.warn("You are running out of breath")
-    end
-    warned = low
-    Wave.tick(player, math.min(cfg.breath_zombies + reached, cfg.max_zombies), 3.0)
-end
-
-local function running(): boolean
-    return Outbreak.phase ~= "off" and Outbreak.mode == Mode :: any
-end
-
-Events.on("tick", function(step)
-    marks:tick()
-    local p = pocket
-    if running() and cfg.breath_route and p ~= nil and p.closes == nil then
-        Route.to(p.x, p.y, p.z)
-        shows_way = true
-    elseif shows_way then
-        shows_way = false
-        Route.clear()
-    end
-    if running() then
-        breath = if inside then math.min(cfg.breath_seconds, breath + step * BREATHE_IN) else math.max(0, breath - step)
-    end
-end)
-Events.on("unload", function()
-    if shows_way then
-        Route.clear()
-    end
-    marks:cleanup()
-end)
-
-function Mode.stop()
-    if pocket ~= nil then
-        unmark(pocket)
-        pocket = nil
-    end
-    forget_tank()
-    if shows_way then
-        shows_way = false
-        Route.clear()
-    end
-    inside = false
-    Wave.reset()
-end
-
-function Mode.status(): string
-    return string.format("%d of %d pockets, %d s of breath left", reached, cfg.breath_pockets, math.ceil(breath))
-end
-
-function Mode.card(): any
-    local p = pocket
-    local where: { any } = { "Fresh air", "-" }
-    if p ~= nil and p.closes ~= nil then
-        where = { "It lasts", string.format("%d s", math.max(0, math.ceil(p.closes - Game.now))) }
-    elseif p ~= nil then
-        local x, y = Game.position(Game.call("PLAYER::PLAYER_PED_ID", "->h"))
-        if x ~= nil then
-            where = { "Fresh air in", string.format("%d m", Game.distance(x, y, 0, p.x, p.y, 0)) }
-        end
-    end
-    return {
-        title = if inside then "Breathe in" else "Hold your breath",
-        stats = { { "Breath", string.format("%d s", math.ceil(breath)) }, where, { "Pockets", string.format("%d of %d", reached, cfg.breath_pockets) }, { "Zombies", #Zombies.list } },
-    }
-end
-
-local function score(): number
-    return Score.extra + reached * FOR_A_POCKET + Score.kills * FOR_A_KILL + tanks * FOR_A_TANK + (if won then FOR_WINNING else 0)
-end
-
-function Mode.result(): any
-    local best, beaten = Score.best("best_last_breath", score())
-    if won then
-        Score.did("won_last_breath")
-    end
-    return {
-        title = if won then "You can breathe" elseif choked then "Out of breath" else "Not this time",
-        line = if won then "The wind has turned" else "The bad air is still there",
-        stats = {
-            { "Score", score() },
-            { "Pockets reached", string.format("%d of %d", reached, cfg.breath_pockets) },
-            { "Air tanks", tanks },
-            { "Your kills", Score.kills },
-            { "People lost", Zombies.stats.killed },
-            { "You lasted", Score.time() },
-        },
-        best = tostring(best),
-        new_best = beaten,
-    }
-end
-
--- The haze: one see-through sheet over everything, thicker as you run out.
-if kit ~= nil then
-    kit.hud(function()
-        if not running() or inside or cfg.breath_haze == 0 or kit.busy() then
-            return
-        end
-        local short = 1 - breath / cfg.breath_seconds
-        local thick = (0.12 + 0.4 * short * short) * cfg.breath_haze / 100
-        kit.draw.rect(0, 0, kit.draw.width(), 1080, { Look.BREATH_DEEP[1], Look.BREATH_DEEP[2], Look.BREATH_DEEP[3], thick })
-    end)
-end
-
--- What the test runs can jump to; see core/trial.luau.
-local going_to: Pocket? = nil
-
-local function leave_with(seconds: number): (string, number) -> boolean
-    return function(player, try)
-        local p = pocket
-        if try == 1 and p ~= nil and inside then
-            p.closes = Game.now -- or you would breathe in again
-        end
-        breath = seconds
-        return not inside
-    end
-end
-
-Mode.trial = {
-    settings = { breath_distance = 120, breath_further = 10, breath_pockets = 4, breath_seconds = 45, breath_open = 20 },
-    steps = {
-        {
-            name = "The next pocket of fresh air",
-            run = function(player, try)
-                local p = pocket
-                if try == 1 then
-                    going_to = nil
-                end
-                if p == nil then
-                    return false
-                elseif p.closes == nil and going_to ~= p then
-                    going_to = p
-                    Travel.to(player, p.x, p.y, p.z)
-                elseif p.closes ~= nil then
-                    if going_to == p then
-                        return true
-                    end
-                    p.closes = Game.now
-                end
-                return false
-            end,
-        },
-        { name = "Nearly out of breath", run = leave_with(12) },
-        { name = "Out of breath", run = leave_with(0) },
-    },
-    win = function()
-        reached = cfg.breath_pockets
-        won = true
-        Outbreak.finish("The wind turns and blows the bad air out to sea. You made it")
-    end,
-    lose = function(player)
-        choked = true
-        Outbreak.finish(string.format("You ran out of breath. You made it to %d of %d", reached, cfg.breath_pockets))
-        Game.knock_over(player, DOWN_MS)
-    end,
-}
-
-return Mode
+return require("@/core/shared_city")("modes/last_breath")
 end
 
 parts["base/kept"] = function()
@@ -2546,12 +2431,11 @@ return require("@/core/joined_holdout")("base/guide")
 end
 
 parts["base/hints"] = function()
--- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
---
 -- Holdout: one line at the bottom of the screen that says what the "Do it" key does where you stand, with a picture of the
 -- key or of the D-pad. modes/holdout.luau says what it is.
 
 local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 local Look = require("@/core/joined_screens")("ui/look")
 local Settings = require("@/core/joined_base")("core/settings")
@@ -2584,6 +2468,9 @@ end
 Events.on("tick", function()
     if hint ~= nil and hint.prompt ~= nil then
         OwnPrompt.offer(hint.prompt)
+        if hint.kind == "stash" or hint.kind == "rv_in" then
+            Game.call("PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, Host.hash("INPUT_ENTER"), true) -- or the same key takes you to the wheel of the RV beside it
+        end
     end
 end)
 
@@ -2626,8 +2513,6 @@ return Hints
 end
 
 parts["modes/holdout_rows"] = function()
--- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
---
 -- Holdout's settings. The mode itself is big, and is read when it starts; see modes/holdout.luau.
 
 require("@/core/joined_quests")("quests/boards")
@@ -2668,7 +2553,7 @@ local DRIVERS, OTHER_SIDE, NO_YARD = "Driver's side", "Other side", "Off"
 local A_BUILDING, AN_RV = "A building", "An RV"
 
 local function number(key: string, label: string, help: string, unit: string, default: number, min: number, max: number, step: number, presets: { number })
-    Settings.number({ tab = "Holdout", key = key, label = label, help = help, unit = unit, default = default, min = min, max = max, step = step, presets = presets })
+    Settings.number({ tab = if string.find(key, "^holdout_rv_") then "Camp" else "Holdout", key = key, label = label, help = help, unit = unit, default = default, min = min, max = max, step = step, presets = presets })
 end
 
 Settings.choice({ tab = "Holdout", key = "holdout_way", label = "Getting to your base", help = "The first time, this is about the closest store that you can walk into.", default = TAKE_ME, options = { TAKE_ME, SHOW_ME, MY_OWN } })
@@ -2680,7 +2565,7 @@ number("holdout_zombies", "Zombies", "", "%", 100, 25, 300, 25, { 50, 100, 150, 
 number("holdout_back", "Day left when you come back", "At least this much.", " s", 180, 30, 600, 30, { 60, 120, 180, 300 })
 Settings.switch({ tab = "Holdout", key = "holdout_explain", label = "Explain what to do", help = "", default = true })
 Settings.switch({ tab = "Holdout", key = "holdout_blade", label = "A machete to start with", help = "You get one if you have none. It stays yours.", default = true })
-number("holdout_boards", "A board holds for", "Against one zombie. A workbench makes them stronger.", " s", 60, 3, 240, 1, { 15, 30, 60, 120 })
+number("holdout_boards", "A board holds for", "Against one zombie. Strong ones, unlike in Safehouse. A workbench helps.", " s", 60, 3, 240, 1, { 15, 30, 60, 120 })
 number("holdout_carry", "Bags you can carry", "Somebody who comes along carries one more.", "", 2, 1, 6, 1, { 1, 2, 3, 6 })
 number("holdout_bag", "In each bag", "", "", 4, 1, 10, 1, { 2, 4, 6, 8 })
 number("holdout_folk", "Most people", "How many can live with you, if there are beds.", "", 6, 0, 10, 1, { 2, 4, 6, 10 })
@@ -2695,8 +2580,15 @@ number("holdout_first", "Bites before you have a base", "Compared with later. Be
 number("holdout_rest", "Rest between holds", "How long nothing can grab you after one let go.", " s", 9, 1, 30, 1, { 4, 9, 14, 20 })
 number("holdout_rv_price", "Price of an RV", "In cred, on the list at your stash.", "", 250, 0, 1000, 50, { 0, 100, 250, 500 })
 number("holdout_rv_km", "RV: km for 1 fuel", "Without fuel it runs on food, and then on nerves. 0 is free.", " km", 2, 0, 20, 1, { 0, 1, 2, 5 })
-Settings.choice({ tab = "Holdout", key = "holdout_yard", label = "Fenced yard at the RV", help = "", default = DRIVERS, options = { DRIVERS, OTHER_SIDE, NO_YARD } })
+Settings.choice({ tab = "Camp", key = "holdout_yard", label = "Fenced yard at the RV", help = "", default = DRIVERS, options = { DRIVERS, OTHER_SIDE, NO_YARD } })
+Settings.choice({ tab = "Camp", key = "holdout_yard_size", label = "Size of the yard", help = "From your next camp on. Wide has nearly 3 times the room of Small, and needs a more open place.", default = "Wide", options = { "Wide", "Medium", "Small" } })
+Settings.choice({ tab = "Camp", key = "holdout_gap", label = "Gap in the RV's fence", help = "", default = "Tin", options = { "Tin", "Boards" } })
 number("holdout_rv_peace", "RV: peace after getting in", "Nobody pulls you out for so long.", " s", 6, 0, 30, 1, { 0, 3, 6, 15 })
+Settings.choice({ tab = "Camp", key = "holdout_rv_in", label = "Walk around inside the RV", help = "A rest in there takes a part of the day.", default = "On", options = { "On", "On, rest is free", "Off" } })
+Settings.choice({ tab = "Camp", key = "holdout_furnish", label = "Furniture in your base", help = "At your stash: Furnish your base. Off, what stands is hidden and kept.", default = "Up to 24", options = { "Up to 24", "Up to 12", "Off" } })
+require("@/core/zombies").part("base/camp_host")
+require("@/core/zombies").part("base/camp_guest")
+Settings.switch({ tab = "Camp", key = "holdout_vents", label = "Vent techs", help = "New people can be one: the air goes stale more slowly, and the big fan needs no fuel.", default = true })
 number("holdout_warm", "Campfires heal", "Health a second next to one, while no zombie is close. 0 is off.", "%", 2, 0, 20, 1, { 0, 1, 2, 5 })
 Settings.switch({ tab = "Holdout", key = "holdout_closed", label = "Customers leave your base", help = "Whoever shops or works in a store you claimed goes home.", default = true })
 Settings.switch({ tab = "Holdout", key = "holdout_mercy", label = "A break when badly hurt", help = "No new ones come while you have little health left.", default = true })
@@ -2727,8 +2619,6 @@ return require("@/core/joined_holdout")("modes/holdout")
 end
 
 parts["trial_checks"] = function()
--- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
---
 -- The questions of the guided test, in the order they are asked. The ones about each zombie come first and are
 -- made in modes/testing.luau.
 --
@@ -2817,11 +2707,11 @@ return {
     { group = "Last Bus Out", mode = "Last Bus Out", stage = "The infected one turns", ask = "Did somebody on the bus turn into a zombie?" },
     { group = "Last Bus Out", mode = "Last Bus Out", stage = "Win it", ask = "Is there a scorecard that says Last bus out?" },
 
-    { group = "Free Roam", mode = "Free Roam", stage = "Zombie land", ask = "Are there circles of zombie land on your map, and zombies around you?" },
-    { group = "Free Roam", mode = "Free Roam", stage = "One kill from clearing it", ask = "Kill one. Does it say that this place is clean, and is its circle gone?" },
-    { group = "Free Roam", mode = "Free Roam", stage = "The city falls", ask = "Wait a minute. Are there fewer drivers, and does the radio send you to a place that is on your map?" },
-    { group = "Free Roam", mode = "Free Roam", stage = "The last piece of land", ask = "Kill two. Does it say YOU WIN, and ask if you want to play on?" },
-    { group = "Free Roam", mode = "Free Roam", stage = "Lose it", ask = "Is there a big scorecard that says City lost?" },
+    { group = "Take Back Leonida", mode = "Take Back Leonida", stage = "Zombie land", ask = "Are there circles of zombie land on your map, and zombies around you?" },
+    { group = "Take Back Leonida", mode = "Take Back Leonida", stage = "One kill from clearing it", ask = "Kill one. Does it say that this place is clean, and is its circle gone?" },
+    { group = "Take Back Leonida", mode = "Take Back Leonida", stage = "The city falls", ask = "Wait a minute. Are there fewer drivers, and does the radio send you to a place that is on your map?" },
+    { group = "Take Back Leonida", mode = "Take Back Leonida", stage = "The last piece of land", ask = "Kill two. Does it say YOU WIN, and ask if you want to play on?" },
+    { group = "Take Back Leonida", mode = "Take Back Leonida", stage = "Lose it", ask = "Is there a big scorecard that says City lost?" },
 
     { group = "Extras", ask = "Press End. Does the settings screen open and close, and can you change something?" },
     { group = "Extras", ask = "Hold PAGE DOWN. Can you fly and turn the camera, and get back with PAGE DOWN?" },
@@ -2832,8 +2722,6 @@ return {
 end
 
 parts["ui/cue"] = function()
--- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
---
 -- What to do now, large in the upper middle of the screen for a few seconds, and said out loud. A cue without a
 -- recording in assets/cues still shows its words.
 
@@ -2859,6 +2747,7 @@ local no_sound = false
 function Cue.show(big: string, small: string, on_screen: boolean, voice: string?)
     if on_screen then
         title, help, until_at = big, small, Game.now + STAYS
+        Events.fire("cue", big, small) -- friends in a co-op game read it too, core/team
     end
     Host.log(string.format("cue: %s %s", big, small))
     if voice ~= nil and not Host.play_sound("@/assets/cues/" .. voice .. ".wav", Settings.values.radio_volume / 100) and not no_sound then
@@ -2905,8 +2794,6 @@ return Cue
 end
 
 parts["patient_zero"] = function()
--- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
---
 -- The zombie that started it all, for the scavenger hunt. Its name and everything else about it is changed here.
 --
 -- It takes the same words as a kind in kinds.luau, and uses the characters saved in VicePeds under its name
@@ -2932,8 +2819,6 @@ return {
 end
 
 parts["scientist"] = function()
--- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
---
 -- The scientist you look after in the Escort mode: the name, the stand-ins and what gets said. All of it is
 -- changed here.
 --
@@ -2969,8 +2854,6 @@ return {
 end
 
 parts["ui/stage"] = function()
--- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
---
 -- Everything the mod draws over the game goes through here, so that photo mode can clear it all away.
 
 local Game = require("@/core/joined_base")("core/game")
@@ -3036,8 +2919,6 @@ return Stage
 end
 
 parts["ui/notices"] = function()
--- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
---
 -- The one-line message at the top, such as "3 infected. Run". One at a time: the next one waits until you could read
 -- the one that is up. A warning goes first, and comes right away. So does the answer to a key you pressed.
 
@@ -3207,8 +3088,6 @@ return Notices
 end
 
 parts["core/mutators"] = function()
--- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
---
 -- Runs the mutators listed in mutators.luau: a switch in the panel for each, and only while a mode is on.
 
 local Events = require("@/core/joined_base")("core/events")
@@ -3375,8 +3254,6 @@ return Mutators
 end
 
 parts["core/colors"] = function()
--- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
---
 -- Gives whoever turns one of the colors in colors.luau, with traits of its own, until it evolves. The setting "How
 -- they stand out" picks between things on their heads, colors, or both.
 
@@ -3586,8 +3463,6 @@ return Colors
 end
 
 parts["core/rules"] = function()
--- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
---
 -- The numbers the zombies live by: the player's settings, with whatever the running mode puts in their
 -- place. Read Rules.values where a mode may want a say, and Settings.values everywhere else.
 --
@@ -3674,8 +3549,6 @@ return Rules
 end
 
 parts["core/kinds"] = function()
--- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
---
 -- Reads the list of zombie kinds in kinds.luau and picks from it.
 
 local Events = require("@/core/joined_base")("core/events")
@@ -3777,6 +3650,9 @@ Kinds.list = load_kinds()
 Kinds.runners = {} :: { Kind }
 do
     local ok, list = pcall(require, "@/runners")
+    if not ok then -- a file of that name in lib would count instead
+        ok, list = true, require("@/core/shared_city")("runners")
+    end
     if not ok or type(list) ~= "table" then
         Host.problem("runners.luau is missing or broken, so gruesome zombies stay what they are: " .. tostring(list))
         list = {}
@@ -4045,6 +3921,49 @@ function Kinds.character(name: string, stand_ins: { string }): string?
     return nil
 end
 
+-- Another player's game names a character of ours that this one may not have. Then it is the same one in another look, or
+-- one of the stand-ins. The model itself when it is here, and nil when nothing is known about it.
+function Kinds.instead(model: string, others: { { name: string, stand_ins: { string }? } }): string?
+    local function valid(one: string): boolean
+        return Game.call("STREAMING::IS_MODEL_VALID", "u64->b", Host.model_hash(one)) == true
+    end
+    if valid(model) then
+        return model
+    end
+    local wanted = string.upper(tostring(Host.model_hash(model)))
+    local function from(looks: { string }, stand_ins: { string }?): string?
+        for _, look in looks do
+            if string.upper(tostring(Host.model_hash(look))) == wanted then
+                for _, list in { looks, stand_ins or {} } do
+                    for _, one in list do
+                        if valid(one) then
+                            return one
+                        end
+                    end
+                end
+            end
+        end
+        return nil
+    end
+    for _, who in others do
+        local found = from({ Kinds.model_for(who.name .. " Gruesome"), Kinds.model_for(who.name .. " Real"), Kinds.model_for(who.name) }, who.stand_ins)
+        if found ~= nil then
+            return found
+        end
+    end
+    for _, kind in Kinds.list do
+        local looks = { kind.realistic, kind.model }
+        if kind.rotten ~= nil then
+            table.insert(looks, 1, kind.rotten)
+        end
+        local found = from(looks)
+        if found ~= nil then
+            return found
+        end
+    end
+    return nil
+end
+
 -- Every kind there is right now, guests included.
 local function about(): { Kind }
     local list = table.clone(Kinds.list)
@@ -4119,8 +4038,6 @@ return Kinds
 end
 
 parts["ui/pages"] = function()
--- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
---
 -- How the settings are spread over the panel: a few pages, and on them the groups that settings name as their `tab`.
 -- A group that is not in here, such as one of a new add-on, gets a place under Extras by itself.
 
@@ -4136,7 +4053,7 @@ type Row = {
     tab: string?,
     count: number?,
 }
-type Group = { tab: string, label: string, help: string }
+type Group = { tab: string, label: string, help: string, there: (() -> boolean)? }
 type Page = { name: string, about: string?, groups: { Group }, tools: boolean? } -- `about` stands above its groups
 
 local PLAY = { "toggle", "mode", "choose_page", "preset", "gore", "sounds_on" } -- keys; the picked mode's own settings come after them
@@ -4206,6 +4123,7 @@ local PAGES: { Page } = {
             { tab = "Cans", label = "Power-up cans", help = "What zombies leave behind in Rounds and Swarm. How often is with the mode itself." },
             { tab = "Rare", label = "Rare zombies", help = "Hazmat, torn-up, burnt, Bloodthirsty and Gorethax: which come, how rare, fire and lost limbs." },
             { tab = "Karen", label = "Krabby Karen", help = "She has a complaint about the zombies. How often, and how it ends." },
+            { tab = "Camp", label = "Holdout: RV and base", help = "Walking around in the RV, its fence, its price, and what stands in your base." },
             { tab = "Photo", label = "Photo mode", help = "Stops the world and lets you fly around it." },
             { tab = "Unlocks", label = "Unlocks", help = "What you can earn, and what you have on." },
             { tab = "Keepers", label = "Bob's keepers", help = "Upgrades that stay yours in every game, for the Bob Bucks that every mode earns." },
@@ -4246,6 +4164,8 @@ escort_ending escort_distance escort_zombies escort_bites escort_talk
 crew_goal crew_lives crew_distance fan_place
 house_way house_with house_nights house_day house_night house_zombies
 holdout_hints holdout_way holdout_level holdout_day holdout_night holdout_zombies holdout_explain holdout_over
+holdout_rv_in holdout_furnish holdout_yard holdout_yard_size holdout_gap
+holdout_friends_in holdout_friends_stash holdout_friends_furnish holdout_vents
 bus_stops bus_people bus_infected bus_zombies bus_route bus_voice
 home_door roam_stakes roam_lose roam_air roam_zombies roam_clear other_dark roam_reset
 next_kind mini_share bullets speed_percent health_percent bite_damage tackles
@@ -4281,7 +4201,20 @@ for _, page in PAGES do
     end
 end
 
-local Pages = {}
+-- Everything about co-op is in one place, on the Play page, and nowhere else. It is only there with the co-op mod.
+local SOLO, COOP = "Single player", "Co-op"
+local COOP_PARTS: { { string } } = { -- a heading, then its groups. One that is not in here comes last
+    { "First steps", "Play together, step by step", "Saved friends", "You host: who may play", "Connection help" },
+    { "In the game", "Playing together", "Going down", "Marks and shouts", "Harder with friends", "Friends in Holdout" },
+    { "What you see of each other", "Friends in your game", "Friends' vehicles", "How friends move", "Shared city" },
+    { "To try it alone", "Pretend friend", "Bots, to test alone", "Recordings and more" },
+}
+local coop_tabs: { string } = {}
+local coop_there: (() -> boolean)? = nil
+
+local Pages = { is_guest = function(): boolean
+    return false
+end }
 
 Settings.switch({ tab = "Options", key = "mod_on", label = "Whole mod", help = "Off: what is going on ends, and nothing of ours is left in your game until you switch it on again. Your progress stays.", default = true, everyday = true, stays = true })
 Settings.switch({ tab = "Options", key = "testing_tools", label = "Testing tools", help = "Adds a Testing page with the test buttons and the guided test. For testers.", default = false })
@@ -4295,7 +4228,7 @@ local known: { [string]: boolean } = {} -- the groups named here
 function Pages.build()
     table.clear(by_tab)
     table.clear(known)
-    local placed: { [string]: boolean } = { Play = true, Options = true }
+    local placed: { [string]: boolean } = { Play = true, Options = true, ["Friends in Holdout"] = true }
     for _, page in PAGES do
         for _, group in page.groups do
             placed[group.tab] = true
@@ -4333,6 +4266,18 @@ function Pages.build()
     end
 end
 
+-- One of the co-op mod's, which come while the game runs and show while `there` says so.
+function Pages.add(item: Settings.Item, there: () -> boolean)
+    local tab = item.tab
+    if by_tab[tab] == nil then
+        by_tab[tab] = {}
+        ALL_EVERYDAY[tab] = true
+        table.insert(coop_tabs, tab)
+    end
+    coop_there = there
+    table.insert(by_tab[tab], item)
+end
+
 local function is_off(): boolean
     return Settings.picked("mod_on") == false
 end
@@ -4352,6 +4297,16 @@ function Pages.names(): { string }
 end
 
 -- The modes to choose from. The one for testing is only among them with the testing tools, or when it is picked.
+local GROUPS = { "Survive", "Missions", "Free play" } -- as on the phone, see addons/phone_cards.luau
+local place_of: { [string]: number } = {}
+local group_of: { [string]: string } = {}
+for i, mode in modes do
+    place_of[mode.name] = (table.find(GROUPS, mode.group) or #GROUPS + 1) * 100 + (mode.place or i)
+    group_of[mode.name] = mode.group
+end
+function Pages.mode_group(name: string): string?
+    return group_of[name]
+end
 function Pages.modes(all: boolean?): { string }
     local names = {}
     for _, name in (Settings.item("mode") :: any).options do
@@ -4359,6 +4314,9 @@ function Pages.modes(all: boolean?): { string }
             table.insert(names, name)
         end
     end
+    table.sort(names, function(a, b)
+        return (place_of[a] or 0) < (place_of[b] or 0)
+    end)
     return names
 end
 
@@ -4400,10 +4358,95 @@ local function add_switch(list: { Row }, more: number, changed: number)
     end
 end
 
+local function has_coop(): boolean
+    return coop_there ~= nil and coop_there()
+end
+
+local function to_group(tab: string, label: string, help: string?, count: number?): Row
+    return { kind = "group", label = label, help = help or "", tab = tab, count = count or 0 }
+end
+
+local function heading(label: string): Row
+    return { kind = "heading", label = label, help = "" }
+end
+
+local function coop_rows(): { Row }
+    local list = settings_of(COOP)
+    if not has_coop() then
+        return list
+    end
+    if not Pages.is_guest() then
+        table.insert(list, heading("What you play"))
+        table.insert(list, line(Settings.item("toggle") :: any))
+        table.insert(list, line(Settings.item("mode") :: any))
+        local tab = TAB_OF_MODE[cfg.mode] or cfg.mode
+        local own = #settings_of(tab)
+        if own > 0 and cfg.mode ~= TESTING then
+            table.insert(list, to_group(tab, "Settings of this mode", "The same ones as under Single player.", own))
+        end
+    end
+    local done: { [string]: boolean } = { [COOP] = true }
+    local function add(tabs: { string }, from: number)
+        for i = from, #tabs do
+            local tab = tabs[i]
+            local own = if done[tab] then {} else settings_of(tab)
+            done[tab] = true
+            if #own > 0 then
+                table.insert(list, to_group(tab, tab, "", if (own[1].item :: any).kind == "info" then 0 else #own))
+            end
+        end
+    end
+    for _, part in COOP_PARTS do
+        table.insert(list, heading(part[1]))
+        add(part, 2)
+    end
+    add(coop_tabs, 1)
+    return list
+end
+
+local play_rows: () -> { Row }
+
 -- What a group holds.
 function Pages.group(tab: string): { Row }
+    if tab == COOP then
+        return coop_rows()
+    elseif tab == SOLO then
+        return play_rows()
+    end
     local list, more, changed = settings_of(tab)
     add_switch(list, more, changed)
+    return list
+end
+
+-- To pick a mode, set it up and start it.
+function play_rows(): { Row }
+    local list: { Row } = {}
+    for _, key in PLAY do
+        local item = Settings.item(key)
+        if item ~= nil then
+            table.insert(list, line(item))
+        end
+    end
+    local own, more, changed = settings_of(TAB_OF_MODE[cfg.mode] or cfg.mode)
+    if #own > 0 and cfg.mode ~= TESTING then
+        table.insert(list, { kind = "heading", label = cfg.mode, help = "" })
+        table.move(own, 1, #own, #list + 1, list)
+    end
+    local shown = {}
+    for _, key in PLAY do
+        shown[key] = true
+    end
+    for _, key in ALSO do
+        shown[key] = true
+    end
+    for _, item in by_tab.Play or {} do -- a new one
+        if not shown[item.key] then
+            table.insert(list, #PLAY + 1, line(item))
+        end
+    end
+    if cfg.mode ~= TESTING then
+        add_switch(list, more, changed)
+    end
     return list
 end
 
@@ -4415,33 +4458,15 @@ function Pages.rows(name: string): { Row }
         return { { kind = "item", label = "", help = "Grand Theft Oxygen is switched off. Switch it on to play, and all the other settings are back too.", item = item } }
     end
     if name == "Play" then
-        for _, key in PLAY do
-            local item = Settings.item(key)
-            if item ~= nil then
-                table.insert(list, line(item))
-            end
+        if not has_coop() then
+            return play_rows()
         end
-        local own, more, changed = settings_of(TAB_OF_MODE[cfg.mode] or cfg.mode)
-        if #own > 0 and cfg.mode ~= TESTING then
-            table.insert(list, { kind = "heading", label = cfg.mode, help = "" })
-            table.move(own, 1, #own, #list + 1, list)
-        end
-        local shown = {}
-        for _, key in PLAY do
-            shown[key] = true
-        end
-        for _, key in ALSO do
-            shown[key] = true
-        end
-        for _, item in by_tab.Play or {} do -- a new one
-            if not shown[item.key] then
-                table.insert(list, #PLAY + 1, line(item))
-            end
-        end
-        if cfg.mode ~= TESTING then
-            add_switch(list, more, changed)
-        end
-        return list
+        return {
+            to_group(SOLO, SOLO, "Pick a mode, set it up and start it."),
+            to_group(COOP, "Co-op (multiplayer)", "Up to 4 of you. Host a game or join a friend's. Everything about co-op is in here."),
+            heading("Right away"),
+            line(Settings.item("toggle") :: any),
+        }
     end
     for _, page in PAGES do
         if page.name == name then
@@ -4456,7 +4481,7 @@ function Pages.rows(name: string): { Row }
                 for _, row in rows do
                     count += if (row.item :: Settings.Item).kind == "info" then 0 else 1
                 end
-                if by_tab[group.tab] ~= nil and (#rows > 0 or more == 0) then
+                if by_tab[group.tab] ~= nil and (group.there == nil or group.there()) and (#rows > 0 or more == 0) then
                     table.insert(list, { kind = "group", label = group.label, help = group.help, tab = group.tab, count = count })
                 end
             end
@@ -4501,7 +4526,11 @@ function Pages.about(name: string): string
             local words = string.gsub(mode.about or "", "{([%w_]+)}", function(key)
                 return tostring(cfg[key])
             end)
-            return (string.gsub(words, "%f[%d]1 (%a+)s%f[%A]", "1 %1")) -- "1 night", not "1 nights"
+            words = string.gsub(words, "%f[%d]1 (%a+)s%f[%A]", "1 %1") -- "1 night", not "1 nights"
+            if mode.length == nil then
+                return words
+            end
+            return mode.length .. (if mode.saved ~= nil then ", " .. mode.saved else "") .. ". " .. words
         end
     end
     return ""
@@ -4515,6 +4544,7 @@ function Pages.groups(): { { page: string, tab: string, label: string } }
             table.insert(list, { page = page.name, tab = group.tab, label = group.label })
         end
     end
+    table.insert(list, { page = "Play", tab = "Friends in Holdout", label = "Friends in Holdout" })
     return list
 end
 
@@ -4522,8 +4552,6 @@ return Pages
 end
 
 parts["core/events"] = function()
--- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
---
 -- What add-ons can listen for. docs/ADDONS.md lists the events.
 
 local Host = require("@/host")
@@ -4620,7 +4648,9 @@ function Events.run_all(name: string, list: { any }, from_here: number, to_there
             local part = name .. " " .. (from[fn] or "?")
             local one = timed[part] or { seconds = 0.0, calls = 0 }
             timed[part] = one
-            one.seconds += (Host.seconds() or 0) - began
+            local took = (Host.seconds() or 0) - began
+            one.seconds += took
+            one.most = math.max(one.most or 0, took)
             one.calls += Events.count_calls() - calls
         end
         if not ok then
@@ -4658,8 +4688,6 @@ return Events
 end
 
 parts["core/settings"] = function()
--- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
---
 -- Every setting, button and live line the mod offers. The panel and the VISE Menu page are
 -- both built from this list, so whatever registers here shows up in both.
 
@@ -4867,15 +4895,13 @@ end
 
 function Settings.label(item: Item): string
     local label = item.label
-    return if type(label) == "function" then label() else label
+    return (if type(label) == "function" then label() else label) or ""
 end
 
 return Settings
 end
 
 parts["core/game"] = function()
--- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
---
 -- Calls into the game. A call that fails is logged once and then treated as "no answer".
 -- Only use these from events, rules and menu rows; the game refuses calls made while a script loads.
 
@@ -5087,6 +5113,14 @@ function Game.line_of_sight(): (number?, number, number, number, number, number)
     return cx, cy, cz, -math.sin(heading) * math.cos(pitch), math.cos(heading) * math.cos(pitch), math.sin(pitch)
 end
 
+-- Whether other players share this game. Then nothing of ours may hold up its time: everybody would wait.
+function Game.together(): boolean
+    return false -- core/coop puts its own here
+end
+function Game.waits(wanted: boolean): boolean
+    return wanted and not Game.together()
+end
+
 function Game.in_vehicle(ped: string): boolean
     return Game.call("PED::IS_PED_IN_ANY_VEHICLE", "h,b,b,b->b", ped, false, false, false) == true
 end
@@ -5118,16 +5152,73 @@ function Game.knock_over(ped: string, ms: number)
     Game.call("PED::_REQUEST_RAGDOLL_FOR_PED", "h,buf->b", ped, request)
 end
 
+-- Never you. The game wouldn't do it, but from then on nothing here would ask about you any more, as if you weren't there.
+local spared = 0
+-- A taser stays fastened to whom it has hit. In a co-op game a friend's crashed as such a body was taken away. So while you or a
+-- friend hold one, bodies wait until it is over.
+local TASER, SHOCKS_FOR, WAITS_MOST = 0xF591E1D5, 5.0, 30.0 -- seconds
+local STUNNED = "PED::IS_PED_BEING_STUNNED"
+local shocks_until, shocks_at = -math.huge, 0.0
+local waiting: { { ped: string, handle: buffer, since: number } } = {}
+local leaving: { [string]: boolean } = {} -- nobody finds them any more
+function Game.holds(weapon: any)
+    if weapon == TASER then
+        shocks_until = Game.now + SHOCKS_FOR
+    end
+end
+local function shocked(ped: string): boolean
+    return Host.has_native(STUNNED) and Game.call(STUNNED, "h,i32->b", ped, 0) == true
+end
+
 function Game.delete_ped(ped: string)
     Game.kept[ped] = nil
+    if ped == Game.call("PLAYER::PLAYER_PED_ID", "->h") then
+        spared += 1
+        if spared <= 5 then
+            local traced, trace = pcall(function()
+                return debug.traceback()
+            end)
+            Host.log("coop: something wanted to take you away, and didn't: " .. string.sub(string.gsub(if traced then trace else "no trace", "%s+", " "), 1, 300))
+        end
+        return
+    end
     if Game.exists(ped) then
         Game.call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", ped, true, true)
         local handle = buffer.create(16)
         buffer.writestring(handle, 0, ped, 16)
+        if Game.now < shocks_until or shocked(ped) then
+            if not leaving[ped] then
+                leaving[ped] = true
+                table.insert(waiting, { ped = ped, handle = handle, since = Game.now })
+                Host.step("step: a body waits, somebody holds a taser")
+            end
+            return
+        end
         gone[ped] = true
         Game.call("PED::DELETE_PED", "buf->", handle)
     end
 end
+Events.on("tick", function()
+    if Game.now >= shocks_at or shocks_at - Game.now > 1 then
+        shocks_at = Game.now + 0.2
+        local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
+        if Game.exists(player) then
+            Game.holds(Game.call("WEAPON::GET_SELECTED_PED_WEAPON", "h->u32", player))
+        end
+    end
+    for i = #waiting, 1, -1 do
+        local one = waiting[i]
+        if not Game.exists(one.ped) then
+            table.remove(waiting, i)
+            leaving[one.ped] = nil
+        elseif not shocked(one.ped) and (Game.now >= shocks_until or Game.now - one.since > WAITS_MOST) then
+            table.remove(waiting, i)
+            leaving[one.ped], gone[one.ped] = nil, true
+            Game.call("PED::DELETE_PED", "buf->", one.handle)
+            return -- one a frame
+        end
+    end
+end)
 
 -- People of the street who are ours for as long as something has hold of them. The game tells its own people what to do and
 -- updates those further away less often, and then they do not follow a movement they are asked for.
@@ -5418,15 +5509,17 @@ end
 
 -- The game answers with a pointer to a list it owns: a u32 count at +0x08 and 16-byte handles
 -- from +0x28. The list is only good until the next frame, so it is copied straight away.
+local out = buffer.create(16) -- the same one each time
 function Game.add_people_near(ped: string, into: { [string]: boolean })
-    local out = buffer.create(16)
+    buffer.fill(out, 0, 0)
     Game.call("PED::GET_PED_NEARBY_PEDS", "h,buf,i32->", ped, out, -1)
     local address = buffer.readu32(out, 4) * 4294967296 + buffer.readu32(out, 0)
     if address < 0x10000 then
         return
     end
-    local all = if Game.saves_work then Host.read_memory(address, 0x28 + 64 * 16) else nil
-    local head = all or Host.read_memory(address, 0x28)
+    -- In a co-op game by our own plugin: VISE's way can take 17 ms, twice for each of those we ask from.
+    local all = if Game.saves_work and not Host.coop_log then Host.read_memory(address, 0x28 + 64 * 16) else nil
+    local head = all or Host.peek(address, 0x28)
     if head == nil then
         return
     end
@@ -5434,14 +5527,14 @@ function Game.add_people_near(ped: string, into: { [string]: boolean })
     if count == 0 or buffer.readu32(head, 0x10) ~= 16 then
         return
     end
-    local list = all or Host.read_memory(address + 0x28, count * 16)
+    local list = all or Host.peek(address + 0x28, count * 16)
     if list == nil then
         return
     end
     local from = if all ~= nil then 0x28 else 0
     for i = 0, count - 1 do
         local handle = buffer.readstring(list, from + i * 16, 16)
-        if Game.valid(handle) and not nobodies[handle] then
+        if Game.valid(handle) and not nobodies[handle] and not leaving[handle] then
             into[handle] = true
         end
     end
@@ -5482,8 +5575,6 @@ return Game
 end
 
 parts["ui/panel"] = function()
--- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
---
 -- The mod's own settings screen, built from the settings list. What is on which page is in pages.luau. A page has
 -- settings and groups; a group opens in place of the page. It covers one side of the screen only.
 --
@@ -5549,7 +5640,7 @@ local group: { tab: string, label: string }? = nil -- the group open on it
 local list: { Pages.Row } = {} -- what is on it now
 local selected = 1
 local first = 1 -- the row at the top of the list
-local before = { selected = 1, first = 1 } -- on the page, while a group is open
+local above: { any } = {} -- where you were on the page, and in a group that holds the open one
 local picking: number? = nil -- the line the list of modes is on, while it is open
 local TAB_KEYS = { Q = -1, E = 1 }
 local KEYS_REST = 0.25 -- seconds
@@ -5571,6 +5662,21 @@ local function pick_height(top: number, count: number): number
     return math.min(PICK_H, math.floor((HELP_Y - 12 - top) / count))
 end
 
+-- The lines of that list: the modes, by where they stand in Pages.modes(), under the names of their groups.
+type PickLine = { name: string, at: number? }
+local function pick_lines(): { PickLine }
+    local lines, last = {}, nil
+    for i, name in Pages.modes() do
+        local group_name = Pages.mode_group(name)
+        if group_name ~= nil and group_name ~= last then
+            table.insert(lines, { name = group_name })
+        end
+        last = group_name
+        table.insert(lines, { name = name, at = i })
+    end
+    return lines
+end
+
 local function can_select(row: Pages.Row): boolean
     local item = row.item
     return row.kind ~= "heading" and (item == nil or item.kind ~= "info" or item.has_help == true)
@@ -5580,6 +5686,7 @@ end
 local function refresh()
     if table.find(Pages.names(), page) == nil then -- the testing tools were switched off in the VISE Menu
         page, group, picking = "Play", nil, nil
+        table.clear(above)
         selected, first = 1, 1
     end
     list = if group ~= nil then Pages.group(group.tab) else Pages.rows(page)
@@ -5610,18 +5717,19 @@ local function open_page(by: number)
     local names = Pages.names()
     page = names[((table.find(names, page) or 1) - 1 + by) % #names + 1]
     group, picking = nil, nil
+    table.clear(above)
     to_top()
 end
 
 local function open_group(row: Pages.Row)
-    before.selected, before.first = selected, first
+    table.insert(above, { group = group, selected = selected, first = first })
     group = { tab = row.tab :: string, label = row.label }
     to_top()
 end
 
 local function close_group()
-    group = nil
-    selected, first = before.selected, before.first
+    local last = table.remove(above) or { selected = 1, first = 1 }
+    group, selected, first = last.group, last.selected, last.first
     refresh()
 end
 
@@ -5694,6 +5802,7 @@ local function accept(row: Pages.Row): boolean
         return not item.closes
     elseif item.key == "mode" then
         picking = table.find(Pages.modes(), Settings.values.mode) or 1
+        first = math.max(first, selected - 2) -- so that all of them fit below it
     elseif item.key == "mod_on" then
         local on = not Settings.values.mod_on
         Settings.set("mod_on", on)
@@ -5797,16 +5906,16 @@ local function point(dt: number): (boolean, boolean)
         end
     end
     if picking ~= nil then
-        local modes = Pages.modes()
+        local lines = pick_lines()
         local top = ROWS_Y + (selected - first + 1) * ROW_H + 4
-        local high = pick_height(top, #modes)
-        if Mouse.is_in(RIGHT - PICK_W, top, PICK_W, #modes * high) then
-            local at = math.clamp(math.floor((Mouse.y - top) / high) + 1, 1, #modes)
-            if Mouse.moved or clicked then
-                picking = at
+        local high = pick_height(top, #lines)
+        if Mouse.is_in(RIGHT - PICK_W, top, PICK_W, #lines * high) then
+            local line = lines[math.clamp(math.floor((Mouse.y - top) / high) + 1, 1, #lines)]
+            if line.at ~= nil and (Mouse.moved or clicked) then
+                picking = line.at
             end
-            if clicked then
-                Settings.set("mode", modes[at])
+            if line.at ~= nil and clicked then
+                Settings.set("mode", line.name)
                 picking = nil
             end
         elseif clicked then
@@ -6100,17 +6209,21 @@ local function draw_modes(at: number)
         draw_row(list[i], y, i == selected)
         y += ROW_H
     end
-    local modes = Pages.modes()
+    local lines = pick_lines()
     local x = RIGHT - PICK_W
-    local high = pick_height(y + 4, #modes)
-    draw.rect(x - 4, y, PICK_W + 8, #modes * high + 8, Look.INK)
-    draw.rect(x, y + 4, PICK_W, #modes * high, Look.CREAM)
-    for i, name in modes do
+    local high = pick_height(y + 4, #lines)
+    draw.rect(x - 4, y, PICK_W + 8, #lines * high + 8, Look.INK)
+    draw.rect(x, y + 4, PICK_W, #lines * high, Look.CREAM)
+    for i, line in lines do
         local top = y + 4 + (i - 1) * high
-        if i == at then
+        if line.at == at then
             draw.rect(x, top, PICK_W, high, Look.YELLOW)
         end
-        words(name, x + 20, top + (high - 27) / 2, 25, "bold", Look.INK)
+        if line.at == nil then
+            words(line.name, x + 20, top + (high - 22) / 2, 20, "heavy", Look.RED)
+        else
+            words(line.name, x + 38, top + (high - 27) / 2, 25, "bold", Look.INK)
+        end
     end
 end
 
@@ -6218,9 +6331,24 @@ end
 
 -- For add-ons, such as the app on the phone: opens the panel as soon as nothing else is on the screen.
 local asked = false
-Events.on("open_settings", function()
-    asked = true
+local asked_modes = false
+Events.on("open_settings", function(modes_first: boolean?)
+    asked, asked_modes = true, modes_first == true
 end)
+local function open_modes()
+    page, group = "Play", nil
+    table.clear(above)
+    to_top()
+    if list[1] ~= nil and list[1].kind == "group" then -- with co-op there, the modes are one further in
+        open_group(list[1])
+    end
+    for i, row in list do
+        if row.item ~= nil and row.item.key == "mode" then
+            selected = i
+            picking = table.find(Pages.modes(), Settings.values.mode) or 1
+        end
+    end
+end
 
 function Panel.tick(dt: number)
     if UI == nil then
@@ -6236,6 +6364,10 @@ function Panel.tick(dt: number)
     elseif asked and not UI.busy() and not Host.phone_is_out() then -- the list it was asked for in has closed
         asked = false
         UI.toggle_open(screen)
+        if asked_modes and screen.is_open then
+            open_modes()
+        end
+        asked_modes = false
     end
     UI.tick(dt)
 end

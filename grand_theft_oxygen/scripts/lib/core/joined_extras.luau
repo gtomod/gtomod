@@ -434,7 +434,7 @@ local LINES = {
     { "Made by", Makers },
     { "Discord", "discord.gg/hfgmspRxZB", "Tell us what broke and what you want next. Type it in your browser." },
     { "TikTok", "tiktok.com/@gtomod", "Our clips. Type it in your browser." },
-    { "Version", require("@/version").number .. require("@/version").letter .. " (alpha 1.7)" },
+    { "Version", "1.8 (build " .. require("@/version").number .. require("@/version").letter .. ")" },
     { "Zombie sounds", "khaosm0nst3r", "The heartbeat, and the growls, screams and bites of their sound set." },
     { "Feeding sound", "Colodical", "ZombieEatingSFX, freesound.org, CC BY 4.0, changed by us. All recordings: licenses/Sounds.txt." },
     { "Rare zombies", "5 Sketchfab artists", "LxNazarov, AspectStudios, K3NMA, Atahan3D, ItsKrish7. CC BY 4.0, changed by us. Titles and links: licenses/Sounds.txt." },
@@ -1391,7 +1391,7 @@ parts["addons/home"] = function()
 -- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
 --
 -- Add-on: at a home, one key opens a list that takes you to the other Vice City, where the zombies are winning. It is the
--- same map: Free Roam without a winner, with land of its own; see modes/free_roam.luau. At any home you can go back.
+-- same map: Take Back Leonida without a winner, with land of its own; see modes/free_roam.luau. At any home you can go back.
 
 local Events = require("@/core/joined_base")("core/events")
 local Game = require("@/core/joined_base")("core/game")
@@ -1404,7 +1404,7 @@ local Shop = require("@/core/joined_screens")("ui/shop")
 local Stage = require("@/core/joined_base")("ui/stage")
 local UseKey = require("@/core/joined_2")("core/use_key")
 
-local MODE = "Free Roam"
+local MODE = "Take Back Leonida"
 local LOOK_EVERY = 0.5
 local LEAVES = 10.0 -- metres further out before a home is left, so that it does not flicker
 local FADE = 0.7 -- seconds to black; it stays so for a moment and comes back as fast
@@ -1424,13 +1424,13 @@ local HOMES = {
     { name = "The Watson Bay safehouse", x = -4582.7, y = -2945.8 },
 }
 
-Settings.switch({ tab = "Free Roam", key = "home_door", label = "Other city from home", help = "At a home, the Do it key takes you to a Vice City full of zombies, and back.", default = true })
-Settings.number({ tab = "Free Roam", key = "home_reach", label = "How close to home", help = "How far from its door you can do that.", unit = " m", default = 25, min = 5, max = 100, step = 5, presets = { 10, 25, 50, 100 } })
-Settings.switch({ tab = "Free Roam", key = "home_mark", label = "Closest home on the map", help = "While you are in the other Vice City.", default = true })
-Settings.switch({ tab = "Free Roam", key = "home_fade", label = "Fade to black", help = "On the way to the other Vice City and back.", default = true })
+Settings.switch({ tab = "Take Back Leonida", key = "home_door", label = "Other city from home", help = "At a home, the Do it key takes you to a Vice City full of zombies, and back.", default = true })
+Settings.number({ tab = "Take Back Leonida", key = "home_reach", label = "How close to home", help = "How far from its door you can do that.", unit = " m", default = 25, min = 5, max = 100, step = 5, presets = { 10, 25, 50, 100 } })
+Settings.switch({ tab = "Take Back Leonida", key = "home_mark", label = "Closest home on the map", help = "While you are in the other Vice City.", default = true })
+Settings.switch({ tab = "Take Back Leonida", key = "home_fade", label = "Fade to black", help = "On the way to the other Vice City and back.", default = true })
 
-Settings.switch({ tab = "Free Roam", key = "home_weapons", label = "Weapons at home", help = "The game may lock them around your homes. This gives them back while a game runs.", default = true })
-Settings.switch({ tab = "Free Roam", key = "home_tips", label = "Tip on that city", help = "How to get there, until you have been there once.", default = true })
+Settings.switch({ tab = "Take Back Leonida", key = "home_weapons", label = "Weapons at home", help = "The game may lock them around your homes. This gives them back while a game runs.", default = true })
+Settings.switch({ tab = "Take Back Leonida", key = "home_tips", label = "Tip on that city", help = "How to get there, until you have been there once.", default = true })
 
 local cfg = Settings.values
 local kit = Host.screens
@@ -1469,7 +1469,7 @@ function Home.go()
     travel(function()
         local roam = Outbreak.called(MODE)
         if roam == nil then
-            Notices.say("Free Roam did not load. See vise.log")
+            Notices.say("Take Back Leonida did not load. See vise.log")
             return
         end
         Host.log("home: off to the other Vice City")
@@ -1996,7 +1996,7 @@ local function draw()
         draw.text("Grand Theft Oxygen", x + LEFT, y + 66, { size = 34, face = "heavy", color = Look.INK })
     end
     local outbreak, settings = keys()
-    draw.text(string.format("Alpha 1.7, version %d%s", require("@/version").number, require("@/version").letter), x + LEFT, y + 109, { size = 23, face = "bold", color = Look.INK })
+    draw.text(string.format("Version 1.8, build %d%s", require("@/version").number, require("@/version").letter), x + LEFT, y + 109, { size = 23, face = "bold", color = Look.INK })
     draw.text("(by " .. Makers .. ")", x + LEFT, y + 137, { size = 17, face = "bold", color = Look.INK })
     draw.text(outbreak, x + LEFT, y + 169, { size = 24, face = "heavy", color = Look.INK })
     draw.text(settings, x + SECOND + (if require("@/core/joined_2")("core/use_key").on_pad() then 18 else 0), y + 169, { size = 24, face = "heavy", color = Look.INK })
@@ -2481,14 +2481,14 @@ local Outbreak = require("@/core/joined_2")("core/outbreak")
 local Screen = require("@/core/joined_extras")("addons/phone_screen")
 local Settings = require("@/core/joined_base")("core/settings")
 local Shop = require("@/core/joined_screens")("ui/shop")
-local modes = require("@/modes")
+local Pages = require("@/core/joined_base")("ui/pages")
 
 -- VISE tells when the app is opened, but in the game it never did on foot. So these count too while it is the one picked.
 -- E is not one of them: on the phone it goes to the next app.
 local AGAIN_EVERY = 10.0 -- seconds between tries to put it on the phone
 local TRIES = 5
 local FIRST = 6 -- modes on the first page of the list; all of them on one would not fit
-local PAGES = { "Modes", "More modes" }
+local PAGES = { "Survive", "Missions", "Free play" } -- as in the menu, see Pages.modes
 local DEAF = 1.0 -- seconds after our list has closed; what you pressed in it may have opened the app again
 
 Settings.switch({ tab = "Keys", key = "phone_app", label = "App on the phone", help = "Pick a mode and start it from your phone.", default = true })
@@ -2520,12 +2520,6 @@ local function quest_rows(): { any }
     return rows
 end
 
-local function filled(about: string): string
-    return (string.gsub(about, "{([%w_]+)}", function(key)
-        return tostring(cfg[key])
-    end))
-end
-
 local function all_items(): { any }
     local items: { any } = {}
     local n = 0
@@ -2537,19 +2531,19 @@ local function all_items(): { any }
         table.insert(items, { group = PAGES[1], name = "How to play", help = "What to do now, and how it all goes together.", explains = true, run = on.explain })
     end
     if not Home.is_other() and Outbreak.phase == "off" then
-        table.insert(items, { group = PAGES[1], name = "Where to?", help = "The story, or one of our quests.", run = function()
+        table.insert(items, { group = PAGES[1], name = "Where to?", help = "The story, our quests or the game modes.", run = function()
             Events.fire("where_to")
         end })
     end
-    for _, mode in modes :: any do
-        if mode.name ~= "Testing" then
+    for _, name in Pages.modes() do
+        if name ~= "Testing" then
             n += 1
             table.insert(items, {
-                group = if n <= FIRST then PAGES[1] else PAGES[2],
-                name = mode.name,
-                help = filled(mode.about),
+                group = Pages.mode_group(name) or PAGES[3],
+                name = name,
+                help = Pages.about(name),
                 run = function()
-                    Outbreak.play(mode.name)
+                    Outbreak.play(name)
                 end,
             })
             if n == FIRST then -- on the page that comes up first, so that nobody has to look for it
@@ -2560,7 +2554,7 @@ local function all_items(): { any }
         end
     end
     if not Home.is_other() then
-        table.insert(items, { group = PAGES[2], name = "The other Vice City", help = "Free Roam where much of the city is already theirs, and nobody wins.", run = Home.go })
+        table.insert(items, { group = PAGES[3], name = "The other Vice City", help = "Take Back Leonida where much of the city is already theirs, and nobody wins.", run = Home.go })
     end
     return items
 end
@@ -2784,7 +2778,7 @@ local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 
 local TELL, SAYS = "gto.phone", "gto.phone.says"
-local MODES = { "Where to?", "Outbreak", "Rounds", "Swarm", "Play as the zombie", "Scavenger hunt", "Last Breath", "Escort", "Clean-Up Crew", "Safehouse", "Holdout", "Last Bus Out", "Free Roam", "The other Vice City", "All settings" }
+local MODES = { "Where to?", "Outbreak", "Rounds", "Swarm", "Last Breath", "Safehouse", "Holdout", "Escort", "Scavenger hunt", "Clean-Up Crew", "Last Bus Out", "Take Back Leonida", "Play as the zombie", "The other Vice City", "All settings" }
 local PAGES: { [string]: { string } } = {
     modes = MODES,
     game = { "End this game", "All settings" },
@@ -2945,7 +2939,7 @@ type Spot = { at: "card" | "tab" | "more", n: number, card: number } -- `card` i
 local TABS = {
     { "Outbreak", "Rounds", "Swarm", "Last Breath", "Safehouse", "Holdout" },
     { "The Bad Can", "The Loop", "The Other Side", "Escort", "Scavenger hunt", "Clean-Up Crew", "Last Bus Out" },
-    { "Free Roam", "Play as the zombie", "The other Vice City" },
+    { "Take Back Leonida", "Play as the zombie", "The other Vice City" },
 }
 local MORE = { "Where to?", "All settings" }
 
@@ -3045,7 +3039,7 @@ local Page = require("@/core/joined_extras")("addons/phone_page")
 local Settings = require("@/core/joined_base")("core/settings")
 local Stage = require("@/core/joined_base")("ui/stage")
 
-local ROWS = { "Outbreak", "Rounds", "Swarm", "Play as the zombie", "Scavenger hunt", "Last Breath", "Escort", "Clean-Up Crew", "Safehouse", "Last Bus Out", "Free Roam", "The other Vice City", "All settings", "End this game", "Go back home", "Where to?", "Holdout" }
+local ROWS = { "Outbreak", "Rounds", "Swarm", "Play as the zombie", "Scavenger hunt", "Last Breath", "Escort", "Clean-Up Crew", "Safehouse", "Last Bus Out", "Take Back Leonida", "The other Vice City", "All settings", "End this game", "Go back home", "Where to?", "Holdout" }
 local EMPTY = 18 -- the row without words
 local PICTURE = "@/assets/phone_screen.png"
 local WIDE, HIGH = 864, 1348 -- of the picture, in the measure its rows are made in
@@ -3783,6 +3777,7 @@ parts["addons/unlocks"] = function()
 -- earn is in unlocks.luau.
 
 local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
 local Host = require("@/host")
 local Kinds = require("@/core/joined_base")("core/kinds")
 local Notices = require("@/core/joined_base")("ui/notices")
@@ -3838,7 +3833,7 @@ Events.on("starting", function()
     end
 end)
 
-Events.on("result", function(result)
+local function just_earned(): { string }
     local new = {}
     for _, unlock in Unlocks.list do
         if not earned[unlock.name] and Unlocks.earned(unlock) then
@@ -3847,12 +3842,34 @@ Events.on("result", function(result)
             Host.log("unlocked: " .. unlock.name)
         end
     end
+    if #new > 0 then
+        Unlocks.refresh()
+        Notices.say("Unlocked: " .. table.concat(new, ", ") .. ". Look under Unlocks")
+    end
+    return new
+end
+
+-- A quest ends without a scorecard.
+local QUESTS = { won_bad_can = true, won_loop = true, won_other_side = true }
+local look_at = math.huge
+Events.on("did", function(key: string)
+    if QUESTS[key] then
+        look_at = Game.now + 1
+    end
+end)
+Events.on("tick", function()
+    if Game.now >= look_at then
+        look_at = math.huge
+        just_earned()
+    end
+end)
+
+Events.on("result", function(result)
+    local new = just_earned()
     if #new == 0 then
         return
     end
-    Unlocks.refresh()
     result.unlocked = if #new == 1 then "UNLOCKED: " .. new[1] else string.format("%d THINGS UNLOCKED", #new)
-    Notices.say("Unlocked: " .. table.concat(new, ", ") .. ". Look under Unlocks")
 end)
 
 return true
@@ -4465,6 +4482,849 @@ end
 
 parts["quests/other_side"] = function()
 return require("@/core/joined_missions")("quests/other_side")
+end
+
+parts["core/moves"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- What the players of a co-op game do besides walking: the weapon in their hands, aiming, shooting, blows, jumps and ducking.
+-- Channel 12, up to 10 times a second when something is new:
+--   "<weapon> <marks> <shots> <blows> <jumps> <x> <y> <z> <ammo>", the marks are 1: aims, 2: ducks, 4: reloads, 8: tackles or wrestles somebody, 16: runs, 32: sprints, 64: climbs. The numbers only ever count up to
+--   999, so a lost one doesn't matter. Then what they aim at, in centimetres. Ammo: -1 for a weapon without.
+-- Their body here does the same, but does no harm with it: what a friend hits is told by their own game.
+
+local Coop = require("@/core/joined_extras_2")("core/coop")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
+local Host = require("@/host")
+local Zombies = require("@/core/zombies")
+
+local CHANNEL = 12
+local SAYS_EVERY = 0.1
+local UNARMED = 0xA2719263
+local FULL_AUTO = 0xC6EE6B4C -- a firing pattern of the game
+local AIMS, DUCKS, RELOADS, GRIPS, RUNS, SPRINTS, CLIMBS = 1, 2, 4, 8, 16, 32, 64
+local CLIMB_MOST = 4.0 -- seconds
+local AIMS_AT = 60.0 -- metres ahead
+local SHOT_EVERY, BLOW_EVERY = 0.09, 0.35 -- seconds between two that count
+local BLOW_LASTS = 1.2 -- one that goes on for so long is the next one
+local AIMS_ON, GUN_UP = 0.8, 1.5 -- seconds; a body takes that long to raise a gun, so it is never sooner told to stop
+local Aim = require("@/core/joined_missions")("core/aim")
+local FRESH = 1.0 -- seconds in which a new body is left alone: it may not have all its parts yet
+local JUMP_TAKES, BLOW_TAKES, BLOW_REACHES = 0.8, 1.1, 3.0
+local WEAPON_AGAIN = 2.0
+local LOADS_FOR = 2.5
+local COUNTS_EVERY = 0.5
+local TELLS_EVERY = 30.0
+
+type Doing = { weapon: number, marks: number, shots: number, blows: number, jumps: number, x: number, y: number, z: number, at: number, ammo: number }
+type Shown = { ped: string, weapon: number, armed_at: number, ducks: boolean, shots: number, blows: number, jumps: number, busy_until: number, aimed_until: number, order: any, born: number, aimed: boolean, left: number, fired: boolean, count: { [string]: number }, next_tell: number, loads: boolean?, loads_until: number? }
+
+local Moves = { on = false, echo = false, reloads = true, gaits = true, own_gun = true }
+-- How a blow, a tackle and a throw look: core/shared_city. True: the body is doing it.
+Moves.strike, Moves.grip, Moves.throw = nil :: any, nil :: any, nil :: any
+Moves.of = {} :: { [number]: Doing } -- by slot
+local shown: { [number]: Shown } = {}
+
+-- You, for the others --------------------------------------------------------------------------------
+
+local shots, blows, jumps = 0, 0, 0
+local next_shot, next_blow, next_say = 0.0, 0.0, 0.0
+local in_air, climbs, swings, swung_at = false, false, false, 0.0
+local ammo, next_count, counted = -1, 0.0, 0
+
+-- What is left for the weapon in your hands.
+local function count_ammo(player: string, weapon: any)
+    if Game.now < next_count and weapon == counted then
+        return
+    end
+    next_count, counted, ammo = Game.now + COUNTS_EVERY, weapon, -1
+    if type(weapon) == "number" and weapon ~= UNARMED and Game.call("WEAPON::IS_WEAPON_MELEE_WEAPON", "u32->b", weapon) ~= true then
+        local kind = Game.call("WEAPON::GET_PED_AMMO_TYPE_FROM_WEAPON", "h,u32->u32", player, weapon)
+        local left = if type(kind) == "number" and kind ~= 0 then Game.call("WEAPON::GET_PED_AMMO_BY_TYPE", "h,u32->i32", player, kind) else nil
+        ammo = if type(left) == "number" then math.clamp(left, 0, 9999) else -1
+    end
+end
+
+local function whole(value: number): number
+    return math.floor(value + 0.5)
+end
+local function one_more(count: number): number
+    return (count + 1) % 1000
+end
+
+local function look_at_you(player: string)
+    local rides = Game.in_vehicle(player)
+    if Game.call("PED::IS_PED_SHOOTING", "h->b", player) == true and not rides and Game.now >= next_shot then
+        shots, next_shot = one_more(shots), Game.now + SHOT_EVERY
+    end
+    -- -1 is any blow, 0 is none: that way none was ever told. Found by LuzLink (MIT, notice in core/car_looks).
+    local now = not rides and Game.call("PED::IS_PED_PERFORMING_MELEE_ACTION", "h,i32,u32->b", player, -1, 0) == true
+    if now and Game.now >= next_blow and (not swings or Game.now - swung_at >= BLOW_LASTS) then
+        blows, next_blow, swung_at = one_more(blows), Game.now + BLOW_EVERY, Game.now
+    end
+    swings = now
+    local up = not rides and (Game.call("PED::IS_PED_CLIMBING", "h->b", player) == true or Game.call("PED::IS_PED_VAULTING", "h->b", player) == true)
+    local air = not rides and not up and Game.call("PED::IS_PED_JUMPING", "h->b", player) == true
+    if air and not in_air and not climbs then
+        jumps, next_say = one_more(jumps), 0.0 -- these are told at once
+    elseif up ~= climbs then
+        next_say = 0.0
+    end
+    in_air, climbs = air, up
+    if Game.now < next_say then
+        return
+    end
+    next_say = Game.now + SAYS_EVERY
+    local weapon = if rides then nil else Game.call("WEAPON::GET_SELECTED_PED_WEAPON", "h->u32", player)
+    local marks, tx, ty, tz = 0, 0, 0, 0
+    if not rides and not Game.dead(player) then
+        if Game.call("PED::_IS_PED_AIMING", "h->b", player) == true or Game.now < next_shot + AIMS_ON then
+            local x, y, z, fx, fy, fz = Game.line_of_sight()
+            if x ~= nil then
+                marks += AIMS
+                tx, ty, tz = x + fx * AIMS_AT, y + fy * AIMS_AT, z + fz * AIMS_AT
+            end
+        end
+        local ducks = Game.call("PED::IS_PED_DUCKING", "h->i32", player)
+        if type(ducks) == "number" and ducks ~= 0 then
+            marks += DUCKS
+        end
+        if Game.call("PED::IS_PED_RELOADING", "h->b", player) == true then
+            marks += RELOADS
+        end
+        if Game.call("PED::GET_PED_IS_GRAPPLING", "h->b", player) == true then
+            marks += GRIPS
+        end
+        if climbs then
+            marks += CLIMBS
+        elseif Game.call("TASK::IS_PED_SPRINTING", "h->b", player) == true then
+            marks += SPRINTS
+        elseif Game.call("TASK::IS_PED_RUNNING", "h->b", player) == true then
+            marks += RUNS
+        end
+    end
+    count_ammo(player, weapon)
+    local text = string.format("%x %d %d %d %d %d %d %d %d", if type(weapon) == "number" then weapon else UNARMED, marks, shots, blows, jumps, whole(tx * 100), whole(ty * 100), whole(tz * 100), ammo)
+    Coop.share(CHANNEL, text)
+    if Moves.echo then -- the pretend friend, so that you can see it alone
+        for slot in Coop.friends do
+            Moves.hear(slot, text)
+        end
+    end
+end
+
+-- Them ------------------------------------------------------------------------------------------------
+
+function Moves.hear(slot: number, text: string)
+    local weapon, rest = string.match(text, "^(%x+) ([%d%- ]+)$")
+    local v = {}
+    for word in string.gmatch(rest or "", "%-?%d+") do
+        table.insert(v, tonumber(word) :: number)
+    end
+    if weapon == nil or #weapon > 8 or (#v ~= 7 and #v ~= 8) then
+        return
+    end
+    Moves.of[slot] = { weapon = tonumber(weapon, 16) :: number, marks = v[1], shots = v[2], blows = v[3], jumps = v[4], x = v[5] / 100, y = v[6] / 100, z = v[7] / 100, at = Game.now, ammo = v[8] or -1 }
+end
+
+local function new(ped: string, doing: Doing): Shown
+    -- Nothing it does hurts anybody. Their own game says what they hit.
+    Game.call("PED::_SET_TOTAL_PED_DAMAGE_MODIFIER", "h,f32->", ped, 0.0)
+    Game.call("PED::SET_PED_TO_PLAYER_WEAPON_DAMAGE_MODIFIER", "h,f32->", ped, 0.0)
+    return {
+        ped = ped, weapon = UNARMED, armed_at = -math.huge, ducks = false, shots = doing.shots, blows = doing.blows, jumps = doing.jumps, busy_until = 0, aimed_until = 0, order = nil, born = Game.now,
+        aimed = false, left = 0, fired = false, count = { shots = 0, fired = 0, blows = 0, hit = 0, jumps = 0 }, next_tell = Game.now + TELLS_EVERY,
+    }
+end
+
+-- What they launch or throw would fly here a second time and do harm. Its explosion is told by core/blasts.
+local FLIES = {}
+for _, weapon in { 0x9C7767FE, 0x7115D13A, 0x1FEF3CBD, 0x5DDF8E20, 0x9A605B86, 0x82ACE2D4, 0xC24E18BF, 0x517AB3F0, 0x25EAE03C, 0x665A20B5, 0x300AEA9F, 0xC35C9BF1, 0x48281305, 0xB77A8708, 0x9BFBEA47 } do
+    FLIES[weapon] = true
+end
+
+-- How its gun fires. First its own, which shows the flash and the kick: the ways that the game may know are tried one after another,
+-- and the one after which it was seen to shoot stays. If none does it, bullets of ours from its hand, with a light. They are seen and
+-- heard, and hurt nobody.
+local TRIES = 3 -- shots of one way that nothing came of
+local WAITS_FOR_AIM = 0.4 -- seconds that a shot may wait for the gun to come up
+local FLASH_FOR = 0.06
+local TRIGGER = "PED::_SHOOT_TRIGGER_AT_COORDS"
+local WAYS: { { name: string, fire: (string, Doing) -> any } } = {
+    { name = "trigger", fire = function(ped, d)
+        return Game.call(TRIGGER, "h,v3,b,f32,i32,f32->h", ped, d.x, d.y, d.z, true, 0.0, 0, 0.0)
+    end },
+    { name = "trigger, more", fire = function(ped, d)
+        return Game.call(TRIGGER, "h,v3,b,f32,i32,f32->h", ped, d.x, d.y, d.z, true, 1.0, 1, 1.0)
+    end },
+    { name = "order", fire = function(ped, d)
+        return Game.call("TASK::_TASK_FORCE_SHOOT_AT_COORD_WHILE_AIMING", "h,v3,i32,u32,b->", ped, d.x, d.y, d.z, 150, FULL_AUTO, false)
+    end },
+}
+local told_way = false
+local way, quiet = 1, 0 -- the same for all friends, so that the next one doesn't lose its first shots again
+function Moves.ways_again()
+    way, quiet, told_way = 1, 0, false
+end
+local flashes: { { x: number, y: number, z: number, till: number } } = {}
+
+local function own_bullet(s: any, slot: number, doing: Doing)
+    local x, y, z = Game.position(s.ped)
+    if x == nil or not Host.has_native("MISC::SHOOT_SINGLE_BULLET_BETWEEN_COORDS") then
+        return
+    end
+    z += 0.6
+    if s.hand == nil then
+        s.hand = Game.call("ENTITY::GET_ENTITY_BONE_INDEX_BY_NAME", "h,i32->i32", s.ped, Host.signed_hash("SKEL_R_Hand")) or -1
+    end
+    if s.hand >= 0 then
+        local hx, hy, hz = Game.call("ENTITY::GET_WORLD_POSITION_OF_ENTITY_BONE", "h,i32->v3", s.ped, s.hand)
+        if type(hx) == "number" and Game.distance(hx, hy, hz, x, y, z) < 1.5 then
+            x, y, z = hx, hy, hz + 0.05
+        end
+    end
+    local dx, dy, dz = doing.x - x, doing.y - y, doing.z - z
+    local far = math.sqrt(dx * dx + dy * dy + dz * dz)
+    if far < 2 then
+        return
+    end
+    if s.count.own == nil then
+        Host.step("step: bullets of our own for slot " .. slot)
+    end
+    s.count.own = (s.count.own or 0) + 1
+    x, y, z = x + dx / far * 0.6, y + dy / far * 0.6, z + dz / far * 0.6
+    table.insert(flashes, { x = x, y = y, z = z, till = Game.now + FLASH_FOR })
+    Game.call("MISC::SHOOT_SINGLE_BULLET_BETWEEN_COORDS", "v3,v3,i32,b,u32,h,b,f32,b->", x, y, z, doing.x, doing.y, doing.z, 0, true, s.weapon, s.ped, true, -1.0, false)
+end
+
+local function draw_flashes()
+    for i = #flashes, 1, -1 do
+        local f = flashes[i]
+        if Game.now > f.till then
+            table.remove(flashes, i)
+        else
+            Game.call("GRAPHICS::DRAW_LIGHT_WITH_RANGE", "v3,i32,i32,i32,f32,f32->", f.x, f.y, f.z, 255, 190, 90, 4.0, 14.0)
+        end
+    end
+end
+
+-- One shot after another, as quickly as they came.
+local function fire(s: any, slot: number, doing: Doing)
+    if s.left <= 0 or Game.now < (s.next_fire or 0) then
+        return
+    elseif FLIES[s.weapon] then
+        s.left = 0
+        return
+    end
+    s.waits = s.waits or Game.now
+    local aiming = Game.call("PED::_IS_PED_AIMING", "h->b", s.ped) == true
+    local own = Moves.own_gun and way <= #WAYS
+    if own and aiming then
+        if quiet >= TRIES and told_way then -- it has fired before, so it will again
+            quiet = 0
+        elseif quiet >= TRIES then
+            Host.log("coop: a friend's gun stays quiet by way of: " .. WAYS[way].name)
+            way, quiet = way + 1, 0
+            return
+        end
+        quiet += 1
+        Host.step("step: slot " .. slot .. " shoots, " .. WAYS[way].name)
+        WAYS[way].fire(s.ped, doing)
+    elseif own and Game.now - s.waits < WAITS_FOR_AIM then
+        return
+    else
+        own_bullet(s, slot, doing)
+    end
+    s.left -= 1
+    s.next_fire = Game.now + SHOT_EVERY
+    if s.left <= 0 then
+        s.waits = nil
+    end
+end
+
+-- A gun comes some frames after it is given, so taking it into the hands right then can do nothing. And the game changes guns by itself.
+local function in_hand(s: any, weapon: number)
+    if Game.now < (s.hand_at or 0) or (s.hand_tries or 0) >= 8 or Game.in_vehicle(s.ped) then
+        return
+    end
+    s.hand_at = Game.now + 1
+    local held = Game.call("WEAPON::GET_SELECTED_PED_WEAPON", "h->u32", s.ped)
+    if held == weapon or weapon == 0 then
+        s.hand_tries = 0
+        return
+    end
+    s.hand_tries = (s.hand_tries or 0) + 1
+    Host.log(string.format("coop: a friend's body holds 0x%08X, not 0x%08X, try %d", tonumber(held) or 0, weapon, s.hand_tries))
+    if s.hand_tries % 3 == 0 and weapon ~= UNARMED then
+        Host.give_weapon(s.ped, weapon)
+    end
+    Game.call("WEAPON::SET_CURRENT_PED_WEAPON", "h,u32,b,i32,b,b,i32->", s.ped, weapon, true, 0, false, false, 0)
+end
+
+local function hold(s: Shown, weapon: number)
+    Game.holds(weapon)
+    if s.weapon == weapon then
+        in_hand(s, weapon)
+        return
+    elseif Game.now - s.armed_at < WEAPON_AGAIN then
+        return
+    end
+    s.armed_at, s.weapon, s.hand_at, s.hand_tries = Game.now, weapon, Game.now + 0.5, 0
+    Host.step(string.format("step: a friend's body takes 0x%08X", weapon))
+    if weapon ~= UNARMED then
+        if Game.call("WEAPON::IS_WEAPON_VALID", "u32->b", weapon) ~= true or not Host.give_weapon(s.ped, weapon) then
+            return
+        end
+        Game.call("WEAPON::SET_PED_INFINITE_AMMO", "h,b,u32->", s.ped, true, weapon)
+        Game.call("WEAPON::_SET_PED_INFINITE_AMMO_CLIP", "h,b->", s.ped, true)
+    end
+    Game.call("WEAPON::SET_CURRENT_PED_WEAPON", "h,u32,b,i32,b,b,i32->", s.ped, weapon, true, 0, false, false, 0)
+end
+
+-- The magazine has to be empty, or the game sees no reason to load. SET_AMMO_IN_CLIP wants to know which weapon by its GUID, 16 bytes
+-- at an address, not by its kind: that ended a game. After LuzLink's game.cpp (MIT, notice in core/car_looks).
+local function load_again(s: any, slot: number)
+    local guid = buffer.create(16)
+    if Game.call("WEAPON::_GET_CURRENT_PED_WEAPON_GUID", "h,buf->b", s.ped, guid) ~= true or buffer.readstring(guid, 0, 16) == string.rep("\0", 16) then
+        return
+    end
+    Host.step("step: slot " .. slot .. " loads")
+    s.loads_until = Game.now + LOADS_FOR
+    s.count.loads = (s.count.loads or 0) + 1
+    Game.call("WEAPON::_SET_PED_INFINITE_AMMO_CLIP", "h,b->", s.ped, false)
+    Game.call("WEAPON::SET_AMMO_IN_CLIP", "h,buf,i32->b", s.ped, guid, 0)
+    Game.call("WEAPON::MAKE_PED_RELOAD", "h->b", s.ped)
+end
+
+-- Whom they are likely to be hitting: the closest zombie in front of them.
+local function in_reach(ped: string, h: number): string?
+    local x, y, z = Game.position(ped)
+    local best, least = nil, BLOW_REACHES
+    if x == nil then
+        return nil
+    end
+    for _, one in Zombies.list do
+        if Game.exists(one.ped) and not Game.dead(one.ped) then
+            local tx, ty, tz = Game.position(one.ped)
+            if tx ~= nil and math.abs(tz - z) < 2 then
+                local dx, dy = tx - x, ty - y
+                local off = math.sqrt(dx * dx + dy * dy)
+                if off < least and (off < 1 or -math.sin(h) * dx + math.cos(h) * dy > 0) then
+                    best, least = one.ped, off
+                end
+            end
+        end
+    end
+    return best
+end
+
+-- How they go: 1 walks, 2 runs, 3 sprints, and whether they are off the ground by themselves. Nil: nothing is known of it.
+function Moves.gait(slot: number): (number?, boolean)
+    local doing = Moves.of[slot]
+    if doing == nil or not Moves.on or not Moves.gaits or Game.now - doing.at > 6 then
+        return nil, false
+    end
+    local how = doing.marks % 128 // RUNS
+    return if how % 4 >= 2 then 3 elseif how % 2 == 1 then 2 else 1, how >= 4
+end
+
+-- Lets the body do what they do. True: it is busy with that, so don't send it anywhere now, only push it along.
+function Moves.show(slot: number, ped: string, place: any): boolean
+    local doing = Moves.of[slot]
+    if doing == nil or not Moves.on then
+        return false
+    end
+    local s = shown[slot]
+    if s == nil or s.ped ~= ped then
+        s = new(ped, doing)
+        shown[slot] = s
+    end
+    if Game.now - s.born < FRESH then
+        s.shots, s.blows, s.jumps = doing.shots, doing.blows, doing.jumps
+        return false
+    end
+    hold(s, doing.weapon)
+    local loads = doing.marks % 8 >= RELOADS
+    if loads and not s.loads and Moves.reloads and s.loads_until == nil and s.weapon == doing.weapon and s.weapon ~= UNARMED and Game.now - s.armed_at > FRESH then
+        load_again(s, slot)
+    elseif s.loads_until ~= nil and Game.now >= s.loads_until then
+        s.loads_until = nil
+        Game.call("WEAPON::_SET_PED_INFINITE_AMMO_CLIP", "h,b->", ped, true)
+    end
+    s.loads = loads
+    local ducks = doing.marks % 4 >= DUCKS
+    if ducks ~= s.ducks then
+        s.ducks = ducks
+        Host.step("step: slot " .. slot .. " ducks or gets up")
+        Game.call("TASK::TASK_SET_CROUCH_MOVEMENT", "h,i32,b->", ped, if ducks then 1 else 0, false)
+    end
+    if doing.jumps ~= s.jumps then
+        s.jumps = doing.jumps
+        s.count.jumps += 1
+        s.busy_until = Game.now + JUMP_TAKES
+        Host.step("step: slot " .. slot .. " jumps")
+        Game.call("TASK::TASK_JUMP", "h,b->", ped, true)
+    end
+    if doing.blows ~= s.blows then
+        s.blows = doing.blows
+        s.count.blows += 1
+        local target = in_reach(ped, place.h)
+        s.count.hit += if target ~= nil then 1 else 0
+        if Moves.strike ~= nil and Moves.strike(slot, ped, s.weapon ~= UNARMED, place, target) then
+            s.busy_until = Game.now + BLOW_TAKES
+        elseif target ~= nil then
+            s.busy_until = Game.now + BLOW_TAKES
+            Host.step("step: slot " .. slot .. " hits")
+            Game.fight(ped, target)
+        end
+    end
+    if doing.shots ~= s.shots then
+        local more = (doing.shots - s.shots) % 1000
+        if more > 500 then -- an older word, or counted anew
+            more = 0
+        end
+        s.shots = doing.shots
+        s.count.shots += more
+        s.left = math.min(s.left + more, 5)
+        local thrown = if FLIES[doing.weapon] then doing.weapon elseif FLIES[s.weapon] then s.weapon else nil
+        if more > 0 and thrown ~= nil and Moves.throw ~= nil and Moves.throw(slot, ped, thrown, place, doing) then
+            s.count.throws = (s.count.throws or 0) + 1
+            s.busy_until, s.left = Game.now + BLOW_TAKES, 0
+        end
+    end
+    if Moves.grip ~= nil and Moves.grip(slot, ped, doing.marks % 16 >= GRIPS and Game.now - doing.at < 3, place, in_reach) then
+        s.order = nil
+        return true
+    end
+    local up = doing.marks % 128 >= CLIMBS and Moves.gaits
+    if up and not (s :: any).climbs then
+        (s :: any).climbed_at = Game.now
+        s.count.climbs = (s.count.climbs or 0) + 1
+        Host.step("step: slot " .. slot .. " climbs")
+        Game.call("TASK::TASK_CLIMB", "h,b->", ped, true)
+    end
+    (s :: any).climbs = up
+    if up and Game.now - (s :: any).climbed_at < CLIMB_MOST or Game.now < s.busy_until then
+        s.order = nil
+        return true
+    end
+    if doing.marks % 2 == AIMS then
+        s.aimed_until = Game.now + GUN_UP
+    end
+    local aims = Game.now < s.aimed_until and s.weapon ~= UNARMED
+    if aims then
+        if not s.aimed then
+            Host.step("step: slot " .. slot .. " aims")
+        end
+        Aim.at(slot, s, place, doing)
+        fire(s, slot, doing)
+        local fires = Game.call("PED::IS_PED_SHOOTING", "h->b", ped) == true
+        if fires then -- a machine gun goes on and on, so every look at it counts
+            s.count.fired += if s.fired then 0 else 1
+            if way <= #WAYS then
+                if quiet > 0 and not told_way then
+                    told_way = true
+                    Host.log("coop: a friend's own gun fires, by way of: " .. WAYS[way].name)
+                end
+                quiet = 0
+            end
+        end
+        s.fired = fires
+    elseif s.aimed then
+        s.left, s.order = 0, nil
+        Game.call("TASK::CLEAR_PED_TASKS", "h,b->", ped, true)
+    end
+    s.aimed = aims
+    if Game.now >= s.next_tell then
+        s.next_tell = Game.now + TELLS_EVERY
+        local c = s.count
+        if c.shots + c.blows + c.jumps > 0 then
+            Host.log(string.format("coop: slot %d holds 0x%08X, %d shots told, %d seen, %d blows told, %d at somebody, %d jumps, %d times loaded, %d bullets of our own, %d thrown, %d climbs", slot, s.weapon, c.shots, c.fired, c.blows, c.hit, c.jumps, c.loads or 0, (c :: any).own or 0, c.throws or 0, c.climbs or 0))
+        end
+        s.count = { shots = 0, fired = 0, blows = 0, hit = 0, jumps = 0 }
+    end
+    return aims
+end
+
+Coop.on("state", function(slot: number, channel: number, text: string)
+    if channel == CHANNEL and slot ~= Coop.slot then
+        Moves.hear(slot, text)
+    end
+end)
+Coop.on("bodies", function(options: any)
+    if type(options.moves) == "boolean" then
+        Moves.on = options.moves
+    end
+    if type(options.reloads) == "boolean" then
+        Moves.reloads = options.reloads
+    end
+    Moves.gaits, Moves.own_gun = options.gaits ~= false, options.own_gun ~= false
+    Moves.echo = options.moves_echo == true
+end)
+Coop.on("over", function() -- or the numbers of the last game would count as something new in the next one
+    table.clear(Moves.of)
+    table.clear(shown)
+end)
+Coop.on("left", function(slot: number)
+    Moves.of[slot], shown[slot] = nil, nil
+end)
+Events.on("tick", function()
+    draw_flashes()
+    if Moves.on and Coop.is_on() and next(Coop.friends) ~= nil then
+        local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
+        if Game.exists(player) then
+            look_at_you(player)
+        end
+    end
+end)
+
+return Moves
+end
+
+parts["core/same_sky"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- The host's time of day and weather, for everybody in a co-op game. Channel 13, from the host: "<minutes of the day> <weather>".
+-- Whoever leaves gets their own time back, as late as it would be by now, and the game picks the weather again.
+
+local Coop = require("@/core/joined_extras_2")("core/coop")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
+local Host = require("@/host")
+local Outbreak = require("@/core/joined_2")("core/outbreak")
+
+local CHANNEL = 13
+local LOOKS_EVERY = 1.0
+local MINUTE = 2.0 -- real seconds
+local APART = 3 -- minutes that don't matter
+local WEATHER_AGAIN = 15.0
+local DAY = 1440
+
+local Sky = { on = true }
+local next_look, next_weather = 0.0, 0.0
+local theirs: { minute: number, weather: number, at: number }? = nil
+local mine: { minute: number, at: number }? = nil
+local put = 0 -- the weather we made
+Sky.same = false
+
+local function minute_now(): number?
+    local hours, minutes = Game.call("CLOCK::GET_CLOCK_HOURS", "->i32"), Game.call("CLOCK::GET_CLOCK_MINUTES", "->i32")
+    return if type(hours) == "number" and type(minutes) == "number" then hours * 60 + minutes else nil
+end
+local function set(minute: number)
+    minute = math.floor(minute) % DAY
+    Game.call("CLOCK::SET_CLOCK_TIME", "i32,i32,i32,b->", minute // 60, minute % 60, 0, false)
+end
+local function apart(a: number, b: number): number
+    local d = (a - b) % DAY
+    return math.min(d, DAY - d)
+end
+
+local function own_again()
+    if not Sky.same then
+        return
+    end
+    Sky.same = false
+    if mine ~= nil then
+        set(mine.minute + (Game.now - mine.at) / MINUTE)
+        mine = nil
+    end
+    if put ~= 0 then
+        put = 0
+        Game.call("MISC::CLEAR_OVERRIDE_WEATHER", "->")
+        Game.call("MISC::CLEAR_WEATHER_TYPE_PERSIST", "->")
+        Game.call("MISC::_SET_WEATHER_TYPE_FROZEN", "b->", false)
+    end
+    Host.log("sky: your own time and weather are back")
+end
+
+Coop.on("state", function(slot: number, channel: number, text: string)
+    if channel ~= CHANNEL or slot ~= 0 or Coop.state ~= "guest" then
+        return
+    end
+    local minute, weather = string.match(text, "^(%d+) (%x+)$")
+    if minute ~= nil and #weather <= 8 and (tonumber(minute) :: number) < DAY then
+        theirs = { minute = tonumber(minute) :: number, weather = tonumber(weather, 16) :: number, at = Game.now }
+    end
+end)
+Coop.on("bodies", function(options: any)
+    if type(options.looks) == "boolean" then
+        require("@/core/joined")("core/car_looks").on = options.looks
+    end
+    if type(options.sky) == "boolean" then
+        Sky.on = options.sky
+    end
+end)
+Coop.on("over", function()
+    own_again()
+    theirs = nil
+end)
+Events.on("tick", function()
+    if Game.now < next_look or not Coop.is_on() then
+        return
+    end
+    next_look = Game.now + LOOKS_EVERY
+    local now = minute_now()
+    if now == nil then
+        return
+    elseif Coop.state == "hosting" then
+        if next(Coop.friends) ~= nil then
+            local weather = Game.call("MISC::GET_NEXT_WEATHER_TYPE_HASH_NAME", "->u32")
+            Coop.share(CHANNEL, string.format("%d %x", now, if type(weather) == "number" then weather else 0))
+        end
+        return
+    end
+    -- A mode of your own, such as a quest, may need a time of its own.
+    local own_mode = Outbreak.phase ~= "off" and not require("@/core/shared_city")("core/shared_city").runs()
+    if theirs == nil or not Sky.on or own_mode then
+        own_again()
+        return
+    end
+    if not Sky.same then
+        Sky.same, mine = true, { minute = now, at = Game.now }
+        next_weather = 0
+        Host.log("sky: the host's time and weather")
+    end
+    local want = theirs.minute + math.min((Game.now - theirs.at) / MINUTE, 60)
+    if apart(now, want) > APART then
+        set(want)
+    end
+    if theirs.weather ~= 0 and (theirs.weather ~= put or Game.now >= next_weather) then
+        next_weather = Game.now + WEATHER_AGAIN
+        put = theirs.weather
+        if Game.call("MISC::GET_NEXT_WEATHER_TYPE_HASH_NAME", "->u32") ~= put then
+            Game.call("MISC::SET_CURR_WEATHER_STATE", "u32,u32,f32,b->", put, put, 1.0, true)
+        end
+    end
+end)
+Events.on("unload", own_again)
+
+return Sky
+end
+
+parts["core/same_things"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- What a mode of the host's puts in the world, such as planks, walls and machines, for everybody in a co-op game. An event for each
+-- one, once it stands still: "obj <number> <model> <x> <y> <z> <three turns>", in centimetres and thousandths of a radian, and
+-- "objgone <number>". What somebody wears or carries isn't told, and neither are pieces of zombies.
+
+local Coop = require("@/core/joined_extras_2")("core/coop")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
+local Host = require("@/host")
+local Objects = require("@/core/joined_2")("core/objects")
+
+local LOOKS_EVERY, MAKES_EVERY = 1.0, 0.25 -- seconds
+local MOST, AT_ONCE = 90, 6
+local STILL = 0.03 -- metres
+local REACH, GONE = 90.0, 130.0 -- metres
+local FIND_FOR = 5.0
+
+type Ours = { object: any, number: number?, x: number, y: number, z: number, still: boolean }
+type Theirs = { number: number, model: string, x: number, y: number, z: number, turn: { number }, object: any, stands: boolean, next_try: number }
+
+local Things = { on = true, told = 0, shown = 0 }
+local ours: { [any]: Ours } = {}
+local theirs: { [number]: Theirs } = {}
+Things.theirs = theirs
+local last_number, next_look, next_make = 0, 0.0, 0.0
+local busy = false -- it is us who makes one
+
+local function whole(value: number): number
+    return math.floor(value + 0.5)
+end
+
+local create, remove = Objects.create, Objects.remove
+function Objects.create(model: string, x: number, y: number, z: number): any
+    local object = create(model, x, y, z)
+    if not busy and string.sub(model, 1, 4) ~= "gto_" and string.find(model, "^[%w_]+$") ~= nil then
+        ours[object] = { object = object, number = nil, x = x, y = y, z = -9999, still = false }
+    end
+    return object
+end
+function Objects.remove(object: any)
+    local one = ours[object]
+    if one ~= nil then
+        ours[object] = nil
+        if one.number ~= nil then
+            Coop.tell(nil, "objgone " .. one.number)
+        end
+    end
+    remove(object)
+end
+
+local function text_of(one: Ours, handle: string): string?
+    local rx, ry, rz = Game.call("ENTITY::GET_ENTITY_ROTATION", "h,i32->v3", handle, 2)
+    if type(rx) ~= "number" or type(ry) ~= "number" or type(rz) ~= "number" then
+        return nil
+    end
+    return string.format("obj %d %s %d %d %d %d %d %d", one.number or 0, one.object.model, whole(one.x * 100), whole(one.y * 100), whole(one.z * 100), whole(rx * 1000), whole(ry * 1000), whole(rz * 1000))
+end
+
+local function look()
+    local told, many = 0, 0
+    for _, one in ours do
+        many += if one.number ~= nil then 1 else 0
+    end
+    for object, one in table.clone(ours) do
+        if object.hidden then -- an unseen thing for core/aim is nobody else's
+            ours[object] = nil
+            continue
+        end
+        local handle = object.handle
+        if handle == nil then
+            continue
+        elseif not Game.exists(handle) then
+            ours[object] = nil
+            if one.number ~= nil then
+                Coop.tell(nil, "objgone " .. one.number)
+            end
+            continue
+        end
+        local x, y, z = Game.position(handle)
+        if x == nil or Game.call("ENTITY::IS_ENTITY_ATTACHED", "h->b", handle) == true then
+            continue
+        end
+        local still = Game.distance(x, y, z, one.x, one.y, one.z) < STILL
+        one.x, one.y, one.z = x, y, z
+        if still and not one.still and told < AT_ONCE and (one.number ~= nil or many < MOST) then
+            if one.number == nil then
+                last_number += 1
+                one.number = last_number
+                many += 1
+            end
+            local text = text_of(one, handle)
+            if text ~= nil then
+                told += 1
+                Things.told += 1
+                one.still = true
+                Coop.tell(nil, text)
+            end
+        elseif not still then
+            one.still = false
+        end
+    end
+end
+
+local function put_away(one: Theirs)
+    if one.object ~= nil then
+        busy = true
+        Objects.remove(one.object)
+        busy = false
+        one.object, one.stands = nil, false
+    end
+end
+local function forget()
+    for number, one in table.clone(theirs) do
+        put_away(one)
+        theirs[number] = nil
+    end
+    for _, one in ours do
+        one.number, one.still = nil, false
+    end
+end
+
+local function show(player: string)
+    local x, y, z = Game.position(player)
+    if x == nil then
+        return
+    end
+    for _, one in theirs do
+        local far = Game.distance(x, y, z, one.x, one.y, one.z)
+        if one.object == nil then
+            if far < REACH and Things.on and Game.now >= one.next_try and Game.now >= next_make then
+                next_make, one.next_try = Game.now + MAKES_EVERY, Game.now + FIND_FOR * 4
+                busy = true
+                one.object = Objects.create(one.model, one.x, one.y, one.z)
+                busy = false
+            end
+        elseif far > GONE or not Things.on then
+            put_away(one)
+            one.next_try = 0
+        elseif not one.stands then
+            one.object.handle = one.object.handle or Objects.find(one.object)
+            local handle = one.object.handle
+            if handle ~= nil and Game.exists(handle) then
+                one.stands = true
+                Things.shown += 1
+                Game.call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", handle, true)
+                Game.call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", handle, one.x, one.y, one.z, false, false, false, 0.0)
+                Game.call("ENTITY::SET_ENTITY_ROTATION", "h,v3,i32,b->", handle, one.turn[1], one.turn[2], one.turn[3], 2, true)
+            elseif Game.now - one.object.since > FIND_FOR then
+                put_away(one)
+            end
+        end
+    end
+end
+
+Coop.on("event", function(slot: number, text: string)
+    if slot ~= 0 or Coop.state ~= "guest" then
+        return
+    end
+    local gone = tonumber(string.match(text, "^objgone (%d+)$"))
+    if gone ~= nil then
+        if theirs[gone] ~= nil then
+            put_away(theirs[gone])
+            theirs[gone] = nil
+        end
+        return
+    end
+    local number, model, rest = string.match(text, "^obj (%d+) ([%w_]+) ([%d%- ]+)$")
+    if number == nil then
+        return
+    end
+    local v = {}
+    for word in string.gmatch(rest :: string, "%-?%d+") do
+        table.insert(v, tonumber(word) :: number)
+    end
+    local which = tonumber(number) :: number
+    local many = 0
+    for _ in theirs do
+        many += 1
+    end
+    if #v ~= 6 or (theirs[which] == nil and many >= MOST) then
+        return
+    elseif theirs[which] ~= nil then
+        put_away(theirs[which])
+    end
+    theirs[which] = { number = which, model = model :: string, x = v[1] / 100, y = v[2] / 100, z = v[3] / 100, turn = { v[4] / 1000, v[5] / 1000, v[6] / 1000 }, object = nil, stands = false, next_try = 0 }
+end)
+Coop.on("joined", function(slot: number)
+    if Coop.state == "hosting" then
+        for object, one in ours do
+            local text = if one.number ~= nil and object.handle ~= nil and Game.exists(object.handle) then text_of(one, object.handle) else nil
+            if text ~= nil then
+                Coop.tell(slot, text)
+            end
+        end
+    end
+end)
+Coop.on("ready", forget)
+Coop.on("over", forget)
+Coop.on("bodies", function(options: any)
+    if type(options.things) == "boolean" and options.things ~= Things.on then
+        Things.on = options.things
+        Host.log("coop: what the host builds is " .. if Things.on then "shown" else "not shown")
+    end
+end)
+Events.on("tick", function()
+    if Coop.state == "hosting" then
+        if next(Coop.friends) ~= nil and Game.now >= next_look then
+            next_look = Game.now + LOOKS_EVERY
+            look()
+        end
+    elseif next(theirs) ~= nil then
+        local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
+        if Game.exists(player) then
+            show(player)
+        end
+    end
+end)
+Events.on("unload", forget)
+
+return Things
 end
 
 return function(name: string): any

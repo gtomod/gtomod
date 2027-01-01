@@ -1355,141 +1355,7 @@ return City
 end
 
 parts["roam/haven"] = function()
--- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
---
--- The place survivors are sent to when most of the land is gone. The radio names a district, it is on the map, and the air
--- is good there for a while. Then it falls too, and there is another call.
-
-local Events = require("@/core/joined_base")("core/events")
-local Game = require("@/core/joined_base")("core/game")
-local Host = require("@/host")
-local Land = require("@/core/joined_screens")("core/land")
-local Map = require("@/core/joined_screens")("core/land_map")
-local Notices = require("@/core/joined_base")("ui/notices")
-local Settings = require("@/core/joined_base")("core/settings")
-local Zombies = require("@/core/zombies")
-
-local NEAREST, FURTHEST = 600.0, 4500.0 -- metres
-local THERE = 80.0 -- metres at which you have made it
-local SAFE = 170.0 -- metres around it without new zombies
-local NEXT_CALL = 60.0 -- seconds after one has fallen
-local DROPS_EVERY = 4.0 -- seconds
-local AMONG = 3 -- one of the closest so many
-
-type Place = { name: string, x: number, y: number, z: number, mark: number?, reached: number? }
-
-local cfg = Settings.values
-local marks = Host.new_map_marks()
-local Haven = {}
-Haven.place = nil :: Place?
-Haven.reached = 0 -- how many you have made it to
-
-local next_call, next_drop = 0.0, 0.0
-local before: string? = nil
-
-local function unmark()
-    local place = Haven.place
-    if place ~= nil and place.mark ~= nil then
-        marks:remove_blip(place.mark)
-    end
-    Haven.place = nil
-end
-
-function Haven.stop()
-    unmark()
-    next_drop = 0.0
-    next_call, before, Haven.reached = 0.0, nil, 0
-end
-
--- One of the closest districts that is not zombie land yet, else any.
-local function choose(x: number, y: number): Place?
-    local free, all = {}, {}
-    for _, d in Map.districts :: any do
-        local away = math.sqrt((d.meet[1] - x) ^ 2 + (d.meet[2] - y) ^ 2)
-        if away >= NEAREST and away <= FURTHEST and d.name ~= before then
-            local one = { d = d, away = away }
-            table.insert(all, one)
-            if not Land.owns(d.meet[1], d.meet[2]) then
-                table.insert(free, one)
-            end
-        end
-    end
-    local list = if #free > 0 then free else all
-    if #list == 0 then
-        return nil
-    end
-    table.sort(list, function(a, b)
-        return a.away < b.away
-    end)
-    local d = list[math.random(math.min(AMONG, #list))].d
-    return { name = d.name, x = d.meet[1], y = d.meet[2], z = d.meet[3], mark = nil, reached = nil }
-end
-
--- Whether the air is good here.
-function Haven.at(x: number, y: number): boolean
-    local place = Haven.place
-    return place ~= nil and (place.x - x) ^ 2 + (place.y - y) ^ 2 < SAFE * SAFE
-end
-
-local function heal(player: string)
-    local most = Game.call("ENTITY::GET_ENTITY_MAX_HEALTH", "h->i32", player)
-    if type(most) == "number" and most > 0 then
-        Game.call("ENTITY::SET_ENTITY_HEALTH", "h,i32,h,b,b->", player, most, Game.NOBODY, false, false)
-    end
-end
-
--- A few times a second. `calls` is whether it has come to that.
-function Haven.tick(player: string, calls: boolean)
-    local x, y = Game.position(player)
-    if x == nil then
-        return
-    end
-    local place = Haven.place
-    if place == nil then
-        if calls and Game.now >= next_call then
-            place = choose(x, y)
-            next_call = Game.now + NEXT_CALL
-            if place ~= nil then
-                place.mark = marks:add_coord_blip(place.x, place.y, place.z, { color = Host.MARK_GOAL, scale = 1.2 })
-                Haven.place, before = place, place.name
-                Events.fire("survivors", place.name)
-                Notices.say(string.format("Survivors are asked to come to %s. It is on your map", place.name))
-            end
-        end
-        return
-    elseif not calls and place.reached == nil then -- you took back enough of the land
-        unmark()
-        return
-    end
-    if place.reached == nil then
-        if (place.x - x) ^ 2 + (place.y - y) ^ 2 < THERE * THERE then
-            place.reached = Game.now
-            Haven.reached += 1
-            next_drop = 0.0
-            heal(player)
-            Notices.say("You made it. The air is good here, so catch your breath")
-        elseif Game.now >= next_call then
-            next_call = Game.now + math.max(NEXT_CALL, cfg.roam_radio)
-            Events.fire("survivors", place.name)
-        end
-    elseif #Zombies.list > 0 and Haven.at(x, y) and Game.now >= next_drop then -- those who came along
-        next_drop = Game.now + DROPS_EVERY
-        Zombies.clear()
-    elseif Game.now - (place.reached :: number) >= cfg.roam_haven_for * 60 then
-        Notices.say(place.name .. " has fallen too. Listen to the radio")
-        unmark()
-        next_call = Game.now + NEXT_CALL
-    end
-end
-
-Events.on("tick", function()
-    marks:tick()
-end)
-Events.on("unload", function()
-    marks:cleanup()
-end)
-
-return Haven
+return require("@/core/joined_rare")("roam/haven")
 end
 
 parts["modes/swarm"] = function()
@@ -1523,6 +1389,7 @@ local SOONEST = 0.5 -- seconds
 local EVOLVED_EVERY = 45.0 -- seconds between two evolved ones, from the second minute on
 local LEFT_BEHIND = 80.0 -- metres; one this far off is dropped, and another comes from closer by
 local MARKS = { 3, 5, 10 } -- minutes
+local PAYS = { 50, 100, 200 } -- Bob Bucks for each medal
 local MEDALS = { [0] = "None yet", "Bronze", "Silver", "Gold" }
 
 local function number(key: string, label: string, help: string, unit: string, default: number, min: number, max: number, step: number, presets: { number })
@@ -1576,7 +1443,7 @@ local function set_rules()
     rules.police_come = false
     rules.bulletproof = false
     rules.hunt_you = true
-    rules.max_zombies = if own_number() then math.min(cfg.swarm_first + minute * cfg.swarm_more, MOST) else nil
+    rules.max_zombies = if own_number() then math.min(Zombies.crowd(cfg.swarm_first + minute * cfg.swarm_more), MOST) else nil
     rules.turn_percent = 0
     rules.evolve_seconds = 0
     rules.air_seconds = math.huge
@@ -1588,12 +1455,13 @@ set_rules()
 
 -- How many should be after you now.
 local function most(): number
-    return math.min(cfg.swarm_first + minute * cfg.swarm_more, if own_number() then MOST else cfg.max_zombies)
+    return math.min(Zombies.crowd(cfg.swarm_first + minute * cfg.swarm_more), if own_number() then MOST else cfg.max_zombies)
 end
 
 function Mode.goal(): string
     return "Stay alive for 3, 5 and 10 minutes"
 end
+Mode.job = "Stay together and stay alive. Help each other up. Every kill counts for all of you"
 
 function Mode.start()
     began, minute, rushing, complete, next_evolved = Game.now + READY, 0, false, false, 0.0
@@ -1618,13 +1486,17 @@ local function next_minute(player: string)
     local more = if most() > before then ". More of them now" elseif cfg.swarm_faster + cfg.swarm_tougher > 0 then ". They get worse" else ""
     local mark = table.find(MARKS, minute)
     if mark ~= nil then
-        Cue.show(string.format("%d MINUTES!", minute), if MARKS[mark + 1] ~= nil then string.format("%s. Next: %d minutes", MEDALS[mark], MARKS[mark + 1]) else "Gold. Now see how far you get", true, nil)
+        Cue.show(string.format("%d MINUTES!", minute), if MARKS[mark + 1] ~= nil then string.format("%s, and Bob pays you. Next: %d minutes", MEDALS[mark], MARKS[mark + 1]) else "Gold, and Bob pays you. Now see how far you get", true, nil)
+        Events.fire("bonus", PAYS[mark])
         if mark == #MARKS then
             Score.beat_it()
         end
     end
     Host.log(string.format("swarm: minute %d, %d wanted, %d there, %d kills", minute, most(), #Zombies.list, Score.kills))
     local filled = cfg.swarm_ammo and Gear.refill(player)
+    if cfg.swarm_ammo then
+        require("@/core/shared_city")("core/roles").fill(nil)
+    end
     if mark == nil then
         Notices.say(string.format("%s%s%s", if minute == 1 then "1 minute" else minute .. " minutes", more, if filled then ". Your guns are full again" else ""))
     end
@@ -1685,6 +1557,8 @@ function Mode.result(): any
     local medal = reached(seconds)
     return {
         title = clock(seconds),
+        keeps_title = medal > 0,
+        reached = "You ended it yourself after " .. clock(seconds),
         line = if medal > 0 then string.format("%s: you lasted %d minutes", MEDALS[medal], MARKS[medal]) else "Last 3 minutes for bronze",
         stats = {
             { "You lasted", clock(seconds) },
@@ -1702,11 +1576,13 @@ end
 local function running(): boolean
     return Outbreak.phase ~= "off" and Outbreak.mode == Mode :: any
 end
-Events.on("killed", function(z)
-    if running() then
-        Drops.roll(z.ped, cfg.swarm_cans)
-    end
-end)
+for _, what in { "killed", "team_killed" } do
+    Events.on(what, function(z)
+        if running() then
+            Drops.roll(z.ped, cfg.swarm_cans)
+        end
+    end)
+end
 
 local function jump(minutes: number): () -> boolean
     return function()
@@ -1847,6 +1723,7 @@ local function limit(): number
     return if crowd == 1 then Settings.values.goal_lost else math.max(5, math.floor(Settings.values.goal_lost * crowd / 5 + 0.5) * 5)
 end
 
+Mode.job = "Stop them all before too many people are lost. Every kill of yours counts for all of you"
 function Mode.goal(): string
     return string.format("Stop them all before more than %d people are lost", limit())
 end
@@ -2175,7 +2052,7 @@ local function begin_round()
     round += 1
     set_rules()
     fighting = true
-    to_come = cfg.round_first + (round - 1) * cfg.round_more
+    to_come = Zombies.crowd(cfg.round_first + (round - 1) * cfg.round_more)
     evolved_to_come = if round >= EVOLVED_FROM then math.floor(round / EVOLVED_FROM) else 0
     next_spawn = Game.now
     Pantry.restock()
@@ -2306,6 +2183,7 @@ local function points_for_skipping(rounds: number): number
     return math.floor(sum * START_POINTS / 50 + 0.5) * 50
 end
 
+Mode.job = "Clear the rounds together. Your kills earn points for all of you, and Bob sells to you as well"
 function Mode.start()
     game += 1
     round, points, earned_all, to_come, evolved_to_come, coming = 0, 0, 0, 0, 0, 0
@@ -2328,7 +2206,12 @@ function Mode.start()
         Notices.say("They are coming for you. Get ready")
     end
     points += Upgrades.sum("credit")
-    Dealer.open({
+    Dealer.open(Mode.offer())
+end
+
+-- Bob's shop. In a friend's game (core/team) `round` and `points` are what the host's game says.
+function Mode.offer(): any
+    return {
         title = Bob.name,
         items = Upgrades.beside(Bob.sells),
         points = function(group)
@@ -2345,7 +2228,21 @@ function Mode.start()
             local _, words = buy(item)
             return words
         end,
-    })
+    }
+end
+function Mode.vending(player: string) -- for a friend
+    Pantry.tick(player, machine_price, buy_from_machine)
+end
+function Mode.points_now(): number
+    return points
+end
+function Mode.round_now(): number
+    return round
+end
+function Mode.as_friend(new_round: number, more: number, least: number?): number
+    round = new_round
+    points = math.max(points + more, least or 0)
+    return points
 end
 
 function Mode.goal(): string
@@ -2430,6 +2327,7 @@ function Mode.result(): any
     end
     return {
         title = if taken then "You win!" else string.format("Round %d", round),
+        reached = string.format("You ended it yourself in round %d", round),
         line = if taken then string.format("You cleared round %d", round) elseif Goal.won then "You had won already" elseif lost then "The zombies got you in the end" else "You ended it yourself",
         stats = {
             { "Points earned", earned_all },
@@ -2479,19 +2377,27 @@ Events.on("died", function(z, cause)
         end
     end
 end)
-Events.on("killed", function(z, kill)
+Mode.all_earn = true -- in a co-op game: what somebody earns, everybody gets
+local function pay_for(z: any, kill: any, slot: number?, who: string?)
     if running() then
         local earned, words = worth(z, kill)
         if Drops.points_times() > 1 then
             earned *= Drops.points_times()
             words ..= ", double"
         end
-        points += earned
-        earned_all += earned
-        Events.fire("gain", string.format("+%d  %s", earned, words))
+        if slot == nil or Mode.all_earn then
+            points += earned
+            earned_all += earned
+            Events.fire("gain", string.format("+%d  %s%s", earned, words, if who ~= nil then ", " .. who else ""))
+        end
+        Events.fire("earned", earned, words, slot)
         Drops.roll(z.ped)
     end
+end
+Events.on("killed", function(z, kill)
+    pay_for(z, kill)
 end)
+Events.on("team_killed", pay_for)
 Events.on("tick", function(step)
     Dealer.tick(step)
     if running() then
@@ -2759,6 +2665,10 @@ end
 -- He has to see an ingredient for himself.
 local function can_take(): boolean
     local x, y, z = Game.position(Game.call("PLAYER::PLAYER_PED_ID", "->h"))
+    local by = require("@/core/shared_city")("core/team").taker -- a friend picks it up
+    if by ~= nil then
+        x, y, z = by.x, by.y, by.z
+    end
     if x ~= nil and Companion.is_near(x, y, z, WITH_YOU) then
         return true
     end
@@ -2799,8 +2709,18 @@ local function took(thing: any)
     end
 end
 
+-- Like the distance from you, but a friend who is closer counts.
+local function closest_of_us(x: number?, y: number, z: number, at: any): number
+    local least = if x == nil then math.huge else Game.distance(x, y, z, at.x, at.y, at.z)
+    for _, m in require("@/core/shared_city")("core/roles").others() do
+        least = math.min(least, Game.distance(m.x, m.y, m.z, at.x, at.y, at.z))
+    end
+    return least
+end
+Mode.job = "Help the doctor up when he is down, fetch what he needs, and hold the lab. You count as much as the host"
+
 local function find(player: string, x: number, y: number, z: number)
-    if Companion.distance(x, y, z) > FOUND_AT then
+    if Companion.distance(x, y, z) > FOUND_AT and closest_of_us(x, y, z, home) > FOUND_AT then
         return
     end
     found = true
@@ -2917,7 +2837,7 @@ function Mode.thought(player: string)
     elseif stage == "collect" then
         for _, thing in things do
             if not thing.taken then
-                thing.kind.tick(thing, player, Game.distance(x, y, z, thing.x, thing.y, thing.z))
+                thing.kind.tick(thing, player, closest_of_us(x, y, z, thing))
             end
         end
     elseif stage == "lab" then
@@ -2933,7 +2853,7 @@ function Mode.thought(player: string)
         end
     elseif stage == "mix" then
         after_you += MIXING_MORE
-        if Hold.tick(mix :: Hold.Hold, player) then
+        if Hold.tick(mix :: Hold.Hold, player, closest_of_us(nil, 0, 0, lab) <= MIX_WITHIN) then
             finish_mixing()
         end
     elseif stage == "pick" then
@@ -2959,7 +2879,7 @@ function Mode.thought(player: string)
         end
     end
     if stage ~= "find" or cfg.escort_zombies > 0 then
-        Wave.tick(player, math.min(after_you, cfg.max_zombies), if stage == "mix" then WAVE_AT_THE_LAB else WAVE_EVERY)
+        Wave.tick(player, math.min(Zombies.crowd(after_you), cfg.max_zombies), if stage == "mix" then WAVE_AT_THE_LAB else WAVE_EVERY)
     end
 end
 
@@ -3416,6 +3336,10 @@ end
 
 -- The infected one ------------------------------------------------------------------------------------
 
+local function friends(): any -- in a co-op game; core/roles says how
+    return require("@/core/shared_city")("core/roles")
+end
+
 local function turn_soon(ped: string)
     table.insert(turning, { ped = ped, at = Game.now + OFF_TURNS_AFTER })
 end
@@ -3459,6 +3383,7 @@ local function cough()
             Sounds.at("cough", bad.ped)
         end
         Notices.say(string.format("Somebody coughed %s. %s for the passenger list", Passengers.where(bad), UseKey.name()))
+        friends().say(nil, "Somebody coughed " .. Passengers.where(bad))
     end
 end
 
@@ -3487,6 +3412,31 @@ local function put_off(p: any): string
         Notices.say(p.name .. " was fine, and is not happy with you")
     end
     return ""
+end
+
+-- Friends are the conductors.
+Mode.job = "You are the conductor. Listen for coughs. {key} opens the passenger list, and you put the infected one off"
+function Mode.friend_does(m: any)
+    local items = {}
+    for _, p in Passengers.aboard() do
+        table.insert(items, { p.name, Passengers.where(p) })
+    end
+    if #items == 0 then
+        friends().say(m.slot, "There is nobody on the bus yet")
+    else
+        friends().list(m.slot, "Who gets off?", items)
+    end
+end
+function Mode.friend_picks(m: any, _: number, name: string)
+    for _, p in Passengers.aboard() do
+        if string.gsub(p.name, "[^%w ]", "") == string.gsub(name, "[^%w ]", "") then
+            local was_bad = p == bad
+            local problem = put_off(p)
+            friends().say(nil, if problem ~= "" then problem else string.format("%s put %s off the bus. %s", m.name, p.name, if was_bad then "That was the infected one" else "They were fine"))
+            return
+        end
+    end
+    friends().say(m.slot, "They are off already")
 end
 
 local function open_list()
@@ -3625,7 +3575,7 @@ function Mode.thought(player: string)
             cue("ahead")
         end
         if cfg.bus_zombies > 0 and not (stands and cfg.bus_clear) then -- no new ones while you clear it
-            Wave.tick(player, math.min(cfg.bus_zombies + reached, cfg.max_zombies), 3.0)
+            Wave.tick(player, math.min(Zombies.crowd(cfg.bus_zombies + reached), cfg.max_zombies), 3.0)
         end
     end
     if not stands then
@@ -4027,6 +3977,10 @@ end
 
 -- Biting ------------------------------------------------------------------------------------------
 
+local function friends(): any -- in a co-op game; core/roles says how
+    return require("@/core/shared_city")("core/roles")
+end
+
 local function can_bite(ped: string, player: string): boolean
     return Game.exists(ped) and not Game.dead(ped) and not Zombies.is_zombie(ped) and not Game.in_vehicle(ped) and Grab.can_hold(ped, player)
 end
@@ -4087,12 +4041,60 @@ local function bite(z: Zombies.Zombie)
         end
         bitten += 1
         breathe_in(z, cfg.you_bite_air, "bite")
+        Events.fire("team_bit", 0)
         heal(z.ped)
         own_bite = true
         Zombies.finish_off(z, ped, if Mode.guest then 100 else cfg.you_turn)
         own_bite = false
     end, true)
     Events.fire("grabbed", z, ped)
+end
+
+-- Friends are of your horde: they bite for it, and its zombies leave them alone.
+Mode.job, Mode.friend_calm = "You are of the horde, and the air kills you too. Press {key} next to somebody to bite: air for you, land for all", true
+local friend_bit: { [number]: number } = {}
+local function horde(): any
+    return require("@/core/joined_missions")("core/horde")
+end
+function Mode.friend(m: any)
+    local z = you
+    if z ~= nil and not Mode.guest then
+        horde().friend(m, if Goal.holding() then 0 else z.air_use * (1 + winds * cfg.you_wind / 100) * (if Land.owns(m.x, m.y) then 1 - cfg.land_air / 100 else 1), false)
+    end
+end
+function Mode.friend_does(m: any)
+    local z = you
+    if z == nil or not Game.exists(z.ped) or Game.now < (friend_bit[m.slot] or 0) then
+        return
+    end
+    local best, least = nil, cfg.you_reach + 1
+    for _, ped in Zombies.people() do
+        local x, y, height = nil, 0.0, 0.0
+        if Game.exists(ped) and not Game.dead(ped) and not Zombies.is_zombie(ped) and not Game.in_vehicle(ped) and ped ~= target and ped ~= biting then
+            x, y, height = Game.position(ped)
+        end
+        local away = if x == nil then math.huge else Game.distance(x, y, height, m.x, m.y, m.z)
+        if away < least then
+            best, least = ped, away
+        end
+    end
+    if best == nil then
+        friends().say(m.slot, "Nobody is close enough to bite")
+        return
+    end
+    friend_bit[m.slot] = Game.now + REST + 1
+    Sounds.at("bite", best)
+    bitten += 1
+    if horde().on then
+        horde().feed(m.slot, cfg.you_bite_air)
+        friends().say(m.slot, string.format("+%d s of air", cfg.you_bite_air))
+    else
+        breathe_in(z, cfg.you_bite_air, "bite, " .. m.name)
+    end
+    Events.fire("team_bit", m.slot)
+    own_bite = true
+    Zombies.finish_off(z, best, cfg.you_turn)
+    own_bite = false
 end
 
 local function drop_aim()
@@ -4185,6 +4187,7 @@ Events.on("bitten", function(_, victim)
     if z ~= nil and not own_bite then
         fed += 1
         breathe_in(z, cfg.you_horde_air, "horde")
+        horde().feed_all(cfg.you_horde_air)
     end
 end)
 
@@ -4199,6 +4202,7 @@ local function take_can(can: Pickups.Pickup): boolean
     cans += 1
     can_at = Game.now + CAN_AFTER
     breathe_in(z, cfg.you_can_air, "Vice Breeze")
+    horde().feed_all(cfg.you_can_air)
     Sounds.at("glug", z.ped)
     return true
 end
@@ -4233,6 +4237,7 @@ local function evolve(z: Zombies.Zombie)
     z.evolved = true
     z.kind = Kinds.called(cfg.you_kind) or Kinds.pick()
     z.breathed = 0
+    horde().feed_all(cfg.you_air)
     z.speed = FASTER * (if z.kind ~= nil then z.kind.speed else 1)
     warned = false
     Zombies.stats.evolved += 1
@@ -4307,6 +4312,7 @@ function Mode.start(player: string)
     on_own_land, next_land = false, 0.0
     if not Mode.guest then
         Land.start(Score.practice)
+        horde().begin(cfg.you_air)
     end
     power = nil
     biting = nil
@@ -4346,6 +4352,8 @@ function Mode.thought(player: string)
         return
     elseif Game.dead(player) then
         over("They got you", "Zombies are not popular", string.format("They got you after %s", Score.time()))
+        return
+    elseif not Mode.guest and (air_left(z) <= 0 or horde().rests()) and horde().catches(player, z) then
         return
     elseif air_left(z) <= 0 then
         local ped = z.ped
@@ -4390,12 +4398,17 @@ Events.on("tick", function(step)
         local x, y = Game.position(z.ped)
         on_own_land = x ~= nil and Land.owns(x, y)
     end
-    z.breathed += (if Goal.holding() then 0 else step) * z.air_use * (1 + winds * cfg.you_wind / 100) * (if on_own_land then 1 - cfg.land_air / 100 else 1)
+    local lies = horde().rests()
+    z.breathed += (if lies or Goal.holding() then 0 else step) * z.air_use * (1 + winds * cfg.you_wind / 100) * (if on_own_land then 1 - cfg.land_air / 100 else 1)
     local speed = (if z.evolved then z.speed else 1) * cfg.you_speed / 100
     if speed ~= 1 and not Game.in_vehicle(z.ped) then
         Game.call("PED::SET_PED_MOVE_RATE_OVERRIDE", "h,f32->", z.ped, speed) -- the game forgets this every frame
     end
     Fear.tick(z.ped)
+    if lies then
+        forget_target()
+        return
+    end
     if not cfg.you_drive then
         keep_out_of_cars(z)
     end
@@ -4444,6 +4457,7 @@ function Mode.stop()
     you = nil
     Fear.clear()
     if not Mode.guest then
+        horde().stop()
         Land.stop()
     end
     drop_aim()
@@ -4579,7 +4593,7 @@ end
 parts["modes/free_roam"] = function()
 -- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
 --
--- Free Roam: the air is good for zombies here, so they stay until somebody stops them. Every bite of theirs claims the land
+-- Take Back Leonida: the air is good for zombies here, so they stay until somebody stops them. Every bite of theirs claims the land
 -- around it, and it is on the map. It also spreads by itself where you are not, only on the map: people and zombies are only
 -- there around you, so when you come to zombie land, zombies are waiting in it. Kill enough of them and that piece is clean.
 -- All of it clean wins. When they hold too much of Leonida, they win. With `roam_stakes` off, nobody does: it can go on until
@@ -4603,8 +4617,11 @@ local Score = require("@/core/joined_2")("core/score")
 local Settings = require("@/core/joined_base")("core/settings")
 local Wave = require("@/core/joined_2")("core/wave")
 local Zombies = require("@/core/zombies")
+local Coop = require("@/core/joined_extras_2")("core/coop")
+local Far = require("@/core/joined_base")("roam/far")
+local Spots = require("@/core/joined_2")("core/spots")
 
-local TAB = "Free Roam"
+local TAB = "Take Back Leonida"
 local KEY, KEY_FREE = "roam_land", "roam_land_free" -- where the land is saved, with win and lose and without
 local KEY_OTHER = "roam_land_other" -- and that of the other Vice City
 local LOOK_EVERY = 0.5
@@ -4673,7 +4690,13 @@ end
 
 local cleared = 0 -- pieces of land
 local kills_here = 0
-local cleaning: { x: number, y: number, count: number }? = nil -- the place that is being taken back
+local cleaning: { x: number, y: number, count: number, by: any? }? = nil -- the place that is being taken back
+local to_clean: { { x: number, y: number, count: number, by: any? } } = {} -- and those after it
+-- Friends in a co-op game, by slot. Each can fight for a place of their own.
+type Mate = { slot: number, name: string, x: number, y: number, z: number, at: number, kills: number, inside: boolean, apart: boolean, told: string, next_word: number }
+local mates: { [number]: Mate } = {}
+local SIDE_BY_SIDE = 60.0 -- metres: a kill counts for everybody this close to who made it
+local SILENT = 3.0 -- seconds without a word, and they are not in any place
 local inside = false -- in zombie land
 local clean_places: { { x: number, y: number, until_at: number } } = {} -- where bites claim nothing for now
 local where: { x: number, y: number, away: number, mark: number? }? = nil -- the closest zombie land
@@ -4720,7 +4743,7 @@ local way: Land.Way = {
 
 -- As many as you picked here, also when "Most at once" is lower. A difficulty sets 16 at most.
 local function in_land(): number
-    return if cfg.roam_zombies > 16 then cfg.roam_zombies else math.min(cfg.roam_zombies, cfg.max_zombies)
+    return if cfg.roam_zombies > 16 then Zombies.crowd(cfg.roam_zombies) else math.min(Zombies.crowd(cfg.roam_zombies), cfg.max_zombies)
 end
 
 local function set_rules()
@@ -4747,6 +4770,8 @@ function Mode.start(player: string)
     filling = 0
     cleared, kills_here, inside, began, warned = 0, 0, false, false, false
     clean_since, cleaning = nil, nil
+    table.clear(to_clean)
+    table.clear(mates)
     table.clear(clean_places)
     next_look, next_spread, next_word = 0.0, Game.now + cfg.roam_spread, 0.0
     ending, ending_line = "You called it a day", "Zombie land stays where it is"
@@ -4767,6 +4792,9 @@ function Mode.start(player: string)
     dark = Mode.other and cfg.other_dark
     if dark then
         Night.start()
+    end
+    if Mode.quest ~= nil and Mode.quest.card == nil then
+        Mode.quest = nil -- left from a quest that is over, only there to keep your home quiet
     end
     if Mode.quest ~= nil then
         Notices.say(Mode.quest.hello)
@@ -4849,20 +4877,68 @@ local function lost()
     Land.lose_all() -- so the next game is a new one
 end
 
-local function clean(player: string)
-    local x, y = Game.position(player)
-    if x == nil then
-        return
-    end
-    if not inside then -- the fight ended just outside
+local function clean(x: number, y: number, is_in: boolean, by: any?)
+    if not is_in then -- the fight ended just outside
         local cx, cy, away = Land.closest(x, y)
         if cx == nil or away > COUNTS_NEAR then
             return
         end
         x, y = cx, cy
     end
-    kills_here = 0
-    cleaning = { x = x :: number, y = y, count = 0 }
+    table.insert(to_clean, { x = x, y = y, count = 0, by = by })
+end
+
+-- Who plays along and is there right now, close enough to share your city or not.
+local function others(): { Mate }
+    local all = {}
+    for slot, m in mates do
+        if Coop.friends[slot] == nil then
+            mates[slot] = nil
+        elseif Game.now - m.at < SILENT then
+            table.insert(all, m)
+        end
+    end
+    return all
+end
+
+-- A kill of yours (no mate) or of a friend's. It counts in the place where that one is, for everybody who is there too.
+local function count_kill(by: Mate?)
+    local x, y = nil, 0.0
+    if by ~= nil then
+        x, y = by.x, by.y
+    else
+        x, y = Game.position(Game.call("PLAYER::PLAYER_PED_ID", "->h"))
+    end
+    if x == nil then
+        return
+    end
+    local here: { Mate } = {}
+    for _, m in others() do
+        if m == by or not m.apart and Game.distance(m.x, m.y, 0, x, y, 0) <= SIDE_BY_SIDE then
+            table.insert(here, m)
+        end
+    end
+    local hx, hy = Game.position(Game.call("PLAYER::PLAYER_PED_ID", "->h"))
+    local you = by == nil or hx ~= nil and Game.distance(hx, hy, 0, x, y, 0) <= SIDE_BY_SIDE
+    local most, is_in = 0, false
+    for _, m in here do
+        m.kills += 1
+        most, is_in = math.max(most, m.kills), is_in or m.inside
+    end
+    if you then
+        kills_here += 1
+        most, is_in = math.max(most, kills_here), is_in or inside
+    end
+    if most < cfg.roam_clear then
+        return
+    end
+    for _, m in here do
+        m.kills = 0
+    end
+    if you then
+        kills_here = 0
+    end
+    clean(x :: number, y, is_in, by)
 end
 
 -- A few circles a frame, because each has a lot of squares to count.
@@ -4878,6 +4954,9 @@ local function go_on_cleaning()
     if n == 0 then
         return
     end
+    for _, m in others() do -- where they are now may not be theirs any more
+        m.told = ""
+    end
     cleared += n
     if cfg.roam_clean > 0 then
         table.insert(clean_places, { x = at.x, y = at.y, until_at = Game.now + cfg.roam_clean })
@@ -4885,8 +4964,49 @@ local function go_on_cleaning()
     next_look = 0.0
     Events.fire("gain", string.format("+%d  land", n))
     Host.log(string.format("roam: cleared %d, %d circles left, %.2f%% of Leonida", n, Land.circles(), Land.share()))
-    if Land.circles() > 0 and not quiet() then
+    if at.by ~= nil then
+        Notices.say(at.by.name .. " cleared a place")
+        require("@/core/shared_city")("core/roles").say(at.by.slot, "This place is clean, and it counts for all of you")
+    elseif Land.circles() > 0 and not quiet() then
         Notices.say("This place is clean. The next one is on your map")
+    end
+end
+
+Mode.job = "Clear zombie land. You can split up: every place you clear counts for all of you, wherever you are"
+
+-- Four times a second for each friend. Close to you they fight the zombies of your game; far off their own game makes them, and
+-- roam/far.luau tells it what is zombie land there.
+function Mode.friend(m: any)
+    local one: Mate = mates[m.slot] or { slot = m.slot, name = m.name, x = 0, y = 0, z = 0, at = 0, kills = 0, inside = false, apart = false, told = "", next_word = 0 }
+    mates[m.slot] = one
+    one.name, one.x, one.y, one.z, one.at = m.name, m.x, m.y, m.z, Game.now
+    if not Land.ready() then
+        return
+    end
+    local x, y = Game.position(Game.call("PLAYER::PLAYER_PED_ID", "->h"))
+    one.apart = x == nil or Far.is_apart(Game.distance(x, y, 0, m.x, m.y, 0))
+    local cx, _, away = Land.closest(m.x, m.y)
+    local was = one.inside
+    one.inside = cx ~= nil and away < 0 and not Haven.at(m.x, m.y)
+    local Roles = require("@/core/shared_city")("core/roles")
+    if one.inside and not was then
+        one.kills = 0
+        if Game.now >= one.next_word and not one.apart and not quiet() then
+            one.next_word = Game.now + SAYS_EVERY
+            Roles.say(m.slot, string.format("This is zombie land. Kill %d of them to clear it", cfg.roam_clear))
+        end
+    end
+    if one.apart or Mode.quest ~= nil then
+        one.told = ""
+    else
+        local line = if one.inside then tostring(math.max(0, cfg.roam_clear - one.kills)) else "Not in zombie land"
+        if line ~= one.told then
+            one.told = line
+            Roles.mine(m.slot, "Kills to clear it", line, 0)
+        end
+    end
+    if Mode.quest == nil then
+        Far.tell(m.slot, one.apart, Land.around(m.x, m.y, Far.SEES, Far.MOST), cfg.roam_clear, in_land(), cfg.roam_air)
     end
 end
 
@@ -4942,6 +5062,9 @@ local function fall(player: string)
     end
 end
 
+local turn = 0 -- whose place the next zombie is for
+local AROUND = 32.0 -- metres from a friend at which they come
+
 local function tell(player: string)
     if Game.now < next_tell then
         return
@@ -4960,7 +5083,7 @@ function Mode.thought(player: string)
         ending, ending_line = "They got you", "Zombie land stays where it is"
         Outbreak.finish(string.format("They got you after %s", Score.time()))
         return
-    elseif not Land.ready() or cleaning ~= nil then
+    elseif not Land.ready() or cleaning ~= nil or #to_clean > 0 then
         return
     elseif Goal.holding() then
         clean_since = Game.now -- they are not back before you have picked
@@ -4990,7 +5113,28 @@ function Mode.thought(player: string)
     thought_at = Game.now
     tell(player)
     Haven.tick(player, calls())
-    if inside then
+    local fights: { Mate } = {} -- friends in a place of their own, but in your city
+    table.clear(Zombies.also_at)
+    table.clear(Land.others)
+    for _, m in others() do
+        table.insert(Land.others, { x = m.x, y = m.y })
+        if not m.apart then
+            table.insert(Zombies.also_at, { x = m.x, y = m.y })
+            local x, y = Game.position(player)
+            if m.inside and not (inside and x ~= nil and Game.distance(x, y, 0, m.x, m.y, 0) <= SIDE_BY_SIDE) then
+                table.insert(fights, m)
+            end
+        end
+    end
+    if #fights > 0 then
+        local places = #fights + if inside then 1 else 0
+        local most = math.max(in_land(), math.min(in_land() + math.ceil(in_land() / 2) * (places - 1), cfg.max_zombies))
+        turn = turn % places + 1 -- one after the other
+        local m = fights[turn]
+        Wave.tick(player, most, COMES_EVERY / places, nil, if m ~= nil then function()
+            return Spots.around(m.x, m.y, m.z, AROUND)
+        end else nil)
+    elseif inside then
         Wave.tick(player, in_land(), COMES_EVERY)
     end
     if Land.circles() == 0 then
@@ -5040,6 +5184,11 @@ function Mode.stop()
     unmark()
     Wave.reset()
     Land.stop()
+    Far.over()
+    table.clear(mates)
+    table.clear(to_clean)
+    table.clear(Zombies.also_at)
+    table.clear(Land.others)
 end
 
 function Mode.status(): string
@@ -5061,7 +5210,7 @@ function Mode.card(): any
     end
     local held = Land.words(Land.share())
     return {
-        title = if Mode.other then "The other city" else "Free Roam",
+        title = if Mode.other then "The other city" else "Take Back Leonida",
         stats = {
             { "Zombie land", if stakes() and not Goal.won then string.format("%s of %d%%", held, cfg.roam_lose) else held },
             if name ~= nil then { name, Land.words(percent), if percent == 0 then Look.GOOD_ON_CARD else nil } else { "Cleared", cleared },
@@ -5117,12 +5266,27 @@ Events.on("bitten", function(_, victim)
 end)
 Events.on("killed", function()
     if running() then
-        kills_here += 1
-        if kills_here >= cfg.roam_clear then
-            clean(Game.call("PLAYER::PLAYER_PED_ID", "->h"))
-        end
+        count_kill(nil)
     end
 end)
+Events.on("team_killed", function(_, _, slot: number)
+    if running() then
+        count_kill(mates[slot])
+    end
+end)
+-- What a friend far off did: their own game counts the kills there.
+Far.on_clear = function(slot: number, x: number, y: number)
+    local m = mates[slot]
+    if running() and m ~= nil and Mode.quest == nil and Game.distance(m.x, m.y, 0, x, y, 0) <= Far.TRUSTS then
+        clean(x, y, Land.owns(x, y), m)
+    end
+end
+Far.on_bite = function(slot: number, x: number, y: number)
+    local m = mates[slot]
+    if running() and m ~= nil and Mode.quest == nil and Game.distance(m.x, m.y, 0, x, y, 0) <= Far.TRUSTS and not still_clean(x, y) then
+        Land.claim(x, y)
+    end
+end
 Events.on("tick", function()
     marks:tick()
     if running() then
@@ -5135,6 +5299,9 @@ Events.on("tick", function()
             end
             if filling > 0 then
                 fill(player)
+            end
+            if cleaning == nil and #to_clean > 0 then
+                cleaning = table.remove(to_clean, 1)
             end
             if cleaning ~= nil then
                 go_on_cleaning()

@@ -2427,7 +2427,7 @@ end
 -- People within so many metres: { ped, distance, dx, dy }, where dx and dy point from the zombie to them.
 local function near(use: Use, metres: number): { any }
     local found = {}
-    local everyone = table.clone(Zombies.people())
+    local everyone = if use.z.remote then {} else table.clone(Zombies.people())
     table.insert(everyone, use.player)
     for _, ped in everyone do
         if Game.exists(ped) and not Game.dead(ped) and not Zombies.is_zombie(ped) and not Game.in_vehicle(ped) then
@@ -2477,7 +2477,7 @@ local function aim(use: Use)
     end
 end
 
-local function begin(z: Zombies.Zombie, power: any, target: string, player: string)
+local function begin(z: Zombies.Zombie, power: any, target: string, player: string, dx: number?, dy: number?)
     ready_at[z] = Game.now + (power.rest or cfg.power_rest) + power.warn + power.lasts
     local why = if power.stopped ~= nil then power.stopped() else nil
     if why ~= nil then
@@ -2497,8 +2497,8 @@ local function begin(z: Zombies.Zombie, power: any, target: string, player: stri
         x = 0,
         y = 0,
         height = 0,
-        dx = 0,
-        dy = 1,
+        dx = dx or 0,
+        dy = dy or 1,
         done = {},
         near = function(metres: number)
             return near(use, metres)
@@ -2521,7 +2521,18 @@ local function begin(z: Zombies.Zombie, power: any, target: string, player: stri
     table.insert(using, use)
     Notices.say(string.format("%s: %s", (z.kind :: Kinds.Kind).name, power.label))
     Sounds.at(power.sound, z.ped)
+    if not z.remote then
+        aim(use)
+        Events.fire("power_began", z, target, use.dx, use.dy)
+    end
 end
+-- The host's zombie has begun with it, in a co-op game. Here it can only do something to you.
+Events.on("power_from", function(z, target, dx, dy)
+    local power = if z.kind ~= nil and z.kind.power ~= nil then powers[z.kind.power] else nil
+    if power ~= nil and Game.exists(z.ped) and not Game.dead(z.ped) then
+        begin(z, power, target, Game.call("PLAYER::PLAYER_PED_ID", "->h"), dx, dy)
+    end
+end)
 
 -- Returns true when it is over.
 local function carry_on(use: Use, dt: number): boolean
@@ -2552,7 +2563,7 @@ end
 local function choose(player: string)
     for _, z in Zombies.list do
         local power = if z.kind ~= nil and z.kind.power ~= nil then powers[z.kind.power] else nil
-        if power == nil or not Game.exists(z.ped) then
+        if power == nil or z.remote or not Game.exists(z.ped) then
             continue
         end
         if Game.now < try_until then
@@ -2901,8 +2912,10 @@ local Host = require("@/host")
 local Look = require("@/core/joined_screens")("ui/look")
 local Makers = require("@/makers")
 local Outbreak = require("@/core/joined_2")("core/outbreak")
+local Score = require("@/core/joined_2")("core/score")
 local Settings = require("@/core/joined_base")("core/settings")
 local Stage = require("@/core/joined_base")("ui/stage")
+local Tally = require("@/core/joined_extras_2")("core/tally")
 
 local EDGE = 24 -- from the right and the bottom of the screen
 local STAYS = 15.0 -- seconds the big one stays up
@@ -2912,6 +2925,7 @@ local SMALL_W, SMALL_H = 420, 236
 local BIG_W, BIG_H = 640, 680
 local BIG = 0.9 -- how large it is drawn
 local SMALL_ROOM, BIG_ROOM = 254, 408 -- how wide the words at the top may be, before they run into the can
+local CAN = 172 -- from the right edge of the big one: the can looks out over its top there, and no words go behind it
 local COLUMN = 180 -- how wide one of the four numbers on the small one may be
 
 Settings.switch({ tab = "Display", key = "show_hud", label = "Scorecard while you play", help = "The small one at the bottom right.", default = true })
@@ -2932,7 +2946,14 @@ Events.on("gain", function(words)
     gain = words
     gain_at = Game.now
 end)
+-- With friends in the game their kills are in it too.
+local function name_of(stat: any): string
+    return if Score.team and stat[1] == "Your kills" then "Kills together" else stat[1]
+end
 local function show(new)
+    for _, stat in new.stats do
+        stat[1] = name_of(stat)
+    end
     result = new
     result_at = Game.now
 end
@@ -2970,6 +2991,38 @@ local function tag(text: string, x: number, y: number, color: { number }, from_r
     words(text, left + 16, y + 7, 28, Look.CREAM)
 end
 
+-- In a co-op game: everybody's kills and headshots. Its right and its lower edge, and how large.
+local ROW, NAME_W, NUMBER_W, PAD = 34, 190, 96, 14
+local function draw_tally(right: number, bottom: number, size: number, best: string?)
+    local rows = Tally.rows()
+    if #rows == 0 then
+        return
+    end
+    local three = Tally.helps and not Tally.bites
+    local w = (NAME_W + NUMBER_W * (if three then 3 else 2) + PAD * 2) * size
+    local h = (PAD * 2 + ROW * (#rows + 1)) * size
+    local x, y = right - w, bottom - h
+    kit.draw.rect(x, y, w, h, Look.INK)
+    kit.draw.rect(x + 5 * size, y + 5 * size, w - 10 * size, h - 10 * size, Look.CREAM)
+    local function line(i: number, name: string, kills: string, heads: string, color: { number }, helps: string)
+        local top = y + (PAD + ROW * i) * size
+        local letters = (if i == 0 then 18 else 24) * size
+        fitted(name, x + PAD * size, top + 3 * size, letters, (NAME_W - 8) * size, nil, color)
+        words(kills, x + (PAD + NAME_W + NUMBER_W - 12) * size, top + 3 * size, letters, color, "right")
+        words(heads, x + (PAD + NAME_W + NUMBER_W * 2 - 4) * size, top + 3 * size, letters, color, "right")
+        if three then
+            words(helps, x + (PAD + NAME_W + NUMBER_W * 3 - 4) * size, top + 3 * size, letters, color, "right")
+        end
+    end
+    line(0, "", if Tally.bites then "" else "KILLS", if Tally.bites then "BITES" else "HEADS", Look.BLUE, "ASSISTS")
+    for i, row in rows do
+        line(i, row.name, if Tally.bites then "" else tostring(row.kills), tostring(if Tally.bites then row.kills else row.heads), if row.you then Look.RED else Look.INK, tostring(row.helps))
+    end
+    if best ~= nil then
+        tag("MVP: " .. best, x, y - 40, Look.TEAL, false)
+    end
+end
+
 -- Up to four numbers, two by two.
 local function draw_small(card: any)
     local x, y = kit.draw.width() - SMALL_W - EDGE, 1080 - SMALL_H - EDGE - Drops.card_up()
@@ -2978,12 +3031,13 @@ local function draw_small(card: any)
     elseif Daily.playing ~= nil then
         tag("DAILY", x + 6, y - 14, Look.RED, false)
     end
+    draw_tally(x + SMALL_W - 10, y - 18, 0.85, nil)
     backing("score_small", x, y, SMALL_W, SMALL_H, 58)
     fitted(card.title, x + 26, y + 56, 32, SMALL_ROOM)
     for i, stat in card.stats do
         local left = x + (if i % 2 == 1 then 26 else 216)
         local top = y + (if i <= 2 then 107 else 158)
-        fitted(stat[1], left, top, 19, COLUMN, "bold")
+        fitted(name_of(stat), left, top, 19, COLUMN, "bold")
         fitted(tostring(stat[2]), left, top + 16, 28, COLUMN, nil, stat[3] or if i == 1 then Look.RED else Look.INK)
     end
 end
@@ -3007,11 +3061,12 @@ local function draw_big(shown: any, age: number)
         kit.draw.rect(left, top, w * BIG, h * BIG, color)
     end
     if (shown.unlocked or shown.paid) ~= nil then
-        tag(shown.unlocked or shown.paid, x + wide - 8, if shown.tag ~= nil then y - 66 else y - 14, Look.TEAL, true)
+        tag(shown.unlocked or shown.paid, x + wide - CAN, if shown.tag ~= nil then y - 66 else y - 14, Look.TEAL, true)
     end
     if shown.tag ~= nil then
-        tag(shown.tag, x + wide - 8, y - 14, Look.RED, true)
+        tag(shown.tag, x + wide - CAN, y - 14, Look.RED, true)
     end
+    draw_tally(x - 14, y + high - 20, 1.1, Tally.best())
     backing("score_big", x, y, wide, high, 122 * BIG)
     put(shown.title, 32, 56, 46, BIG_ROOM)
     put(shown.line, 34, 111, 24, BIG_ROOM, "bold")
@@ -4217,8 +4272,21 @@ local no_bend, failed = false, 0
 local aways = 0
 
 -- True while a zombie has hold of this ped.
+Grab.shown = {} :: { [string]: boolean } -- friends whom one of the host's zombies has, core/shared_city plays that
 function Grab.is_held(ped: string): boolean
-    return held[ped] == true
+    return held[ped] == true or Grab.shown[ped] == true
+end
+
+-- Whom a zombie has hold of.
+function Grab.whom(ped: string): string?
+    if holding[ped] then
+        for _, g in grabs do
+            if g.ped == ped then
+                return g.target
+            end
+        end
+    end
+    return nil
 end
 
 -- True while this zombie has hold of someone.
@@ -4315,7 +4383,11 @@ function Grab.shut_in(player: string, ped: string?): boolean
 end
 
 -- With `ped`, the one that wants to: not through a wall either, when it is you.
+Grab.spares = nil :: string? -- nobody gets hold of this one: a player who is down
 function Grab.can_hold(target: string, player: string, ped: string?): boolean
+    if target == Grab.spares then
+        return false
+    end
     if target == player and Grab.shut_in(player, ped) then
         return false
     end
@@ -5117,6 +5189,1204 @@ Events.on("unload", function()
 end)
 
 return Grab
+end
+
+parts["core/coop"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Playing together, as the rest of this mod sees it. The network is in a mod of its own, gtomod_multi, which may be there or not.
+-- When it is, and is the same version as this one, Coop.here is true. The two talk over VISE's events; its lib/gto.luau says how.
+-- Nothing in this mod opens a connection.
+--
+-- Two ways to send:
+--   Coop.share(channel, text)  how something is now. Only the newest one counts, so one that gets lost doesn't matter. Whoever
+--                              joins later gets the newest of every channel at once, and so knows how a running game stands.
+--   Coop.tell(slot, text)      something that happened. Arrives once and in order. Without a slot it goes to everybody.
+--
+-- Slot 0 is the one who hosts. Texts are plain letters and numbers, up to 900 of them, without " and \.
+-- Channel 0 is where a player is, 1 to 15 are free.
+
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
+local Host = require("@/host")
+local Version = require("@/version")
+
+local UP, DOWN = "gto.multi.up", "gto.multi.down"
+local GONE = 5.0 -- seconds without a word from it
+
+type Friend = { slot: number, name: string, newest: { [number]: string } }
+type Look = { label: string, text: string, shown: boolean }
+
+local Coop = {}
+
+Coop.here = false -- the co-op mod is there, and the same version
+Coop.version = "" -- of the co-op mod; "": there is none
+Coop.state = "off" -- "hosting" or "guest"
+Coop.slot = 0 -- ours
+Coop.friends = {} :: { [number]: Friend }
+Coop.looks = {} :: { [string]: Look } -- labels and live lines of its settings, by key
+
+local handlers: { [string]: { (...any) -> () } } = {}
+local shared: { [number]: string } = {}
+local heard: { any } = {} -- since the last frame
+local places: { [number]: any } = {} -- of those, the newest state by slot and channel
+local greeting: any = nil
+local run: any = nil -- of the one that has greeted us
+local seen_at = 0.0
+
+-- "here" and "gone" (the co-op mod), "wrong" (it is this version), "ready", "over", "joined" (slot, name), "left" (slot),
+-- "state" (slot, channel, text), "event" (slot, text), and what the co-op mod wants: "pages", "bodies", "say", "warn", "go"
+function Coop.on(what: string, fn: (...any) -> ())
+    handlers[what] = handlers[what] or {}
+    table.insert(handlers[what], fn)
+end
+
+local function fire(what: string, ...: any)
+    for _, fn in handlers[what] or {} do
+        local ok, problem = pcall(fn, ...)
+        if not ok then
+            Host.problem(string.format("coop: '%s' failed: %s", what, tostring(problem)))
+        end
+    end
+end
+
+-- To the co-op mod.
+function Coop.ask(...: any)
+    Host.tell_mod(DOWN, { ... })
+end
+
+function Coop.is_on(): boolean
+    return Coop.state ~= "off"
+end
+Game.together = Coop.is_on
+
+-- Whether this game is the one that runs what is shared, such as the zombies. Also when you play alone.
+function Coop.leads(): boolean
+    return Coop.state ~= "guest"
+end
+
+local function over()
+    if Coop.state == "off" then
+        return
+    end
+    Coop.state, Coop.slot = "off", 0
+    table.clear(shared)
+    for slot in table.clone(Coop.friends) do
+        Coop.friends[slot] = nil
+        fire("left", slot)
+    end
+    fire("over")
+end
+
+function Coop.leave()
+    if Coop.here then
+        Coop.ask("leave")
+    end
+    over()
+end
+
+Coop.said = {} :: { [number]: string }
+function Coop.share(channel: number, text: string)
+    if shared[channel] ~= text then
+        shared[channel] = text
+        Coop.said[channel] = text
+        if Coop.is_on() then
+            Coop.ask("share", channel, text)
+        end
+    end
+end
+
+function Coop.tell(slot: number?, text: string)
+    if Coop.is_on() then
+        Coop.ask("tell", slot or -1, text)
+    end
+end
+
+local function greet(number: any, letter: any, its_run: any)
+    seen_at = Game.now
+    Coop.ask("gto", Version.number, Version.letter)
+    if its_run == run then
+        return
+    end
+    run = its_run
+    over()
+    Coop.version = tostring(number) .. tostring(letter)
+    Coop.here = number == Version.number and letter == Version.letter
+    Host.coop_log = Coop.here
+    Host.peek_again()
+    Host.log(string.format("coop: the co-op mod is here, version %s%s", Coop.version, if Coop.here then "" else ", which does not fit"))
+    if Coop.here then
+        Coop.ask("pages")
+        fire("here")
+    else
+        fire("wrong", Coop.version)
+    end
+end
+
+local function gone()
+    Coop.here, Coop.version, run, Host.coop_log = false, "", nil, false
+    Host.log("coop: the co-op mod is gone")
+    over()
+    fire("gone")
+end
+
+local function hear(message: any)
+    local what, a, b, c, d = message[1], message[2], message[3], message[4], message[5]
+    if what == "bye" then
+        if run ~= nil then
+            gone()
+        end
+    elseif not Coop.here then
+        return
+    elseif what == "is" then
+        if a == "off" then
+            over()
+        elseif (a == "hosting" or a == "guest") and type(b) == "number" then
+            Coop.state, Coop.slot = a, b
+            for channel, text in shared do
+                Coop.ask("share", channel, text)
+            end
+            fire("ready")
+        end
+    elseif what ~= "fire" then
+        fire(what, a, b)
+    elseif Coop.state == "off" or type(b) ~= "number" then
+        return
+    elseif a == "joined" then
+        Coop.friends[b] = { slot = b, name = c, newest = {} }
+        fire(a, b, c)
+    elseif Coop.friends[b] ~= nil then
+        if a == "left" then
+            Coop.friends[b] = nil
+        elseif a == "state" then
+            Coop.friends[b].newest[c] = d
+        end
+        fire(a, b, c, d)
+    end
+end
+
+-- It speaks in a frame of its own, and what we do then may not be done outside of ours. So it waits here, also while the settings
+-- are open. How its settings look is only kept, and so is right in them.
+Host.on_mod(UP, function(message: any)
+    local what = message[1]
+    if what == "here" then
+        greeting = message
+    elseif what == "looks" and type(message[2]) == "table" then
+        for key, look in message[2] do
+            Coop.looks[key] = look
+        end
+    elseif what == "type" then -- at once: the settings are open then
+        local kit = Host.screens
+        if kit == nil or kit.keyboard == nil then
+            Coop.ask("typed", message[2])
+        else
+            kit.keyboard({ title = tostring(message[5] or "Your name"), value = tostring(message[3]), max = tonumber(message[4]) or 20, on_done = function(text: string)
+                Coop.ask("typed", message[2], text)
+            end }):open()
+        end
+    elseif what == "fire" and message[2] == "state" and type(message[3]) == "number" and type(message[4]) == "number" then
+        local which = message[3] * 16 + message[4]
+        if places[which] ~= nil then
+            places[which][5] = message[5]
+        else
+            places[which] = message
+            table.insert(heard, message)
+        end
+    elseif #heard < 2000 then
+        table.insert(heard, message)
+    end
+end)
+
+Events.on("tick", function()
+    if greeting ~= nil then
+        local hello = greeting
+        greeting = nil
+        greet(hello[2], hello[3], hello[4])
+    end
+    if #heard > 0 then
+        local now = heard
+        heard, places = {}, {}
+        for _, message in now do
+            hear(message)
+        end
+    end
+    if run ~= nil and Game.now - seen_at > GONE then
+        gone()
+    end
+end)
+Events.on("unload", function()
+    Coop.leave()
+end)
+
+return Coop
+end
+
+parts["core/wheels"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+
+local Game = require("@/core/joined_base")("core/game")
+local Host = require("@/host")
+local StandIn = require("@/core/joined_quests")("core/stand_in")
+
+local function turn(from: number, to: number): number
+    return math.atan2(math.sin(to - from), math.cos(to - from))
+end
+
+-- The driver of a copy really drives it, to where it is about to be: without this the wheels stay turned and the tires screech.
+-- It steps on the gas and the brakes with them. After VISE's own notes on driving. Not for a boat or a train.
+local STEERS_EVERY, STEERS_FAR, STEERS_LEAST, STANDS = 0.3, 5.0, 40.0, 0.5 -- seconds, seconds ahead, metres ahead, metres a second
+local SLOWS = -1.5 -- metres a second, each second: only from there on they brake
+local DRIVE_TO, HOLD = "TASK::TASK_VEHICLE_DRIVE_STRAIGHT_TO_POINT", "TASK::TASK_VEHICLE_TEMP_ACTION"
+local BRAKES, BRAKES_MS = 27, 1500
+local FULL = "VEHICLE::_SET_MIN_PETROL_LEVEL_FRACTION"
+local on_road: { [string]: boolean } = {}
+-- A car here goes no faster than its own top speed, whatever it is pushed with. Theirs can be faster, tuned or with a trainer: then
+-- the copy fell 20 to 40 m behind and was put in its place, again and again.
+local LIMIT, TOP, USUAL = "ENTITY::SET_ENTITY_MAX_SPEED", "VEHICLE::_OVERRIDE_VEHICLE_MAX_SPEED", "VEHICLE::GET_VEHICLE_ESTIMATED_MAX_SPEED"
+local NEAR_TOP, MORE, FAST_MOST = 0.85, 1.3, 220.0 -- of its top speed; of theirs; metres a second
+local function let_it(w: any, vehicle: string, speed: number)
+    if w.top == nil then
+        local usual = if Host.has_native(USUAL) then Game.call(USUAL, "h->f32", vehicle) else nil
+        w.top = if type(usual) == "number" and usual > 5 then usual * NEAR_TOP else 30.0
+    end
+    if speed <= w.top or w.top >= FAST_MOST then
+        return
+    end
+    local most = math.min(speed * MORE, FAST_MOST)
+    Host.step(string.format("step: a friend's car may go %.0f m/s, they drive %.0f, its own top is about %.0f", most, speed, w.top / NEAR_TOP))
+    w.top = if most >= FAST_MOST then FAST_MOST else most * NEAR_TOP
+    for _, native in { LIMIT, TOP } do
+        if Host.has_native(native) then
+            Game.call(native, "h,f32->", vehicle, most)
+        end
+    end
+end
+StandIn.wheels = true -- the player's setting
+StandIn.steer = function(of: any, ped: string?, vehicle: string, to: any)
+    local w = of.wheel
+    if not StandIn.wheels or ped == nil or w ~= nil and Game.now < w.next or not Game.exists(ped) then
+        return
+    end
+    local model = tostring(of.model)
+    if on_road[model] == nil then
+        on_road[model] = Host.has_native(DRIVE_TO) and Host.has_native(HOLD) and Game.call("VEHICLE::IS_THIS_MODEL_A_BOAT", "u64->b", model) ~= true and Game.call("VEHICLE::IS_THIS_MODEL_A_TRAIN", "u64->b", model) ~= true
+    end
+    if not on_road[model] or Game.call("VEHICLE::GET_PED_IN_VEHICLE_SEAT", "h,i32->h", vehicle, -1) ~= ped then
+        return
+    end
+    if w == nil then
+        Host.step("step: a driver steers " .. model)
+        w = { h = to.h, at = Game.now - STEERS_EVERY }
+        of.wheel = w
+        if Host.has_native(FULL) then -- how much gas there is, their own game knows; here it ran dry and the engine went off
+            Game.call(FULL, "h,f32->", vehicle, 1.0)
+        end
+    end
+    local speed = math.sqrt(to.vx * to.vx + to.vy * to.vy)
+    let_it(w, vehicle, speed)
+    local turning = turn(0, to.h - w.h) / math.max(Game.now - w.at, STEERS_EVERY) -- radians a second
+    local gains = (speed - (w.v or speed)) / math.max(Game.now - w.at, STEERS_EVERY)
+    w.h, w.v, w.at, w.next = to.h, speed, Game.now, Game.now + STEERS_EVERY
+    if speed < STANDS then
+        Game.call(HOLD, "h,h,i32,i32->", ped, vehicle, BRAKES, BRAKES_MS)
+        return
+    end
+    local x, y, z = Game.position(vehicle)
+    if x == nil then
+        return
+    end
+    local fx, fy = -math.sin(to.h), math.cos(to.h)
+    local dx, dy, pace = to.vx / speed, to.vy / speed, speed
+    if dx * fx + dy * fy < 0 then -- backwards: the wheels stay straight, or the driver would want to turn round
+        dx, dy, pace = fx, fy, 1.0
+    else -- where the bend leads in a second
+        local bend = math.clamp(turning * 0.5, -0.7, 0.7)
+        local c, s = math.cos(bend), math.sin(bend)
+        dx, dy = dx * c - dy * s, dx * s + dy * c
+        pace += if gains < SLOWS then math.max(gains * 3, -speed / 2) else math.clamp(gains * 3, 2, 20)
+    end
+    local far = math.max(speed * STEERS_FAR, STEERS_LEAST) -- it brakes for the place it is sent to, so that is never close
+    Game.call(DRIVE_TO, "h,h,v3,f32,f32,u32,b->", ped, vehicle, x + dx * far, y + dy * far, z, pace, 2.0, 0, false)
+end
+
+-- For the log: why a friend's car had to be put in its place. Slow here while they are fast: something here stands in its way.
+StandIn.leapt = function(vehicle: string, off: number, dz: number, speed: number)
+    local vx, vy = Game.call("ENTITY::GET_ENTITY_VELOCITY", "h,i32->v3", vehicle, -1)
+    local here = if type(vx) == "number" and type(vy) == "number" then math.sqrt(vx * vx + vy * vy) else -1
+    Host.log(string.format("coop: a friend's car is put in its place, %.1f m off, %.1f m in height, they drive %.0f m/s, here %.0f", off, dz, speed, here))
+end
+
+-- Into a bend it is given the speed to turn, as a real one has. To set it to its heading again and again, as we did, pulled the
+-- tires sideways each time, and they screeched in every bend. True: that is enough, and it need not be set.
+local TURNS, LEVELS, TURNS_MOST, FAR_ROUND = 6.0, 4.0, 3.0, 0.2 -- of what is missing, each second; radians a second; radians
+local round: { [string]: { h: number, at: number, rate: number } } = {}
+local next_tidy = 0.0
+StandIn.bends = function(vehicle: string, to: any, turned: number, pitch: any, roll: any): boolean
+    if not StandIn.wheels or type(pitch) ~= "number" or math.abs(turned) > FAR_ROUND then
+        round[vehicle] = nil
+        return false
+    end
+    if Game.now >= next_tidy then
+        next_tidy = Game.now + 5
+        for one, r in round do
+            if Game.now - r.at > 5 then
+                round[one] = nil
+            end
+        end
+    end
+    local rate = to.bend
+    if rate == nil then -- traffic: from one word to the next
+        local r = round[vehicle]
+        if r == nil then
+            r = { h = to.h, at = Game.now, rate = 0.0 }
+            round[vehicle] = r
+        elseif r.h ~= to.h then
+            r.rate = turn(r.h, to.h) / math.max(Game.now - r.at, 0.05)
+            r.h, r.at = to.h, Game.now
+        elseif Game.now - r.at > 0.4 then -- it goes straight on
+            r.rate = 0.0
+        end
+        rate = math.clamp(r.rate, -1.5, 1.5)
+    end
+    local up = math.clamp(rate + turned * TURNS, -TURNS_MOST, TURNS_MOST)
+    local nose, side = turn(pitch, to.pitch or 0) * LEVELS, turn(roll or 0, to.roll or 0) * LEVELS
+    local c, s = math.cos(to.h), math.sin(to.h)
+    Game.call("ENTITY::SET_ENTITY_ANGULAR_VELOCITY", "h,v3->", vehicle, c * nose - s * side, s * nose + c * side, up)
+    return true
+end
+
+return StandIn
+end
+
+parts["core/night_lights"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Headlights of the vehicles that stand in for the host's traffic and for what friends drive. The game switches them on by itself
+-- only once such a vehicle is close, so from afar the road looked empty at night. Whatever somebody drives gets them at dusk.
+
+local City = require("@/core/shared_city")("core/shared_city")
+local Coop = require("@/core/joined_extras_2")("core/coop")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
+local Host = require("@/host")
+local Looks = require("@/core/joined")("core/car_looks")
+local StandIn = require("@/core/joined_quests")("core/stand_in")
+
+local SET, GET = "VEHICLE::SET_VEHICLE_LIGHTS", "VEHICLE::_GET_LIGHTS_STATE"
+local HEADLIGHTS = 0xC6A2C4F2
+local OFF, ON = 1, 2 -- the only two the game takes
+local DUSK, DAWN = 19, 7 -- hours
+local AT_ONCE = 6 -- vehicles a frame
+local AGAIN, LOG_EVERY = 3.0, 60.0 -- seconds
+
+local Lights = { on = true } -- each player's own setting
+local set: { [string]: { next: number, on: boolean } } = {}
+local dark, next_hour, next_log = false, 0.0, 0.0
+local count = { on = 0, off = 0, far = 0.0 } -- which had them on already when we came to look, and how far off the dark ones were
+
+local function look_after(vehicle: string)
+    local one = set[vehicle]
+    if one ~= nil and one.on == dark and Game.now < one.next or one == nil and not dark then
+        return false
+    end
+    one = one or { next = 0.0, on = false }
+    set[vehicle] = one
+    one.next = Game.now + AGAIN
+    local is_on = Host.has_native(GET) and Game.call(GET, "h,u32->b", vehicle, HEADLIGHTS) == true
+    if dark and is_on then
+        count.on += 1
+    elseif dark then
+        count.off += 1
+        local x, y, z = Game.position(vehicle)
+        local px, py, pz = Game.position(Game.call("PLAYER::PLAYER_PED_ID", "->h"))
+        count.far = if x ~= nil and px ~= nil then math.max(count.far, Game.distance(x, y, z, px, py, pz)) else count.far
+    end
+    if dark then -- also when it says they are on: it said so of trucks that had none
+        if Looks.whole(vehicle) then
+            Game.call(SET, "h,i32->", vehicle, ON)
+        end
+    elseif one.on then
+        Game.call(SET, "h,i32->", vehicle, OFF)
+        set[vehicle] = nil
+        return true
+    end
+    one.on = dark
+    return true
+end
+
+local function forget()
+    table.clear(set)
+end
+
+Events.on("tick", function()
+    if not Coop.is_on() or not Host.has_native(SET) then
+        return
+    end
+    if Game.now >= next_hour then
+        next_hour = Game.now + 1
+        local hour = Game.call("CLOCK::GET_CLOCK_HOURS", "->i32")
+        dark = Lights.on and type(hour) == "number" and (hour >= DUSK or hour < DAWN)
+        for vehicle in set do
+            if not Game.exists(vehicle) then
+                set[vehicle] = nil
+            end
+        end
+    end
+    local done = 0
+    for _, copy in City.copies do
+        if done >= AT_ONCE then
+            break
+        elseif copy.vehicle ~= nil and (copy.driver ~= nil or string.find(copy.what, ",[tf]%d+$") ~= nil) and Game.exists(copy.vehicle) and look_after(copy.vehicle) then
+            done += 1
+        end
+    end
+    for _, body in StandIn.list do
+        local ride = body.ride
+        if ride ~= nil and ride.ready and ride.vehicle ~= nil and Game.exists(ride.vehicle) then
+            look_after(ride.vehicle)
+        end
+    end
+    if Game.now >= next_log then
+        next_log = Game.now + LOG_EVERY
+        if count.on + count.off > 0 then
+            Host.log(string.format("lights: %d looks found them on, %d off, up to %.0f m away", count.on, count.off, count.far))
+        end
+        count.on, count.off, count.far = 0, 0, 0.0
+    end
+end)
+Coop.on("bodies", function(options: any)
+    if type(options.lights) == "boolean" then
+        Lights.on = options.lights
+        next_hour = 0.0
+    end
+end)
+Coop.on("over", forget)
+Events.on("unload", forget)
+return Lights
+end
+
+parts["core/tally"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Who has killed how many in a co-op game, and with how many headshots. The host counts, for everybody, so that all of them read
+-- the same: "ttally <slot>=<kills>=<headshots>=<assists> ..." to everybody when something has changed. Whoever has the most at the end is
+-- the MVP, and headshots decide between two with as many.
+
+local Coop = require("@/core/joined_extras_2")("core/coop")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
+local Host = require("@/host")
+
+local TELLS_EVERY = 0.3 -- seconds
+local LAST_SLOT = 3
+local HELPED_FOR = 30.0 -- seconds: who hurt it longer ago than that has not helped
+
+type Row = { slot: number, name: string, kills: number, heads: number, helps: number, you: boolean }
+
+local Tally = { on = true, bites = false, helps = true } -- each player's own setting; you are all zombies, so it is bites that count
+local kills: { [number]: number }, heads: { [number]: number }, names: { [number]: string } = {}, {}, {}
+local helps: { [number]: number } = {} -- assists
+local hurt_by: { [any]: { [number]: number } } = setmetatable({}, { __mode = "k" }) :: any -- by zombie and slot: when
+local Hits = require("@/core/joined_screens")("core/hits")
+local dirty, next_tell = false, 0.0
+local rows: { Row } = {}
+
+local function more_first(a: Row, b: Row): boolean
+    if a.kills ~= b.kills then
+        return a.kills > b.kills
+    elseif a.heads ~= b.heads then
+        return a.heads > b.heads
+    elseif a.helps ~= b.helps then
+        return a.helps > b.helps
+    end
+    return a.slot < b.slot
+end
+
+local function sort_out()
+    table.clear(rows)
+    for slot = 0, LAST_SLOT do
+        local friend = Coop.friends[slot]
+        if friend ~= nil then
+            names[slot] = friend.name
+        end
+        local you = Coop.is_on() and slot == Coop.slot
+        if you or friend ~= nil or (kills[slot] or 0) > 0 then
+            table.insert(rows, { slot = slot, name = if you then "You" else names[slot] or "A friend", kills = kills[slot] or 0, heads = heads[slot] or 0, helps = helps[slot] or 0, you = you })
+        end
+    end
+    table.sort(rows, more_first)
+end
+
+-- The one with the most first. Empty when you play alone, or with this switched off.
+function Tally.rows(): { Row }
+    return if Tally.on and #rows > 1 then rows else {}
+end
+
+-- Yours, as everybody reads it, or nothing when nobody counts.
+function Tally.yours(): number?
+    return if Coop.is_on() and #rows > 1 then kills[Coop.slot] or 0 else nil
+end
+
+-- Who is the best, or several that are just as good. Nothing when nobody has killed any.
+function Tally.best(): string?
+    local best = Tally.rows()[1]
+    if best == nil or best.kills == 0 then
+        return nil
+    end
+    local who = {}
+    for _, row in rows do
+        if row.kills == best.kills and row.heads == best.heads then
+            table.insert(who, row.name)
+        end
+    end
+    return table.concat(who, " and ")
+end
+
+local function tell()
+    dirty = false
+    local words = {}
+    for slot = 0, LAST_SLOT do
+        if kills[slot] ~= nil or helps[slot] ~= nil then
+            kills[slot] = kills[slot] or 0
+            table.insert(words, string.format("%d=%d=%d=%d", slot, kills[slot], heads[slot] or 0, helps[slot] or 0))
+        end
+    end
+    Coop.tell(nil, (if Tally.bites then "ttally bites " else "ttally ") .. table.concat(words, " "))
+end
+
+-- Everybody else who has hurt it lately has helped.
+local function assist(z: any, killer: number)
+    local who = hurt_by[z] or {}
+    hurt_by[z] = nil
+    if Tally.helps and killer ~= Coop.slot and Hits.lately(z, HELPED_FOR) then
+        who[Coop.slot] = Game.now
+    end
+    for slot, at in who do
+        if Tally.helps and slot ~= killer and Game.now - at <= HELPED_FOR and (slot == Coop.slot or Coop.friends[slot] ~= nil) then
+            helps[slot] = (helps[slot] or 0) + 1
+        end
+    end
+end
+Events.on("friend_hurt", function(z: any, slot: number)
+    hurt_by[z] = hurt_by[z] or {}
+    hurt_by[z][slot] = Game.now
+end)
+
+local function count(slot: number, kill: any)
+    kills[slot] = (kills[slot] or 0) + 1
+    heads[slot] = (heads[slot] or 0) + if kill.headshot then 1 else 0
+    if kill.by ~= nil then
+        assist(kill.by, slot)
+    end
+    dirty = true
+    sort_out()
+end
+
+local function hosts(): boolean
+    return Coop.state == "hosting" and next(Coop.friends) ~= nil
+end
+local gone: { [string]: { number } } = {} -- of those whose place somebody else has now
+local function from_nought()
+    table.clear(gone)
+    table.clear(kills)
+    table.clear(heads)
+    table.clear(helps)
+    Tally.bites = hosts() and require("@/core/joined_missions")("core/horde").begun()
+    if hosts() then
+        dirty = true
+    end
+    sort_out()
+end
+
+Events.on("bites_begin", function()
+    if hosts() then
+        from_nought()
+    end
+end)
+Events.on("team_bit", function(slot: number)
+    if hosts() and Tally.bites then
+        count(if slot == 0 then Coop.slot else slot, {})
+    end
+end)
+Events.on("killed", function(z, kill)
+    if hosts() and not Tally.bites then
+        count(Coop.slot, { headshot = kill.headshot, by = z })
+    end
+end)
+Events.on("team_killed", function(z, kill, slot: number)
+    if hosts() and not Tally.bites then
+        count(slot, { headshot = kill.headshot, by = z })
+    end
+end)
+Events.on("starting", function()
+    if Coop.state ~= "guest" then -- a guest's numbers start over when the host's do
+        from_nought()
+    end
+end)
+Events.on("result", function() -- the last ones before the end is told
+    if hosts() then
+        tell()
+        for _, row in rows do
+            Host.log(string.format("tally: slot %d has %d kills, %d headshots, %d assists", row.slot, row.kills, row.heads, row.helps))
+        end
+    end
+end)
+Events.on("tick", function()
+    if dirty and hosts() and Game.now >= next_tell then
+        next_tell = Game.now + TELLS_EVERY
+        tell()
+    end
+end)
+
+Coop.on("event", function(slot: number, text: string)
+    if slot ~= 0 or Coop.state ~= "guest" or string.sub(text, 1, 6) ~= "ttally" then
+        return
+    end
+    table.clear(kills)
+    table.clear(heads)
+    table.clear(helps)
+    Tally.bites = string.sub(text, 1, 12) == "ttally bites"
+    for its, k, h, a in string.gmatch(text, "(%d)=(%d+)=(%d+)=?(%d*)") do
+        local n = tonumber(its) :: number
+        if n <= LAST_SLOT and #k < 7 and #h < 7 and #a < 7 then
+            kills[n], heads[n], helps[n] = tonumber(k) :: number, tonumber(h) :: number, tonumber(a) or 0
+        end
+    end
+    sort_out()
+end)
+-- Whoever comes back can get another place. Their kills go with them.
+local function follow()
+    for old = 1, LAST_SLOT do
+        for slot, friend in Coop.friends do
+            if Coop.friends[old] == nil and names[old] == friend.name and kills[old] ~= nil then
+                kills[slot], heads[slot] = (kills[slot] or 0) + kills[old], (heads[slot] or 0) + (heads[old] or 0)
+                helps[slot] = (helps[slot] or 0) + (helps[old] or 0)
+                kills[old], heads[old], helps[old], names[old] = nil, nil, nil, nil
+            end
+        end
+    end
+end
+Coop.on("joined", function(slot: number, name: string)
+    local was = names[slot]
+    if Coop.state == "hosting" and was ~= name then
+        if was ~= nil and kills[slot] ~= nil then -- somebody else had that place
+            gone[was] = { kills[slot], heads[slot] or 0, helps[slot] or 0 }
+        end
+        local had = gone[name] or {}
+        kills[slot], heads[slot], helps[slot], names[slot], gone[name] = had[1], had[2], had[3], name, nil
+        follow()
+    elseif was ~= name then
+        kills[slot], heads[slot], helps[slot] = nil, nil, nil
+    end
+    dirty = Coop.state == "hosting"
+    sort_out()
+end)
+Coop.on("left", function()
+    if Coop.state == "hosting" then
+        follow()
+        dirty = true
+    end
+    sort_out()
+end)
+Coop.on("ready", function()
+    table.clear(names)
+    from_nought()
+end)
+Coop.on("bodies", function(options: any)
+    if type(options.tally) == "boolean" then
+        Tally.on = options.tally
+    end
+    if type(options.assists) == "boolean" then
+        Tally.helps = options.assists
+    end
+end)
+
+return Tally
+end
+
+parts["core/blasts"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Explosions near a player of a co-op game, seen and heard by the others, without harm there: what one does to the zombies is told
+-- by the game in which it happened. An event to everybody: "boom <kind> <x> <y> <z>" in centimetres.
+--
+-- The game only answers whether there is one within so many metres. So the space around you is halved again and again until the
+-- place is known to about two metres.
+
+local Coop = require("@/core/joined_extras_2")("core/coop")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
+local Host = require("@/host")
+local Spots = require("@/core/joined_2")("core/spots")
+
+local LOOKS_EVERY = 0.1
+local AROUND, FINE = 64.0, 2.1 -- metres: half the side of the space that is searched, and of the last piece of it
+local MOST = 4 -- at once
+local ASKS = 160 -- questions to the game in one look
+local SAME, SAME_FOR = 7.0, 2.5 -- metres and seconds within which it is the same one
+local SMOKE, LAST_KIND = 13, 80 -- smoke is made by our own fog, and hurts nobody
+local HEARD = 250.0 -- metres
+local SHAKES = 0.6
+
+local OFF_MOST, ASIDE = 5.0, 2.0 -- metres
+local OVER_GROUND = 0.15
+
+local Blasts = { on = true }
+Blasts.told, Blasts.shown = 0, 0
+
+local known: { { x: number, y: number, z: number, at: number } } = {}
+local next_look = 0.0
+local asks = 0
+
+local function is_there(kind: number, x: number, y: number, z: number, radius: number): boolean
+    asks += 1
+    return Game.call("FIRE::IS_EXPLOSION_IN_SPHERE", "i32,v3,f32->b", kind, x, y, z, radius) == true
+end
+
+local function is_known(x: number, y: number, z: number): boolean
+    for i = #known, 1, -1 do
+        local one = known[i]
+        if Game.now - one.at > SAME_FOR then
+            table.remove(known, i)
+        elseif Game.distance(x, y, z, one.x, one.y, one.z) < SAME then
+            return true
+        end
+    end
+    return false
+end
+local function remember(x: number, y: number, z: number)
+    table.insert(known, { x = x, y = y, z = z, at = Game.now })
+end
+
+-- One is about to be made here that everybody has or hears of in another way.
+function Blasts.expect(x: number, y: number, z: number)
+    remember(x, y, z);
+    (known[#known] :: any).theirs = true
+end
+
+-- Whether a friend's explosion that is only shown here is about there: then nobody is torn by it.
+function Game.only_shown(x: number, y: number, z: number): boolean
+    for _, one in known do
+        if (one :: any).theirs and Game.now - one.at < SAME_FOR and Game.distance(x, y, z, one.x, one.y, one.z) < SAME * 2 then
+            return true
+        end
+    end
+    return false
+end
+
+-- Halves a piece of space that has one in it.
+local function search(x: number, y: number, z: number, half: number, found: { { number } })
+    if half <= FINE then
+        for _, one in found do
+            if Game.distance(x, y, z, one[1], one[2], one[3]) < SAME then
+                return
+            end
+        end
+        table.insert(found, { x, y, z })
+        return
+    end
+    local h = half / 2
+    for i = 0, 7 do
+        if #found >= MOST or asks >= ASKS then
+            return
+        end
+        local px, py, pz = x + (if i % 2 == 0 then -h else h), y + (if i // 2 % 2 == 0 then -h else h), z + (if i // 4 == 0 then -h else h)
+        if is_there(-1, px, py, pz, h * 1.75) then
+            search(px, py, pz, h, found)
+        end
+    end
+end
+
+-- How far the closest one is from a point, by halving again.
+local function how_far(x: number, y: number, z: number, most: number): number?
+    if not is_there(-1, x, y, z, most) then
+        return nil
+    end
+    local least = 0.0
+    for _ = 1, 7 do
+        local half = (least + most) / 2
+        if is_there(-1, x, y, z, half) then
+            most = half
+        else
+            least = half
+        end
+    end
+    return (least + most) / 2
+end
+
+-- Two metres are too rough: the place was mostly named too low, so that friends had the fireball under the ground and only heard
+-- it. From how far it is from four points follows where it is. With several close together that doesn't add up, and it stays as is.
+local function pin(x: number, y: number, z: number): (number, number, number)
+    local far = how_far(x, y, z, OFF_MOST)
+    local dx, dy, dz = how_far(x + ASIDE, y, z, OFF_MOST + ASIDE), how_far(x, y + ASIDE, z, OFF_MOST + ASIDE), how_far(x, y, z + ASIDE, OFF_MOST + ASIDE)
+    if far == nil or dx == nil or dy == nil or dz == nil then
+        return x, y, z
+    end
+    local function along(d: number): number
+        return (far * far - d * d + ASIDE * ASIDE) / (2 * ASIDE)
+    end
+    local px, py, pz = along(dx), along(dy), along(dz)
+    if math.abs(math.sqrt(px * px + py * py + pz * pz) - far) > 0.6 then
+        return x, y, z
+    end
+    return x + px, y + py, z + pz
+end
+
+local function kind_at(x: number, y: number, z: number): number?
+    if is_there(SMOKE, x, y, z, SAME) then
+        return nil
+    end
+    for kind = 0, LAST_KIND do
+        if kind ~= SMOKE and is_there(kind, x, y, z, SAME) then
+            return kind
+        end
+    end
+    return nil
+end
+
+local function whole(value: number): number
+    return math.floor(value * 100 + 0.5)
+end
+
+local function look()
+    local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
+    local x, y, z = nil, 0.0, 0.0
+    if Game.exists(player) then
+        x, y, z = Game.position(player)
+    end
+    asks = 0
+    if x == nil or not is_there(-1, x, y, z, AROUND) then
+        return
+    end
+    local found: { { number } } = {}
+    search(x, y, z, AROUND, found)
+    for _, one in found do
+        if not is_known(one[1], one[2], one[3]) then
+            remember(one[1], one[2], one[3])
+            local kind = kind_at(one[1], one[2], one[3])
+            if kind ~= nil then
+                one[1], one[2], one[3] = pin(one[1], one[2], one[3])
+                Blasts.told += 1
+                Host.step(string.format("step: an explosion of kind %d, %.0f m from you, is told", kind, Game.distance(x, y, z, one[1], one[2], one[3])))
+                Coop.tell(nil, string.format("boom %d %d %d %d", kind, whole(one[1]), whole(one[2]), whole(one[3])))
+            end
+        end
+    end
+end
+
+Coop.on("event", function(slot: number, text: string)
+    local kind, cx, cy, cz = string.match(text, "^boom (%d+) (%-?%d+) (%-?%d+) (%-?%d+)$")
+    if kind == nil or not Blasts.on then
+        return
+    end
+    local x, y, z = tonumber(cx) :: number / 100, tonumber(cy) :: number / 100, tonumber(cz) :: number / 100
+    local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
+    local px, py, pz = nil, 0.0, 0.0
+    if Game.exists(player) then
+        px, py, pz = Game.position(player)
+    end
+    if px == nil or Game.distance(x, y, z, px, py, pz) > HEARD or tonumber(kind) :: number > LAST_KIND or is_known(x, y, z) then
+        return
+    end
+    remember(x, y, z);
+    (known[#known] :: any).theirs = true
+    Blasts.shown += 1
+    local ground = Spots.under(x, y, z + 1.2)
+    if ground ~= nil and z < ground + OVER_GROUND then
+        z = ground + OVER_GROUND
+    end
+    Host.step("step: an explosion of slot " .. slot .. "'s, kind " .. kind)
+    Game.call("FIRE::ADD_EXPLOSION", "v3,i32,f32,b,b,f32->", x, y, z, tonumber(kind), 0.0, true, false, SHAKES)
+    Events.fire("friend_blast", x, y, z, tonumber(kind))
+end)
+Coop.on("bodies", function(options: any)
+    if type(options.blasts) == "boolean" then
+        Blasts.on = options.blasts
+    end
+end)
+Events.on("tick", function()
+    if Blasts.on and Coop.is_on() and next(Coop.friends) ~= nil and Game.now >= next_look then
+        next_look = Game.now + LOOKS_EVERY
+        look()
+    end
+end)
+
+return Blasts
+end
+
+parts["core/down"] = function()
+return require("@/core/shared_city")("core/down")
+end
+
+parts["addons/coop"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Add-on: what changes when the co-op mod, gtomod_multi, is there. Its pages come under Play, Co-op, and its friends into your world.
+
+local Coop = require("@/core/joined_extras_2")("core/coop")
+local Host = require("@/host")
+local Menu = require("@/core/joined_screens")("ui/menu")
+local Notices = require("@/core/joined_base")("ui/notices")
+local Pages = require("@/core/joined_base")("ui/pages")
+local Settings = require("@/core/joined_base")("core/settings") :: any
+require("@/core/shared_city")("core/shared_city")
+require("@/core/joined_extras")("core/same_sky")
+local StandIn = require("@/core/joined_quests")("core/stand_in")
+require("@/core/joined_extras_2")("core/down")
+require("@/core/joined_extras_2")("core/blasts")
+require("@/core/joined_screens")("core/clothes")
+require("@/core/joined")("core/whole_cars")
+require("@/core/joined")("core/same_end")
+require("@/core/joined_rare")("core/team")
+require("@/core/joined_extras_2")("core/friendly")
+require("@/core/shared_city")("core/roles")
+require("@/core/shared_city")("core/same_damage")
+require("@/core/shared_city")("core/pace")
+require("@/core/shared_city")("core/calls")
+require("@/core/shared_city")("core/paused")
+require("@/core/joined_extras_2")("core/tally")
+require("@/core/joined_extras_2")("core/wheels")
+require("@/core/joined_rare")("core/trailers")
+require("@/core/joined_extras_2")("core/night_lights")
+require("@/core/joined_missions")("core/close_look")
+require("@/core/joined_missions")("core/horde")
+require("@/core/zombies").part("core/turned")
+require("@/core/zombies").part("core/door")
+require("@/core/joined_missions")("core/bots")
+require("@/core/joined_extras")("core/same_things")
+local Version = require("@/version")
+
+local KINDS: { [string]: boolean } = { info = true, action = true, choice = true, number = true, switch = true }
+
+local function there(): boolean
+    return Coop.here
+end
+Pages.is_guest = function(): boolean
+    return not Coop.leads()
+end
+
+-- One of its settings. It says what it is, and we call it when something is done with it.
+local function offer(spec: any)
+    local key = spec.key
+    if not KINDS[spec.kind] or string.sub(key, 1, 5) ~= "coop_" then
+        return
+    end
+    local function look(): any
+        return Coop.looks[key] or spec
+    end
+    if Settings.item(key) == nil then
+        local item = table.clone(spec)
+        item.label = function(): string
+            return look().label
+        end
+        item.text = function(): string
+            return look().text or ""
+        end
+        item.shown = function(): boolean
+            return Coop.here and look().shown ~= false
+        end
+        item.run = function()
+            Coop.ask("press", key)
+        end
+        Settings[spec.kind](item)
+        Settings.on_change(key, function(value: any)
+            Coop.ask("set", key, value)
+        end)
+        Pages.add(Settings.item(key), there)
+        Menu.add(Settings.item(key))
+    end
+    if spec.default ~= nil then
+        Coop.ask("set", key, Settings.values[key])
+    end
+end
+
+Coop.on("pages", function(list: { any }, last: boolean)
+    for _, spec in list do
+        offer(spec)
+    end
+    if last then
+        Host.log("coop: its settings are under Play, Co-op")
+        Notices.say("Co-op is here: END, Play, Co-op")
+    end
+end)
+Coop.on("wrong", function(version: string)
+    Notices.warn(string.format("Co-op is off: it is version %s, this is %d%s. Install both from one download", version, Version.number, Version.letter))
+end)
+Coop.on("bodies", function(options: any)
+    for key, value in options do
+        if type(value) == type((StandIn :: any)[key]) then
+            (StandIn :: any)[key] = value
+        end
+    end
+end)
+Coop.on("say", function(text: string)
+    Notices.say(text)
+end)
+Coop.on("warn", function(text: string)
+    Notices.warn(text)
+end)
+Coop.on("go", function()
+    local why = StandIn.go_to()
+    if why ~= nil then
+        Notices.warn(why)
+    end
+end)
+
+return true
+end
+
+parts["core/friendly"] = function()
+return require("@/core/shared_city")("core/friendly")
+end
+
+parts["core/power"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- One switch for the whole mod, first under Options and first on our page in the VISE Menu. Switched off, whatever is going on
+-- ends as if you ended it yourself, a quest brings you back to your story first, and then every part gives back what it holds,
+-- as it does when VISE takes the mod out. After that nothing of ours runs but the two menus that switch it on again.
+--
+-- A part needs nothing extra for this: what it does on "unload" is all it takes. It has to be able to go on after that.
+
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
+local Host = require("@/host")
+local Notices = require("@/core/joined_base")("ui/notices")
+local Outbreak = require("@/core/joined_2")("core/outbreak")
+local Settings = require("@/core/joined_base")("core/settings")
+local Shop = require("@/core/joined_screens")("ui/shop")
+local Stage = require("@/core/joined_base")("ui/stage")
+local Travel = require("@/core/joined_2")("core/travel")
+local UseKey = require("@/core/joined_2")("core/use_key")
+local Zombies = require("@/core/zombies")
+
+local has_quests, Detour = pcall(function(): any
+    return require("@/core/joined_quests")("addons/detour") -- without the quests the switch still works
+end)
+
+local QUIET = 1.5 -- seconds without anything going on before it is all given back: what was asked for may still come
+local QUIET_MOST = 8.0 -- and no longer than this
+local HOME_MOST = 90.0 -- seconds that a quest may take to bring you back
+local ASK_AGAIN = 3.0 -- seconds
+local A_FRAME = 6 -- parts that give back what they hold, a frame
+local TELLS_AFTER = 3.0 -- seconds in the city
+
+local Power = {}
+
+-- "on", "ending" (what was going on comes to its end), "clearing" or "off"
+local stage = if Settings.picked("mod_on") == false then "off" else "on"
+local since, quiet, ask_at = 0.0, 0.0, 0.0
+local at = 0
+local tells = if stage == "off" and Settings.values.show_loaded then TELLS_AFTER else 0.0
+Stage.off = stage == "off"
+
+-- What the player wants, also while it is still on its way.
+function Power.wanted(): boolean
+    return Settings.picked("mod_on") ~= false
+end
+
+-- Whether the rest of the mod runs.
+function Power.runs(): boolean
+    return stage == "on" or stage == "ending"
+end
+
+function Power.stage(): string
+    return stage
+end
+
+local function go(to: string)
+    stage = to
+    since, quiet, ask_at, at = 0.0, 0.0, 0.0, 0
+    Host.log("switch: " .. to)
+end
+
+-- True when everything has come to its end.
+local function has_ended(step: number): boolean
+    since += step
+    local trip = if has_quests then Detour.phase() else "off"
+    if trip ~= "off" and since < HOME_MOST then
+        if since >= ask_at then
+            ask_at = since + ASK_AGAIN
+            local home = Settings.item("detour_home")
+            if home ~= nil and home.run ~= nil and trip ~= "back" and trip ~= "settling" and trip ~= "comparing" then
+                home.run()
+            end
+        end
+        quiet = 0
+        return false
+    end
+    if Outbreak.phase ~= "off" then
+        Outbreak.finish("Switching off", true)
+        quiet = 0
+        return false
+    end
+    quiet += step
+    return quiet >= QUIET and (quiet >= QUIET_MOST or not (Zombies.is_ending() or Travel.busy() or Host.something_comes()))
+end
+
+-- True when every part has given back what it holds. A few in each frame, so that VISE never finds it too much.
+local function has_cleared(): boolean
+    if at == 0 then
+        at = 1
+        Zombies.clear(true)
+        return false
+    end
+    local from = at
+    at += A_FRAME -- before it runs: one that breaks is not run again
+    if Events.fire_some("unload", from, A_FRAME) then
+        return false
+    end
+    Host.say_goodbye()
+    Host.hush()
+    return true
+end
+
+-- Every frame. True when the rest of the mod is to run in it.
+function Power.tick(step: number): boolean
+    local wanted = Power.wanted()
+    if stage == "on" then
+        if not wanted then
+            go("ending")
+            if Shop.is_open() then
+                Shop.close()
+            end
+        end
+        return true
+    elseif stage == "ending" then
+        if wanted then
+            go("on")
+        elseif has_ended(step) then
+            go("clearing")
+            Stage.off = true
+        end
+        return Power.runs()
+    elseif stage == "clearing" then
+        if has_cleared() then
+            go("off")
+            tells = 0
+            Notices.clear()
+            Notices.say("Grand Theft Oxygen is off")
+        end
+        return false
+    end
+    if wanted then
+        go("on")
+        Stage.off = false
+        Notices.say("Grand Theft Oxygen is on")
+        return true
+    end
+    -- Switched off in an earlier game: said once, because nothing else shows that the mod is there.
+    if tells > 0 and not Game.screen_hidden() and Game.exists(Game.call("PLAYER::PLAYER_PED_ID", "->h")) then
+        tells -= step
+        if tells <= 0 then
+            local key = if UseKey.on_pad() then "LB + D-pad down" else Settings.values.panel_key
+            Notices.say("Grand Theft Oxygen is off. Switch it on " .. (if key ~= nil then "with " .. key else "in the VISE Menu"))
+        end
+    end
+    return false
+end
+
+return Power
 end
 
 return function(name: string): any

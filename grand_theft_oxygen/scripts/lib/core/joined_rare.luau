@@ -1207,7 +1207,7 @@ local Spots = require("@/core/joined_2")("core/spots")
 local Zombies = require("@/core/zombies")
 
 local TAB = "Rare"
-local IN_MODES = { Outbreak = true, Rounds = true, Swarm = true, ["Free Roam"] = true }
+local IN_MODES = { Outbreak = true, Rounds = true, Swarm = true, ["Take Back Leonida"] = true }
 local THINK_EVERY = 0.25
 local OUT_OF_SIGHT = 18.0 -- metres
 local WAITS = 12.0 -- seconds for one that you don't see, then one is brought in
@@ -2030,7 +2030,7 @@ Settings.number({ tab = TAB, key = "rare_halves", label = "Blown in half", help 
 local cfg = Rules.values
 
 type Body = { ped: string, shots: { [string]: number }, off: { [number]: boolean }, count: number, body_at: number, head_at: number, down_until: number?, again_at: number, dx: number, dy: number }
-type Asked = { z: any, hex: string, part: number, at: number, dx: number, dy: number, gone: number? }
+type Asked = { z: any, hex: string, part: number, at: number, dx: number, dy: number, gone: number?, theirs: boolean? }
 local bodies: { [any]: Body } = {}
 local waiting: { Asked } = {}
 local ready, asked = false, false
@@ -2098,7 +2098,7 @@ local function away_from_you(z: any): (number, number)
     return (x - px) / far, (y - py) / far
 end
 
-local function take(z: any, part: number, dx: number?, dy: number?)
+local function take(z: any, part: number, dx: number?, dy: number?, theirs: boolean?)
     local b = body_of(z)
     if is_off(b, part) then
         return
@@ -2114,7 +2114,7 @@ local function take(z: any, part: number, dx: number?, dy: number?)
     end
     z.cut_off = missing -- what the half that flies doesn't have either
     b.off[part] = true
-    table.insert(waiting, { z = z, hex = in_hex(z.ped), part = part, at = Game.now, dx = dx or ax, dy = dy or ay, gone = gone })
+    table.insert(waiting, { z = z, hex = in_hex(z.ped), part = part, at = Game.now, dx = dx or ax, dy = dy or ay, gone = gone, theirs = theirs })
     Host.tell_plugin(TELL, string.format("off %s %d", in_hex(z.ped), part))
 end
 
@@ -2130,6 +2130,9 @@ local function came_off(a: Asked)
     if not Game.exists(z.ped) then
         return
     end
+    if not a.theirs then
+        Events.fire("gore", z, string.format("c %d %d %d", a.part, a.dx * 100, a.dy * 100))
+    end
     Fallen.fall(z, a.part, a.dx, a.dy, a.gone)
     Fallen.paint(z.ped, a.part)
     local spot = Bodies.bone(z.ped, if a.part == HEAD then "SKEL_Neck0" elseif a.part >= UPPER then "SKEL_Spine1" else Bodies.cut_at(a.part))
@@ -2139,18 +2142,22 @@ local function came_off(a: Asked)
     if a.part == HEAD or a.part == UPPER or a.part == LOWER then
         z.headless = z.headless or a.part ~= LOWER
         Grab.break_hold(z.ped, true)
-        finish(z)
+        if not a.theirs then
+            finish(z)
+        end
         return
     end
     local b = body_of(z)
     b.count += 1
     if a.part >= 9 and not Game.dead(z.ped) then
         if z.boss or cfg.limb_leg == "Kills it" then
-            finish(z)
+            if not a.theirs then
+                finish(z)
+            end
         else
             z.lame = true
             Zombies.stagger(z, true)
-            b.down_until, b.again_at = b.down_until or Game.now + cfg.limb_lasts, 0.0
+            b.down_until, b.again_at = b.down_until or Game.now + (if not a.theirs then cfg.limb_lasts elseif z.remote then 100000 else cfg.limb_lasts + 6), 0.0
         end
     end
 end
@@ -2187,6 +2194,14 @@ Host.on_plugin(SAYS, function(text: string)
             end
             return
         end
+    end
+end)
+
+-- What a friend did to it, in a co-op game.
+Events.on("gore_from", function(z, word)
+    local part, dx, dy = string.match(word, "^c (%d+) (%-?%d+) (%-?%d+)$")
+    if part ~= nil and may(z) then
+        take(z, tonumber(part) :: number, (tonumber(dx) :: number) / 100, (tonumber(dy) :: number) / 100, true)
     end
 end)
 
@@ -2529,7 +2544,11 @@ function Pounding.at(z: any, board: any, harm: number, x: number, y: number)
         if to ~= nil then
             if Game.now >= one.walk then
                 one.walk, one.stand = Game.now + WALKS_EVERY, 0
-                Game.call("TASK::TASK_GO_TO_ENTITY", "h,h,i32,f32,f32->", z.ped, to, -1, STANDS, 1.0)
+                if board.tin then
+                    Game.call("TASK::TASK_GO_TO_COORD_ANY_MEANS", "h,v3,f32,h,b,u32,f32->", z.ped, board.x - dx / far * STANDS, board.y - dy / far * STANDS, board.z, 1.0, Game.NOBODY, false, 0, 0.0)
+                else
+                    Game.call("TASK::TASK_GO_TO_ENTITY", "h,h,i32,f32,f32->", z.ped, to, -1, STANDS, 1.0)
+                end
             end
             return
         end
@@ -2752,7 +2771,8 @@ local SHUT = 0.05 -- radians that a leaf may be off
 local TAKES = 1.0 -- seconds that one way of shutting it gets before the next
 local FINDS_EVERY, FINDS, FINDS_WITHIN = 2.0, 6, 9.0 -- for boards that are back after you were away: seconds, how often, and metres from you
 local STICKS_OUT, MOST_OUT = 0.1, 0.3 -- metres from the middle of a leaf to in front of its handle, and the most a frame may stand out
-local MOST = 600 -- doors that it goes through
+local TOO_LONG = 0.03 -- seconds that a look into the game's list of doors may take
+local slow = false
 local LOCKED, FOR_EVER = 1, 0x01000001 -- what the game notes about a door
 local DEEP = 0.45 -- metres that a doorway may go on toward the room
 
@@ -2760,7 +2780,7 @@ Settings.switch({ tab = "Holdout", key = "board_doors", label = "Shut doors", he
 
 local cfg = Settings.values
 local held: { [any]: any } = {} -- by set of planks
-local Doors = {}
+local Doors = { none = false } -- none: what is boarded up now is a gap in a fence, so there is nothing to look for
 
 -- The leaf that a thing is: where it hangs, how wide it is, and which way it points from there. Nil for anything else.
 local function leaf(handle: string?): any
@@ -2821,25 +2841,27 @@ local function around(player: string, x: number, y: number, z: number, fx: numbe
         look(px - fx * 0.9, py - fy * 0.9, fx, fy, 1.8)
         look(px + fx * 0.9, py + fy * 0.9, -fx, -fy, 1.8)
     end
-    -- And those that the game has in its own list of doors.
-    if Host.has_native("VISE::_DOOR_SNAPSHOT") then
-        local many = Game.call("VISE::_DOOR_SNAPSHOT", "->i32")
-        for i = 0, math.min(if type(many) == "number" then many else 0, MOST) - 1 do
-            local door = real(Game.call("VISE::_DOOR_SNAPSHOT_AT", "i32->u64", i))
-            if door == nil then
-                continue
-            end
-            local there, dx, dy, dz = Game.call("VISE::_DOOR_GET_POS", "u64->b,v3", door)
-            if there == true and type(dx) == "number" and math.abs(dz - z) < 2.5 and Game.distance(dx, dy, 0, x, y, 0) < 2.2 then
-                local handle = Game.call("OBJECT::_GET_SUB_ENTITY_OF_DOOR", "u64->h", door)
-                if type(handle) == "string" and not seen[handle] then
-                    seen[handle] = true
-                    local one = leaf(handle)
-                    if one ~= nil then
-                        one.door = door
-                        table.insert(found, one)
-                    end
+    -- And those that the game has in its own list of doors. Going through that list one by one stopped the game for two seconds,
+    -- so it is asked for the closest one, at the middle and at both sides. When even that is slow here, it is not asked again.
+    if not slow and Host.has_native("VISE::_DOOR_FIND_NEAREST") then
+        local began = Host.seconds() or 0
+        for _, aside in { 0, -1, 1 } do
+            local px, py = x + tx * aside, y + ty * aside
+            local door = real(Game.call("VISE::_DOOR_FIND_NEAREST", "f32,f32,f32,f32->u64", px, py, z, if aside == 0 then 2.2 else 1.6))
+            local handle = if door ~= nil then Game.call("OBJECT::_GET_SUB_ENTITY_OF_DOOR", "u64->h", door) else nil
+            if type(handle) == "string" and not seen[handle] then
+                seen[handle] = true
+                local one = leaf(handle)
+                if one ~= nil then
+                    one.door = door
+                    table.insert(found, one)
                 end
+            end
+            local took = (Host.seconds() or 0) - began
+            if took > TOO_LONG then
+                slow = true
+                Host.log(string.format("doors: the game's list takes %.0f ms, so it is not asked again", took * 1000))
+                break
             end
         end
     end
@@ -2849,6 +2871,9 @@ end
 -- The door at an opening: the middle between its sides, the way it is looked at, how wide it is, and its leaves with the
 -- way each points when shut. Two leaves that hang opposite each other are one door.
 function Doors.at(player: string, x: number, y: number, z: number, fx: number, fy: number): any
+    if Doors.none then
+        return nil
+    end
     local list = around(player, x, y, z, fx, fy)
     local best, least = nil, 1.4
     for i, a in list do
@@ -2939,7 +2964,7 @@ end
 
 -- Keeps the door at these planks shut from now on. Without `door` it looks for one, as after coming back to a base.
 function Doors.hold(planks: any, x: number, y: number, z: number, nx: number, ny: number, door: any?)
-    if cfg.board_doors then
+    if cfg.board_doors and not Doors.none then
         held[planks] = { x = x, y = y, z = z, nx = nx, ny = ny, leaves = if door ~= nil then door.leaves else nil, tries = 0, at = 0.0 }
     end
 end
@@ -2990,9 +3015,12 @@ end
 -- The game's own number for the door that a leaf belongs to.
 function number_of(one: any): any
     if one.door == nil then
-        local door = Game.call("OBJECT::_GET_DOOR_FROM_ENTITY", "h->u64", one.handle)
-        if real(door) == nil and Host.has_native("VISE::_DOOR_FIND_NEAREST") then
+        -- The game's own question can freeze it for good when that is no door after all, so it is only asked without VISE's.
+        local door = nil
+        if Host.has_native("VISE::_DOOR_FIND_NEAREST") then
             door = Game.call("VISE::_DOOR_FIND_NEAREST", "f32,f32,f32,f32->u64", one.x, one.y, one.z, 0.4)
+        else
+            door = Game.call("OBJECT::_GET_DOOR_FROM_ENTITY", "h->u64", one.handle)
         end
         one.door = real(door) or false
         if not one.door then
@@ -3209,6 +3237,7 @@ end
 
 local cfg = Rules.values
 local Infection = {}
+Infection.rests = false -- you have turned for a while (core/turned): its meter would only confuse
 Infection.keeper = nil :: { get: () -> number, add: (number, string) -> () }? -- see above
 
 local meter, fullest = 0.0, 0.0 -- how full it is, and the most in this game
@@ -3374,6 +3403,15 @@ end
 -- The chance to be infected by this one now, in percent.
 function Infection.odds(z: Zombies.Zombie, player: string, chance: number): number
     return math.clamp(chance * weight(z, player) * lets_in(), 0, 100)
+end
+
+-- Takes the meter down to this, and lets nothing infect you for a while. For whoever has just been helped up.
+function Infection.ease(level: number, seconds: number)
+    if Infection.metered() and Infection.level() > level then
+        add(level - Infection.level(), "helped up")
+    end
+    infected = nil
+    spared_until = math.max(spared_until, Game.now + seconds)
 end
 
 local function rolls(chance: number): boolean
@@ -4022,7 +4060,7 @@ if kit ~= nil then
             kit.draw.rect(0, 0, kit.draw.width(), 1080, { flash[1], flash[2], flash[3], FLASH * (1 - since / FLASH_FOR) })
         end
         local level, about, tint = Infection.bar()
-        if level ~= nil and not kit.busy() then
+        if level ~= nil and not Infection.rests and not kit.busy() then
             local BAR_X, BAR_Y = Infection.place(kit.draw.width())
             local high = BAR_H + (if about ~= "" then WORDS_H else 0)
             if Game.now - rose_at < PULSE then
@@ -4090,7 +4128,7 @@ local AGAIN = 2.0 -- seconds until the next try when the game made none
 local LOOKS = 0.5 -- seconds between two looks whether the game still has it
 local SAME = 0.6 -- metres it may be off before it is put elsewhere
 local MOVES_EVERY = 0.4 -- seconds between two such moves
-local COVERS = { here = 15.0, free = 1.2 } -- seconds it stands in for our own line, which then comes back
+local COVERS = { here = 6.0, aside = 1.5, free = 1.2 } -- seconds it stands in for our own line, which then comes back
 local LOGGED = 12 -- lines in the log for each kind
 
 Settings.switch({ tab = "Keys", key = "own_prompts", label = "The game's own buttons", help = "On what you look at, and to break free. Your keys work as well. Off: only our line.", default = true })
@@ -4113,6 +4151,7 @@ type Made = { id: number, kind: string, text: string, ped: string?, x: number, y
 local wanted: Offer?, wanted_till = nil, 0.0
 local here: Made? = nil
 local next_try, next_check = 0.0, 0.0
+local seen_at = 0.0 -- when its place was last on the screen: beside it the game draws nothing
 local pressed = false
 local ours: Offer? = nil -- what nobody pressed the game's own for, so our line has it now
 local OTHER = 2.5 -- metres from there it is something else
@@ -4193,7 +4232,10 @@ local function look_after_here()
         ours = nil
     end
     local h = here
-    if h ~= nil and Game.now - h.since > COVERS.here and not Host.prompt_pressed(h.id) then
+    if h ~= nil and (h.ped ~= nil or Game.on_screen(h.x, h.y, h.z) ~= nil) then
+        seen_at = Game.now
+    end
+    if h ~= nil and (Game.now - h.since > COVERS.here or Game.now - math.max(h.since, seen_at) > COVERS.aside) and not Host.prompt_pressed(h.id) then
         note("ours", string.format("nobody pressed the game's own for \"%s\", so our line has it", h.text))
         ours = o
         forget()
@@ -4339,6 +4381,7 @@ local function release(index: number)
     Game.call("STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", "u64->", Host.model_hash(o.model))
 end
 
+local not_made = 0
 -- True for the last look at this one.
 local function step(o: Order): boolean
     if o.made_at ~= nil then
@@ -4348,7 +4391,7 @@ local function step(o: Order): boolean
     if Game.call("STREAMING::HAS_MODEL_LOADED", "u64->b", hash) == true then
         local low, high = buffer.create(16), buffer.create(16)
         Game.call("MISC::GET_MODEL_DIMENSIONS", "u64,buf,buf->", hash, low, high)
-        local room = require("@/core/joined_extras")("core/room").ready(o, low, high)
+        local room = if o.wish ~= nil and o.wish.at_once then "go" else require("@/core/joined_extras")("core/room").ready(o, low, high)
         if room == "wait" then
             o.since = Game.now
             return false
@@ -4375,6 +4418,10 @@ local function step(o: Order): boolean
             o.on_done(true, o)
             return false
         elseif taken ~= 0 then -- 0 means its queue is full, so ask again
+            not_made += 1
+            if not_made <= 5 or not_made % 50 == 0 then
+                Host.log(string.format("a vehicle wasn't made, answer %s, %s, %d times so far", tostring(taken), o.model, not_made))
+            end
             o.on_done(false)
             return true
         end
@@ -4420,12 +4467,12 @@ local function around(player: string): { string }
     local out = buffer.create(16)
     Game.call("PED::GET_PED_NEARBY_VEHICLES", "h,buf->", player, out)
     local address = buffer.readu32(out, 4) * 4294967296 + buffer.readu32(out, 0)
-    local head = if address >= NO_LIST then Host.read_memory(address, 0x28) else nil
+    local head = if address >= NO_LIST then Host.peek(address, 0x28) else nil
     if head == nil or buffer.readu32(head, 0x10) ~= 16 then
         return {}
     end
     local count = math.min(buffer.readu32(head, 0x08), MOST_NEAR)
-    local list = if count > 0 then Host.read_memory(address + 0x28, count * 16) else nil
+    local list = if count > 0 then Host.peek(address + 0x28, count * 16) else nil
     local found = {}
     if list == nil then
         return found
@@ -4440,6 +4487,43 @@ local function around(player: string): { string }
 end
 
 Vehicles.around = around
+
+-- Trailers have no seats, but the game says that somebody sits in them. So they were never taken away, piled up, and with a hundred
+-- of them the game made no more vehicles.
+local TRAILERS: { [string]: boolean } = {}
+for _, model in {
+    "0X36A5593334CF0B3A", "0X1D8B67FC5923E749", "0XE629C6719A92536F", "0X2E6077A8514A5F6C", "0X812159B63354BDF5",
+    "0X95419D130DB9CFC8", "0X5206C866C9A12887", "0XC6046E50D9AAB079", "0XB237161F01B3A9AD", "0X3D4C96A3B2BD14FE",
+    "0X5E5E5958D4AD69D2", "0XE9C20F736C4ECA84", "0X8AB3B730A31FA764", "0X1AE7FB9402B19C09", "0XC7D11853C8F8DDBD",
+    "0X4B07DB8965F39AB4", "0X482842F930E9CB85", "0X524EE43F28963650", "0XDB8CB92A4CBA3353", "0X590D9A862B150F3B",
+    "0XDDAEB6DEB3F0CBDA", "0XFE29572E616C25AD", "0X7D26ACDBD3BCB481", "0XFD51227D82ADB62F", "0X8FFF5E427EB5B1CE",
+    "0X8970C692A0DAE75C", "0X15A062E3FD993486", "0X7B4E1D9F1CB85552",
+} do
+    TRAILERS[model] = true
+end
+function Vehicles.is_trailer(vehicle: string): boolean
+    return TRAILERS[string.upper(tostring(Game.call("ENTITY::GET_ENTITY_MODEL", "h->u64", vehicle)))] == true
+end
+
+-- Every vehicle there is, from a list that is new. Nil: this VISE hasn't got one.
+local lists_all: boolean? = nil
+function Vehicles.all(): { string }?
+    if lists_all == nil then
+        lists_all = Host.has_native("VISE::_POOL_SNAPSHOT") and Host.has_native("VISE::_POOL_SNAPSHOT_AT")
+    end
+    local many = if lists_all then Game.call("VISE::_POOL_SNAPSHOT", "i32->i32", 1) else nil
+    if type(many) ~= "number" or many <= 0 then
+        return nil
+    end
+    local found = {}
+    for i = 0, math.min(many, 400) - 1 do
+        local vehicle = Game.call("VISE::_POOL_SNAPSHOT_AT", "i32,i32->h", 1, i)
+        if Game.exists(vehicle) then
+            table.insert(found, vehicle)
+        end
+    end
+    return found
+end
 
 -- How many vehicles are around you, and in how many of them somebody sits at the wheel.
 function Vehicles.near(player: string): (number, number)
@@ -4562,156 +4646,6 @@ Events.on("unload", drop_all)
 return Vehicles
 end
 
-parts["core/power"] = function()
--- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
---
--- One switch for the whole mod, first under Options and first on our page in the VISE Menu. Switched off, whatever is going on
--- ends as if you ended it yourself, a quest brings you back to your story first, and then every part gives back what it holds,
--- as it does when VISE takes the mod out. After that nothing of ours runs but the two menus that switch it on again.
---
--- A part needs nothing extra for this: what it does on "unload" is all it takes. It has to be able to go on after that.
-
-local Events = require("@/core/joined_base")("core/events")
-local Game = require("@/core/joined_base")("core/game")
-local Host = require("@/host")
-local Notices = require("@/core/joined_base")("ui/notices")
-local Outbreak = require("@/core/joined_2")("core/outbreak")
-local Settings = require("@/core/joined_base")("core/settings")
-local Shop = require("@/core/joined_screens")("ui/shop")
-local Stage = require("@/core/joined_base")("ui/stage")
-local Travel = require("@/core/joined_2")("core/travel")
-local UseKey = require("@/core/joined_2")("core/use_key")
-local Zombies = require("@/core/zombies")
-
-local has_quests, Detour = pcall(function(): any
-    return require("@/core/joined_quests")("addons/detour") -- without the quests the switch still works
-end)
-
-local QUIET = 1.5 -- seconds without anything going on before it is all given back: what was asked for may still come
-local QUIET_MOST = 8.0 -- and no longer than this
-local HOME_MOST = 90.0 -- seconds that a quest may take to bring you back
-local ASK_AGAIN = 3.0 -- seconds
-local A_FRAME = 6 -- parts that give back what they hold, a frame
-local TELLS_AFTER = 3.0 -- seconds in the city
-
-local Power = {}
-
--- "on", "ending" (what was going on comes to its end), "clearing" or "off"
-local stage = if Settings.picked("mod_on") == false then "off" else "on"
-local since, quiet, ask_at = 0.0, 0.0, 0.0
-local at = 0
-local tells = if stage == "off" and Settings.values.show_loaded then TELLS_AFTER else 0.0
-Stage.off = stage == "off"
-
--- What the player wants, also while it is still on its way.
-function Power.wanted(): boolean
-    return Settings.picked("mod_on") ~= false
-end
-
--- Whether the rest of the mod runs.
-function Power.runs(): boolean
-    return stage == "on" or stage == "ending"
-end
-
-function Power.stage(): string
-    return stage
-end
-
-local function go(to: string)
-    stage = to
-    since, quiet, ask_at, at = 0.0, 0.0, 0.0, 0
-    Host.log("switch: " .. to)
-end
-
--- True when everything has come to its end.
-local function has_ended(step: number): boolean
-    since += step
-    local trip = if has_quests then Detour.phase() else "off"
-    if trip ~= "off" and since < HOME_MOST then
-        if since >= ask_at then
-            ask_at = since + ASK_AGAIN
-            local home = Settings.item("detour_home")
-            if home ~= nil and home.run ~= nil and trip ~= "back" and trip ~= "settling" and trip ~= "comparing" then
-                home.run()
-            end
-        end
-        quiet = 0
-        return false
-    end
-    if Outbreak.phase ~= "off" then
-        Outbreak.finish("Switching off", true)
-        quiet = 0
-        return false
-    end
-    quiet += step
-    return quiet >= QUIET and (quiet >= QUIET_MOST or not (Zombies.is_ending() or Travel.busy() or Host.something_comes()))
-end
-
--- True when every part has given back what it holds. A few in each frame, so that VISE never finds it too much.
-local function has_cleared(): boolean
-    if at == 0 then
-        at = 1
-        Zombies.clear(true)
-        return false
-    end
-    local from = at
-    at += A_FRAME -- before it runs: one that breaks is not run again
-    if Events.fire_some("unload", from, A_FRAME) then
-        return false
-    end
-    Host.say_goodbye()
-    Host.hush()
-    return true
-end
-
--- Every frame. True when the rest of the mod is to run in it.
-function Power.tick(step: number): boolean
-    local wanted = Power.wanted()
-    if stage == "on" then
-        if not wanted then
-            go("ending")
-            if Shop.is_open() then
-                Shop.close()
-            end
-        end
-        return true
-    elseif stage == "ending" then
-        if wanted then
-            go("on")
-        elseif has_ended(step) then
-            go("clearing")
-            Stage.off = true
-        end
-        return Power.runs()
-    elseif stage == "clearing" then
-        if has_cleared() then
-            go("off")
-            tells = 0
-            Notices.clear()
-            Notices.say("Grand Theft Oxygen is off")
-        end
-        return false
-    end
-    if wanted then
-        go("on")
-        Stage.off = false
-        Notices.say("Grand Theft Oxygen is on")
-        return true
-    end
-    -- Switched off in an earlier game: said once, because nothing else shows that the mod is there.
-    if tells > 0 and not Game.screen_hidden() and Game.exists(Game.call("PLAYER::PLAYER_PED_ID", "->h")) then
-        tells -= step
-        if tells <= 0 then
-            local key = if UseKey.on_pad() then "LB + D-pad down" else Settings.values.panel_key
-            Notices.say("Grand Theft Oxygen is off. Switch it on " .. (if key ~= nil then "with " .. key else "in the VISE Menu"))
-        end
-    end
-    return false
-end
-
-return Power
-end
-
 parts["addons/reserved"] = function()
 -- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
 --
@@ -4822,6 +4756,11 @@ function Game.car_waits(vehicle: string): boolean
     return true
 end
 
+-- How many of ours there are, those that wait included.
+function Game.cars_held(): number
+    return #cars
+end
+
 -- How many wait within so many metres.
 function Game.cars_waiting(x: number, y: number, within: number): number
     local many = 0
@@ -4846,12 +4785,15 @@ end
 
 -- The game crashes when one goes that somebody sits in. Only seats that it has: any other counts as not free.
 local function is_empty(vehicle: string): boolean
+    if Vehicles.is_trailer(vehicle) then
+        return true
+    end
     local passengers = Game.call("VEHICLE::GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS", "h->i32", vehicle)
     if type(passengers) ~= "number" or passengers < 0 or passengers > 15 then
         return false
     end
     for seat = -1, passengers - 1 do
-        if Game.call("VEHICLE::IS_VEHICLE_SEAT_FREE", "h,i32->b", vehicle, seat) == false then
+        if Game.call("VEHICLE::IS_VEHICLE_SEAT_FREE", "h,i32->b", vehicle, seat) == false and Game.exists(Game.call("VEHICLE::GET_PED_IN_VEHICLE_SEAT", "h,i32->h", vehicle, seat)) then -- a trailer has no wheel, and says it is taken
             return false
         end
     end
@@ -4893,7 +4835,8 @@ local function hear()
                 Game.call(MARK, "h,b,b->", vehicle, true, true)
                 car.vehicle, by[vehicle] = vehicle, car
             elseif state == 3 and car.vehicle == nil then
-                refused += 1
+                refused += 1;
+                (car :: any).failed = true
                 forget(i)
             end
         end
@@ -4933,7 +4876,7 @@ local function look_at_cars(player: string)
     local mine = if Game.in_vehicle(player) then Game.call("PED::GET_VEHICLE_PED_IS_USING", "h,b->h", player, false) else nil
     local last = Game.call("PLAYER::GET_PLAYERS_LAST_VEHICLE", "->h")
     local away = if #cars > MOST_CARS or not Game.room("extra") then AWAY_SOON else AWAY
-    local furthest, far_off = nil, away
+    local furthest, far_off = nil :: Car?, away
     for i = #cars, 1, -1 do
         local car = cars[i]
         local vehicle = car.vehicle
@@ -4957,7 +4900,7 @@ local function look_at_cars(player: string)
                 if car.waits and vehicle ~= mine and far > far_off then
                     local why = if vehicle == last and far <= LAST_ONE then "the one you drove last" elseif seen(x, y, z) then "in sight" elseif not is_empty(vehicle) then "somebody sits in it" else nil
                     if why == nil then
-                        furthest, far_off = i, far
+                        furthest, far_off = car, far
                     else
                         car.stays = (car.stays or 0) + 1
                         if car.stays == STAYS_FOR and stays_told < 10 then
@@ -4969,9 +4912,10 @@ local function look_at_cars(player: string)
             end
         end
     end
-    if furthest ~= nil then -- one at a time
-        local vehicle = cars[furthest].vehicle :: string
-        forget(furthest)
+    local at = if furthest ~= nil then table.find(cars, furthest) else nil -- its number may have changed, when others went
+    if at ~= nil then -- one at a time
+        local vehicle = cars[at].vehicle :: string
+        forget(at)
         take_away(vehicle)
     end
 end
@@ -5070,9 +5014,9 @@ local function in_use(): number?
         local base = tonumber(Game.call("VISE::_GAME_IMAGE_BASE", "->u64") or 0)
         list_at = if base ~= nil and base > 0 then base + LIST_AT else 0
     end
-    local where = if (list_at :: number) > 0 then Host.read_memory(list_at :: number, 8) else nil
+    local where = if (list_at :: number) > 0 then Host.peek(list_at :: number, 8) else nil
     local address = if where ~= nil then buffer.readu32(where, 4) * 4294967296 + buffer.readu32(where, 0) else 0
-    local head = if address > 0x10000 and address < 2 ^ 47 then Host.read_memory(address, 0x18) else nil
+    local head = if address > 0x10000 and address < 2 ^ 47 then Host.peek(address, 0x18) else nil
     if head == nil or buffer.readu32(head, HAS) ~= PLACES or buffer.readu32(head, IN_USE) > PLACES then
         return nil
     end
@@ -5102,7 +5046,7 @@ end
 local function read(address: number, size: number): buffer?
     local all = buffer.create(size)
     for at = 0, size - 1, A_READ do
-        local part = Host.read_memory(address + at, math.min(A_READ, size - at))
+        local part = Host.peek(address + at, math.min(A_READ, size - at))
         if part == nil then
             return nil
         end
@@ -5114,9 +5058,9 @@ end
 type Contents = { taken: number, kinds: { [string]: number }, loose: { [string]: number }, models: { [string]: { [string]: number } } }
 
 local function contents(): Contents?
-    local where = if (list_at or 0) > 0 then Host.read_memory(list_at :: number, 8) else nil
+    local where = if (list_at or 0) > 0 then Host.peek(list_at :: number, 8) else nil
     local list = if where ~= nil then pointer(where, 0) else nil
-    local head = if list ~= nil then Host.read_memory(list, 0x30) else nil
+    local head = if list ~= nil then Host.peek(list, 0x30) else nil
     if head == nil or buffer.readu32(head, 0x08) ~= A_PLACE or buffer.readu32(head, HAS) ~= PLACES then
         return nil
     end
@@ -5134,7 +5078,7 @@ local function contents(): Contents?
         end
         found.taken += 1
         local at = pointer(all, i * A_PLACE + THING)
-        local thing = if at ~= nil then Host.read_memory(at, MARKED + 4) else nil
+        local thing = if at ~= nil then Host.peek(at, MARKED + 4) else nil
         local kind = if thing ~= nil then KIND_NAMES[buffer.readu8(thing, KIND)] or "others" else "empty"
         found.kinds[kind] = (found.kinds[kind] or 0) + 1
         if thing == nil then
@@ -5147,7 +5091,7 @@ local function contents(): Contents?
         if data ~= nil then
             local model = seen_models[data]
             if model == nil then
-                local number = Host.read_memory(data + MODEL, 8)
+                local number = Host.peek(data + MODEL, 8)
                 model = if number ~= nil then string.format("0X%08X%08X", buffer.readu32(number, 4), buffer.readu32(number, 0)) else "unknown"
                 model = model_names[model] or model
                 seen_models[data] = model
@@ -5511,6 +5455,706 @@ if kit ~= nil then
 end
 
 return { shown = shown }
+end
+
+parts["core/trailers"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Trailers of the host's traffic. They came as loose vehicles, stood on their legs and were pushed along the road, which made them
+-- jump. The host names the truck of each one, in the word where a car has its driver: "t30" for number 30 of the city, "f0" for the
+-- truck a player drives. Here they go with the copy of that truck, and only the truck is driven.
+
+local City = require("@/core/shared_city")("core/shared_city")
+local Coop = require("@/core/joined_extras_2")("core/coop")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
+local Host = require("@/host")
+local StandIn = require("@/core/joined_quests")("core/stand_in")
+local Vehicles = require("@/core/joined_rare")("core/vehicles")
+
+local IS, OF = "VEHICLE::IS_VEHICLE_ATTACHED_TO_TRAILER", "VEHICLE::GET_VEHICLE_TRAILER_VEHICLE"
+local LEGS = "VEHICLE::SET_TRAILER_LEGS_RAISED"
+local LOOKS_EVERY, KNOWN_FOR = 1.0, 5.0 -- seconds
+local SOFTLY = 12.0 -- of the way a second
+local function turn(from: number, to: number): number
+    return math.atan2(math.sin(to - from), math.cos(to - from))
+end
+
+local Trailers = { on = true, hitched = 0 } -- each player's own setting; for the log and the checks
+type Pull = { truck: string, seen: number }
+local pulls: { [string]: Pull } = {} -- the host: which truck pulls it
+type Tie = { truck: string, at: number, x: number, y: number, z: number, h: number, p: number, r: number, free: number? }
+local ties: { [string]: Tie } = {} -- a friend: by trailer
+local next_look = 0.0
+
+local function has(): boolean
+    return Host.has_native(IS) and Host.has_native(OF)
+end
+
+-- The host -------------------------------------------------------------------------------------------------
+
+local function look_at(truck: string?)
+    if truck == nil or not Game.exists(truck) or Game.call(IS, "h->b", truck) ~= true then
+        return
+    end
+    local out = buffer.create(16)
+    if Game.call(OF, "h,buf->b", truck, out) == true then
+        local trailer = buffer.readstring(out, 0, 16)
+        if trailer ~= truck and Game.exists(trailer) then
+            pulls[trailer] = { truck = truck, seen = Game.now }
+        end
+    end
+end
+
+local function mine(): string?
+    local player = Game.call("PLAYER::PLAYER_PED_ID", "->h")
+    return if Game.exists(player) and Game.in_vehicle(player) then Game.call("PED::GET_VEHICLE_PED_IS_USING", "h,b->h", player, false) else nil
+end
+
+StandIn.pulled_by = function(trailer: string): string?
+    local pull = pulls[trailer]
+    if pull == nil or Game.now - pull.seen > KNOWN_FOR then
+        return nil
+    end
+    local one = City.shared[pull.truck]
+    if one ~= nil then
+        return "t" .. one.id
+    elseif pull.truck == mine() then
+        return "f" .. Coop.slot
+    end
+    for slot, body in StandIn.list do
+        if body.ride ~= nil and body.ride.vehicle == pull.truck then
+            return "f" .. slot
+        end
+    end
+    return nil
+end
+
+-- A friend -------------------------------------------------------------------------------------------------
+
+local function truck_of(copy: any): (string?, any)
+    local how, number = string.match(copy.what, ",([tf])(%d+)$")
+    local truck, other = nil, nil
+    if how == "t" then
+        other = City.copies[tonumber(number) :: number]
+        truck = if other ~= nil and other.car and not other.glides then other.vehicle else nil
+    elseif how == "f" then
+        local body = StandIn.list[tonumber(number) :: number]
+        truck = if body ~= nil and body.ride ~= nil and body.ride.ready then body.ride.vehicle elseif tonumber(number) == Coop.slot then mine() else nil
+    end
+    return if truck ~= nil and Game.exists(truck) then truck else nil, other
+end
+
+local function untie(trailer: string)
+    local tie = ties[trailer]
+    ties[trailer] = nil
+    if tie ~= nil and Game.exists(trailer) then
+        Game.call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", trailer, false)
+    end
+end
+
+-- True: it goes with its truck, and nobody else has to move it. The game's own hitch put it some 7 metres too far forward, under
+-- the cab. So each frame it is put where it is behind the host's truck, seen from where that truck is here.
+StandIn.follows = function(copy: any, vehicle: string, x: number, y: number): boolean
+    local truck, other = nil, nil
+    if Trailers.on and copy.driver == nil and has() then
+        truck, other = truck_of(copy)
+    end
+    local t = ties[vehicle]
+    if t ~= nil and t.truck ~= truck then
+        untie(vehicle)
+        t = nil
+    end
+    if truck == nil or truck == vehicle then
+        return false
+    end
+    local tx, ty, tz = Game.position(truck)
+    if tx == nil then
+        return false
+    end
+    local rx, ry, rz = x - tx, y - ty, copy.up - tz
+    if other ~= nil and other.tx ~= nil then
+        rx, ry, rz = x - other.tx, y - other.ty, copy.up - other.up
+    end
+    if t == nil then
+        t = { truck = truck, at = 0.0, x = rx, y = ry, z = rz, h = copy.h, p = copy.pitch, r = copy.roll }
+        ties[vehicle] = t
+        Trailers.hitched += 1
+        Host.step("step: trailer " .. copy.id .. " goes with its truck")
+        if Host.has_native(LEGS) then
+            Game.call(LEGS, "h->", vehicle)
+        end
+    end
+    local since = Game.now - t.at
+    if since > 0.5 then -- new, or back from far away, where it was moved in another way
+        Game.call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", vehicle, true)
+        t.x, t.y, t.z, t.h, t.p, t.r = rx, ry, rz, copy.h, copy.pitch, copy.roll
+    end
+    t.at = Game.now
+    local part = math.min(since * SOFTLY, 1) -- the host's words come some times a second, and the steps between them are not to be seen
+    t.x, t.y, t.z = t.x + (rx - t.x) * part, t.y + (ry - t.y) * part, t.z + (rz - t.z) * part
+    t.h, t.p, t.r = t.h + turn(t.h, copy.h) * part, t.p + turn(t.p, copy.pitch) * part, t.r + turn(t.r, copy.roll) * part
+    if Game.now >= (t.free or 0) then -- false: until it is said anew. For one frame only, the truck still ran into it and stood
+        t.free = Game.now + 1
+        Game.call("ENTITY::SET_ENTITY_NO_COLLISION_ENTITY", "h,h,b->", truck, vehicle, false)
+        Game.call("ENTITY::SET_ENTITY_NO_COLLISION_ENTITY", "h,h,b->", vehicle, truck, false)
+    end
+    Game.call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", vehicle, tx + t.x, ty + t.y, tz + t.z, false, false, false, 0.0)
+    Game.call("ENTITY::SET_ENTITY_ROTATION", "h,v3,i32,b->", vehicle, t.p, t.r, turn(0, t.h), 2, true)
+    return true
+end
+
+Events.on("tick", function()
+    if not Coop.is_on() or Game.now < next_look then
+        return
+    end
+    next_look = Game.now + LOOKS_EVERY
+    if Coop.state == "hosting" and has() then
+        for vehicle, one in City.shared do
+            if one.kind == "c" and not Vehicles.is_trailer(vehicle) then
+                look_at(vehicle)
+            end
+        end
+        look_at(mine())
+        for _, body in StandIn.list do
+            look_at(if body.ride ~= nil then body.ride.vehicle else nil)
+        end
+    end
+    for trailer, pull in pulls do
+        if Game.now - pull.seen > KNOWN_FOR then
+            pulls[trailer] = nil
+        end
+    end
+    for trailer in ties do
+        if not Game.exists(trailer) then
+            ties[trailer] = nil
+        end
+    end
+end)
+Coop.on("bodies", function(options: any)
+    if type(options.trailers) == "boolean" then
+        Trailers.on = options.trailers
+    end
+end)
+local function forget()
+    for trailer in table.clone(ties) do
+        untie(trailer)
+    end
+    table.clear(pulls)
+end
+Coop.on("over", forget)
+Events.on("unload", forget)
+return Trailers
+end
+
+parts["base/indoors"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Holdout: walking about inside the RV of a camp. It is furnished, but solid for people. So an unseen floor and unseen walls
+-- are put into it, and it stops being solid for you alone, one frame at a time. How that is done and the measured places
+-- follow Immersive Camping, Copyright (c) 2026 Zlizz3R, MIT License: see licenses/Fair-Profile.txt, further down.
+--
+-- A place in it is given the way the RV sees it: metres to its right, toward its front, and up.
+
+local Coop = require("@/core/joined_extras_2")("core/coop")
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
+local Grab = require("@/core/joined_extras_2")("core/grab")
+local Host = require("@/host")
+local Objects = require("@/core/joined_2")("core/objects")
+local Rv = require("@/core/joined_base")("base/rv")
+
+local MODEL = "journey" -- the only one that was measured
+local MAT, BOX, UP = "prop_am_gym_mat_01a", "prop_am_cabinet_filing_04a", math.pi / 2
+-- model, place, turned about x and about z. A mat is 2.46 by 1.24 m: lying it is the floor, on its edge a wall. A cabinet
+-- fills an armchair. The last three are what you see: a mattress and two pillows.
+local PARTS = {
+    { MAT, -0.36, -0.12, 0.11, 0, UP }, { MAT, 0.36, -0.12, 0.11, 0, UP }, { MAT, 0.30, -2.33, 0.35, 0, UP },
+    { MAT, -1.00, -0.05, 0.78, UP, UP }, { MAT, 1.03, -0.05, 0.78, UP, UP }, { MAT, 0.0, 0.76, 0.78, UP, 0 },
+    { MAT, -0.44, -2.33, 0.98, UP, UP }, { MAT, 1.05, -2.40, 0.98, UP, UP }, { MAT, 0.3, -3.25, 0.98, UP, 0 },
+    { BOX, -0.66, -0.40, -0.50, 0, 0 }, { BOX, 0.66, -0.40, -0.50, 0, 0 },
+    { "prop_am_mattress_double_02a", 0.285, -2.15, 0.18, 0, UP, true }, { "prop_am_bedpillow_01b", -0.05, -2.95, 0.40, 0, 0.05, true }, { "prop_am_bedpillow_01b", 0.68, -2.95, 0.40, 0, -0.06, true },
+}
+local STAND, OUT, DOOR = { 0.0, 0.15, 1.15 }, { -2.2, 0.25, 0.50 }, { -1.14, 0.02, 1.10 }
+local ROOM = { -1.35, 1.35, -3.5, 1.3, 0.7, 2.0 } -- from and to, for your middle, as long as all is well
+local LOW, STANDS = -1.05, -0.8 -- behind the first you go bent; from the second on you reach the door and the wheel
+-- Where the words hang: not in or behind an unseen part, or the game does not show its prompt.
+local SPOTS = { wheel = { 0.12, 0.70, 1.20 }, leave = { -0.92, 0.25, 1.25 }, rest = { 0.30, -2.30, 0.60 }, stash = { 0.90, 0.15, 1.25 } }
+local NEAR, FAR = 9.0, 16.0 -- metres from the RV at which it is made ready and taken away
+local OVER, FOUND_WITHIN, WAITS, AGAIN = 3.8, 1.2, 4.0, 3 -- metres over it where a part is made, and seconds for it to come
+local LOOKS_EVERY, FALLS, BARRED = 0.15, 2, 60.0
+local MOVED, GONE = 0.5, 6.0 -- metres
+local RISES = 3.0 -- seconds
+
+type Part = { object: any, at: { any }, there: boolean }
+
+local Indoors = {}
+
+local rv: string? = nil -- the one with our parts in it
+local parts: { Part } = {}
+local failed, barred_until, next_look = 0, 0.0, 0.0
+local you: string? = nil -- while you are in there
+local falls, bent, hard = 0, false, false
+local rose_at: number? = nil -- when you last got up in there
+local raised = 0
+local stood: { number } = { 0, 0, 0 }
+local out: { number } = { 0, 0, 0 } -- next to its door, where it stood
+
+local function world(at: { any }): (number, number, number)
+    return Game.call("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", "h,v3->v3", rv, at[1], at[2], at[3])
+end
+
+local function place(ped: string, x: number, y: number, z: number)
+    Game.call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", ped, x, y, z, false, false, false, 0.0)
+end
+
+local function crouch(on: boolean)
+    if on ~= bent then
+        bent = on
+        rose_at, raised = if on then nil else Game.now, 0
+        Game.call("TASK::TASK_SET_CROUCH_MOVEMENT", "h,b,u32,b->", you, on, 0, false)
+    end
+end
+
+-- Back from the bed somebody can stay down although they were told to get up (seen in the game), so it is asked again, harder.
+local function rise(ped: string?)
+    if rose_at == nil or ped == nil then
+        return
+    end
+    local since = Game.now - rose_at
+    if since > RISES then
+        rose_at = nil
+    elseif since > (raised + 1) * 0.6 and Game.call("PED::IS_PED_DUCKING", "h->b", ped) == true then
+        raised += 1
+        Host.log("holdout: still bent over in the RV, try " .. raised)
+        if raised >= 2 then
+            Game.call("TASK::CLEAR_PED_TASKS_IMMEDIATELY", "h,b,b->", ped, false, false)
+        else
+            Game.call("TASK::TASK_SET_CROUCH_MOVEMENT", "h,b,u32,b->", ped, false, 0, true)
+        end
+    end
+end
+
+-- Soft and far away first: the game may take its time to delete a thing, and a wall left behind unseen would lift the RV.
+local function drop_parts()
+    for _, part in parts do
+        local object = part.object
+        local handle = object.handle or Objects.find(object, FOUND_WITHIN)
+        if handle ~= nil and Game.exists(handle) then
+            object.handle = handle
+            Game.call("ENTITY::DETACH_ENTITY", "h,b,b->", handle, false, false)
+            Game.call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", handle, false)
+            Game.call("ENTITY::SET_ENTITY_COLLISION", "h,b,b,b->", handle, false, false, false)
+            place(handle, 0, 0, -90)
+        end
+        Objects.remove(object)
+    end
+    table.clear(parts)
+    if hard and rv ~= nil and Game.exists(rv) then
+        Game.call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", rv, false)
+    end
+    rv, hard = nil, false
+end
+
+local function on_it(part: Part)
+    local handle, at = part.object.handle, part.at
+    Game.call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", handle, false) -- held in the world it would stay behind
+    if not at[7] then
+        Game.call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", handle, false)
+    end
+    Game.call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", handle, true, true)
+    Game.call("ENTITY::SET_ENTITY_COLLISION", "h,b,b,b->", handle, false, false, false)
+    Game.call("ENTITY::ATTACH_ENTITY_TO_ENTITY", "h,h,i32,v3,v3,b,b,b,b,i32->", handle, rv, 0, at[2], at[3], at[4], at[5], 0, at[6], false, false, false, true, 2)
+    part.there = true
+end
+
+-- One part after the other, over the roof, so that none is taken for another; then it hangs in the RV and is soft.
+local function make()
+    local last = parts[#parts]
+    if last == nil or last.there then
+        local at = PARTS[#parts + 1]
+        if at ~= nil then
+            local x, y, z = world({ 0, 0, OVER })
+            if x == nil or y == nil or z == nil then
+                return
+            end
+            local object = Objects.create(at[1], x, y, z)
+            object.hidden = true -- friends' games get none of it told: theirs would be seen
+            table.insert(parts, { object = object, at = at, there = false })
+        end
+        return
+    end
+    local object = last.object
+    object.handle = Objects.find(object, FOUND_WITHIN)
+    if object.handle ~= nil then
+        on_it(last)
+        if #parts == #PARTS then
+            Host.log("holdout: the RV can be walked into")
+        end
+    elseif Game.now - object.since > WAITS then
+        failed += 1
+        Host.log(string.format("holdout: %s did not come, so the RV can't be walked into yet", object.model))
+        drop_parts()
+        barred_until = Game.now + 10
+    end
+end
+
+local function complete(): boolean
+    return rv ~= nil and #parts == #PARTS and parts[#PARTS].there
+end
+
+-- Hanging on the RV nobody can stand on a part, so each is let go where it is and held in the world.
+local function harden()
+    hard = true
+    Game.call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", rv, true) -- or the walls push it about
+    for _, part in parts do
+        local handle = part.object.handle
+        if not part.at[7] and Game.exists(handle) then
+            Game.call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", handle, true)
+            Game.call("ENTITY::DETACH_ENTITY", "h,b,b->", handle, false, true)
+            Game.call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", handle, true)
+            Game.call("ENTITY::SET_ENTITY_COLLISION", "h,b,b,b->", handle, true, true, false)
+        end
+    end
+end
+
+-- Back onto the RV, soft, for the next time you go in.
+local function soften()
+    for _, part in parts do
+        if not part.at[7] and Game.exists(part.object.handle) then
+            on_it(part)
+        end
+    end
+    hard = false
+    Game.call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", rv, false)
+end
+
+function Indoors.is_in(): boolean
+    return you ~= nil
+end
+
+-- Where its door is in the world, or nil while nobody can go in.
+function Indoors.door(): (number?, number, number)
+    if you ~= nil or not complete() or not Game.exists(rv) or Game.now < barred_until then
+        return nil, 0, 0
+    end
+    return world(DOOR)
+end
+
+function Indoors.enter(player: string): boolean
+    if you ~= nil or not complete() or Game.dead(player) or Game.in_vehicle(player) or Grab.is_held(player) then
+        return false
+    end
+    you, falls, bent = player, 0, false
+    stood, out = { Game.position(rv) }, { world(OUT) }
+    harden()
+    Game.call("ENTITY::SET_ENTITY_NO_COLLISION_ENTITY", "h,h,b->", player, rv, true)
+    place(player, world(STAND))
+    Grab.sheltered = player
+    Coop.tell(nil, "rvin 1")
+    Host.log("holdout: you are inside the RV")
+    return true
+end
+
+-- You are not in there any more, wherever you are now.
+local function over(why: string, again: boolean?)
+    if you ~= nil then
+        if Game.exists(you) then
+            crouch(false)
+        end
+        if Grab.sheltered == you then
+            Grab.sheltered = nil
+        end
+        you = nil
+        Coop.tell(nil, "rvin 0")
+        Host.log("holdout: out of the RV, " .. why)
+    end
+    if again and complete() and Game.exists(rv) then
+        soften()
+    else
+        drop_parts()
+    end
+end
+
+-- Next to its door, on the ground.
+function Indoors.leave(why: string, again: boolean?)
+    local ped = you
+    if ped == nil then
+        return
+    end
+    if rv ~= nil and Game.exists(rv) then
+        local x, y, z = Game.position(rv)
+        if x ~= nil and Game.distance(x, y, z, stood[1], stood[2], stood[3]) > FAR then -- a copy that was taken away under you
+            place(ped, out[1], out[2], out[3])
+        else
+            place(ped, world(OUT))
+        end
+    end
+    over(why, again)
+end
+
+function Indoors.drive(): boolean
+    local ped, vehicle = you, rv
+    if ped == nil or vehicle == nil or Game.call("VEHICLE::IS_VEHICLE_SEAT_FREE", "h,i32,b->b", vehicle, -1, false) ~= true then
+        return false
+    end
+    over("to the wheel")
+    Game.call("PED::SET_PED_INTO_VEHICLE", "h,h,i32->", ped, vehicle, -1)
+    return true
+end
+
+-- What you look at in there, and where its words hang.
+function Indoors.look(player: string): (string?, any)
+    if you == nil or rv == nil or not Game.exists(rv) then
+        return nil, nil
+    end
+    local _, _, camera = Game.call("CAMERA::GET_FINAL_RENDERED_CAM_ROT", "i32->v3", 2)
+    local x, y, z = Game.position(player)
+    local _, along = Game.call("ENTITY::GET_OFFSET_FROM_ENTITY_GIVEN_WORLD_COORDS", "h,v3->v3", rv, x, y, z)
+    local turn = (camera or 0) - (Game.call("ENTITY::GET_ENTITY_HEADING", "h->f32", rv) or 0)
+    local right, front = -math.sin(turn), math.cos(turn)
+    local stands = (along or 0) > STANDS
+    local what = if front < -0.6 then "rest" elseif not stands then (if front > 0.6 then nil else "rest") elseif front > 0.75 then "wheel" elseif right < 0 then "leave" else "stash"
+    if what == nil then
+        return nil, nil
+    end
+    local sx, sy, sz = world(SPOTS[what])
+    return what, { x = sx, y = sy, z = sz }
+end
+
+local function watch(player: string)
+    if Game.in_vehicle(player) then
+        over("into a seat")
+        return
+    end
+    local vx, vy, vz = Game.position(rv)
+    if vx == nil or Game.distance(vx, vy, vz, stood[1], stood[2], stood[3]) > MOVED then
+        Indoors.leave("it moved")
+        return
+    end
+    local x, y, z = Game.position(player)
+    local a, l, up = Game.call("ENTITY::GET_OFFSET_FROM_ENTITY_GIVEN_WORLD_COORDS", "h,v3->v3", rv, x, y, z)
+    if a == nil or l == nil or up == nil then
+        return
+    end
+    if a >= ROOM[1] and a <= ROOM[2] and l >= ROOM[3] and l <= ROOM[4] and up >= ROOM[5] and up <= ROOM[6] then
+        crouch(l < LOW + (if bent then 0.1 else 0))
+        rise(you)
+        return
+    end
+    if math.abs(a) > GONE or math.abs(l) > GONE + 2 or math.abs(up) > GONE then
+        over("you are somewhere else")
+        return
+    end
+    falls += 1
+    Host.log(string.format("holdout: you fell out of the RV's room: %.2f %.2f %.2f", a, l, up))
+    if falls > FALLS then
+        barred_until = Game.now + BARRED
+        Indoors.leave("its floor doesn't hold")
+    else
+        place(player, world(STAND))
+    end
+end
+
+function Indoors.is_one(vehicle: string): boolean
+    return Game.exists(vehicle) and Game.call("ENTITY::GET_ENTITY_MODEL", "h->u64", vehicle) == Host.model_hash(MODEL)
+end
+
+-- Every frame of a game. `wanted`: a camp stands and the setting is on; `x` and `y` are you. `theirs`: your copy of the host's RV.
+function Indoors.tick(player: string, wanted: boolean, x: number, y: number, theirs: string?)
+    local vehicle = theirs or Rv.handle()
+    if you ~= nil and (you ~= player or Game.dead(player)) then
+        over("dead")
+        return
+    end
+    if not wanted or vehicle == nil or not Game.exists(vehicle) or Game.dead(vehicle) or (theirs == nil and Rv.model() ~= MODEL) or (rv ~= nil and rv ~= vehicle) then
+        Indoors.clear()
+        return
+    end
+    local vx, vy = Game.position(vehicle)
+    local away = Game.distance(x, y, 0, vx or math.huge, vy or 0, 0)
+    if you == nil then
+        rise(player) -- also for whoever has just stepped out
+        if rv ~= nil and (away > FAR or Game.in_vehicle(player)) then
+            drop_parts()
+        elseif not complete() and failed < AGAIN and Game.now >= barred_until and away < NEAR and not Game.in_vehicle(player) and (rv ~= nil or Game.room("extra")) then
+            rv = vehicle
+            make()
+        end
+        return
+    end
+    Grab.sheltered = player
+    Game.call("ENTITY::SET_ENTITY_NO_COLLISION_ENTITY", "h,h,b->", player, rv, true) -- for this frame
+    Game.call("PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, Host.hash("INPUT_ENTER"), true) -- or you go for the wheel through the wall
+    if Game.now >= next_look then
+        next_look = Game.now + LOOKS_EVERY
+        watch(player)
+    end
+end
+
+-- Nobody stays in there and nothing of it is left.
+function Indoors.clear()
+    if you ~= nil then
+        Indoors.leave("the camp is over")
+    elseif rv ~= nil then
+        drop_parts()
+    end
+end
+
+Coop.on("joined", function(slot: number)
+    if you ~= nil then
+        Coop.tell(slot, "rvin 1")
+    end
+end)
+Events.on("ended", function()
+    Indoors.clear()
+    failed, barred_until = 0, 0.0
+end)
+Events.on("unload", Indoors.clear)
+
+return Indoors
+end
+
+parts["core/team"] = function()
+return require("@/core/shared_city")("core/team")
+end
+
+parts["roam/haven"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- The place survivors are sent to when most of the land is gone. The radio names a district, it is on the map, and the air
+-- is good there for a while. Then it falls too, and there is another call.
+
+local Events = require("@/core/joined_base")("core/events")
+local Game = require("@/core/joined_base")("core/game")
+local Host = require("@/host")
+local Land = require("@/core/joined_screens")("core/land")
+local Map = require("@/core/joined_screens")("core/land_map")
+local Notices = require("@/core/joined_base")("ui/notices")
+local Settings = require("@/core/joined_base")("core/settings")
+local Zombies = require("@/core/zombies")
+
+local NEAREST, FURTHEST = 600.0, 4500.0 -- metres
+local THERE = 80.0 -- metres at which you have made it
+local SAFE = 170.0 -- metres around it without new zombies
+local NEXT_CALL = 60.0 -- seconds after one has fallen
+local DROPS_EVERY = 4.0 -- seconds
+local AMONG = 3 -- one of the closest so many
+
+type Place = { name: string, x: number, y: number, z: number, mark: number?, reached: number? }
+
+local cfg = Settings.values
+local marks = Host.new_map_marks()
+local Haven = {}
+Haven.place = nil :: Place?
+Haven.reached = 0 -- how many you have made it to
+
+local next_call, next_drop = 0.0, 0.0
+local before: string? = nil
+
+local function unmark()
+    local place = Haven.place
+    if place ~= nil and place.mark ~= nil then
+        marks:remove_blip(place.mark)
+    end
+    Haven.place = nil
+end
+
+function Haven.stop()
+    unmark()
+    next_drop = 0.0
+    next_call, before, Haven.reached = 0.0, nil, 0
+end
+
+-- One of the closest districts that is not zombie land yet, else any.
+local function choose(x: number, y: number): Place?
+    local free, all = {}, {}
+    for _, d in Map.districts :: any do
+        local away = math.sqrt((d.meet[1] - x) ^ 2 + (d.meet[2] - y) ^ 2)
+        if away >= NEAREST and away <= FURTHEST and d.name ~= before then
+            local one = { d = d, away = away }
+            table.insert(all, one)
+            if not Land.owns(d.meet[1], d.meet[2]) then
+                table.insert(free, one)
+            end
+        end
+    end
+    local list = if #free > 0 then free else all
+    if #list == 0 then
+        return nil
+    end
+    table.sort(list, function(a, b)
+        return a.away < b.away
+    end)
+    local d = list[math.random(math.min(AMONG, #list))].d
+    return { name = d.name, x = d.meet[1], y = d.meet[2], z = d.meet[3], mark = nil, reached = nil }
+end
+
+-- Whether the air is good here.
+function Haven.at(x: number, y: number): boolean
+    local place = Haven.place
+    return place ~= nil and (place.x - x) ^ 2 + (place.y - y) ^ 2 < SAFE * SAFE
+end
+
+local function heal(player: string)
+    local most = Game.call("ENTITY::GET_ENTITY_MAX_HEALTH", "h->i32", player)
+    if type(most) == "number" and most > 0 then
+        Game.call("ENTITY::SET_ENTITY_HEALTH", "h,i32,h,b,b->", player, most, Game.NOBODY, false, false)
+    end
+end
+
+-- A few times a second. `calls` is whether it has come to that.
+function Haven.tick(player: string, calls: boolean)
+    local x, y = Game.position(player)
+    if x == nil then
+        return
+    end
+    local place = Haven.place
+    if place == nil then
+        if calls and Game.now >= next_call then
+            place = choose(x, y)
+            next_call = Game.now + NEXT_CALL
+            if place ~= nil then
+                place.mark = marks:add_coord_blip(place.x, place.y, place.z, { color = Host.MARK_GOAL, scale = 1.2 })
+                Haven.place, before = place, place.name
+                Events.fire("survivors", place.name)
+                Notices.say(string.format("Survivors are asked to come to %s. It is on your map", place.name))
+            end
+        end
+        return
+    elseif not calls and place.reached == nil then -- you took back enough of the land
+        unmark()
+        return
+    end
+    if place.reached == nil then
+        if (place.x - x) ^ 2 + (place.y - y) ^ 2 < THERE * THERE then
+            place.reached = Game.now
+            Haven.reached += 1
+            next_drop = 0.0
+            heal(player)
+            Notices.say("You made it. The air is good here, so catch your breath")
+        elseif Game.now >= next_call then
+            next_call = Game.now + math.max(NEXT_CALL, cfg.roam_radio)
+            Events.fire("survivors", place.name)
+        end
+    elseif #Zombies.list > 0 and Haven.at(x, y) and Game.now >= next_drop then -- those who came along
+        next_drop = Game.now + DROPS_EVERY
+        Zombies.clear()
+    elseif Game.now - (place.reached :: number) >= cfg.roam_haven_for * 60 then
+        Notices.say(place.name .. " has fallen too. Listen to the radio")
+        unmark()
+        next_call = Game.now + NEXT_CALL
+    end
+end
+
+Events.on("tick", function()
+    marks:tick()
+end)
+Events.on("unload", function()
+    marks:cleanup()
+end)
+
+return Haven
 end
 
 return function(name: string): any

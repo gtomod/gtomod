@@ -7,12 +7,13 @@
 #   setup\gto.ps1                          the mod: versions, settings, logs
 #   setup\characters\add_characters.py     the characters and skins, made on this computer from the player's own game
 #   setup\wounds\build_guts.py            the open wounds, made on this computer in the same way
-#   setup\vise (not in every download)     VISE's own release and installer, for whoever has no VISE yet
+#   setup\vise (not in every download)     VISE's own release and installer, for whoever has no VISE or an older one
 # The mod goes first and stays in when the characters don't work out.
 param([string]$What = 'install', [string]$Folder = '', [switch]$Yes, [switch]$ModOnly)
 
 $ErrorActionPreference = 'Stop'
 $Id = 'grand_theft_oxygen'
+$Multi = 'gtomod_multi'                # the co-op mod beside it
 $Games = 'vodka', 'vodka-continued', 'larp', 'larpcity', 'tequila'
 $Exes = 'vodka.exe, vodka-continued.exe, larp.exe or tequila.exe'
 $OldestVise = [version]'0.9.5'
@@ -539,7 +540,7 @@ function Get-OtherViseMods([string]$Runner) {
     $manifest = Get-ViseManifest $Runner
     $vises = @()
     if ($manifest) { $vises = @($manifest.installed_files | ForEach-Object { "$_".Replace('\', '/') }) }
-    foreach ($folder in Get-Inside (Join-Path $Runner 'packages')) { if ((Split-Path -Leaf $folder) -ne $Id) { "packages\$(Split-Path -Leaf $folder)" } }
+    foreach ($folder in Get-Inside (Join-Path $Runner 'packages')) { if ((Split-Path -Leaf $folder) -notin $Id, $Multi) { "packages\$(Split-Path -Leaf $folder)" } }
     foreach ($place in @('scripts', '\.luau?$'), @('plugins', '\.(asi|dll)$'), @('mods/stream', '.'), @('mods/textures', '.')) {
         $base = Join-Path $Runner $place[0].Replace('/', [IO.Path]::DirectorySeparatorChar)
         if (-not (Test-Path -LiteralPath $base)) { continue }
@@ -652,12 +653,16 @@ function Install-All {
         $behind = $included -and $viseVersion -and $viseVersion -lt [version]$included.version -and (Test-OurVise $runner)
         $addVise = $included -and (-not $vise -or $tooOld -or $behind)
         $small = $vise -and -not $addVise -and -not (Test-ViseScripts $runner)
+        # An older one that the player put in: gto.ps1 keeps it in gto-versions and puts ours over it, since co-op needs the same one everywhere.
+        $lift = $included -and $vise -and -not $addVise -and (-not $viseVersion -or $viseVersion -lt [version]$included.version -or ($small -and $viseVersion -eq [version]$included.version))
+        if ($lift) { $small = $false }
         Say
         Say "Game folder: $runner" 'White'
         Say "It is $(Show-Runner $runner)."
         if ($addVise -and $behind -and -not $tooOld) { Say "VISE runs the mod. The one that came with it, $viseVersion, becomes $($included.version). Your VISE settings and other mods stay." }
         elseif ($addVise -and $vise) { Say "VISE runs the mod. $viseVersion is too old, so it becomes $($included.version). Your VISE settings and other mods stay." }
         elseif ($addVise) { Say "VISE runs the mod. It is not in there yet, so VISE $($included.version) by letilav0 goes in too." }
+        elseif ($lift) { Say "VISE runs the mod. Yours becomes $($included.version). Your VISE settings and other mods stay, and the VISE you have is kept in gto-versions." }
         elseif (-not $vise) {
             Say
             Say 'VISE IS MISSING from that folder. The mod does nothing without it.' 'Yellow'
@@ -720,6 +725,11 @@ function Install-All {
     if ($LASTEXITCODE -ne 0) {
         Note "$new into ${runner}: the mod did not go in"
         Stop-Here 'The mod did not go in, so I stopped there. The reason is above.'
+    }
+
+    if ($lift) {
+        $viseVersion = Get-ViseVersion $runner
+        $small = -not (Test-ViseScripts $runner)
     }
 
     $quiet = $vise -and (Stop-Previews $runner)
@@ -870,6 +880,10 @@ function Remove-All {
         if (-not $badWounds) { Say 'The open wounds are out of the game.' }
     }
     if ($pick -eq '1' -and $hasMod) { Remove-Mod $runner }
+    $coop = At $runner 'packages' $Multi
+    if ($pick -eq '1' -and (Test-Path -LiteralPath $coop)) {     # every download brings it again
+        try { Remove-Item -LiteralPath $coop -Recurse -Force } catch { Say "Windows would not let go of $coop. Delete that folder by hand." 'Yellow'; $bad = $true }
+    }
     $badVise = $false
     if ($pick -eq '1') { Restore-Previews $runner; $badVise = Remove-Vise $runner }
 
@@ -882,6 +896,7 @@ function Remove-All {
         Say 'To clear those too, delete these by hand:'
         Say "  $(Join-Path $runner 'gto-versions')"
         Say "  $(At $runner 'scripts' '.data' "$Id.json")"
+        Say "  $(At $runner 'scripts' '.data' "$Multi.json")   (co-op, with your saved friends)"
         Say "  $Notes   (finished characters, kept to save time)"
     } elseif (-not $bad) { Say 'Done. The mod is still in.' 'Green' }
     if ($badVise) { $script:Result = 2 }

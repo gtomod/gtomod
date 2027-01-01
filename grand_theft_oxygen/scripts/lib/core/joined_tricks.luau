@@ -881,7 +881,7 @@ return {
             end
             target = closest.ped
         end
-        local heard = Zombies.call(use.z, target, HEARD, FOR)
+        local heard = if use.z.remote then 0 else Zombies.call(use.z, target, HEARD, FOR)
         if heard > 0 and target == use.player then
             Notices.say(string.format("%d of them heard that. Run", heard))
         end
@@ -1077,7 +1077,7 @@ function Photo.tick()
     end
     if now >= again_at then
         again_at = now + AGAIN_EVERY
-        Game.call("MISC::SET_TIME_SCALE", "f32->", SLOWEST)
+        Game.call("MISC::SET_TIME_SCALE", "f32->", if Game.together() then 1.0 else SLOWEST)
     end
     if Host.key_pressed("F") or Host.button_pressed("X") then
         Settings.set("photo_frame", FRAMES[(table.find(FRAMES, cfg.photo_frame) or 1) % #FRAMES + 1])
@@ -1500,7 +1500,16 @@ local next_try = 0.0
 local next_left = LEFT_AFTER
 local refused = 0 -- times in a row that it would not come off
 
-local YourSkin = {}
+local YourSkin = { guest = nil :: any } -- guest: you, as { ped }, while a friend's game has you on the zombies' side
+
+-- What you wear without the dead skin, and whose skin that is. Nil while there is none on you.
+function YourSkin.plain(ped: string): ({ string }?, string?)
+    local o = own
+    if o == nil or o.ped ~= ped or o.stage == "loading yours" or o.stage == "loading skin" then
+        return nil, nil
+    end
+    return o.ids, if o.stage == "on" or o.stage == "putting on" then o.who.copy else nil
+end
 
 -- Whether you have it on, so that you need no mist.
 function YourSkin.on(): boolean
@@ -1551,7 +1560,7 @@ local function put_on(ped: string, look: string?)
 end
 
 local function wanted(o: Own?): boolean
-    local you = Zombies.you
+    local you = Zombies.you or YourSkin.guest
     if not cfg.you_real_skin or you == nil or not Game.exists(you.ped) or Game.dead(you.ped) then
         return false
     end
@@ -1869,7 +1878,7 @@ Events.on("tick", function()
         next_try = Game.now + EVERY
         if wanted(nil) then
             if not given_up then
-                begin((Zombies.you :: any).ped)
+                begin((Zombies.you or YourSkin.guest).ped)
             end
         elseif Game.now >= next_left then
             next_left = Game.now + LEFT_EVERY
@@ -1901,6 +1910,114 @@ Events.on("unload", function()
 end)
 
 return YourSkin
+end
+
+parts["base/furniture"] = function()
+-- Grand Theft Oxygen, by The GTO Team. See the terms in LICENSE.
+--
+-- Holdout: the furniture there is for a base. See base/furnish.
+
+local Game = require("@/core/joined_base")("core/game")
+local Host = require("@/host")
+
+-- Group, name, and the objects to flip through. With `wall` it hangs on one.
+local KINDS: { { any } } = {
+    { "Seats", "Sofa", "sofa_02a_3s sofa_08a_2s sofa_11a_3s sofa_21a_2s sofa_28a_3s sofa_34a_2s sofa_41a_2s rub_sofa_01a" },
+    { "Seats", "Corner sofa", "sofa_38a_l sofa_38b_l sofa_corner_01a sofa_corner_02a sofa_ratan_corner_01a" },
+    { "Seats", "Armchair", "chair_arm_06a chair_arm_10a chair_arm_14a chair_arm_19a chair_leather_02a chair_rocking_01a sofa_33a_1s" },
+    { "Seats", "Chair", "chair_wood_01a chair_wood_06a chair_modern_01a chair_modern_09a chair_metal_01a chair_dated_01a chair_wicker_01a" },
+    { "Seats", "Stool", "chair_stool_01a chair_stool_05a chair_stool_10a chair_stool_16a chair_stool_24a chair_stool_42a" },
+    { "Seats", "Camping chair", "chair_camping_01a chair_camping_02a chair_deck_01a chair_fold_01a chair_plastic_01a chair_canvas_01a" },
+    { "Seats", "Lounger", "lounger_01a lounger_03a lounger_08a lounger_16a lounger_23a lounger_bed_02a" },
+    { "Seats", "Bench", "bench_wood_01b bench_garden_01a bench_01a bench_05a bench_int_03a" },
+    { "Tables", "Coffee table", "table_coffee_01a table_coffee_03a table_coffee_09a table_coffee_16a table_coffee_26a table_coffee_34a" },
+    { "Tables", "Side table", "table_side_11a table_side_15a table_side_small_01a table_side_small_05a table_side_small_09a table_side_small_14a" },
+    { "Tables", "Dining table", "table_dining_02a table_dining_04a table_dining_06a table_dining_09a table_dining_20a table_01a" },
+    { "Tables", "Picnic table", "table_picnic_01a table_picnic_03a table_picnic_06a table_garden_03a table_plastic_01a table_barrel_01a" },
+    { "Tables", "Desk", "desk_metal_01a desk_office_10a desk_office_12a table_console_02a table_dressing_01a" },
+    { "Tables", "Games table", "pool_table_01a table_tennis_01a" },
+    { "Tables", "Fridge", "fridge_01a fridge_02a bar_fridge_01a fridge_half_01a fridge_chest_01a" },
+    { "Tables", "Grill", "bbq_01a bbq_03a bbq_05a bbq_07a bbq_smoker_01a charcoal_bbq_fireking_01a" },
+    { "Tables", "Cooler", "ice_cooler_01a watercooler_01a champagne_cooler_01a" },
+    { "Tables", "On the counter", "microwave_01a coffee_machine_02a kettle_01a blender_01a camping_stove_01a grill_sandwich_01a" },
+    { "Room", "Bed", "bed_queen_01a bed_ky35_hse1b_01a mattress_double_02a rub_mattress_01a" },
+    { "Room", "Tent", "camping_tent_s_01a camping_tent_l_01b homeless_tent_01a homeless_tent_03a" },
+    { "Room", "Drawers", "cabinet_drawers_01a cabinet_drawers_04a drawers_unit_01a drawers_mini_02a drawer_plastic_02a" },
+    { "Room", "Shelf", "shelf_book_01a shelf_book_02a shelf_metal_01a shelf_storage_01a shelf_plastic_01a int_storage_shelf_01a" },
+    { "Room", "Locker", "ld_gunlocker_01a locker_02b tool_topchest_01a rob_safe_reinforced_medium_01a ammo_crate_02a" },
+    { "Room", "Cushion", "cushion_02a cushion_03a cushion_04a cushion_05a bedpillow_01b" },
+    { "Room", "Floor lamp", "light_floor_01a light_floor_lamp_01a light_floor_arc_01a light_floor_torchiere_05a light_floor_club_shade_02a" },
+    { "Room", "Table lamp", "light_table_01a light_table_box_01a light_table_liquid_lamp_01a light_table_urn_02a light_globe_lamp_01a light_pineapple_lamp_01a" },
+    { "Room", "Lantern", "light_lantern_01b light_glass_candle_lantern_01a light_garden_01a garden_light_01a floorlight_patio_01a" },
+    { "Room", "Candles", "candles_01a candles_03a lamp_candle_01a lamp_salt_01a candle_voodoo_01a" },
+    { "Fun", "Television", "tv_01a tv_03a tv_05a tv_08b tv_10a rub_tv_01a" },
+    { "Fun", "Music", "stereo_02a stereo_03a speaker_portable_01a speaker_01a radio_01a guitar_amp_02a" },
+    { "Fun", "Instrument", "guitar_electric_01a guitar_electric_02a drum_kit_01a piano_keyboard_02a" },
+    { "Fun", "Workout", "punching_bag_01a gym_treadmill_01a exercise_bike_01a gym_rack_power_01a dumbbell_01a gym_mat_01a" },
+    { "Fun", "Inflatable", "inflatable_flamingo_01a inflatable_alligator_01a inflatable_turtle_01a inflatable_weiner_01a" },
+    { "Fun", "Sculpture", "art_sculpture_01a art_sculpture_01b art_sculpture_01c globe_01a excon_halloween_skull_xl_01a" },
+    { "Fun", "Clutter", "books_01a books_03a fishing_tacklebox_01a dog_bed_01a cup_mug_usflag_01a clock_grandfather_01a" },
+    { "Garden", "Garden figure", "garden_ornament_flamingo_01a gnome_01a gnome_02a gnome_03a garden_ornament_mushroom_01a garden_ornament_windmill_01a" },
+    { "Garden", "Parasol", "parasol_beach_01a parasol_beach_02a parasol_beach_03a parasol_01a parasol_05a" },
+    { "Garden", "Pot", "pot_01c pot_02b pot_03a pot_roman_01a pot_roman_02a" },
+    { "Garden", "Barrel", "barrel_wood_01a barrel_metal_01a barrel_brazier_01a barrel_plastic_01a" },
+    { "Garden", "Crate", "crate_wood_02a crate_wood_05a crate_plastic_01a crate_beer_pisswasser_01a crate_plastic_vinyl_01a" },
+    { "Garden", "Sandbags", "sandbag_01b sandbag_01c sandbag_01d" },
+    { "Walls", "Picture", "house_wallart_03a house_wallart_06b house_wallart_10b house_wallart_13a house_wallart_15a house_wallart_18a", wall = true },
+    { "Walls", "Neon sign", "sign_neon_cocktail_01a sign_neon_open_02a sign_neon_patriot_01a sign_neon_benedict_01a", wall = true },
+    { "Walls", "Wall clock", "clock_wall_01a clock_wall_01b clock_wall_ecola_01a orn_fish_02a", wall = true },
+    { "Walls", "Wall lamp", "light_sconce_barn_01a light_sconce_box_03a light_sconce_shade_05a light_sconce_tube_03a", wall = true },
+}
+local PREFIX = "prop_am_"
+
+local Furniture = { kinds = KINDS }
+
+local sizes: { [string]: any } = {}
+
+local function valid(name: string): string?
+    local model = PREFIX .. name
+    return if Game.call("STREAMING::IS_MODEL_VALID", "u64->b", Host.model_hash(model)) == true then model else nil
+end
+
+function Furniture.models(kind: any): { string }
+    if kind.models == nil then
+        kind.models = {}
+        for _, name in string.split(kind[3], " ") do
+            table.insert(kind.models, valid(name))
+        end
+    end
+    return kind.models
+end
+
+function Furniture.kind(model: string): any
+    for _, kind in KINDS do
+        if table.find(Furniture.models(kind), model) ~= nil then
+            return kind
+        end
+    end
+    return nil
+end
+
+function Furniture.name(model: string): string
+    local kind = Furniture.kind(model)
+    return if kind ~= nil then kind[2] else "Something"
+end
+
+-- The box around it, known once it is loaded.
+function Furniture.size(model: string): any
+    local size = sizes[model]
+    if size == nil then
+        local low, high = buffer.create(16), buffer.create(16)
+        Game.call("MISC::GET_MODEL_DIMENSIONS", "u64,buf,buf->", Host.model_hash(model), low, high)
+        size = { buffer.readf32(low, 0), buffer.readf32(low, 4), buffer.readf32(low, 8), buffer.readf32(high, 0), buffer.readf32(high, 4), buffer.readf32(high, 8) }
+        if size[6] - size[3] > 0 then
+            sizes[model] = size
+        end
+    end
+    return size
+end
+
+return Furniture
 end
 
 parts["core/trial"] = function()
@@ -3456,6 +3573,7 @@ local Game = require("@/core/joined_base")("core/game")
 local Grab = require("@/core/joined_extras_2")("core/grab")
 local Hits = require("@/core/joined_screens")("core/hits")
 local Host = require("@/host")
+local Kinds = require("@/core/joined_base")("core/kinds")
 local Rules = require("@/core/joined_base")("core/rules")
 local Settings = require("@/core/joined_base")("core/settings")
 local Skins = require("@/core/joined_tricks")("core/skins")
@@ -3499,7 +3617,7 @@ Settings.choice({ tab = "Limbs", key = "limb_leg", label = "Without a leg", help
 Settings.number({ tab = "Limbs", key = "limb_lasts", label = "Then it lasts", help = "How long one lives that is down without a leg.", unit = " s", default = 20, min = 5, max = 120, step = 5, presets = { 10, 20, 40, 60 } })
 Settings.choice({ tab = "Limbs", key = "limb_head", label = "Shot in the head", help = "Finishes it as set under Difficulty, or takes the head off and it keeps coming.", default = FINISHES, options = { FINISHES, COMES } })
 
-type Lost = { ped: string, shots: { [Limb]: number }, off: { [Limb]: number }, count: number, waits: boolean, refused: number, shot_at: number, cuts: number, down_until: number?, again_at: number, bare: { [Limb]: boolean } }
+type Lost = { ped: string, shots: { [Limb]: number }, off: { [Limb]: number }, count: number, waits: boolean, refused: number, shot_at: number, cuts: number, down_until: number?, again_at: number, bare: { [Limb]: boolean }, theirs: { [Limb]: boolean }, leg_theirs: boolean? }
 type Asked = { z: any, limb: Limb, part: number, at: number, gx: number, gy: number, by_blade: boolean, again: boolean?, bare: boolean? }
 type Bare = { z: any, ped: string, since: number, bare_at: number?, times: number, waits: boolean }
 
@@ -3533,7 +3651,7 @@ end
 local function record(z: any): Lost
     local r = lost[z]
     if r == nil or r.ped ~= z.ped then
-        r = { ped = z.ped, shots = {}, off = {}, count = 0, waits = false, refused = 0, shot_at = -math.huge, cuts = 0, down_until = nil, again_at = 0.0, bare = {} }
+        r = { ped = z.ped, shots = {}, off = {}, count = 0, waits = false, refused = 0, shot_at = -math.huge, cuts = 0, down_until = nil, again_at = 0.0, bare = {}, theirs = {}, leg_theirs = nil }
         lost[z] = r
     end
     return r
@@ -3568,7 +3686,7 @@ local function take(z: any, limb: Limb, piece: number, dx: number?, dy: number?,
     if limb == HEAD then
         Fallen.remember(z)
     end
-    table.insert(waiting, { z = z, limb = limb, part = part, at = Game.now, gx = ax, gy = ay, by_blade = by_blade == true, bare = bare })
+    table.insert(waiting, { z = z, limb = limb, part = part, at = Game.now, gx = ax, gy = ay, by_blade = by_blade == true, bare = bare, r = r })
     Host.tell_plugin(TELL, string.format("take %s %d %d %d %d", in_hex(z.ped), part, math.round(ax * PUSH), math.round(ay * PUSH), LIFT))
 end
 
@@ -3603,7 +3721,9 @@ local function without_a_leg(z: any, r: Lost)
     if not Game.exists(z.ped) or Game.dead(z.ped) then
         return
     elseif cfg.limb_leg == DIES then
-        Hits.bonus(z, FULL, player_ped())
+        if not r.leg_theirs then
+            Hits.bonus(z, FULL, player_ped())
+        end
         return
     end
     Zombies.stagger(z, true)
@@ -3611,10 +3731,25 @@ local function without_a_leg(z: any, r: Lost)
     r.down_until, r.again_at = Game.now + cfg.limb_lasts, 0.0
 end
 
-local function came_off(a: Asked)
+-- It can be dead and forgotten by the time the plugin answers, after your own headshot always.
+local function record_of(a: any): Lost?
     local r = lost[a.z]
+    if r == nil and a.r ~= nil and a.r.ped == a.z.ped and Game.exists(a.z.ped) then
+        r = a.r
+    end
+    return r
+end
+
+local function came_off(a: Asked)
+    local r = record_of(a)
     if r == nil then
         return
+    end
+    local theirs = r.theirs[a.limb] == true
+    r.theirs[a.limb] = nil
+    r.leg_theirs = r.leg_theirs or a.limb.leg and theirs and r.down_until == nil
+    if not theirs then
+        Events.fire("gore", a.z, string.format("l %d %d %d %d %d", table.find(LIMBS, a.limb) or 5, a.part, a.gx * 100, a.gy * 100, if a.bare then 1 else 0))
     end
     if a.bare then
         Fallen.paint(a.z.ped, a.part)
@@ -3633,7 +3768,7 @@ local function came_off(a: Asked)
             table.remove(bare, 1)
         end
         Grab.break_hold(a.z.ped, true) -- nothing left to bite with
-        if a.by_blade and (cfg.limb_head ~= COMES or cfg.head_only) and Game.exists(a.z.ped) and not Game.dead(a.z.ped) then
+        if a.by_blade and not theirs and (cfg.limb_head ~= COMES or cfg.head_only) and Game.exists(a.z.ped) and not Game.dead(a.z.ped) then
             Hits.bonus(a.z, FULL, player_ped())
         end
     elseif r.off[a.limb] == nil then
@@ -3698,7 +3833,7 @@ Host.on_plugin(SAYS, function(text: string)
         end
         return
     end
-    local r = lost[a.z]
+    local r = record_of(a)
     if r ~= nil then
         r.waits = false
     end
@@ -3707,6 +3842,10 @@ Host.on_plugin(SAYS, function(text: string)
         came_off(a)
     elseif r ~= nil then
         r.refused += 1
+        r.theirs[a.limb] = nil
+        if a.limb == HEAD then
+            a.z.head_goes = nil
+        end
         if a.bare then
             Bare.drop(a.z.ped, a.limb)
         end
@@ -3761,6 +3900,7 @@ local function count(z: any, r: Lost, what: Bodies.Hit, counted: { [Limb]: boole
             Bare.spray(z.ped, limb, 0.2)
             Bare.drop(z.ped, limb)
             note("bare bones are shot off")
+            Events.fire("gore", z, "n " .. (table.find(LIMBS, limb) or 1))
             if limb.leg and r.down_until == nil then
                 without_a_leg(z, r)
             end
@@ -3902,6 +4042,53 @@ Events.on("blow", function(z, blow)
     end
 end)
 
+-- What a friend did to it, in a co-op game. How it ends is told by the game of whoever did it.
+local function shot_off(z: any): boolean
+    local r = if cfg.heads_burst and not z.headless and z.size == 1 and not Kinds.is_ours(z.ped) then can_lose(z) else nil
+    if r == nil or r.off[HEAD] ~= nil or r.theirs[HEAD] then
+        return false
+    end
+    r.theirs[HEAD] = true -- all of them know it by the word of the headshot
+    z.head_goes = Game.now
+    take(z, HEAD, 3)
+    return true
+end
+-- Your own headshots do the same while friends are in, so that all of you see the same head go.
+function Game.takes_head(z: any): boolean
+    return Game.heads_off == true and Game.together() and shot_off(z)
+end
+Events.on("gore_from", function(z, word)
+    if word == "k 1" then -- the game only bursts a head for whoever really shot it, so here it is taken off
+        shot_off(z)
+        return
+    end
+    local number, part, gx, gy, down_to_the_bone = string.match(word, "^l (%d) (%d+) (%-?%d+) (%-?%d+) (%d)$")
+    local r = if number ~= nil or string.sub(word, 1, 2) == "n " then can_lose(z) else nil
+    if r == nil then
+        return
+    elseif number == nil then
+        local limb = LIMBS[tonumber(string.sub(word, 3)) or 0]
+        if limb ~= nil and r.bare[limb] then
+            r.shots[limb], r.bare[limb] = nil, nil
+            Bare.spray(z.ped, limb, 0.2)
+            Bare.drop(z.ped, limb)
+        end
+        return
+    end
+    local limb = if number == "5" then HEAD else LIMBS[tonumber(number) :: number]
+    local piece = if limb ~= nil then limb.first + 3 - (tonumber(part) :: number) else 0
+    if limb == nil or piece < 1 or piece > 3 or r.off[limb] ~= nil and tonumber(part) :: number <= r.off[limb] and not r.bare[limb] then
+        return
+    end
+    r.theirs[limb] = true
+    local dx, dy = (tonumber(gx) :: number) / 100, (tonumber(gy) :: number) / 100
+    if down_to_the_bone == "1" and Bare.can(z, limb) then
+        lose(z, limb, 2, dx, dy, true)
+    else
+        take(z, limb, piece, dx, dy)
+    end
+end)
+
 -- Without a leg ---------------------------------------------------------------------------------------
 
 local function keep_down(z: any, r: Lost)
@@ -3909,6 +4096,11 @@ local function keep_down(z: any, r: Lost)
     if Game.now >= r.again_at then
         r.again_at = Game.now + DOWN_AGAIN
         Game.knock_over(z.ped, DOWN_MS)
+    end
+    if r.leg_theirs then -- the friend's game ends it, and ours only when that one is gone
+        if z.remote or Game.now < r.down_until :: number + 6 then
+            return
+        end
     end
     if Game.now >= r.down_until :: number then
         r.down_until = nil
@@ -4100,6 +4292,7 @@ local Hollows = require("@/core/joined_2")("core/hollows")
 local Host = require("@/host")
 local Objects = require("@/core/joined_2")("core/objects")
 local Rules = require("@/core/joined_base")("core/rules")
+local Notices = require("@/core/joined_base")("ui/notices")
 local Settings = require("@/core/joined_base")("core/settings")
 local Strands = require("@/core/joined_rare")("core/strands")
 local Zombies = require("@/core/zombies")
@@ -4189,6 +4382,9 @@ local leaving: { { prop: any, ped: string, gone_at: number } } = {}
 local lying: { Lying } = {}
 local here: { [string]: boolean } = {} -- the models that this game has
 local looked_for_models = -math.huge
+local LOOKS_FOR_MODELS = 6 -- then nothing comes any more
+local looks_for_models = 0
+local told_first: { [string]: number } = {} -- by body: the wounds that friends were told of, although this game has no models
 local next_look, lines, next_count = 0.0, 0, 300.0
 
 -- Whether any belly can tear: from hits on it, or below a shotgun's hole.
@@ -4224,6 +4420,11 @@ local function ask_for_everything()
                 Game.call("STREAMING::REQUEST_MODEL", "u64->", Host.model_hash(model))
                 note(model .. " is there")
             end
+        end
+        looks_for_models += 1
+        if looks_for_models == LOOKS_FOR_MODELS and next(here) == nil then
+            Host.log("guts: none of our models is in the game. VISE's file plugins/vise-vfs.asi puts them in, and the setup makes them")
+            Notices.warn("Guts can't be shown, their models didn't load. Close the game and run our setup again")
         end
     end
     Bleeds.ask("guts")
@@ -4442,15 +4643,24 @@ end
 -- Tearing ---------------------------------------------------------------------------------------------
 
 -- A belly that has been hit, but not often enough: `share` is how much of the way it is.
-local function begin(z: any, share: number)
+local function begin(z: any, share: number, theirs: boolean?)
     local stage = if share <= 0.5 then 1 else 2
-    if not cfg.gut_stages or not here[BEGUN[stage]] then
+    if not cfg.gut_stages then
+        return
+    elseif not here[BEGUN[stage]] then
+        if not theirs and (told_first[z.ped] or 0) < stage then
+            told_first[z.ped] = stage
+            Events.fire("gore", z, "g " .. stage)
+        end
         return
     end
     for _, one in begun do
         if one.ped == z.ped and one.stage :: number >= stage then
             return
         end
+    end
+    if not theirs then
+        Events.fire("gore", z, "g " .. stage)
     end
     local before = taken_over(z.ped)
     while #begun >= MOST_OPEN do
@@ -4460,12 +4670,19 @@ local function begin(z: any, share: number)
     table.insert(begun, { z = z, ped = z.ped, prop = wound_on(z.ped, false, BEGUN[stage]), at = Game.now, settled = false, painted = false, spilled = true, still = 0, check_at = 0, again = 0, rests = Bodies.unsettled(), stage = stage, before = before, soaked = 0, soaks_at = 0 })
 end
 
-local function tear(z: any, below_a_hole: boolean?)
+local function tear(z: any, below_a_hole: boolean?, theirs: boolean?)
     ask_for_everything()
     if not here[WOUND] then
+        if not theirs then -- a friend's game may have them
+            torn[z.ped] = true
+            Events.fire("gore", z, if below_a_hole then "t 1" else "t 0")
+        end
         return
     end
     torn[z.ped] = true
+    if not theirs then
+        Events.fire("gore", z, if below_a_hole then "t 1" else "t 0")
+    end
     note(if below_a_hole then "a belly tears open below a hole" else "a belly tears open")
     if not below_a_hole then -- enough flies already
         spray(z.ped)
@@ -4474,7 +4691,7 @@ local function tear(z: any, below_a_hole: boolean?)
         take_off(table.remove(open, 1) :: Open)
     end
     table.insert(open, { z = z, ped = z.ped, prop = wound_on(z.ped, Hollows.open(z.ped, cfg.gut_side / 100, UP + cfg.gut_up / 100)), at = Game.now, settled = false, painted = false, spilled = false, still = 0, check_at = 0, again = 0, rests = Bodies.unsettled(), stage = nil, before = taken_over(z.ped), soaked = 0, soaks_at = 0 })
-    if cfg.gut_kills == DIES and not below_a_hole and not Game.dead(z.ped) then
+    if cfg.gut_kills == DIES and not theirs and not below_a_hole and not Game.dead(z.ped) then
         Hits.bonus(z, FULL, Game.call("PLAYER::PLAYER_PED_ID", "->h"))
     end
 end
@@ -4541,15 +4758,31 @@ end)
 -- Some of those that are killed lie there torn open, wherever they were hit. Not those that ran out of air.
 Events.on("died", function(z, cause)
     shots[z] = nil
-    if cause == "shot" and may_tear(z) and math.random() * 100 < cfg.gut_fallen and Bodies.may_break(z) then
+    if cause == "shot" and not z.remote and may_tear(z) and math.random() * 100 < cfg.gut_fallen and Bodies.may_break(z) then
         tear(z)
     end
 end)
 
 -- A shotgun that goes through a chest leaves the belly open too. It dies of the hole in its own time.
-Events.on("holed", function(z)
-    if not torn[z.ped] and Game.exists(z.ped) and Bodies.may_break(z) and math.random() * 100 < cfg.hole_guts then
+Events.on("holed", function(z, theirs)
+    if not theirs and not torn[z.ped] and Game.exists(z.ped) and Bodies.may_break(z) and math.random() * 100 < cfg.hole_guts then
         tear(z, true)
+    end
+end)
+
+-- What a friend did to it, in a co-op game.
+Events.on("gore_from", function(z, word)
+    local what, how = string.match(word, "^([gt]) (%d)$")
+    if what == nil and string.sub(word, 1, 2) == "o " and cfg.hole and not Hollows.ready() then
+        what, how = "t", "0" -- no hole without room in the body, which takes a restart. So its belly tears open instead
+    end
+    if what == nil or not cfg.guts and how ~= "1" or not z.gruesome or cfg.blood ~= "Gory" or not Game.exists(z.ped) or torn[z.ped] or not Bodies.may_break(z) then
+        return
+    elseif what == "t" then
+        tear(z, how == "1", true)
+    else
+        ask_for_everything()
+        begin(z, if how == "1" then 0 else 1, true)
     end
 end)
 
@@ -4622,6 +4855,11 @@ local function look()
     for ped in torn do
         if not Game.exists(ped) then
             torn[ped] = nil
+        end
+    end
+    for ped in told_first do
+        if not Game.exists(ped) then
+            told_first[ped] = nil
         end
     end
 end
@@ -5035,7 +5273,7 @@ end
 local paying = false -- this game pays
 local equipped = false -- this game gives you your things
 local gave = false
-local evolved, wins, paid = 0, 0, 0
+local evolved, wins, bonus, paid = 0, 0, 0, 0
 local next_pay, next_look, next_can = 0.0, 0.0, 0.0
 local cans = 0
 local runner: string? = nil -- who never gets out of breath
@@ -5061,7 +5299,7 @@ end
 
 local function earned(): number
     local minutes = math.min(Score.seconds() // 60, MINUTES)
-    local sum = Score.kills * FOR_A_KILL + evolved * (FOR_AN_EVOLVED - FOR_A_KILL) + Score.saved * FOR_SOMEBODY_SAVED + minutes * FOR_A_MINUTE + wins * FOR_A_WIN
+    local sum = Score.kills * FOR_A_KILL + evolved * (FOR_AN_EVOLVED - FOR_A_KILL) + Score.saved * FOR_SOMEBODY_SAVED + minutes * FOR_A_MINUTE + wins * FOR_A_WIN + bonus
     return math.floor(sum * cfg.bucks_rate / 100 + 0.5)
 end
 
@@ -5071,6 +5309,7 @@ local function pay()
     if more > 0 then
         paid += more
         Upgrades.earn(more)
+        Events.fire("paid", more)
     end
 end
 
@@ -5199,7 +5438,7 @@ Events.on("starting", function()
     local mode = Outbreak.mode :: any
     paying = mode ~= nil and mode.name ~= "Testing"
     equipped = mode ~= nil and is_listed(mode.name)
-    gave, evolved, wins, paid, cans = false, 0, 0, 0, 0
+    gave, evolved, wins, bonus, paid, cans = false, 0, 0, 0, 0, 0
     next_pay, next_look, next_can = Game.now + PAYS_EVERY, 0, 0
     words_at = math.huge
 end)
@@ -5211,10 +5450,21 @@ Events.on("started", function()
     end
 end)
 
-Events.on("killed", function(z)
-    if z.evolved then
-        evolved += 1
-    end
+for _, what in { "killed", "team_killed" } do
+    Events.on(what, function(z)
+        if z.evolved then
+            evolved += 1
+        end
+    end)
+end
+-- What one kill is worth, for a friend in a co-op game.
+function Upgrades.for_kill(z: any): number
+    return (if z.evolved then FOR_AN_EVOLVED else FOR_A_KILL) * cfg.bucks_rate / 100
+end
+
+-- What a mode pays on top of that: a chapter of Holdout, a medal in Swarm.
+Events.on("bonus", function(n: number)
+    bonus += n
 end)
 
 -- Something was done that counts for good; see Score.did.

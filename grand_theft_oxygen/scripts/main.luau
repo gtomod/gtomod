@@ -62,7 +62,7 @@ for _, addon in addons do
 end
 
 Outbreak.load_modes()
-Power = require("@/core/joined_rare")("core/power")
+Power = require("@/core/joined_extras_2")("core/power")
 Trial.build()
 Presets.build()
 Gore.build()
@@ -90,6 +90,9 @@ Host.every_frame("menu", function(dt: number)
             Photo.tick()
             Puffs.tick()
             Panel.draw(dt)
+        end
+        if Game.together() then -- but not for your friends: the world and the clock go on
+            Game.now += math.clamp(dt, 0.0, 0.25)
         end
         return
     end
@@ -138,7 +141,7 @@ Host.every_frame("zombies", function(dt: number)
     Pause.watch()
     View.watch()
     Moves.watch()
-    if Photo.on() or Pause.on() or not Host.game_ready() then
+    if (Photo.on() and not Game.together()) or Pause.on() or not Host.game_ready() then
         return
     end
     local step = math.clamp(dt, 0.0, 0.25)

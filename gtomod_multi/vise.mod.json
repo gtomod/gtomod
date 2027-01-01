@@ -1,0 +1,8 @@
+{
+  "schema": "vise.mod.v1",
+  "id": "gtomod_multi",
+  "name": "Grand Theft Oxygen Co-op",
+  "version": "1.8.0",
+  "entry": "scripts/main.luau",
+  "plugins": ["plugins/gto-coop.asi"]
+}
