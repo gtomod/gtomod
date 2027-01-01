@@ -327,13 +327,15 @@ switch({ tab = HELP, key = "coop_stay", label = "Stay in while paused", help = "
 switch({ tab = MOVES, key = "coop_starts", label = "Start next to the host", help = "When you join, and when a mode moves the host. Your car comes along. Off: use Go to your friend.", default = true })
 switch({ tab = FALL, key = "coop_bars", label = "Meter over friends", help = "Fills up as they get bitten, infected or hurt. Full: they go down, and it shows how far you are with helping them up.", default = true })
 switch({ tab = RIDE, key = "coop_cars", label = "Show what friends drive", help = "Their car, bike or truck, with them at the wheel. Off: only their name.", default = true })
-switch({ tab = RIDE, key = "coop_air", label = "Planes and helicopters too", help = "Seen from about 400 metres. If the game freezes when a friend takes off, try without. Off: only their name.", default = true })
-switch({ tab = RIDE, key = "coop_wheels", label = "Drivers steer", help = "Front wheels turn with the bend, and tires don't screech. If a friend's car swerves or the game freezes, try without.", default = true })
-switch({ tab = RIDE, key = "coop_trailers", label = "Trailers are hitched", help = "A trailer in the host's traffic hangs on its truck instead of being pushed along. If trailers jump about, turn it off.", default = true })
-switch({ tab = RIDE, key = "coop_lights", label = "Headlights at night", help = "Friends' cars and the host's traffic have their lights on from afar too. If the game freezes at night, try without.", default = true })
+switch({ tab = RIDE, key = "coop_air", label = "Planes and helicopters too", help = "If the game freezes when a friend takes off, try without. Off: only their name.", default = true })
+switch({ tab = RIDE, key = "coop_wheels", label = "Drivers steer", help = "Front wheels turn with the bend. If a friend's car swerves or the game freezes, try without.", default = true })
+switch({ tab = RIDE, key = "coop_trailers", label = "Trailers are hitched", help = "In the host's traffic they hang on their truck. If trailers jump about, turn it off.", default = true })
+switch({ tab = RIDE, key = "coop_lights", label = "Headlights at night", help = "Cars have their lights on from afar too. If the game freezes at night, try without.", default = true })
 switch({ tab = CITY, key = "coop_sharp", label = "Traffic in full detail", help = "Windows, paint and lights from further off. Costs video memory.", default = true })
-switch({ tab = RIDE, key = "coop_damage", label = "Damage to vehicles", help = "Broken windows, lost doors, flat tires and smoke are the same for everybody. Dents aren't. If the game freezes, try without.", default = true })
-switch({ tab = RIDE, key = "coop_dress", label = "Paint and parts of vehicles", help = "Friends' cars and the traffic as they really look. If the game freezes with a car, try without. Off: plain cars.", default = true })
+switch({ tab = RIDE, key = "coop_damage", label = "Damage to vehicles", help = "Broken windows, lost doors, flat tires and smoke, for everybody. If the game freezes, try without.", default = true })
+switch({ tab = RIDE, key = "coop_dress", label = "Paint and parts: as host", help = "Friends' cars as they really look. If the game freezes, try without.", default = true })
+-- A setting of its own: a guest's game may have died of it, so an "on" from 1.8 doesn't count here.
+switch({ tab = RIDE, key = "coop_dress_in", label = "Paint and parts: as guest", help = "Your game may close by itself with it. Off: plain cars, and friends see yours plain.", default = false })
 switch({ tab = LOOK, key = "coop_moves", label = "Show what friends do", help = "The weapon in their hands, aiming, shooting, blows, jumps and ducking. It does no harm in your game. If the game freezes, try without.", default = true })
 switch({ tab = LOOK, key = "coop_fists", label = "Punches and tackles", help = "Friends hit, tackle and wrestle in your game too. Needs Show what friends do. If the game freezes, try without.", default = true })
 switch({ tab = LOOK, key = "coop_throws", label = "Show what friends throw", help = "Grenades and the like fly through your game too. A soda can stands in for them. Needs Show what friends do.", default = true })
@@ -620,7 +622,7 @@ local function use()
         down_for = cfg.coop_down_for,
         bars = cfg.coop_bars,
         cars = cfg.coop_cars,
-        looks = cfg.coop_dress,
+        looks = if mode == "guest" then cfg.coop_dress_in else cfg.coop_dress,
         air = cfg.coop_air,
         damage = cfg.coop_damage,
         wheels = cfg.coop_wheels,

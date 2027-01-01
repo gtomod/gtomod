@@ -1,12 +1,12 @@
 # Grand Theft Oxygen patch notes
 
-v1.8, builds 1 to 99.
+v1.8.1, builds 1 to 100.
 
-Grand Theft Oxygen went from one test script to twelve game modes and three quests in 99 builds, and now you can play it together. This page covers all of them, newest first.
+Grand Theft Oxygen went from one test script to twelve game modes and three quests in 100 builds, and now you can play it together. This page covers all of them, newest first.
 
-**Build 99 is the newest, and public as v1.8. Co-op in it is new and at an early stage. Test versions of 1.7 ran for over 2 hours on Vodka Continued and 2 hours on Tequila, without a crash. Expect rough edges, and make a manual save before you play.**
+**Build 100 is the newest, and public as v1.8.1. Co-op in it is new and at an early stage. Test versions of 1.7 ran for over 2 hours on Vodka Continued and 2 hours on Tequila, without a crash. Expect rough edges, and make a manual save before you play.**
 
-## Highlights of builds 1 to 99
+## Highlights of builds 1 to 100
 
 - **Zombies that can't stand oxygen.** Fresh air kills them, in about two minutes outdoors. Indoors the air is stale, so they last longer and turn more people.
 - **Holdout, a base of your own.** Claim a store, board it up, find supplies and people, and hold it at night. It is still there the next time you play.
@@ -43,7 +43,7 @@ Grand Theft Oxygen went from one test script to twelve game modes and three ques
 - **A menu that stays simple.** Four pages, a mouse pointer, and time nearly stops while you are in it. Almost everything in the mod can be changed there.
 - **Easy to install.** One installer for the mod and its characters. It keeps your settings and scores when you update, and can switch back to an older version.
 
-## What's in build 99
+## What's in build 100
 
 A bad batch of Vice Breeze canned air turned people into zombies. The germ behind it can't stand oxygen, so every breath is killing them. Outdoors most drop in about two minutes. Indoors, where the air is stale, they last twice as long and turn twice as many people.
 
@@ -116,8 +116,18 @@ A bad batch of Vice Breeze canned air turned people into zombies. The germ behin
 
 A fix is marked confirmed only once somebody has seen it work in the real game: 115 of 235 so far. The rest passed our simulated game only.
 
+### Build 100: Safer to join
+_Newest, and public as v1.8.1. If it gives you trouble, go back to 99._
+
+A small update for co-op. Everybody in a co-op game needs it.
+
+**Changed**
+
+- Joining a co-op game should be more stable: the paint and parts of vehicles are off for whoever joins. They may have closed a friend's game, which isn't proven. Cars look plainer on your screen then, and everybody sees your own car plain. The host keeps them on. Switch them back on with Paint and parts: as guest, under Play, Co-op, Friends' vehicles.
+- Everybody in a co-op game needs v1.8.1. It doesn't connect with v1.8.
+
 ### Build 99: Bring a friend
-_Newest, and public as v1.8. If it gives you trouble, go back to 97b._
+_The first v1.8. 100 replaces it._
 
 Co-op for up to 4 players, an RV you can walk around in, and furniture for your Holdout base.
 
@@ -1711,7 +1721,7 @@ One file, three infected and a lot of running.
 - **20 characters:** Adds Whistle Wendy and Snorkel Sid.
 - **First 16 characters:** Otis, Viv, Gus, Terry, Barry, Bob, Patient Zero and Dr. Gale Force, each Cartoony and Realistic. One double-click builds them on your PC from your own copy of the game.
 
-## Known issues in build 99
+## Known issues in build 100
 
 - VISE's own Warp Into Nearest Vehicle, under Vehicle in the VISE Menu, freezes the game, also without a mode of ours running. Get into cars the normal way.
 - Co-op is the newest part, and the least tested. We have played it with three people so far, and with pretend players as four.

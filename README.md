@@ -12,7 +12,7 @@ Bad canned air turned people into zombies. Every breath is killing them, but the
 **Fight the same zombies in the same city, straight from PC to PC.** When you go down, a friend gets you back up.<br>
 **[How to play together](#play-it-together)**
 
-<a href="https://github.com/gtomod/gtomod/archive/refs/heads/download.zip"><img src="docs/images/badges/button.svg" alt="Download v1.8"></a>
+<a href="https://github.com/gtomod/gtomod/archive/refs/heads/download.zip"><img src="docs/images/badges/button.svg" alt="Download v1.8.1"></a>
 
 <img src="docs/images/badges/game.svg" alt="GTA VI 1.0.2.1"> <a href="https://github.com/letilav0/VISE"><img src="docs/images/badges/vise.svg" alt="VISE 1.2.5 included"></a> <a href="LICENSE"><img src="docs/images/badges/terms.svg" alt="Free, see terms"></a><br>
 <img src="docs/images/badges/vc.svg" alt="Vodka Continued 1.1.5"> <img src="docs/images/badges/tequila.svg" alt="Tequila 1.1.0"> <img src="docs/images/badges/vodka.svg" alt="VODKA supported"> <img src="docs/images/badges/larpcity.svg" alt="LarpCity supported"> <img src="docs/images/badges/lmb.svg" alt="LMB supported">
@@ -34,7 +34,7 @@ Bad canned air turned people into zombies. Every breath is killing them, but the
 
 ## Install
 
-**On 1.7?** Take the small Update from the [newest release](https://github.com/gtomod/gtomod/releases/latest): 47 MB, and done in seconds. Everyone else takes the full download here.
+**On 1.7 or 1.8?** Take the small Update from the [newest release](https://github.com/gtomod/gtomod/releases/latest): 47 MB, and done in seconds. Everyone else takes the full download here.
 
 1. **[Download the zip](https://github.com/gtomod/gtomod/archive/refs/heads/download.zip)** (about 390 MB). Right-click it, choose **Extract All**, and open the new folder.
 2. **Close the game**, then double-click **Install or update**. It finds your game folder by itself.
@@ -138,6 +138,11 @@ They come in two looks: cute on **Rated Cute** and **Rated Ouch**, and gruesome,
 [![Patient Zero, a purple brute with an exposed pink brain. Watch the teaser](docs/images/teaser.png)](https://gtomod.github.io/teaser.mp4)
 
 *All pictures here are renders of the characters in the mod, and the teaser is animated with them. It isn't gameplay.*
+
+## New in v1.8.1
+
+- **Joining a co-op game should be more stable.** The paint and parts of vehicles are off for whoever joins. The host keeps them. [How to switch them back on](RELEASE-NOTES.md)
+- **Everybody in a co-op game needs v1.8.1.** It doesn't connect with v1.8, so update together
 
 ## New in v1.8
 

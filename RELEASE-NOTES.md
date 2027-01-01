@@ -2,6 +2,25 @@
 
 Newest first.
 
+## v1.8.1
+
+A small update for co-op, on top of everything in v1.8 below.
+
+**Everybody in a co-op game needs v1.8.1.** It doesn't connect with v1.8, so update together.
+
+**If you join a co-op game, the paint and parts of other vehicles are off now.** A friend's game closed a few minutes after joining, and its last log lines were about putting parts on a car. The parts may have been the cause. We can't prove it yet, but leaving them off should make joining more stable. Your friends' cars and the traffic near them look plainer on your screen, and everybody sees your own car plain. The host still sees paint and parts on all other cars, and nothing changes if you play alone.
+
+Want them back? **END**, **Play**, **Co-op**, **Friends' vehicles**: switch on **Paint and parts: as guest**. The switch for hosting is beside it.
+
+| You have | Take this |
+|---|---|
+| **v1.8 or alpha 1.7** | **Grand-Theft-Oxygen-v1.8.1-Update-from-1.7-or-1.8.zip** (47 MB). Takes seconds to install |
+| **Nothing yet, or 1.6 or older** | **Grand-Theft-Oxygen-v1.8.1-Full.zip** (390 MB). The first install takes about ten minutes |
+| **Only the mod, from a launcher** | **The Full one.** It brings our own zombie characters, skins and wounds |
+| **A launcher of your own to feed** | **GTO-COOP.zip** (0.1 MB) is only the co-op mod. It needs Grand Theft Oxygen v1.8.1. Players don't need it: co-op is in both files above |
+
+**To install:** make a manual save, right-click the zip, choose Extract All, close the game and run **Install or update**. Your settings, scores and Holdout base stay.
+
 ## v1.8
 
 **Co-op for up to 4 players, an RV you can walk around in, and furniture for your Holdout base.** This is our biggest update since the first release. From now on it is simply v1.8, without "alpha" in the name.
