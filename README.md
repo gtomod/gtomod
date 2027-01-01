@@ -15,7 +15,7 @@ Bad canned air turned people into zombies. Every breath is killing them, but the
 <a href="https://github.com/gtomod/gtomod/archive/refs/heads/download.zip"><img src="docs/images/badges/button.svg" alt="Download v1.8"></a>
 
 <img src="docs/images/badges/game.svg" alt="GTA VI 1.0.2.1"> <a href="https://github.com/letilav0/VISE"><img src="docs/images/badges/vise.svg" alt="VISE 1.2.5 included"></a> <a href="LICENSE"><img src="docs/images/badges/terms.svg" alt="Free, see terms"></a><br>
-<img src="docs/images/badges/vc.svg" alt="Vodka Continued 1.1.4"> <img src="docs/images/badges/tequila.svg" alt="Tequila 1.0.0"> <img src="docs/images/badges/vodka.svg" alt="VODKA supported"> <img src="docs/images/badges/larpcity.svg" alt="LarpCity supported"> <img src="docs/images/badges/lmb.svg" alt="LMB supported">
+<img src="docs/images/badges/vc.svg" alt="Vodka Continued 1.1.5"> <img src="docs/images/badges/tequila.svg" alt="Tequila 1.1.0"> <img src="docs/images/badges/vodka.svg" alt="VODKA supported"> <img src="docs/images/badges/larpcity.svg" alt="LarpCity supported"> <img src="docs/images/badges/lmb.svg" alt="LMB supported">
 
 [Install](#install) · [Co-op](#play-it-together) · [Modes](#twelve-ways-to-play) · [Patch notes](https://gtomod.github.io) · [Report a bug](https://github.com/gtomod/gtomod/issues/new/choose) · [Discord](https://discord.gg/hfgmspRxZB) · [TikTok](https://www.tiktok.com/@gtomod)
 
