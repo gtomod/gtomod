@@ -7,6 +7,11 @@
 **A zombie outbreak for GTA VI, where the air is the cure.**<br>
 Bad canned air turned people into zombies. Every breath is killing them, but the ones that last long enough evolve.
 
+<a href="#play-it-together"><img src="docs/images/badges/coop.svg" alt="Co-op is live in v1.8. Up to 4 players, in every mode"></a>
+
+**Fight the same zombies in the same city, straight from PC to PC.** When you go down, a friend gets you back up.<br>
+**[How to play together](#play-it-together)**
+
 <a href="https://github.com/gtomod/gtomod/archive/refs/heads/download.zip"><img src="docs/images/badges/button.svg" alt="Download v1.8"></a>
 
 <img src="docs/images/badges/game.svg" alt="GTA VI 1.0.2.1"> <a href="https://github.com/letilav0/VISE"><img src="docs/images/badges/vise.svg" alt="VISE 1.2.5 included"></a> <a href="LICENSE"><img src="docs/images/badges/terms.svg" alt="Free, see terms"></a><br>
