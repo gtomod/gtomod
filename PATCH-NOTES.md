@@ -1762,4 +1762,4 @@ One file, three infected and a lot of running.
 
 ---
 
-A free, unofficial fan project for offline story mode. Built on VISE by letilav0. The character pack uses parts of VicePeds. Made by The GTO Team.
+A free, unofficial fan project for story mode. Play solo or in co-op with up to 4 players. Built on VISE by letilav0. The character pack uses parts of VicePeds. Made by The GTO Team.

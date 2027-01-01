@@ -332,6 +332,6 @@ You can change all of them under Options, Keys. On a controller, hold LB and pre
 
 - VODKA, Vodka Continued, Tequila or LarpCity
 
-Nothing else. VISE, which runs the mod, comes with the download. Everything runs in offline story mode.
+Nothing else. VISE, which runs the mod, comes with the download. Everything runs in story mode, solo or in co-op with up to 4 players.
 
 **Before you update VODKA, Vodka Continued, Tequila or LarpCity, copy the `scripts` folder next to its .exe to a safe place.** An update can empty it, and your settings and best scores are in it.

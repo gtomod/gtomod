@@ -316,4 +316,4 @@ to read them, under the same [terms](LICENSE). To play, use the download button 
 
 Built on VISE by letilav0, which is included under its MIT licence. Made by The GTO Team. See [CREDITS.md](CREDITS.md).
 
-A free, unofficial fan project for offline story mode.
+A free, unofficial fan project for story mode. Play solo or in co-op with up to 4 players.
