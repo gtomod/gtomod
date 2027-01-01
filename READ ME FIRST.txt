@@ -1,5 +1,5 @@
-GRAND THEFT OXYGEN v1.8, a zombie mod for GTA VI story mode
-Made by The GTO Team. Its number in the windows and the logs is 99.
+GRAND THEFT OXYGEN v1.8.1, a zombie mod for GTA VI story mode
+Made by The GTO Team. Its number in the windows and the logs is 100.
 Official page: https://github.com/gtomod/gtomod
 Downloaded it somewhere else? Please get it from the official page instead.
 
@@ -104,7 +104,7 @@ GOOD TO KNOW
   pick them. It keeps addresses in memory only, and forgets them about a minute after you stop.
   It writes gto-coop-log.txt beside vise.log, without codes or addresses. Want none of it? Take out the folder
   packages\gtomod_multi, and everything else works.
-- For offline story mode only.
+- For story mode only, solo or in co-op. Not for GTA Online.
 
 TERMS
 Free to play, stream and make videos of. Please don't upload it again, sell it or call it your own.
