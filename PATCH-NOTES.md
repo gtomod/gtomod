@@ -1,12 +1,12 @@
 # Grand Theft Oxygen patch notes
 
-v1.8.1, builds 1 to 100.
+v1.8.2, builds 1 to 101.
 
-Grand Theft Oxygen went from one test script to twelve game modes and three quests in 100 builds, and now you can play it together. This page covers all of them, newest first.
+Grand Theft Oxygen went from one test script to twelve game modes and three quests in 101 builds, and now you can play it together. This page covers all of them, newest first.
 
-**Build 100 is the newest, and public as v1.8.1. Co-op in it is new and at an early stage. Test versions of 1.7 ran for over 2 hours on Vodka Continued and 2 hours on Tequila, without a crash. Expect rough edges, and make a manual save before you play.**
+**Build 101 is the newest, and public as v1.8.2. Co-op in it is new and at an early stage. Test versions of 1.7 ran for over 2 hours on Vodka Continued and 2 hours on Tequila, without a crash. Expect rough edges, and make a manual save before you play.**
 
-## Highlights of builds 1 to 100
+## Highlights of builds 1 to 101
 
 - **Zombies that can't stand oxygen.** Fresh air kills them, in about two minutes outdoors. Indoors the air is stale, so they last longer and turn more people.
 - **Holdout, a base of your own.** Claim a store, board it up, find supplies and people, and hold it at night. It is still there the next time you play.
@@ -43,7 +43,7 @@ Grand Theft Oxygen went from one test script to twelve game modes and three ques
 - **A menu that stays simple.** Four pages, a mouse pointer, and time nearly stops while you are in it. Almost everything in the mod can be changed there.
 - **Easy to install.** One installer for the mod and its characters. It keeps your settings and scores when you update, and can switch back to an older version.
 
-## What's in build 100
+## What's in build 101
 
 A bad batch of Vice Breeze canned air turned people into zombies. The germ behind it can't stand oxygen, so every breath is killing them. Outdoors most drop in about two minutes. Indoors, where the air is stale, they last twice as long and turn twice as many people.
 
@@ -114,10 +114,26 @@ A bad batch of Vice Breeze canned air turned people into zombies. The germ behin
 
 ## Every build, newest first
 
-A fix is marked confirmed only once somebody has seen it work in the real game: 115 of 235 so far. The rest passed our simulated game only.
+A fix is marked confirmed only once somebody has seen it work in the real game: 118 of 238 so far. The rest passed our simulated game only.
+
+### Build 101: True colors
+_Newest, and public as v1.8.2. If it gives you trouble, go back to 100._
+
+Three fixes, two of them for Tequila's Native. Thank you to Garenator, who found and tested them all.
+
+**Changed**
+
+- Everybody in a co-op game needs v1.8.2. It doesn't connect with older versions.
+- Remove also takes out what the mod makes for Tequila's Native.
+
+**Fixed**
+
+- White or checkered zombies on Tequila's Native. Our own characters and the sick skin have their colors there now _(Confirmed in game)_
+- Wound holes and guts on Tequila's Native. They work there now, too. Start the game one extra time: the first start gets them ready, and they show from the next one on. Room in the body, under Looks, Torn bellies and chest holes, says when it's ready _(Confirmed in game)_
+- Long spikes out of zombies with a shotgun hole. They came when Hole: see through it up to was set above 4.5 m. The setting stops there now _(Confirmed in game)_
 
 ### Build 100: Safer to join
-_Newest, and public as v1.8.1. If it gives you trouble, go back to 99._
+_The public v1.8.1. 101 replaces it._
 
 A small update for co-op. Everybody in a co-op game needs it.
 
@@ -1721,7 +1737,7 @@ One file, three infected and a lot of running.
 - **20 characters:** Adds Whistle Wendy and Snorkel Sid.
 - **First 16 characters:** Otis, Viv, Gus, Terry, Barry, Bob, Patient Zero and Dr. Gale Force, each Cartoony and Realistic. One double-click builds them on your PC from your own copy of the game.
 
-## Known issues in build 100
+## Known issues in build 101
 
 - VISE's own Warp Into Nearest Vehicle, under Vehicle in the VISE Menu, freezes the game, also without a mode of ours running. Get into cars the normal way.
 - Co-op is the newest part, and the least tested. We have played it with three people so far, and with pretend players as four.
@@ -1738,7 +1754,7 @@ One file, three infected and a lot of running.
 - Torn bellies and the red rings of shotgun holes could sit up to 14 cm off on a bent body. They should sit much closer now, but nobody has checked it in the real game.
 - The game can get slower the longer it runs, over an hour or more. We saw it on VODKA with several mods at once, also with our scripts taken out, and don't know the cause yet. Starting the game again cures it. On Vodka Continued and Tequila, our 2 hour runs held up fine.
 - With VISE's own setting Live hover previews on, the game gets slower once you have looked through its list of weapons, until you restart it. The installer switches it off once. Switch it on again if you like it.
-- The experimental version of Tequila (tequila-native.exe) isn't supported. Play the normal one.
+- Tequila's Native is still the newer way to run the game, and we have played far less on it than with Native off. If something looks wrong there, try it with Native off, and tell us.
 - The game can halt for a split second when something plays or shows up for the first time.
 - Wounds that go into the body only start after you restart the game.
 - The torn bellies need our character pack, because the open wound is made on your PC from your own game. After a game update, run the installer once more.

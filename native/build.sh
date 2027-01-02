@@ -5,7 +5,7 @@ here=$(cd "$(dirname "$0")" && pwd); out=${1:?folder}; work=$(mktemp -d)
 mkdir -p "$out"
 printf 'LIBRARY ntdll.dll\nEXPORTS\n__C_specific_handler\n' > "$work/ntdll.def" # Windows' own error handling, for gto-phone and gto-bodies
 llvm-dlltool -m i386:x86-64 -d "$work/ntdll.def" -l "$work/ntdll.lib"
-printf 'LIBRARY kernel32.dll\nEXPORTS\nVirtualAlloc\nVirtualFree\nVirtualProtect\nGetEnvironmentVariableW\nSetEnvironmentVariableW\nCreateDirectoryW\nCreateFileW\nReadFile\nWriteFile\nCloseHandle\nGetModuleHandleW\nGetProcAddress\n' > "$work/kernel32.def" # memory, its one note, and which runner it is, for gto-bodies
+printf 'LIBRARY kernel32.dll\nEXPORTS\nVirtualAlloc\nVirtualFree\nVirtualProtect\nGetEnvironmentVariableW\nSetEnvironmentVariableW\nCreateDirectoryW\nCreateFileW\nReadFile\nWriteFile\nCloseHandle\nGetModuleHandleW\nGetProcAddress\nGetModuleFileNameW\nGetFileAttributesW\nDeleteFileW\nCreateThread\nWaitForSingleObject\n' > "$work/kernel32.def" # memory, its notes, and which runner it is, for gto-bodies
 llvm-dlltool -m i386:x86-64 -d "$work/kernel32.def" -l "$work/kernel32.lib"
 for name in gto-profile gto-limbs gto-phone gto-bodies; do
   parts=$name; [ $name = gto-bodies ] && parts="gto-bodies gto-pieces gto-arms gto-leans gto-cuts gto-depth gto-hair"

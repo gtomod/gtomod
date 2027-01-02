@@ -6,7 +6,7 @@
 // The programs. 21 of the game's programs for the graphics card shape people. The game hands them to the device while it
 // starts. This plugin looks at each one that comes by, and hands on a copy of those 21 with our instructions behind the
 // game's (depth_container.h). Once all have come by, it lets go of the device. For somebody without wounds the copies do
-// what the game's own do.
+// what the game's own do. The native version of Tequila has its programs ready before that: see gto-native.h.
 //
 // The wounds. Everybody who is drawn has a record that the programs get. Seven words of it are used by none of the game's
 // programs; there go the wounds, after the game has brought the record up to date.
@@ -16,7 +16,7 @@
 // build of the game, or when another mod is there already, it does nothing.
 //
 // Off until the player switches it on, and then from the next start of the game on. The plugin has to know that before the
-// scripts run, so it keeps one letter in %LOCALAPPDATA%\GrandTheftOxygen\depth.txt, the only file it opens: 0 off, 1 on, 2 on
+// scripts run, so it keeps one letter in %LOCALAPPDATA%\GrandTheftOxygen\depth.txt, the only file this part opens: 0 off, 1 on, 2 on
 // and the game is starting. While it is off the plugin touches nothing of the game. When the game starts and finds a 2, the
 // start before never got as far as the city, and the plugin stays out.
 //
@@ -25,6 +25,7 @@
 
 #include "depth_container.h"
 #include "gto-bodies.h"
+#include "gto-native.h"
 
 
 __declspec(dllimport) void *__stdcall VirtualAlloc(void *at, uint64_t bytes, uint32_t how, uint32_t protection);
@@ -93,6 +94,7 @@ static wounded people[MOST_PEOPLE];
 static uint32_t done; // a bit for each program that was handed on with our words
 static int32_t fault;
 static const char *why_not = "start"; // why the programs are not watched, 0 when they are
+static const char native_makes[] = "making"; // that runner needs ours made first: gto-native.h knows how far it is
 
 // Words ------------------------------------------------------------------------------------------
 
@@ -584,6 +586,21 @@ static const char *watch(void)
         return "build";
     if (!bodies_hook_fits(game))
         return "record"; // another build, or another mod is there
+    switch (native_look()) {
+    case NATIVE_READY: // the runner has them in place already, so there is nothing to stand in front of
+        STORE(done, (1u << PROGRAMS) - 1u);
+        tell_loader("0");
+        return 0;
+    case NATIVE_MISSING:
+        native_begin();
+        return native_makes;
+    case NATIVE_REFUSED:
+        return "native";
+    case NATIVE_OTHER:
+        return "other";
+    default:
+        break;
+    }
     const uint32_t list = listed();
     void **at = list != 0 ? find_import(list) : 0;
     if (at == 0)
@@ -692,6 +709,9 @@ void depth_record(uint8_t *record, uint8_t *person)
 
 static const char *state(void)
 {
+    uint32_t made;
+    if (why_not == native_makes)
+        return native_says(&made);
     if (why_not != 0)
         return why_not;
     if (LOAD(fault))
@@ -862,6 +882,8 @@ static void VISE_CALL on_word(void *user, vise_str_view_t name, vise_str_view_t 
             uint32_t have = 0;
             for (uint32_t left = LOAD(done); left != 0; left &= left - 1u)
                 ++have;
+            if (why_not == native_makes)
+                native_says(&have);
             put(put_number(at, have), "\"");
             say(text);
         }
@@ -994,6 +1016,7 @@ void depth_end(void)
 {
     if (starting() && why_not == 0)
         write_note(SWITCHED_ON); // the game was closed in good order, only before the city
+    native_end();
     forget_all();
     why_not = "end";
     if (doors == 0)

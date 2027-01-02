@@ -34,7 +34,7 @@ body:
     id: version
     attributes:
       label: Mod version
-      description: The number shows on screen when the mod loads. v1.8.1 says version 100.
+      description: The number shows on screen when the mod loads. v1.8.2 says version 101.
       placeholder: "73"
     validations:
       required: true

@@ -2,6 +2,31 @@
 
 Newest first.
 
+## v1.8.2
+
+Three fixes, two of them for Tequila's Native.
+
+- **White or checkered zombies on Tequila's Native.** Our own characters and the sick skin have their colors there now
+- **Wound holes and guts on Tequila's Native.** They work there now, too. **Start the game one extra time:** the first start gets them ready, and they show from the next one on. **Room in the body**, under Looks, **Torn bellies and chest holes**, says when it's ready
+- **Long spikes out of zombies with a shotgun hole.** They came when **Hole: see through it up to** was set above 4.5 m. The setting stops there now
+
+**Thank you, Garenator!** You found all three, sent us the logs, and tried the fixes in the game.
+
+**Everybody in a co-op game needs v1.8.2.** It doesn't connect with older versions, so update together.
+
+| You have | Take this |
+|---|---|
+| **v1.8.1, v1.8 or alpha 1.7** | **Grand-Theft-Oxygen-v1.8.2-Update-from-1.7-or-newer.zip** (48 MB). Takes seconds to install |
+| **Nothing yet, or 1.6 or older** | **Grand-Theft-Oxygen-v1.8.2-Full.zip** (390 MB). The first install takes about ten minutes |
+| **Only the mod, from a launcher** | **The Full one.** It brings our own zombie characters, skins and wounds |
+| **A launcher of your own to feed** | **GTO-COOP.zip** (0.1 MB) is only the co-op mod. It needs Grand Theft Oxygen v1.8.2. Players don't need it: co-op is in both files above |
+
+**To install:** make a manual save, right-click the zip, choose Extract All, close the game and run **Install or update**. Your settings, scores and Holdout base stay. The first start after the update takes a little longer.
+
+**Good to know:** the file with our pictures, in your `mods` folder, grows from about 160 to 344 MB. Took the mod from a launcher? That brings only the mod. The colors on Native need our Update or Full.
+
+**Remove** now also takes out what the mod makes for Native.
+
 ## v1.8.1
 
 A small update for co-op, on top of everything in v1.8 below.
@@ -197,7 +222,7 @@ Most Holdout settings for the RV and the base have moved to Extras, **Holdout: R
 - Torn bellies and the red rings of shotgun holes could sit up to 14 cm off on a bent body. They should sit much closer now, but nobody has checked it in the real game.
 - The game can get slower the longer it runs, over an hour or more. We saw it on VODKA with several mods at once, also with our scripts taken out, and don't know the cause yet. Starting the game again cures it.
 - With VISE's own setting Live hover previews on, the game gets slower once you have looked through its list of weapons, until you restart it. The installer switches it off once. Switch it on again if you like it.
-- The experimental version of Tequila (tequila-native.exe) isn't supported. Play the normal one.
+- Tequila's Native is still the newer way to run the game, and we have played far less on it than with Native off. If something looks wrong there, try it with Native off, and tell us.
 - The game can halt for a split second when something plays or shows up for the first time.
 - You can carry two long guns, so a third one from the Vice Breeze machine takes the place of another.
 - The torn bellies need our characters. After a game update, run **Install or update** again to get them back.

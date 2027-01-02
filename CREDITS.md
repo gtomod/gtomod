@@ -34,4 +34,6 @@ Thank you to letilav0 for VISE, to Seven for the furniture, to Zlizz3R and acute
 
 The other new sounds were made from recordings that their makers gave to everybody (Creative Commons 0) on [Freesound](https://freesound.org). Which one is which is in [Sounds.txt](licenses/Sounds.txt). Thank you to LucasDuff, Lukeo135, Breviceps, magnuswaker, MrPokephile, Sclolex, ProductionNow, soykevin, LilMati, robert18productions, kathol, nanity05, bradsimkisshill, mvVoiceActing, monosfera, mazlyn, Wakerone, SmallQuadruped, lolamadeus, DRFX, qubodup, OwlStorm, Eelke, georgisound, calmingcrunch, mrh4hn, thedapperdan, tonsil5, Under7dude, Pingel, AquaChannel, bdunis4, KenneysGarage, MicktheMicGuy, Chaos-Kid, DasWaff, 000600, florianreichelt, unfa and voiceofgup.
 
+Thank you to Garenator, who found and tested the three bugs fixed in v1.8.2, two of them on Tequila's Native.
+
 This is an unofficial fan project.

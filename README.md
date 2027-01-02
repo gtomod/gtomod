@@ -12,7 +12,7 @@ Bad canned air turned people into zombies. Every breath is killing them, but the
 **Fight the same zombies in the same city, straight from PC to PC.** When you go down, a friend gets you back up.<br>
 **[How to play together](#play-it-together)**
 
-<a href="https://github.com/gtomod/gtomod/archive/refs/heads/download.zip"><img src="docs/images/badges/button.svg" alt="Download v1.8.1"></a>
+<a href="https://github.com/gtomod/gtomod/archive/refs/heads/download.zip"><img src="docs/images/badges/button.svg" alt="Download v1.8.2"></a>
 
 <img src="docs/images/badges/game.svg" alt="GTA VI 1.0.2.1"> <a href="https://github.com/letilav0/VISE"><img src="docs/images/badges/vise.svg" alt="VISE 1.2.5 included"></a> <a href="LICENSE"><img src="docs/images/badges/terms.svg" alt="Free, see terms"></a><br>
 <img src="docs/images/badges/vc.svg" alt="Vodka Continued 1.1.5"> <img src="docs/images/badges/tequila.svg" alt="Tequila 1.1.0"> <img src="docs/images/badges/vodka.svg" alt="VODKA supported"> <img src="docs/images/badges/larpcity.svg" alt="LarpCity supported"> <img src="docs/images/badges/lmb.svg" alt="LMB supported">
@@ -34,7 +34,7 @@ Bad canned air turned people into zombies. Every breath is killing them, but the
 
 ## Install
 
-**On 1.7 or 1.8?** Take the small Update from the [newest release](https://github.com/gtomod/gtomod/releases/latest): 47 MB, and done in seconds. Everyone else takes the full download here.
+**On 1.7 or newer?** Take the small Update from the [newest release](https://github.com/gtomod/gtomod/releases/latest): 48 MB, and done in seconds. Everyone else takes the full download here.
 
 1. **[Download the zip](https://github.com/gtomod/gtomod/archive/refs/heads/download.zip)** (about 390 MB). Right-click it, choose **Extract All**, and open the new folder.
 2. **Close the game**, then double-click **Install or update**. It finds your game folder by itself.
@@ -74,7 +74,7 @@ the Criminal Profile of Jason and Lucia. You can switch it off with **Profile st
 lets arms and legs come off zombies you shoot, and does nothing until you switch that on. `gto-phone.asi` makes room on the phone's
 screen while our app is open, and puts your icons and wallpaper back afterwards. `gto-bodies.asi` lets a limb that came off lie on
 the ground and wounds go into the body, and does nothing until you switch one of those on. It keeps one digit in a small file,
-`%LOCALAPPDATA%\GrandTheftOxygen\depth.txt`. The others open no files, and none of these four uses the internet. The fifth, `gto-coop.asi`, is in the co-op mod, `packages\gtomod_multi`. It talks to the PCs of the people you play with and to your router. It also asks GitHub which version is the newest, two public services for your address when you host over the internet, and our own small meeting server when you pick the 7 digits. Each of these has an off switch under Play, Co-op. Their source is in [native](native), and you can build the very same files from it. They aren't signed, so a virus scanner may question them. You can close the game and delete any of them. The rest of
+`%LOCALAPPDATA%\GrandTheftOxygen\depth.txt`. On Tequila's Native it also reads the game's `shaders.rpf` and makes 21 changed shaders from it, in `mods\compat\gto-bodies`, where Tequila looks for them. They contain parts of the game, so please don't share them either. The others open no files, and none of these four uses the internet. The fifth, `gto-coop.asi`, is in the co-op mod, `packages\gtomod_multi`. It talks to the PCs of the people you play with and to your router. It also asks GitHub which version is the newest, two public services for your address when you host over the internet, and our own small meeting server when you pick the 7 digits. Each of these has an off switch under Play, Co-op. Their source is in [native](native), and you can build the very same files from it. They aren't signed, so a virus scanner may question them. You can close the game and delete any of them. The rest of
 the mod works without them.
 
 **About VISE:** if yours is missing or too old, its own installer puts version 1.2.5 in. It is the official release, unchanged. Our installer also switches off Live hover previews in the VISE Menu, once, because looking through the weapons with it slows the game down until a restart. You can switch it on again. It
@@ -138,6 +138,13 @@ They come in two looks: cute on **Rated Cute** and **Rated Ouch**, and gruesome,
 [![Patient Zero, a purple brute with an exposed pink brain. Watch the teaser](docs/images/teaser.png)](https://gtomod.github.io/teaser.mp4)
 
 *All pictures here are renders of the characters in the mod, and the teaser is animated with them. It isn't gameplay.*
+
+## New in v1.8.2
+
+- **White or checkered zombies on Tequila's Native.** Our own characters and the sick skin have their colors there now
+- **Wound holes and guts on Tequila's Native.** They work there now, too. **Start the game one extra time:** the first start gets them ready, and they show from the next one on. **Room in the body**, under Looks, **Torn bellies and chest holes**, says when it's ready
+- **Long spikes out of zombies with a shotgun hole.** They came when **Hole: see through it up to** was set above 4.5 m. The setting stops there now
+- **Everybody in a co-op game needs v1.8.2.** It doesn't connect with older versions, so update together.
 
 ## New in v1.8.1
 
@@ -266,7 +273,7 @@ You can change all of them under Options, Keys. On a controller, hold LB and pre
 - The torn bellies need our characters. If you installed only the mod, they stay off.
 - The game can get slower the longer it runs, over an hour or more. We saw it on VODKA with several mods at once, also with our scripts taken out, and don't know the cause yet. Starting the game again cures it. On Vodka Continued and Tequila, our 2 hour runs held up fine.
 - With VISE's own setting Live hover previews on, the game gets slower once you have looked through its list of weapons, until you restart it. The installer switches it off once. Switch it on again if you like it.
-- The experimental version of Tequila (tequila-native.exe) isn't supported. Play the normal one.
+- Tequila's Native is still the newer way to run the game, and we have played far less on it than with Native off. If something looks wrong there, try it with Native off, and tell us.
 - LAN co-op doesn't work with a VPN on either PC.
 - If a friend's game gets slow in co-op, take fewer people and a shorter distance under Play, Co-op, **Shared city**.
 - If you can't get to a goal in a quest, **Skip this part**, under Extras, Missions, gets you on.

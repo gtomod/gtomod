@@ -206,6 +206,34 @@ static uint32_t sum_of(const uint8_t *at, uint64_t bytes)
     return b << 16 | a;
 }
 
+// All blocks of a stream, one after the other.
+static int unpack_blocks(unpacking *u)
+{
+    uint32_t last = 0;
+    while (!last && !u->bad) {
+        last = take_bits(u, 1);
+        const uint32_t kind = take_bits(u, 2);
+        if (u->bad || kind == 3)
+            return 0;
+        if (kind != 0) {
+            unpack_with_tables(u, kind == 1);
+            continue;
+        }
+        u->bits = u->count = 0;
+        if (u->in_size - u->in_at < 4)
+            return 0;
+        const uint8_t *const in = u->in + u->in_at;
+        const uint32_t n = in[0] | (uint32_t)in[1] << 8, not_n = in[2] | (uint32_t)in[3] << 8;
+        u->in_at += 4;
+        if ((n ^ not_n) != 0xFFFFu || n > u->in_size - u->in_at || n > u->out_size - u->out_at)
+            return 0;
+        copy(u->out + u->out_at, u->in + u->in_at, n);
+        u->in_at += n;
+        u->out_at += n;
+    }
+    return !u->bad;
+}
+
 // True when all of it came out, no more and no less.
 static int unpack(const uint8_t *in, uint64_t in_size, uint8_t *out, uint64_t out_size)
 {
@@ -218,28 +246,7 @@ static int unpack(const uint8_t *in, uint64_t in_size, uint8_t *out, uint64_t ou
     u.in_at = 2;
     u.out = out;
     u.out_size = out_size;
-    uint32_t last = 0;
-    while (!last && !u.bad) {
-        last = take_bits(&u, 1);
-        const uint32_t kind = take_bits(&u, 2);
-        if (u.bad || kind == 3)
-            return 0;
-        if (kind != 0) {
-            unpack_with_tables(&u, kind == 1);
-            continue;
-        }
-        u.bits = u.count = 0;
-        if (in_size - u.in_at < 4)
-            return 0;
-        const uint32_t n = in[u.in_at] | (uint32_t)in[u.in_at + 1] << 8, not_n = in[u.in_at + 2] | (uint32_t)in[u.in_at + 3] << 8;
-        u.in_at += 4;
-        if ((n ^ not_n) != 0xFFFFu || n > in_size - u.in_at || n > out_size - u.out_at)
-            return 0;
-        copy(out + u.out_at, in + u.in_at, n);
-        u.in_at += n;
-        u.out_at += n;
-    }
-    if (u.bad || u.out_at != out_size || in_size - u.in_at < 4)
+    if (!unpack_blocks(&u) || u.out_at != out_size || in_size - u.in_at < 4)
         return 0;
     const uint8_t *const s = in + u.in_at;
     return ((uint32_t)s[0] << 24 | (uint32_t)s[1] << 16 | (uint32_t)s[2] << 8 | s[3]) == sum_of(out, out_size);
