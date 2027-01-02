@@ -434,7 +434,7 @@ local LINES = {
     { "Made by", Makers },
     { "Discord", "discord.gg/hfgmspRxZB", "Tell us what broke and what you want next. Type it in your browser." },
     { "TikTok", "tiktok.com/@gtomod", "Our clips. Type it in your browser." },
-    { "Version", "1.8.1 (build " .. require("@/version").number .. require("@/version").letter .. ")" },
+    { "Version", "1.8.2 (build " .. require("@/version").number .. require("@/version").letter .. ")" },
     { "Zombie sounds", "khaosm0nst3r", "The heartbeat, and the growls, screams and bites of their sound set." },
     { "Feeding sound", "Colodical", "ZombieEatingSFX, freesound.org, CC BY 4.0, changed by us. All recordings: licenses/Sounds.txt." },
     { "Rare zombies", "5 Sketchfab artists", "LxNazarov, AspectStudios, K3NMA, Atahan3D, ItsKrish7. CC BY 4.0, changed by us. Titles and links: licenses/Sounds.txt." },
@@ -1996,7 +1996,7 @@ local function draw()
         draw.text("Grand Theft Oxygen", x + LEFT, y + 66, { size = 34, face = "heavy", color = Look.INK })
     end
     local outbreak, settings = keys()
-    draw.text(string.format("Version 1.8.1, build %d%s", require("@/version").number, require("@/version").letter), x + LEFT, y + 109, { size = 23, face = "bold", color = Look.INK })
+    draw.text(string.format("Version 1.8.2, build %d%s", require("@/version").number, require("@/version").letter), x + LEFT, y + 109, { size = 23, face = "bold", color = Look.INK })
     draw.text("(by " .. Makers .. ")", x + LEFT, y + 137, { size = 17, face = "bold", color = Look.INK })
     draw.text(outbreak, x + LEFT, y + 169, { size = 24, face = "heavy", color = Look.INK })
     draw.text(settings, x + SECOND + (if require("@/core/joined_2")("core/use_key").on_pad() then 18 else 0), y + 169, { size = 24, face = "heavy", color = Look.INK })

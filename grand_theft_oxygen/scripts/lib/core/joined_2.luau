@@ -98,7 +98,7 @@ Settings.switch({ tab = "Guts", key = "hole", label = "Shotguns blow holes", hel
 Settings.number({ tab = "Guts", key = "hole_far", label = "Hole: from how far", help = "The furthest a shotgun still does it.", unit = " m", default = 6, min = 1, max = 20, step = 1, presets = { 3, 6, 10, 15 } })
 Settings.number({ tab = "Guts", key = "hole_often", label = "Hole: how often", help = "Of the close hits in the chest.", unit = "%", default = 100, min = 5, max = 100, step = 5, presets = { 25, 50, 75, 100 } })
 Settings.choice({ tab = "Guts", key = "hole_size", label = "Hole: how wide", help = "It is a third taller than that.", default = LARGE, options = { SMALL, LARGE } })
-Settings.number({ tab = "Guts", key = "hole_see", label = "Hole: see through it up to", help = "From the camera. Further off it is a red wound. Less if a strip hangs out.", unit = " m", default = 4.5, min = 0, max = 30, step = 0.5, presets = { 0, 3, 4.5, 6, 30 } })
+Settings.number({ tab = "Guts", key = "hole_see", label = "Hole: see through it up to", help = "From the camera. Further off it is a red wound. Less if a strip hangs out.", unit = " m", default = 4.5, min = 0, max = 4.5, step = 0.5, presets = { 0, 2, 3, 4, 4.5 } }) -- not further: the simpler body begins at 4.6, see view_of. A higher number saved before counts as the default
 Settings.switch({ tab = "Guts", key = "hole_women", label = "Hole: right through women too", help = "Off: a red wound that leaves their clothes alone.", default = true })
 Settings.choice({ tab = "Guts", key = "hole_burst", label = "Hole: what bursts out", help = "Blood and pieces, out of the back and the front.", default = NORMAL, options = { LITTLE, NORMAL, LOTS } })
 Settings.number({ tab = "Guts", key = "hole_pause", label = "Hole: it stands there for", help = "Before it falls. 0 and it drops at once.", unit = " s", default = 2, min = 0, max = 6, step = 0.25, presets = { 0, 0.5, 1.25, 2, 4 } })
@@ -1159,7 +1159,9 @@ local people: { [string]: Person } = {} -- by body
 local by_hex: { [string]: string } = {}
 local ready: boolean? = nil -- nil: not known yet
 local why = ""
-local told = false -- that this runner has no such programs
+local told = "" -- which reason the log has already
+-- Tequila's Native has the game's programs ready before the game starts. The plugin makes ours for it once, and it takes them at the next start.
+local STATES: { [string]: string } = { making = "Getting ready", once = "Start the game again", files = "Switch Native off", native = "Switch Native off" }
 local failed = false -- the last two starts of the game with it on
 local untold, plays = false, 0.0 -- whether you still have to be told, and for how many seconds you can see the city
 local wanted: boolean? = nil -- what the plugin was told
@@ -1181,10 +1183,10 @@ Settings.info({
     tab = "Guts",
     key = "depth_state",
     label = "Room in the body",
-    help = "Not with this runner: it makes the game's pictures its own way, so wounds stay on the skin.",
+    help = "On Tequila's Native: start the game once more. If it says switch Native off, do so for holes.",
     has_help = true,
     text = function()
-        return if ready then "Ready" elseif not cfg.gut_depth then (if failed then "Off, two starts failed" else "Switch it on first") elseif why == "off" then "Restart the game" elseif why == "programs" then "Not with this runner" elseif ready == false then "Not in this game" else "Asking"
+        return if ready then "Ready" elseif not cfg.gut_depth then (if failed then "Off, two starts failed" else "Switch it on first") elseif why == "off" then "Restart the game" elseif why == "programs" then "Not with this runner" elseif STATES[why] then STATES[why] elseif ready == false then "Not in this game" else "Asking"
     end,
 })
 
@@ -1411,8 +1413,17 @@ Host.on_plugin(SAYS, function(text: string)
             Settings.set("gut_depth", false)
         elseif why == "off" then
             asked = TIMES -- not before the next start
-        elseif why == "programs" and not told then
-            told = true
+        elseif why == "making" then
+            asked = 0 -- it takes a moment
+        elseif why == "once" and told ~= why then
+            told = why
+            note("the programs for Tequila's Native are made, and it takes them when the game starts again")
+            Notices.say("Wounds go into the body from the next start of the game on. Close it and start it once more")
+        elseif STATES[why] ~= nil and told ~= why then
+            told = why
+            note("Tequila's Native did not take our programs, so wounds stay on the skin. With Native off they go in")
+        elseif why == "programs" and told ~= why then
+            told = why
             note("the plugin saw none of the programs that shape people: this runner made them earlier or has its own, so wounds stay on the skin")
         end
         return

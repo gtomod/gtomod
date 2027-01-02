@@ -9,6 +9,7 @@
 #   packages\gtomod_multi         the co-op mod beside it, when it is in the download
 #   scripts\gto_backdrop*         a picture of yours behind "Which Vice City?", if you want one
 #   gto-versions                  the versions you had before, and copies of your settings
+#   Custom Characters\loader      in the mods folder: a newer CustomCharacters.exe over an older one of ours
 #   VISE                          only when it is missing or older than the one in setup\vise, by VISE's own installer
 # Settings, scores and test answers are in scripts\.data and stay where they are. If they are gone, the newest copy goes back.
 param([string]$What = 'install', [string]$Folder = '', [switch]$Yes)
@@ -423,6 +424,34 @@ function Set-Memory([string]$Runner) {
     } catch { Say "The line for more memory could not be put into vise.ini: $($_.Exception.Message) Everything else is in place." 'Yellow' }
 }
 
+# The small program that puts our characters into the game. Whoever takes only the update, or only the mod, gets the newer one too,
+# but only over one that we made. The old one goes to gto-versions. A failure here never stops the rest.
+function Set-Loader([string]$Runner) {
+    $from = At $PSScriptRoot 'loader' 'CustomCharacters.exe'
+    $known = At $PSScriptRoot 'loader' 'our-loaders.txt'
+    if (-not (Test-Path -LiteralPath $from)) {
+        $from = At $PSScriptRoot 'characters' 'app' 'tools' 'characters' 'loader' 'target' 'release' 'CustomCharacters.exe'
+        $known = At $PSScriptRoot 'characters' 'our-loaders.txt'
+    }
+    if (-not (Test-Path -LiteralPath $from) -or -not (Test-Path -LiteralPath $known)) { return }
+    try {
+        $list = [IO.File]::ReadAllText($known)
+        $new = (Get-FileHash -LiteralPath $from -Algorithm SHA256).Hash
+        foreach ($mods in Get-ModFolders $Runner) {
+            $live = At $mods 'Custom Characters' 'loader' 'CustomCharacters.exe'
+            if (-not (Test-Path -LiteralPath $live)) { continue }
+            $old = (Get-FileHash -LiteralPath $live -Algorithm SHA256).Hash
+            if ($old -eq $new -or $list -notmatch "(?im)^$old\b") { continue }
+            $store = Join-Path $Runner 'gto-versions'
+            Copy-Item -LiteralPath $live -Destination (Join-Path $store "CustomCharacters-$($old.Substring(0, 8)).exe") -Force
+            Copy-Item -LiteralPath $from -Destination $live -Force
+            $record = Join-Path $store 'our-loader.txt'
+            if (Test-Path -LiteralPath $record) { [IO.File]::AppendAllText($record, "`r`n$new") }
+            Say 'The program that loads our characters is updated. The next start of the game takes a little longer, once.' 'Green'
+        }
+    } catch { Say "The program that loads our characters could not be updated: $($_.Exception.Message) Everything else is in place." 'Yellow' }
+}
+
 function Install-Mod {
     $source = Join-Path $Here $Id
     $new = Get-Version $source
@@ -440,6 +469,7 @@ function Install-Mod {
     Set-Version $runner $source
     Set-Multi $runner
     Set-Memory $runner
+    Set-Loader $runner
     # The All-In-One download has the characters setup in here, adds them after this, and says itself how that went.
     if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'characters'))) { Show-Characters $runner }
 }

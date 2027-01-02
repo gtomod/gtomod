@@ -833,6 +833,14 @@ function Remove-Mod([string]$Runner) {
     [IO.File]::WriteAllText((Join-Path $store 'last.txt'), $name)
 }
 
+# The changed wound programs, which gto-bodies.asi makes on the player's PC for Tequila's Native. Only our own folder goes.
+function Get-MadePrograms([string]$Runner) {
+    foreach ($mods in (At $Runner 'mods'), (At $Runner 'native' 'mods')) {
+        $made = At $mods 'compat' 'gto-bodies'
+        if (Test-Path -LiteralPath $made) { $made }
+    }
+}
+
 function Remove-All {
     Say 'GRAND THEFT OXYGEN by The GTO Team: take it out' 'White'
     Say
@@ -843,7 +851,7 @@ function Remove-All {
     Say
     Say "Game folder: $runner" 'White'
     $hadWounds = Test-Wounds $runner
-    if (-not $hasMod -and -not $count -and -not $hadWounds -and -not (Test-OurVise $runner)) { Stop-Here 'Nothing of ours is in that folder.' }
+    if (-not $hasMod -and -not $count -and -not $hadWounds -and -not @(Get-MadePrograms $runner).Count -and -not (Test-OurVise $runner)) { Stop-Here 'Nothing of ours is in that folder.' }
 
     $pick = '1'
     if (-not $Yes) {
@@ -883,6 +891,15 @@ function Remove-All {
     $coop = At $runner 'packages' $Multi
     if ($pick -eq '1' -and (Test-Path -LiteralPath $coop)) {     # every download brings it again
         try { Remove-Item -LiteralPath $coop -Recurse -Force } catch { Say "Windows would not let go of $coop. Delete that folder by hand." 'Yellow'; $bad = $true }
+    }
+    if ($pick -eq '1') {
+        foreach ($made in @(Get-MadePrograms $runner)) {
+            try {
+                Remove-Item -LiteralPath $made -Recurse -Force
+                $compat = Split-Path -Parent $made
+                if (-not @(Get-ChildItem -LiteralPath $compat -Force).Count) { Remove-Item -LiteralPath $compat }
+            } catch { Say "Windows would not let go of $made. Delete that folder by hand." 'Yellow'; $script:Result = 2 }
+        }
     }
     $badVise = $false
     if ($pick -eq '1') { Restore-Previews $runner; $badVise = Remove-Vise $runner }
